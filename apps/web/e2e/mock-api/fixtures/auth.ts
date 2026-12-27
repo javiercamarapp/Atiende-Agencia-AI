@@ -90,7 +90,7 @@ export const rutasAuth: readonly Ruta[] = [
     manejador: (p) => {
       const [cuenta, personaId] = String(((p.cuerpo ?? {}) as { token?: unknown }).token ?? "").split("~");
       const persona = personaId ? resolverPersona(personaId) : null;
-      return persona ? { cuenta, correo: `${persona.email[0]}***@example.test`, organizacion: "Negocio de prueba" } : conStatus(400, { code: "staff_invite_token_invalido", message: "La invitación es inválida, ya fue usada/revocada, o expiró. Pide que te reenvíen la invitación." });
+      return persona ? { cuenta, correo: `${persona.email[0]}***@example.test`, organizacion: "Negocio de prueba", rol: persona.rol, sucursales: ["Centro"] } : conStatus(400, { code: "staff_invite_token_invalido", message: "La invitación es inválida, ya fue usada/revocada, o expiró. Pide que te reenvíen la invitación." });
     },
   },
   {

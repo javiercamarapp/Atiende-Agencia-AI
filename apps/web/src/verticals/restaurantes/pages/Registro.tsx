@@ -7,7 +7,7 @@ import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Button, Callout, GoogleIcon, ImagenPase, Input, Label, useT } from "@atiende/ui";
+import { Button, Callout, GoogleIcon, Input, Label, cn, useT } from "@atiende/ui";
 import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { correoConForma, ERRORES_REGISTRO, fetchRegistroEstado, iniciarRegistroConReto, prepararReto, RegistroError } from "../lib/registro-client.ts";
 import { marcarEntradaPedida } from "../../../lib/auth-client.ts";
@@ -30,6 +30,18 @@ function zonaDelNavegador(): string | null {
   } catch {
     return null;
   }
+}
+
+/** La fachada con su letrero: lo que se escribe aparece ahí. Es texto sobre una zona lisa de la imagen; decorativo, el dato está en el campo. */
+function Fachada({ nombre }: { readonly nombre: string }) {
+  return (
+    <div aria-hidden="true" data-testid="fachada" className="relative w-full max-w-[400px]">
+      <img src="/images/fachada-letrero.webp" width={960} height={800} alt="" loading="lazy" decoding="async" draggable={false} className="block h-auto w-full" />
+      <span className="absolute inset-x-[10.5%] top-[13.2%] flex h-[13.6%] items-center justify-center">
+        <span className={cn("max-w-full truncate font-display text-xl font-semibold text-foreground motion-safe:transition-opacity motion-safe:duration-[160ms]", nombre ? "opacity-100" : "opacity-0")}>{nombre}</span>
+      </span>
+    </div>
+  );
 }
 
 export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = (url) => window.location.assign(url) }: RestaurantesRegistroPageProps) {
@@ -119,7 +131,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
 
   const lateral = (
     <>
-      <ImagenPase nombre="fachada" tamano={320} />
+      <Fachada nombre={nombreNegocio.trim()} />
       <h2 className="sec-t mt-6">{t("restaurantes.publicas.reg.pasosTitulo")}</h2>
       <ol className="mt-3 grid gap-3">
         {([1, 2, 3] as const).map((n) => (
@@ -138,6 +150,17 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
 
   return (
     <MarcoPublico ancho="lista" titulo={t("restaurantes.publicas.reg.titulo")} descripcion={t("restaurantes.publicas.reg.descripcion")} lateral={lateral}>
+      {/* Sin la columna lateral, los tres pasos caben en una línea. */}
+      <ol aria-label={t("restaurantes.publicas.reg.pasosTitulo")} className="m-0 grid list-none grid-cols-3 gap-2 p-0 lg:hidden">
+        {([1, 2, 3] as const).map((n) => (
+          <li key={n} className="flex items-center gap-1.5 text-xs leading-tight text-muted-foreground">
+            <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">
+              {n}
+            </span>
+            {t(`restaurantes.publicas.reg.corto${n}`)}
+          </li>
+        ))}
+      </ol>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" aria-label={t("restaurantes.publicas.reg.formulario")}>
         {noDisponible ? (
           <Callout tone="warning" titulo={t("restaurantes.publicas.reg.noDisponible")}>

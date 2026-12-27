@@ -82,6 +82,17 @@ describe("AceptarInvitacionPage", () => {
     expect(onAccepted).not.toHaveBeenCalled();
   });
 
+  it("dice a qué se está diciendo que sí: rol, sucursal y qué se podrá hacer; sin esos datos no lo inventa", async () => {
+    const { c } = await montar(() => json({ ...NUEVA, rol: "repartidor", sucursales: ["Centro"] }));
+    const detalle = c.querySelector('[data-testid="detalle-invitacion"]')!.textContent;
+    expect(detalle).toContain("Repartidor · Centro");
+    expect(detalle).toContain("abrir la ruta");
+    expect(c.querySelector('[data-testid="imagen-pase"]')!.getAttribute("src")).toContain("moto");
+    rendered!.unmount();
+    const { c: sin } = await montar(() => json(NUEVA));
+    expect(sin.querySelector('[data-testid="detalle-invitacion"]')).toBeNull();
+  });
+
   it("sin código en el enlace lo pide, sin llamar al servidor", async () => {
     const { c, fetchSpy } = await montar(() => json(NUEVA), "/aceptar-invitacion");
     expect([...c.querySelectorAll("label")].map((l) => l.textContent)).toEqual([expect.stringContaining("Código de invitación")]);

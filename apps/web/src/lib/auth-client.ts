@@ -89,6 +89,10 @@ export interface InvitacionConsultada {
   /** Enmascarado. */
   readonly correo: string;
   readonly organizacion: string;
+  /** Rol en el restaurante. Ausente en un servidor anterior: la pantalla no lo dice. */
+  readonly rol?: string;
+  /** Nombres; `null` = todas; vacía o ausente = no se sabe. */
+  readonly sucursales?: readonly string[] | null;
 }
 
 /** Qué hay detrás de un token vigente: si hay que crear la cuenta o entrar con la que ya existe. */

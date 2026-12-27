@@ -56,6 +56,7 @@ describe("RestaurantesRegistroPage", () => {
     );
     await esperarHasta(() => f.llamadas.some((l) => l.url.endsWith("/reto")), "reto adelantado");
     llenar(rendered.container);
+    expect(rendered.container.querySelector('[data-testid="fachada"]')!.textContent).toBe("Taquería Lupita"); // el letrero, mientras se escribe
     await submitForm(rendered.container.querySelector("form")!);
     await esperarHasta(() => rendered!.container.textContent!.includes("Revisa tu correo"), "pantalla de revisa tu correo");
     const iniciar = f.llamadas.find((l) => l.url === "https://api.test/auth/registro/restaurantes/iniciar")!;
