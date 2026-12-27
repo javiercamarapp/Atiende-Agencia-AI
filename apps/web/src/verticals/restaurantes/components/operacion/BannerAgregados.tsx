@@ -53,7 +53,7 @@ export function BannerAgregados({ apiBaseUrl, token, propertyId, orgSlug, activo
         aria-live="polite"
         data-testid="banner-agregados-global"
         accion={
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="relative max-[860px]:before:absolute max-[860px]:before:inset-x-0 max-[860px]:before:-inset-y-2 max-[860px]:before:content-['']">
             <Link to={destino}>{t("restaurantes.agregados.validarAhora")}</Link>
           </Button>
         }
