@@ -43,7 +43,7 @@ describe("regreso de Stripe Checkout", () => {
 
   it("/billing/cancel: sin cargo y enlace al login de la vertical", async () => {
     rendered = await renderEn("/billing/cancel?organization_id=00000000-0000-4000-8000-000000000001&vertical=restaurantes");
-    expect(rendered.container.querySelector("h1")?.textContent).toBe("No se completó el pago");
+    expect(rendered.container.querySelector("h1")?.textContent).toBe("No se hizo ningún cargo");
     const ir = [...rendered.container.querySelectorAll("a")].find((a) => a.textContent === "Ir a mi panel");
     expect(ir?.getAttribute("href")).toBe("/restaurantes/login");
   });

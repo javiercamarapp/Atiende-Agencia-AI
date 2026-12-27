@@ -165,6 +165,7 @@ describe("POST mensaje: solo demos, agente real, sin Meta", () => {
     expect(primero).toMatchObject({ tipo: "respuesta", pedido: null });
     const segundo = await s.json(await s.post({ session_id: SESSION, mensaje: "Sí, en efectivo", sucursal: "fco-montejo" }));
     expect(segundo.pedido).toMatchObject({ total: 90, estado: "pending" });
+    expect(segundo.pedido.renglones.reduce((n: number, r: { importe: number }) => n + r.importe, 0)).toBe(90);
     const order = await s.restaurantesRepo.findOrderById(s.organizationId, segundo.pedido.id);
     expect(order).toMatchObject({ total: 90, customerName: "Ana Demo", source: "whatsapp" });
     expect(esTelefonoDemo(order!.customerPhone)).toBe(true);

@@ -152,7 +152,14 @@ export function restaurantesDemoWidgetRoutes(deps: AppDeps): Hono {
         tipo: "respuesta",
         respuesta: result.reply,
         escalado: result.escalated,
-        pedido: pedido ? { id: pedido.id, total: pedido.total, estado: pedido.status } : null,
+        pedido: pedido
+          ? {
+              id: pedido.id,
+              total: pedido.total,
+              estado: pedido.status,
+              renglones: pedido.items.map((i) => ({ cantidad: i.quantity, nombre: i.name, importe: Math.round(i.price * i.quantity * 100) / 100 })),
+            }
+          : null,
       });
     });
   });
