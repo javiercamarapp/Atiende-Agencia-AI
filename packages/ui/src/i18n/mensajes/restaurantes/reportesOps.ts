@@ -2,10 +2,6 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Indicadores de operacion, Solicitudes y Disponibilidad por sucursal (paginas «ops» del rediseno, migracion 116). Ingles: `en/restaurantes/reportesOps.ts`. */
 export const restaurantesReportesOps = {
-  "restaurantes.reportesOps.ind.grafica.meta": "Meta",
-  "restaurantes.reportesOps.ind.grafica.anterior": "Antes",
-  "restaurantes.reportesOps.ind.grafica.actual": "Ahora",
-  "restaurantes.reportesOps.ind.grafica": "¿Vas mejor que antes?",
   "restaurantes.reportesOps.ind.titulo": "Indicadores de operación",
   "restaurantes.reportesOps.ind.descripcion": "Cancelaciones, quejas y demoras contra el periodo anterior y tus metas.",
   "restaurantes.reportesOps.ind.periodo": "Periodo",
@@ -104,4 +100,12 @@ export const restaurantesReportesOps = {
   "restaurantes.reportesOps.disp.errorGuardar": "No se pudo guardar el cambio",
   "restaurantes.reportesOps.noDisponible": "No disponible aún",
   "restaurantes.reportesOps.reintentar": "Reintentar",
+  "restaurantes.reportesOps.ind.contraMeta": "Contra tu meta y contra antes",
+  "restaurantes.reportesOps.ind.otros": "Cocina y catálogo",
+  "restaurantes.reportesOps.ind.sinDatoCorto": "Sin dato",
+  "restaurantes.reportesOps.ind.antes": "Antes: {valor}",
+  "restaurantes.reportesOps.metas.poner": "Poner meta",
+  "restaurantes.reportesOps.metas.ponerDe": "Poner meta: {indicador}",
+  "restaurantes.reportesOps.sol.ninguna": "Aún no hay solicitudes",
+  "restaurantes.reportesOps.sol.ningunaMensaje": "Aquí quedan las importaciones, los cierres y las exportaciones de tu cuenta.",
 } as const satisfies ModuloEs;
