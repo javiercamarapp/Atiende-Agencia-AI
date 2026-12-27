@@ -7,6 +7,7 @@ import { IdiomaProvider, Linea } from "../src/index";
 import { cargarIdioma } from "../src/i18n/mensajes";
 import { horasDeNegocio, tramosDeHoras } from "../src/lib/horas-negocio";
 import { BarraConMarca } from "../src/plan/BarraConMarca";
+import { CienPuntos } from "../src/plan/CienPuntos";
 import { CuadreDia } from "../src/plan/CuadreDia";
 import { MapaDiaHora } from "../src/plan/MapaDiaHora";
 import { ParBarras } from "../src/plan/ParBarras";
@@ -156,5 +157,16 @@ describe("ZonaArchivo", () => {
     expect(alElegir).toHaveBeenLastCalledWith(archivo);
     pintar(<ZonaArchivo id="a" accept=".csv" alElegir={alElegir} elegido="liquidacion.csv" textos={textos} />);
     expect(q("label")!.textContent).toBe("liquidacion.csvToca para cambiarlo");
+  });
+});
+
+describe("CienPuntos", () => {
+  it("pinta n de cien y lo dice; un número que no es entero de 0 a 100 no se dibuja", () => {
+    pintar(<CienPuntos n={73} texto="De cada 100, vuelven 73" />);
+    expect(q("[role=img]")!.getAttribute("aria-label")).toBe("De cada 100, vuelven 73");
+    expect(qa("[data-pintado]")).toHaveLength(73);
+    expect(q("[data-testid=cien-puntos]")!.children).toHaveLength(100);
+    pintar(<CienPuntos n={72.7} texto="x" />);
+    expect(q("[data-testid=cien-puntos]")).toBeNull();
   });
 });

@@ -50,10 +50,10 @@ describe("<CfoAnalisisClientes /> con datos", () => {
   it("pinta los bloques en orden, cada uno con su definición + periodo (botón accesible)", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
-    const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
+    const titulos = b.qa("[data-testid=chart-card] h3.sec-t").map((h) => h.textContent);
     expect(titulos).toEqual(["Clientes por recuperar", "Peso de tus mejores clientes", "Resumen", "Tipos de cliente", "Cada cuánto vuelven"]);
     // Lo secundario va plegado, con su nombre.
-    expect(b.qa("[data-testid=plegado] > h3 > button").map((x) => `${x.textContent}|${x.getAttribute("aria-expanded")}`)).toEqual(["Productos que se piden juntos|false", "Tortilla que piden|false"]);
+    expect(b.qa("[data-testid=plegado] > h3 > button").map((x) => `${x.textContent}|${x.getAttribute("aria-expanded")}`)).toEqual(["Ver como tabla4|false", "Productos que se piden juntos|false", "Tortilla que piden|false"]);
     const defs = b.qa("button[data-testid=definicion]");
     expect(defs).toHaveLength(7);
     for (const d of defs) {
@@ -143,11 +143,25 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     expect(b.q("[data-testid=bloque-resumen]")!.getAttribute("data-estado")).toBe("listo");
   });
 
+  it("el atraso dibujado: la raya es el ritmo de cada cliente y lo que lo rebasa va en acento; sin ritmo no hay raya", async () => {
+    await b.pintar(CfoAnalisisClientes, crearApiCfo());
+    await listo();
+    const filas = b.qa("[data-testid=reactivacion-atrasos] [data-testid=fila-eje]");
+    expect(filas).toHaveLength(4);
+    expect(filas[0]!.textContent).toContain("cada 15.5 días · hace 58 días · $361");
+    expect([...filas[0]!.querySelectorAll("[data-testid=eje-tramo]")].map((x) => x.getAttribute("data-tono"))).toEqual(["suave", "acento"]);
+    const sinRitmo = filas.find((f) => f.textContent!.includes("Sin ritmo"))!;
+    expect(sinRitmo.querySelector("[data-testid=eje-marca]")).toBeNull();
+    expect(sinRitmo.querySelectorAll("[data-testid=eje-tramo]")).toHaveLength(1);
+    expect(b.texto()).toContain("Su ritmo; lo que lo rebasa es el atraso");
+    expect(b.q<HTMLAnchorElement>("[data-testid=reactivacion-nota] a")!.getAttribute("href")).toMatch(/\/campanas$/);
+  });
+
   it("avisa en la pantalla que el cliente se ve como un código y cómo contactarlo", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
     expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("Por privacidad verás un código, no el nombre");
-    expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("crea una campaña en");
+    expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("se les escribe desde una campaña");
   });
 
   it("rotula «Dormidos (resto)» en la tabla de segmentos, distinto de la tarjeta del resumen", async () => {

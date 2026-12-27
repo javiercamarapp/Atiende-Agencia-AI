@@ -4,7 +4,8 @@
 import { useMemo, useState } from "react";
 import { Settings2 } from "lucide-react";
 import type { ClientesColumna, ClientesVista, CohorteApi } from "@atiende/domain-restaurantes/cfo";
-import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, CifraKpi, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, etiquetasTraducidas, useT, horaReloj } from "@atiende/ui";
+import { Button, CeldaConBarra, ChartCard, CifraKpi, cn, DataTable, EstadoVacio, etiquetasTraducidas, horaReloj, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, useEntradaUnica, useT } from "@atiende/ui";
+import { CienPuntos } from "@atiende/ui/plan/CienPuntos";
 import { MapaDiaHora } from "@atiende/ui/plan/MapaDiaHora";
 import { restaurantesCfoClientes } from "@atiende/ui/i18n/restaurantes/cfoClientes";
 import type { CeldaHeatmapUi } from "@atiende/ui";
@@ -115,6 +116,8 @@ function Base({ total }: { readonly total: ClientesColumna }) {
 
 type VentanaRecompra = "recompra30" | "recompra60" | "recompra90";
 
+const PLAZOS = [["recompra30", "restaurantes.cfoClientes.a30"], ["recompra60", "restaurantes.cfoClientes.a60"], ["recompra90", "restaurantes.cfoClientes.a90"]] as const;
+
 /** Celda de recompra: el número en tinta y su barra de 4 px; en gris si la ventana aún no se cumple. */
 function CeldaCohorte({ c, ventana }: { readonly c: CohorteApi; readonly ventana: VentanaRecompra }) {
   const t = useT(restaurantesCfoClientes);
@@ -145,25 +148,41 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
     return { con, obs, pct: pct(con, obs) };
   };
   const p30 = acum("recompra30");
+  const titular = p30.pct === null ? "" : t("restaurantes.cfoClientes.deCada100", { n: Math.round(p30.pct) });
+  const { animar } = useEntradaUnica("cfo.clientes.puntos");
   const ventana = (id: VentanaRecompra, encabezado: string) => ({ id, encabezado, alinear: "right" as const, celda: (c: CohorteApi) => <CeldaCohorte c={c} ventana={id} /> });
   return (
     <ChartCard titulo={t("restaurantes.cfoClientes.cohortes")} subtitulo={t("restaurantes.cfoClientes.cohortesSub")} tamano="M">
       {p30.pct !== null && (
-        <p className="mb-3 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="recompra-titular">
-          {t("restaurantes.cfoClientes.deCada100", { n: Math.round(p30.pct) })}
-        </p>
+        <div className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-4">
+          <CienPuntos n={Math.round(p30.pct)} texto={titular} animar={animar} />
+          <p className="min-w-0 flex-1 basis-64 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="recompra-titular">
+            {titular}
+          </p>
+        </div>
       )}
       <div data-testid="cohortes-tabla">
-        <TablaODosLineas
-          aria={t("restaurantes.cfoClientes.cohortesTabla")}
-          filas={cs.map((c) => ({
-            id: c.mesCohorte,
-            etiqueta: mesCorto(c.mesCohorte),
-            sub: [t("restaurantes.cfoClientes.nClientes", { n: entero(c.clientes) }), ...([["recompra60", "restaurantes.cfoClientes.a60"], ["recompra90", "restaurantes.cfoClientes.a90"]] as const).map(([v, k]) => `${t(k)}: ${c[v].pct.valor === null ? t("restaurantes.cfoClientes.aunNoObservable").toLowerCase() : porcentaje(c[v].pct.valor)}`)].join(" · "),
-            valor: c.recompra30.pct.valor,
-            texto: c.recompra30.pct.valor === null ? SIN_DATO : `${t("restaurantes.cfoClientes.a30")}: ${porcentaje(c.recompra30.pct.valor)}`,
-          }))}
-          tabla={<DataTable<CohorteApi>
+        {/* En el teléfono, un renglón por mes con sus tres plazos en celdas; en escritorio, la tabla. */}
+        <ul className="m-0 list-none p-0 lg:hidden" aria-label={t("restaurantes.cfoClientes.cohortesTabla")}>
+          {cs.map((c) => (
+            <li key={c.mesCohorte} data-testid="cohorte-mes" className="border-b border-border py-2.5 last:border-0">
+              <p className="mb-1.5 flex items-baseline justify-between gap-3 text-ui">
+                <span className="font-semibold text-foreground">{mesCorto(c.mesCohorte)}</span>
+                <span className="text-xs text-muted-foreground">{t("restaurantes.cfoClientes.nClientes", { n: entero(c.clientes) })}</span>
+              </p>
+              <dl className="m-0 grid grid-cols-3 gap-2">
+                {PLAZOS.map(([v, clave]) => (
+                  <div key={v} className="rounded-field bg-canvas px-2.5 py-1.5">
+                    <dt className="text-xs text-muted-foreground">{t(clave)}</dt>
+                    <dd className={cn("m-0 tabular-nums", c[v].pct.valor === null ? "text-xs text-muted-foreground" : "text-ui font-semibold text-foreground")}>{c[v].pct.valor === null ? t("restaurantes.cfoClientes.aunNoObservable") : porcentaje(c[v].pct.valor)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden lg:block">
+          <DataTable<CohorteApi>
           etiqueta={t("restaurantes.cfoClientes.cohortesTabla")}
           filas={cs}
           obtenerId={(c) => c.mesCohorte}
@@ -177,8 +196,8 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
             ventana("recompra60", t("restaurantes.cfoClientes.a60")),
             ventana("recompra90", t("restaurantes.cfoClientes.a90")),
           ]}
-        />}
         />
+        </div>
       </div>
       {cs.length > 0 && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="recompra-acumulada">
@@ -314,13 +333,18 @@ function Contenido({ d, props, onAjustes }: { readonly d: ClientesVista; readonl
         <>
           <Cohortes d={d} />
           <Base total={total} />
-          <Rejilla cols="g2">
-            <Pila>
-              <QuienPidio d={d} total={total} leyenda={leyenda} onAjustes={onAjustes} />
-              <Altas d={d} />
-            </Pila>
-            <CuantoVale total={total} />
-          </Rejilla>
+          {/* Los once datos de apoyo, a un toque. */}
+          <Tarjeta variante="flush" etiqueta={t("restaurantes.cfoClientes.masDatos")}>
+            <Plegado titulo={t("restaurantes.cfoClientes.masDatos")}>
+              <Rejilla cols="g2">
+                <Pila>
+                  <QuienPidio d={d} total={total} leyenda={leyenda} onAjustes={onAjustes} />
+                  <Altas d={d} />
+                </Pila>
+                <CuantoVale total={total} />
+              </Rejilla>
+            </Plegado>
+          </Tarjeta>
           {varias && (
             <p className="text-xs text-muted-foreground" data-testid="clientes-multisucursal">
               {d.multiSucursal.clientes === null

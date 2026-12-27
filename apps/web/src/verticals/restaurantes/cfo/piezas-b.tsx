@@ -76,6 +76,9 @@ export interface RenglonCfo {
   /** Abre los pedidos que respaldan la cifra. */
   readonly onClick?: () => void;
   readonly ariaLabel?: string;
+  /** Se elige en vez de abrir algo: sin flecha. */
+  readonly sinFlecha?: boolean;
+  readonly titulo?: string;
   /** Sus pedidos están abiertos al lado: queda en acento y los demás bajan. */
   readonly abierto?: boolean;
 }
@@ -112,9 +115,9 @@ export function RenglonesCfo({ filas, aria, sinDatos, barra = false, max: tope }
         return (
           <li key={f.id} data-testid="renglon-cfo" className={cn("border-b border-border last:border-0 motion-safe:transition-opacity motion-safe:duration-[160ms]", hayAbierto && !f.abierto && "opacity-45")}>
             {f.onClick ? (
-              <button type="button" onClick={f.onClick} aria-label={f.ariaLabel ? `${f.ariaLabel}: ${f.texto}` : undefined} aria-pressed={f.abierto || undefined} className={cn("li min-h-11 w-full border-0 text-left hover:[&_.li-t]:underline", f.abierto && "[&_.li-t]:text-primary")}>
+              <button type="button" onClick={f.onClick} aria-label={f.ariaLabel ? `${f.ariaLabel}: ${f.texto}` : undefined} aria-pressed={f.abierto || undefined} title={f.titulo} className={cn("li min-h-11 w-full border-0 text-left hover:[&_.li-t]:underline", f.abierto && "[&_.li-t]:text-primary")}>
                 {cuerpo}
-                <ChevronRight aria-hidden="true" />
+                {f.sinFlecha ? null : <ChevronRight aria-hidden="true" />}
               </button>
             ) : (
               <div className={cn("li min-h-11 border-0", conEnlace && "pr-[30px]")}>{cuerpo}</div>

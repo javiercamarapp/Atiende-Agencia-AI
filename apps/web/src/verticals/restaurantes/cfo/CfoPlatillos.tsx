@@ -19,6 +19,9 @@ import { fetchFotosCatalogo } from "../lib/fotos-platillo.ts";
 type Metrica = "unidades" | "ingreso";
 /** Fotos reales por platillo. Vacío = nadie ha subido ninguna: la lista va sin cuadros, que no dirían nada. */
 const FotosPlatillos = createContext<Readonly<Record<string, string>>>({});
+/** El platillo elegido: lo mismo se resalta en la lista y en la matriz. */
+const Elegido = createContext<{ readonly ref: string | null; readonly elegir: (ref: string | null) => void }>({ ref: null, elegir: () => undefined });
+const fotoEn = (fotos: Readonly<Record<string, string>>, ref: string): string | null => fotos[ref] ?? fotos[ref.toLowerCase()] ?? null;
 const TOPE = 10;
 
 /** Rankings completos a partir de la matriz (todos los platillos con venta), por unidades o por ingreso. */
@@ -34,10 +37,11 @@ export function rankingsDe(matriz: readonly PuntoMatriz[], metrica: Metrica): { 
   return { top: orden.slice(0, TOPE).map(fila), bottom: [...orden].reverse().slice(0, TOPE).map(fila) };
 }
 
-function ListaRanking({ etiqueta, filas, metrica }: { readonly etiqueta: string; readonly filas: readonly RankingProductoApi[]; readonly metrica: Metrica }) {
+function ListaRanking({ etiqueta, filas, metrica, elegible = false }: { readonly elegible?: boolean; readonly etiqueta: string; readonly filas: readonly RankingProductoApi[]; readonly metrica: Metrica }) {
   const t = useT(restaurantesCfoPlatillos);
   const fotos = useContext(FotosPlatillos);
   const conFotos = Object.keys(fotos).length > 0;
+  const elegido = useContext(Elegido);
   const unidades = (f: RankingProductoApi) => t("restaurantes.cfoPlatillos.nUnidades", { n: entero(f.unidades) });
   return (
     <RenglonesCfo
@@ -47,10 +51,18 @@ function ListaRanking({ etiqueta, filas, metrica }: { readonly etiqueta: string;
       filas={filas.map((f) => ({
         id: f.productoRef,
         etiqueta: f.nombre,
-        ...(conFotos ? { icono: <FotoPlatillo src={fotos[f.productoRef] ?? fotos[f.productoRef.toLowerCase()] ?? null} nombre={f.nombre} categoria={f.categoria} /> } : {}),
+        ...(conFotos ? { icono: <FotoPlatillo src={fotoEn(fotos, f.productoRef)} nombre={f.nombre} categoria={f.categoria} /> } : {}),
         sub: [metrica === "unidades" ? pesos(f.ingresoCentavos) : unidades(f), f.participacionIngresoPct === null ? "" : t("restaurantes.cfoPlatillos.delIngreso", { pct: porcentaje(f.participacionIngresoPct) })].filter(Boolean).join(" · "),
         valor: metrica === "unidades" ? f.unidades : f.ingresoCentavos,
         texto: metrica === "unidades" ? entero(f.unidades) : pesos(f.ingresoCentavos),
+        ...(elegible
+          ? {
+              ariaLabel: t("restaurantes.cfoPlatillos.verEnMatriz", { nombre: f.nombre }),
+              sinFlecha: true,
+              abierto: elegido.ref === f.productoRef,
+              onClick: () => elegido.elegir(elegido.ref === f.productoRef ? null : f.productoRef),
+            }
+          : {}),
       }))}
     />
   );
@@ -81,13 +93,13 @@ function Rankings({ d }: { readonly d: ProductosVista }) {
       }
     >
       <div data-testid="ranking-top">
-        <ListaRanking etiqueta={t("restaurantes.cfoPlatillos.masVendidosTabla")} filas={top} metrica={metrica} />
+        <ListaRanking etiqueta={t("restaurantes.cfoPlatillos.masVendidosTabla")} filas={top} metrica={metrica} elegible />
       </div>
       {/* Con pocos platillos las dos listas serían la misma al revés: se muestra una sola. */}
       {!unaLista && (
         <div data-testid="ranking-bottom" className="border-t border-border">
           <Plegado titulo={t("restaurantes.cfoPlatillos.menosVendidos")}>
-            <ListaRanking etiqueta={t("restaurantes.cfoPlatillos.menosVendidosTabla")} filas={bottom} metrica={metrica} />
+            <ListaRanking etiqueta={t("restaurantes.cfoPlatillos.menosVendidosTabla")} filas={bottom} metrica={metrica} elegible />
           </Plegado>
         </div>
       )}
@@ -138,10 +150,12 @@ function PorSucursal({ d }: { readonly d: ProductosVista }) {
 
 function Matriz({ d }: { readonly d: ProductosVista }) {
   const t = useT(restaurantesCfoPlatillos);
+  const elegido = useContext(Elegido);
+  const fotos = useContext(FotosPlatillos);
   const cuenta = (c: PuntoMatriz["cuadrante"]) => d.matriz.filter((p) => p.cuadrante === c).length;
   return (
     <ChartCard titulo={t("restaurantes.cfoPlatillos.matriz")} subtitulo={t("restaurantes.cfoPlatillos.matrizSub")} tamano="L">
-      <MatrizDispersion puntos={d.matriz} formatoIngreso={pesos} formatoUnidades={entero} />
+      <MatrizDispersion puntos={d.matriz} formatoIngreso={pesos} formatoUnidades={entero} elegido={elegido.ref} alElegir={elegido.elegir} fotoDe={(ref) => fotoEn(fotos, ref)} />
       <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground" data-testid="matriz-conteo">
         {(["estrella", "popular", "rentable", "revisar"] as const).map((c) => (
           <span key={c}>
@@ -267,6 +281,7 @@ function Agotados({ d, abrir }: { readonly d: ProductosVista; readonly abrir: Cf
   const t = useT(restaurantesCfoPlatillos);
   const nombreSucursal = new Map(d.sucursales.map((s) => [s.propertyId, s.nombre]));
   const hoy = agotadosHoy(d);
+  const fotos = useContext(FotosPlatillos);
   return (
     <Plegado titulo={t("restaurantes.cfoPlatillos.agotados")} cuenta={hoy.length} abierto={hoy.length > 0}>
       <p className="mb-1 text-xs text-muted-foreground">{t("restaurantes.cfoPlatillos.agotadosSub")}</p>
@@ -281,7 +296,7 @@ function Agotados({ d, abrir }: { readonly d: ProductosVista; readonly abrir: Cf
             paginacion={false}
             vista="tabla"
             columnas={[
-              { id: "n", encabezado: t("restaurantes.cfoPlatillos.col.platillo"), principal: true, celda: (f) => f.nombre },
+              { id: "n", encabezado: t("restaurantes.cfoPlatillos.col.platillo"), principal: true, celda: (f) => <span className="flex items-center gap-3"><FotoPlatillo src={fotoEn(fotos, f.productId)} nombre={f.nombre} tamano={56} /><span>{f.nombre}</span></span> },
               { id: "s", encabezado: t("restaurantes.cfoPlatillos.col.sucursal"), celda: (f) => nombreSucursal.get(f.propertyId) ?? SIN_DATO },
               { id: "h", encabezado: t("restaurantes.cfoPlatillos.col.vuelve"), celda: (f) => (f.agotadoHasta === null ? t("restaurantes.cfoPlatillos.sinFechaRegreso") : diaCorto(f.agotadoHasta)) },
               { id: "r", encabezado: t("restaurantes.cfoPlatillos.col.lugar"), alinear: "right", className: "tabular-nums", celda: (f) => (f.rankingUnidades === null ? SIN_DATO : `#${f.rankingUnidades}`) },
@@ -309,7 +324,10 @@ export function CfoPlatillos(props: CfoPaginaProps) {
       vivo = false;
     };
   }, [api]);
+  const [ref, elegir] = useState<string | null>(null);
+  const elegido = useMemo(() => ({ ref, elegir }), [ref]);
   return (
+    <Elegido.Provider value={elegido}>
     <FotosPlatillos.Provider value={fotos}>
     <PageContainer padding="none" aria-busy={recargando} data-testid="cfo-platillos">
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfoPlatillos.cargando")}>
@@ -346,5 +364,6 @@ export function CfoPlatillos(props: CfoPaginaProps) {
       </CargaCfoVista>
     </PageContainer>
     </FotosPlatillos.Provider>
+    </Elegido.Provider>
   );
 }

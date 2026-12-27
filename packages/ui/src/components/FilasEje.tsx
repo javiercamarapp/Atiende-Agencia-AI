@@ -19,9 +19,11 @@ export interface FilasEjeProps {
   readonly max: number;
   readonly cortes: readonly { readonly valor: number; readonly texto: string }[];
   readonly aria: string;
+  /** Cómo se llaman las rayas en la leyenda de abajo cuando no son «Meta» y «Antes» («Su ritmo»). */
+  readonly leyenda?: { readonly meta?: string; readonly antes?: string };
 }
 
-export function FilasEje({ filas, min, max, cortes, aria }: FilasEjeProps) {
+export function FilasEje({ filas, min, max, cortes, aria, leyenda }: FilasEjeProps) {
   const t = useT(graficas);
   const rango = max - min;
   const pct = (v: number) => (rango > 0 && Number.isFinite(v) ? Math.min(100, Math.max(0, ((v - min) / rango) * 100)) : null);
@@ -72,7 +74,7 @@ export function FilasEje({ filas, min, max, cortes, aria }: FilasEjeProps) {
             tipos.has(x) ? (
               <span key={x}>
                 <i className="eje-m" data-tipo={x} />
-                {t(`graficas.eje.${x}`)}
+                {leyenda?.[x] ?? t(`graficas.eje.${x}`)}
               </span>
             ) : null,
           )}

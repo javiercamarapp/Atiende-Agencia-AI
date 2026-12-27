@@ -90,4 +90,5 @@ export const restaurantesCfoClientes = {
   "restaurantes.cfoClientes.recuperadosDeCampana": "Volvieron tras dejar de pedir; {n} después de una campaña",
   "restaurantes.cfoClientes.nClientes": "{n} clientes",
   "restaurantes.cfoClientes.metricaPedidos": "pedidos",
+  "restaurantes.cfoClientes.masDatos": "Más datos",
 } as const satisfies ModuloEs;

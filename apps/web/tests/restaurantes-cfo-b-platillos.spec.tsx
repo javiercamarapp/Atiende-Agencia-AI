@@ -2,6 +2,7 @@
 //
 // <CfoPlatillos /> y <MatrizDispersion />: ranking por unidades o ingreso, mix por categoría, matriz con cuadrantes «sin margen», canasta con soporte y lift,
 // efecto de promociones rotulado «estimado», agotados de hoy con la venta en riesgo (reloj fijo) y estados. Datos SINTÉTICOS.
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductosVista } from "@atiende/domain-restaurantes/cfo";
 import { CfoPlatillos, rankingsDe } from "../src/verticals/restaurantes/cfo/CfoPlatillos.tsx";
@@ -42,6 +43,21 @@ describe("<CfoPlatillos />", () => {
     click(radio);
     await b.esperar(() => b.texto().includes("Ordenados por ingreso"), "ranking por ingreso");
     expect(b.q("[data-testid=ranking-top]")!.textContent).toContain(porIngreso[0]!);
+  });
+
+  it("elegir un platillo en la lista lo resalta en la matriz con su ficha, y al revés; tocarlo otra vez lo suelta", async () => {
+    await b.pintar(CfoPlatillos, crearApiCfo());
+    await listo();
+    expect(b.q("[data-testid=ficha-punto]")).toBeNull();
+    const boton = () => b.qa<HTMLButtonElement>("[data-testid=ranking-top] button").find((x) => x.textContent!.includes("Agua fresca"))!;
+    click(boton());
+    expect(boton().getAttribute("aria-pressed")).toBe("true");
+    expect(b.q("[data-testid=ficha-punto]")!.textContent).toContain("Agua fresca 1 L553 · $33,180");
+    const punto = b.qa("[data-testid=matriz-punto]").find((g) => g.textContent!.includes("Taco al pastor"))!;
+    act(() => void punto.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(b.q("[data-testid=ficha-punto]")!.textContent).toContain("Taco al pastor");
+    act(() => void punto.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(b.q("[data-testid=ficha-punto]")).toBeNull();
   });
 
   it("rankingsDe: top y bottom completos desde la matriz, sin empates ambiguos", () => {

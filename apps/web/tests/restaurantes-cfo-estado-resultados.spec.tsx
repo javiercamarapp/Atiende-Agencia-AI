@@ -233,7 +233,7 @@ describe("<CfoEstadoResultados /> · confianza, variación y avisos", () => {
     expect(linea("margen").lastElementChild!.textContent).toMatch(/^la pérdida (creció|bajó) [\d.]+ %$/);
     rendered?.unmount();
     const base = await respuestaBase<EstadoResultadosVista>("/estado-resultados");
-    const v = structuredClone(base) as { estadoResultados: { acumulado: { columnas: { clave: string; margenContribucion: { cifra: { valor: number | null } } }[] } } };
+    const v = structuredClone(base) as unknown as { estadoResultados: { acumulado: { columnas: { clave: string; margenContribucion: { cifra: { valor: number | null } } }[] } } };
     v.estadoResultados.acumulado.columnas.find((c) => c.clave === "total")!.margenContribucion.cifra.valor = 1_234_500;
     await pintar(crearApiCfo({ "GET /estado-resultados": (p) => (p.consulta.get("desde") === "2026-09-21" ? { status: 200, cuerpo: v } : undefined) }));
     await listo();

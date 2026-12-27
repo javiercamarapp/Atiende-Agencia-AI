@@ -90,4 +90,5 @@ export const restaurantesCfoClientesEn: Traduccion<typeof restaurantesCfoCliente
   "restaurantes.cfoClientes.recuperadosDeCampana": "Came back after they stopped ordering; {n} after a campaign",
   "restaurantes.cfoClientes.nClientes": "{n} customers",
   "restaurantes.cfoClientes.metricaPedidos": "orders",
+  "restaurantes.cfoClientes.masDatos": "More data",
 };
