@@ -118,4 +118,5 @@ export const restaurantesPrivacidadEn: Traduccion<typeof restaurantesPrivacidad>
   "restaurantes.privacidad.org.aviso.campoResumenEj": "What data you use, what for and how to exercise ARCO rights.",
   "restaurantes.privacidad.org.aviso.campoEnlace": "Link to the full notice (https)",
   "restaurantes.privacidad.org.aviso.publicar": "Publish new version",
+  "restaurantes.privacidad.sinAcceso": "Privacy is for owners and administrators",
 };

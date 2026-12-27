@@ -222,4 +222,7 @@ export const restaurantesAuditoriaEn: Traduccion<typeof restaurantesAuditoria> =
   "restaurantes.auditoria.hoy": "Today, {fecha}",
   "restaurantes.auditoria.quitarFiltros": "Clear filters",
   "restaurantes.auditoria.sinResultados": "No changes match these filters.",
+  "restaurantes.auditoria.sinAcceso": "The change log is for owners and administrators",
+  "restaurantes.auditoria.unProducto": "a product",
+  "restaurantes.auditoria.campoDe": "{campo} of {producto}",
 };

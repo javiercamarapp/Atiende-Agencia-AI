@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
 import { actualizarEstadoSolicitudArco, fetchConfiguracionPrivacidad, fetchSolicitudesArco, guardarConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
@@ -102,6 +103,14 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
     );
   }
 
+  const sucio =
+    responsable !== (config.responsable ?? "") ||
+    avisoUrl !== (config.avisoUrl ?? "") ||
+    avisoVersion !== config.avisoVersion ||
+    diasConv !== String(config.retencionConversacionesDias) ||
+    diasVoz !== String(config.retencionVozDias) ||
+    exigirConsentimiento !== config.exigirConsentimientoGrabacion;
+
   return (
     <Card>
       <CardHeader>
@@ -146,7 +155,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
           )}
           {guardado && <span className="text-xs text-muted-foreground">{t("restaurantes.privacidad.guardada")}</span>}
           <div>
-            <Button type="submit" size="sm" loading={guardando}>
+            <Button type="submit" className="max-md:h-11" variant={sucio ? "default" : "outline"} loading={guardando}>
               {t("restaurantes.privacidad.guardar")}
             </Button>
           </div>
@@ -224,9 +233,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
     <PageContainer padding="none" className="min-w-0 *:min-w-0">
       <PageHeader titulo={t("restaurantes.privacidad.titulo")} descripcion={t("restaurantes.privacidad.descripcion")} />
       {!puedeLeer ? (
-        <Callout tone="info">
-          {t("restaurantes.privacidad.soloRoles.inicio")}
-        </Callout>
+        <SinAcceso titulo={t("restaurantes.privacidad.sinAcceso")} mensaje={t("restaurantes.privacidad.soloRoles.inicio")} />
       ) : (
         <>
           <div role="group" aria-label={t("restaurantes.privacidad.filtros")} className="flex flex-wrap items-end gap-3">

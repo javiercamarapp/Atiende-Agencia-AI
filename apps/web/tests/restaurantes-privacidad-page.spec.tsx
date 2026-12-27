@@ -107,8 +107,11 @@ describe("PrivacidadPage (restaurantes)", () => {
     const text = rendered.container.textContent ?? "";
     expect(text).toContain("11111111");
     expect(text).toContain("Cancelación");
-    expect(text).toContain("Vencida");
+    expect(text).toMatch(/Venció hace \d+ días/);
     expect(text).toContain("Por vencer");
+    // Un solo botón lleno en toda la página: el primer paso de la más urgente.
+    const llenos = [...rendered.container.querySelectorAll("button")].filter((b) => b.classList.contains("btn-p")).map((b) => b.textContent);
+    expect(llenos).toEqual(["Iniciar"]);
     // solo la solicitud por llamada lleva la advertencia
     expect(text.match(/Llamada: verifica identidad por otra vía/g)).toHaveLength(1);
   });

@@ -118,4 +118,5 @@ export const restaurantesPrivacidad = {
   "restaurantes.privacidad.org.aviso.campoResumenEj": "Qué datos usas, para qué y cómo ejercer los derechos ARCO.",
   "restaurantes.privacidad.org.aviso.campoEnlace": "Enlace al aviso completo (https)",
   "restaurantes.privacidad.org.aviso.publicar": "Publicar nueva versión",
+  "restaurantes.privacidad.sinAcceso": "Privacidad es para dueños y administradores",
 } as const satisfies ModuloEs;

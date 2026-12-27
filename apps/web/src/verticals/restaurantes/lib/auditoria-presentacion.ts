@@ -99,3 +99,45 @@ export function textoCambio(
     o === null ? plano(item.campo, crudo, sucursales) : claves.map((k) => `${nombreCampo(k)}: ${escalar(k, o[k])}`).join(" · ").replace(UUID, (id) => sucursales.get(id.toLowerCase()) ?? id);
   return { antes: lado(a, item.antes), despues: lado(d, item.despues) };
 }
+
+interface ItemCambio {
+  readonly action: string;
+  readonly entityType: string;
+  readonly entityId: string | null;
+  readonly campo: string | null;
+  readonly antes: string | null;
+  readonly despues: string | null;
+}
+
+// Aquí el registro no habla de un producto ya existente: la categoría y el menú copiado guardan otro identificador, y el recién creado ya trae su nombre.
+const SIN_PRODUCTO = new Set(["producto.creado", "producto.menu_copiado_de_sucursal"]);
+
+/** El producto del que habla el registro, si lo identifica. */
+export function productoDe(item: Pick<ItemCambio, "action" | "entityType" | "entityId">): string | null {
+  return item.entityType === "producto" && item.action.startsWith("producto.") && !SIN_PRODUCTO.has(item.action) ? item.entityId : null;
+}
+
+/** «price=90 isAvailable=true (sucursal <id>)» en pares; `null` si no tiene esa forma. */
+function pares(v: string | null): { readonly valores: ReadonlyMap<string, string>; readonly sucursal: string | null } | null {
+  const m = /^((?:\w+=\S+ ?)+)(?:\(sucursal ([0-9a-f-]{36})\))?$/i.exec(v ?? "");
+  return m ? { valores: new Map(m[1]!.trim().split(" ").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)] as const)), sucursal: m[2] ?? null } : null;
+}
+
+/** El cambio en renglones: «Precio de Cochinita pibil en Centro: $90.00 → $95.00». De varios valores juntos solo salen los que cambiaron. */
+export function lineasCambio(item: ItemCambio, sucursales: ReadonlyMap<string, string>, productos: ReadonlyMap<string, string>): readonly string[] {
+  const id = productoDe(item);
+  const esDeProducto = item.entityType === "producto" && item.action.startsWith("producto.") && !SIN_PRODUCTO.has(item.action);
+  const producto = (id !== null && productos.get(id)) || tr("restaurantes.auditoria.unProducto");
+  const con = (campo: string): string => (esDeProducto ? tr("restaurantes.auditoria.campoDe", { campo, producto }) : campo);
+  const [a, d] = [pares(item.antes), pares(item.despues)];
+  if (a && d && a.sucursal === d.sucursal) {
+    const cambiaron = [...d.valores.keys()].filter((k) => a.valores.get(k) !== d.valores.get(k));
+    const lugar = d.sucursal === null ? "" : ` · ${sucursales.get(d.sucursal.toLowerCase()) ?? tr("restaurantes.auditoria.valor.otraSucursal")}`;
+    if (cambiaron.length > 0) return cambiaron.map((k) => `${con(nombreCampo(k))}: ${escalar(k, a.valores.get(k))} → ${escalar(k, d.valores.get(k))}${lugar}`);
+  }
+  const { antes, despues } = textoCambio(item, sucursales);
+  const campo = textoCampo(item.campo);
+  const cambio = antes !== null || despues !== null ? `${antes ?? "—"} → ${despues ?? "—"}` : null;
+  if (campo === null && cambio === null) return esDeProducto && id !== null && productos.has(id) ? [producto] : [];
+  return [[campo === null ? null : con(campo), cambio].filter((x) => x !== null).join(": ")];
+}

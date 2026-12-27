@@ -222,4 +222,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.hoy": "Hoy, {fecha}",
   "restaurantes.auditoria.quitarFiltros": "Quitar filtros",
   "restaurantes.auditoria.sinResultados": "Ningún cambio con estos filtros.",
+  "restaurantes.auditoria.sinAcceso": "El registro de cambios es para dueños y administradores",
+  "restaurantes.auditoria.unProducto": "un producto",
+  "restaurantes.auditoria.campoDe": "{campo} de {producto}",
 } as const satisfies ModuloEs;
