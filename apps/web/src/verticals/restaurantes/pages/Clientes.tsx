@@ -189,6 +189,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const esperaNiveles = veVentas && distribucion === null;
   /** Distribucion que sirve para filtrar; `null` = cargando, sin permiso, con error o sin pedidos que clasificar. */
   const niveles = distribucion !== null && distribucion !== "error" && distribucion.metric !== "sin_datos" ? distribucion : null;
+  // Quien no recibe la distribución por nivel conserva su selector, y en teléfono los filtros se reparten en dos renglones.
+  const conNivel = !niveles && !esperaNiveles;
   const ocultosActivos = [frecuencia, branchId, procedencia, segmento].filter((x) => x !== "").length;
 
   return (
@@ -292,7 +294,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           </div>
         </div>
         {/* Quien no recibe la distribucion conserva el selector de nivel. */}
-        {!niveles && !esperaNiveles && (
+        {conNivel && (
           <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.todosNiveles")}</option>
             {NIVELES.map((n) => (
@@ -302,7 +304,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             ))}
           </Selector>
         )}
-        <Selector id="restaurantes-clientes-inactivo" aria-label={t("restaurantes.clientes.filtro.sinPedirEn")} size="sm" value={String(inactivoDias)} onChange={(e) => setInactivoDias(e.target.value === "" ? "" : Number(e.target.value))} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
+        <Selector id="restaurantes-clientes-inactivo" aria-label={t("restaurantes.clientes.filtro.sinPedirEn")} size="sm" value={String(inactivoDias)} onChange={(e) => setInactivoDias(e.target.value === "" ? "" : Number(e.target.value))} wrapperClassName={cn("w-full min-w-0 sm:w-auto", conNivel && "max-sm:col-span-2")} className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.cualquierMomento")}</option>
           {DIAS_SIN_PEDIR.map((d) => (
             <option key={d} value={d}>
@@ -311,7 +313,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           ))}
         </Selector>
         {procedencias?.disponible && (
-          <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
+          <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName={cn("w-full min-w-0 sm:w-auto", conNivel && "max-sm:col-span-2")} className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.ordenNormal")}</option>
             {veVentas && <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>}
             <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
