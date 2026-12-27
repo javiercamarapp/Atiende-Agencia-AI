@@ -8,6 +8,7 @@
     "./arranque": "./src/arranque.ts",
     "./logo-marca": "./src/components/LogoMarca.tsx",
     "./mapa": "./src/components/mapa/MapaBase.tsx",
+    "./mapa-rutas": "./src/components/mapa/rutas.ts",
     "./logos-marca": "./src/lib/logos-marca.generated.ts",
     "./styles.css": "./src/index.css",
     "./i18n/nav": "./src/i18n/mensajes/nav.ts",

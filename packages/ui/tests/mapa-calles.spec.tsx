@@ -1,8 +1,7 @@
 // Recorridos por calle del mapa (portados de Skipper): la red respeta el sentido de circulacion, el trazado nunca falla (sin teselas
-// cae a la recta marcada `porCalle: false`) y las lineas del mapa distinguen tramo por calle de tramo recto.
+// cae a la recta marcada `porCalle: false`). Las lineas del mapa y el movimiento van en mapa-movimiento.spec.ts.
 import { describe, expect, it } from "vitest";
 import { Red, cuantasTeselas, teselasDeCaja, trazarRuta, metrosEntre, type LngLat, type Segmento } from "../src/components/mapa/calles";
-import { claveLinea, geoLineas } from "../src/components/mapa/MapaBase";
 
 // Cuadricula de 3x3 calles de ~110 m en el centro de Merida.
 const O: LngLat = [-89.624, 20.967];
@@ -46,31 +45,6 @@ describe("trazarRuta", () => {
     expect(t.porCalle).toBe(false);
     expect(t.tramos).toHaveLength(1);
     expect(t.coords).toEqual([p(0, 0), p(1, 1.37)]);
-  });
-});
-
-describe("geoLineas", () => {
-  const linea = { id: "ped-1", desde: { lat: 20.967, lng: -89.624 }, hasta: { lat: 20.969, lng: -89.622 } };
-
-  it("sin trazo dibuja la recta como tramo no-calle", () => {
-    const g = geoLineas([linea]);
-    expect(g.features).toHaveLength(1);
-    expect(g.features[0]!.properties).toEqual({ id: "ped-1", calle: false });
-  });
-
-  it("con trazo usa un tramo por parte y marca cuales siguen calles", () => {
-    const trazo = {
-      coords: [],
-      metros: 400,
-      porCalle: false,
-      tramos: [
-        { coords: [p(0, 0), p(1, 0), p(1, 1)], porCalle: true, metros: 220 },
-        { coords: [p(1, 1), p(2, 2)], porCalle: false, metros: 180 },
-      ],
-    };
-    const g = geoLineas([linea], new Map([[claveLinea(linea), trazo]]));
-    expect(g.features.map((f) => f.properties.calle)).toEqual([true, false]);
-    expect(g.features[0]!.geometry.coordinates).toHaveLength(3);
   });
 });
 

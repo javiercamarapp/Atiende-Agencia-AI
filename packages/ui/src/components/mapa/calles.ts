@@ -102,6 +102,9 @@ export function segmentosDeCapa(capa: CapaMvt, z: number, x: number, y: number):
 const TOL = 1.6; // m: dos puntos más cerca que esto son el mismo nodo
 const CELDA = 45; // m: rejilla para buscar cruces
 
+/** Celda de una rejilla como número: con textos de llave, armar la red tardaba el triple. */
+const llave = (x: number, y: number) => (x + 1_000_000) * 4_194_304 + (y + 1_000_000);
+
 class Monticulo {
   private c: number[] = []; private p: number[] = [];
   get vacio() { return this.c.length === 0; }
@@ -135,8 +138,8 @@ export class Red {
   private ady: { a: number; s: number }[][] = [];
   /** Aristas no dirigidas para ubicar paradas: [u, v, sentido] (sentido 1 = solo u→v). */
   private aristas: [number, number, -1 | 0 | 1, number][] = [];
-  private hash = new Map<string, number[]>();
-  private rejA = new Map<string, number[]>();
+  private hash = new Map<number, number[]>();
+  private rejA = new Map<number, number[]>();
   private readonly lng0: number; private readonly lat0: number; private readonly kx: number; private readonly ky = 110540;
 
   constructor(segmentos: readonly Segmento[], origen: LngLat) {
@@ -152,11 +155,11 @@ export class Red {
   private nodo(x: number, y: number): number {
     const cx = Math.floor(x / TOL), cy = Math.floor(y / TOL);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const l = this.hash.get(`${cx + i}:${cy + j}`);
+      const l = this.hash.get(llave(cx + i, cy + j));
       if (l) for (const n of l) if (Math.hypot((this.nx[n] as number) - x, (this.ny[n] as number) - y) <= TOL) return n;
     }
     const id = this.nx.length; this.nx.push(x); this.ny.push(y); this.ady.push([]);
-    const k = `${cx}:${cy}`; const l = this.hash.get(k); if (l) l.push(id); else this.hash.set(k, [id]);
+    const k = llave(cx, cy); const l = this.hash.get(k); if (l) l.push(id); else this.hash.set(k, [id]);
     return id;
   }
 
@@ -165,11 +168,11 @@ export class Red {
     const ax = new Float64Array(N), ay = new Float64Array(N), bx = new Float64Array(N), by = new Float64Array(N);
     for (let i = 0; i < N; i++) { const s = segs[i] as Segmento; const a = this.m(s.a), b = this.m(s.b); ax[i] = a[0]; ay[i] = a[1]; bx[i] = b[0]; by[i] = b[1]; }
     // Rejilla de segmentos para encontrar cruces y uniones en T.
-    const rej = new Map<string, number[]>();
+    const rej = new Map<number, number[]>();
     for (let i = 0; i < N; i++) {
       const x0 = Math.floor((Math.min(ax[i] as number, bx[i] as number) - TOL) / CELDA), x1 = Math.floor((Math.max(ax[i] as number, bx[i] as number) + TOL) / CELDA);
       const y0 = Math.floor((Math.min(ay[i] as number, by[i] as number) - TOL) / CELDA), y1 = Math.floor((Math.max(ay[i] as number, by[i] as number) + TOL) / CELDA);
-      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = `${x}:${y}`; const l = rej.get(k); if (l) l.push(i); else rej.set(k, [i]); }
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = llave(x, y); const l = rej.get(k); if (l) l.push(i); else rej.set(k, [i]); }
     }
     const cortes: number[][] = Array.from({ length: N }, () => [0, 1]);
     const visto = new Int32Array(N).fill(-1);
@@ -227,7 +230,7 @@ export class Red {
     this.aristas.push([u, v, sentido, kmh]);
     const x0 = Math.floor(Math.min(this.nx[u] as number, this.nx[v] as number) / CELDA), x1 = Math.floor(Math.max(this.nx[u] as number, this.nx[v] as number) / CELDA);
     const y0 = Math.floor(Math.min(this.ny[u] as number, this.ny[v] as number) / CELDA), y1 = Math.floor(Math.max(this.ny[u] as number, this.ny[v] as number) / CELDA);
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const c = `${x}:${y}`; const l = this.rejA.get(c); if (l) l.push(k); else this.rejA.set(c, [k]); }
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const c = llave(x, y); const l = this.rejA.get(c); if (l) l.push(k); else this.rejA.set(c, [k]); }
   }
 
   /** Arista más cercana a un punto (hasta `radio` m) y la proyección sobre ella. */
@@ -237,7 +240,7 @@ export class Red {
     for (let anillo = 0; anillo <= r; anillo++) {
       for (let i = -anillo; i <= anillo; i++) for (let j = -anillo; j <= anillo; j++) {
         if (Math.max(Math.abs(i), Math.abs(j)) !== anillo) continue;
-        const l = this.rejA.get(`${cx + i}:${cy + j}`);
+        const l = this.rejA.get(llave(cx + i, cy + j));
         if (!l) continue;
         for (const k of l) {
           const [u, v] = this.aristas[k] as [number, number, number, number];
@@ -368,6 +371,8 @@ function plantillaTeselas(bajar: (u: string) => Promise<unknown>): Promise<strin
 }
 
 const memoria = new Map<string, Promise<Trazo>>();
+/** Con repartidores moviéndose cada aviso del GPS es una clave nueva: sin tope, la memoria crecería todo el turno. */
+const MAX_MEMORIA = 400;
 const teselas = new Map<string, Promise<Segmento[]>>();
 
 export interface OpcionesTrazo {
@@ -388,7 +393,62 @@ export function trazarRuta(puntos: readonly LngLat[], o: OpcionesTrazo = {}): Pr
   if (ya) return ya;
   const p = calcular(puntos, o).catch(() => trazoRecto(puntos));
   memoria.set(clave, p);
+  if (memoria.size > MAX_MEMORIA) memoria.delete(memoria.keys().next().value as string);
+  // Sin calles (red caída) no se guarda: el siguiente intento puede salir bien.
+  void p.then((t) => { if (!t.porCalle) memoria.delete(clave); });
   return p;
+}
+
+/* ---------------- Redes ya armadas ---------------- */
+
+interface Zona { z: number; x0: number; x1: number; y0: number; y1: number; red: Red }
+/** Armar la red es lo caro (cruces de miles de calles); buscar un camino en ella es barato. Se guardan las últimas zonas. */
+const zonas: Zona[] = [];
+const MAX_ZONAS = 3;
+/** Hasta este tamaño la zona nueva se une con la anterior, para que toda la ciudad termine en una sola red. */
+const TESELAS_UNION = 30;
+/** Una red a la vez: treinta recorridos pedidos juntos no arman treinta veces la misma. */
+let turno: Promise<unknown> = Promise.resolve();
+
+async function redDeCaja(caja: [number, number, number, number], z: number, bajar: Bajar, bajarJson: (u: string) => Promise<unknown>, ceder?: () => Promise<void>): Promise<Red | null> {
+  let [x0, y0] = teselaDe(caja[0], caja[3], z), [x1, y1] = teselaDe(caja[2], caja[1], z);
+  const dentro = zonas.find((r) => r.z === z && r.x0 <= x0 && r.x1 >= x1 && r.y0 <= y0 && r.y1 >= y1);
+  if (dentro) return dentro.red;
+  const vecina = zonas.find((r) => r.z === z && (Math.max(r.x1, x1) - Math.min(r.x0, x0) + 1) * (Math.max(r.y1, y1) - Math.min(r.y0, y0) + 1) <= TESELAS_UNION);
+  if (vecina) { x0 = Math.min(x0, vecina.x0); x1 = Math.max(x1, vecina.x1); y0 = Math.min(y0, vecina.y0); y1 = Math.max(y1, vecina.y1); }
+  const url = await plantillaTeselas(bajarJson);
+  let completa = true;
+  const pedidas: Promise<Segmento[]>[] = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const k = `${z}/${x}/${y}`;
+    let pr = teselas.get(k);
+    if (!pr) {
+      pr = bajar(url.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)))
+        .then((buf) => { const c = leerTesela(buf, ["transportation"])[0]; return c ? segmentosDeCapa(c, z, x, y) : []; });
+      teselas.set(k, pr);
+      pr.catch(() => teselas.delete(k));
+    }
+    pedidas.push(pr.catch(() => { completa = false; return []; }));
+  }
+  const segs: Segmento[] = [];
+  for (const p of pedidas) { for (const s of await p) segs.push(s); if (ceder) await ceder(); }
+  if (!segs.length) return null;
+  const red = new Red(segs, [(caja[0] + caja[2]) / 2, (caja[1] + caja[3]) / 2]);
+  // Con teselas faltantes la red sirve para este camino, pero no se guarda: el siguiente las vuelve a pedir.
+  if (completa) {
+    if (vecina) zonas.splice(zonas.indexOf(vecina), 1);
+    zonas.unshift({ z, x0, x1, y0, y1, red });
+    zonas.length = Math.min(zonas.length, MAX_ZONAS);
+  }
+  return red;
+}
+
+/** Arma de una vez la red que cubre todos los puntos, para que los recorridos que siguen salgan al momento. No falla. */
+export function prepararZona(puntos: readonly LngLat[]): void {
+  if (puntos.length === 0) return;
+  const caja = cajaConMargen(puntos, 900);
+  if (cuantasTeselas(caja, ZOOM_CALLES) > TESELAS_UNION) return;
+  turno = turno.then(() => redDeCaja(caja, ZOOM_CALLES, bajarWeb, (u) => fetch(u).then((r) => r.json() as Promise<unknown>))).catch(() => undefined);
 }
 
 async function calcular(puntos: readonly LngLat[], o: OpcionesTrazo): Promise<Trazo> {
@@ -398,23 +458,10 @@ async function calcular(puntos: readonly LngLat[], o: OpcionesTrazo): Promise<Tr
   // Zoom 14 tiene todas las calles; en rutas largas se baja a 13 o 12 (sin calles de servicio) para no bajar de más.
   const z = [ZOOM_CALLES, ZOOM_CALLES - 1, ZOOM_CALLES - 2].find((n) => cuantasTeselas(caja, n) <= MAX_TESELAS);
   if (z === undefined) return trazoRecto(puntos);
-  const lista = teselasDeCaja(caja, z);
-  const url = await plantillaTeselas(bajarJson);
-  const segs: Segmento[] = [];
-  for (const [x, y] of lista) {
-    const k = `${z}/${x}/${y}`;
-    let pr = teselas.get(k);
-    if (!pr) {
-      pr = bajar(url.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)))
-        .then((buf) => { const c = leerTesela(buf, ["transportation"])[0]; return c ? segmentosDeCapa(c, z, x, y) : []; })
-        .catch(() => { teselas.delete(k); return []; });
-      teselas.set(k, pr);
-    }
-    segs.push(...(await pr));
-    if (o.ceder) await o.ceder();
-  }
-  if (!segs.length) return trazoRecto(puntos);
-  const red = new Red(segs, puntos[0] as LngLat);
+  const pedida = turno.then(() => redDeCaja(caja, z, bajar, bajarJson, o.ceder));
+  turno = pedida.catch(() => undefined);
+  const red = await pedida;
+  if (!red) return trazoRecto(puntos);
   if (o.ceder) await o.ceder();
   const tramos: Tramo[] = [];
   for (let i = 1; i < puntos.length; i++) {
