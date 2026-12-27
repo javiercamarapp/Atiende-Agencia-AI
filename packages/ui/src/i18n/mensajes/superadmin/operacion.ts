@@ -4,6 +4,7 @@ import type { ModuloEs } from "../../tipos.ts";
 export const superadminOperacion = {
   "superadmin.operacion.tarea.correo": "Envío de correos",
   "superadmin.operacion.tarea.whatsapp": "Envío de WhatsApp",
+  "superadmin.operacion.tarea.plantillas": "Aprobación de mensajes en Meta",
   "superadmin.operacion.tarea.resumenDiario": "Parte diario",
   "superadmin.operacion.tarea.mantenimiento": "Limpieza y mantenimiento",
   "superadmin.operacion.tarea.alertasCfo": "Alertas de costos e ingresos",

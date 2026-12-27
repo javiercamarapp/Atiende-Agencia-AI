@@ -11,6 +11,7 @@ registrarModuloEs(superadminSeguridad);
 const TAREAS = {
   "/internal/restaurantes/email-dispatch": "superadmin.operacion.tarea.correo",
   "/internal/whatsapp/dispatch": "superadmin.operacion.tarea.whatsapp",
+  "/internal/whatsapp/plantillas": "superadmin.operacion.tarea.plantillas",
   "/internal/superadmin/resumen-diario": "superadmin.operacion.tarea.resumenDiario",
   "/internal/superadmin/mantenimiento": "superadmin.operacion.tarea.mantenimiento",
   "/internal/superadmin/alertas-cfo": "superadmin.operacion.tarea.alertasCfo",
