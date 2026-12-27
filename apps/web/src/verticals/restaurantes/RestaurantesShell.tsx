@@ -93,6 +93,8 @@ export interface RestaurantesShellContext {
   readonly nombreSucursal?: string;
   /** La sucursal activa del panel todavía no abre (restaurante recién registrado): el Inicio muestra lo que falta para activarla. */
   readonly sucursalInactiva?: boolean;
+  /** Las sucursales del panel, con su logo si lo tienen. Opcional: los contextos de prueba pueden omitirlas. */
+  readonly sucursales?: readonly { readonly propertyId: string; readonly name: string; readonly logoUrl?: string | null }[];
   /** Vuelve a leer las sucursales del panel (tras dar de alta o activar una). */
   readonly recargarSucursales?: () => void;
   /** Que usa la cuenta (voz, transferencias). Ausente o sin el campo = no se sabe: se muestra todo. */
@@ -330,7 +332,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       <VarianteEstadoVacioProvider value="centrado">
         {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
         <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
-        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz } })}
+        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", sucursales: branches, recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz } })}
       </VarianteEstadoVacioProvider>
     </VerticalShellConectado>
   );

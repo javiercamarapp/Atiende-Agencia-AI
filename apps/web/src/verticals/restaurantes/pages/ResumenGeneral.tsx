@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Lock } from "lucide-react";
-import { Button, Card, CeldaConBarra, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT } from "@atiende/ui";
+import { Button, Card, CeldaConBarra, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, LogoNegocio, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT, conPct } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
@@ -53,7 +53,7 @@ export function ResumenGeneralPage(props: ResumenGeneralPageProps) {
   return <ResumenGeneralConAcceso {...props} />;
 }
 
-function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capacidades, fetchImpl, hoy: hoyProp }: ResumenGeneralPageProps) {
+function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capacidades, sucursales, fetchImpl, hoy: hoyProp }: ResumenGeneralPageProps) {
   const t = useT(general);
   const f = useFormatos();
   const navigate = useNavigate();
@@ -132,6 +132,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   };
   const ordenadas = porVenta(comparativo.filas);
   const nombreDe = (fila: FilaComparativo) => (fila.activa ? fila.nombre : `${fila.nombre} (${t("general.fila.inactiva")})`);
+  const logoDe = (fila: FilaComparativo) => <LogoNegocio nombre={fila.nombre} logoUrl={sucursales?.find((s) => s.propertyId === fila.propertyId)?.logoUrl ?? null} />;
   const ventaDe = (fila: FilaComparativo) => (comparativo.origen === "softrestaurant" ? fila.ventasNegocio : fila.ventas);
 
   return (
@@ -186,6 +187,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
             filas={ordenadas.map((fila) => ({
               id: fila.propertyId,
               etiqueta: nombreDe(fila),
+              icono: logoDe(fila),
               sub: [
                 fila.participacion === null ? "" : f.porcentaje(fila.participacion, 1),
                 fila.pedidos === null ? "" : t("general.fila.pedidos", { n: f.numero(fila.pedidos) }),
@@ -204,7 +206,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
             vista="tabla"
             atributosFila={(fila) => ({ "data-sucursal": fila.nombre })}
             columnas={[
-              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, celda: nombreDe },
+              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, celda: (fila) => <span className="flex items-center gap-2.5">{logoDe(fila)}{nombreDe(fila)}</span> },
               ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
               ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
               { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
