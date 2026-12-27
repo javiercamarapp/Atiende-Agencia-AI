@@ -423,8 +423,7 @@
    "precio_mxn": 65,
    "descripcion": "1 pieza.",
    "busqueda": [
-    "brownie individual",
-    "una pieza"
+    "individual"
    ]
   },
   {
@@ -629,7 +628,6 @@
    "nombre": "Hamburguesa Jr.",
    "precio_mxn": 140,
    "busqueda": [
-    "hamburguesa junior",
     "junior",
     "chica",
     "salamanca hawaiana mexicana"
@@ -641,14 +639,20 @@
    "categoria": "Hamburguesas",
    "nombre": "Hamburguesa",
    "precio_mxn": 189,
-   "descripcion": "Estilos: Salamanca, Hawaiana o Mexicana."
+   "descripcion": "Estilos: Salamanca, Hawaiana o Mexicana.",
+   "busqueda": [
+    "salamanca hawaiana mexicana"
+   ]
   },
   {
    "id": "g068",
    "sucursal": "salamanca-express",
    "categoria": "Hamburguesas",
    "nombre": "Hamburguesa Doble",
-   "precio_mxn": 240
+   "precio_mxn": 240,
+   "busqueda": [
+    "salamanca hawaiana mexicana"
+   ]
   },
   {
    "id": "g069",
@@ -1281,7 +1285,11 @@
    "descripcion": "Torta de poc chuc con agua de sabor.",
    "busqueda": [
     "promo de poc chuc",
-    "torta"
+    "torta",
+    "value lunch individual",
+    "sandwich",
+    "sencillo",
+    "reca jamaica tamarindo limon naranja"
    ]
   },
   {
@@ -1293,7 +1301,11 @@
    "descripcion": "Dos tortas de poc chuc con agua de sabor.",
    "busqueda": [
     "promo de poc chuc",
-    "dos tortas"
+    "dos tortas",
+    "value lunch doble",
+    "sandwich",
+    "torta",
+    "reca jamaica tamarindo limon naranja"
    ]
   },
   {
@@ -1326,8 +1338,7 @@
    "nombre": "Brownie de Chocolate",
    "precio_mxn": 65,
    "busqueda": [
-    "brownie individual",
-    "una pieza"
+    "individual"
    ]
   },
   {
