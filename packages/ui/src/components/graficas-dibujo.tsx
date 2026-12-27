@@ -146,8 +146,79 @@ export interface RotuloLinea {
   readonly texto: string;
 }
 
-/** Línea con área; `comparativa` va punteada a la misma escala y `rotulos` escribe el dato sobre el dibujo (máximo 2). */
-export function Linea({ valores, etiquetas = [], alto = 170, aria, formato = entero, textos, comparativa, rotulos = [] }: PropsSerie & { readonly comparativa?: readonly number[]; readonly rotulos?: readonly RotuloLinea[] }) {
+/** Lo que se lee al parar en un punto: su día y un renglón por serie, ya escritos. */
+export interface DetallePunto {
+  readonly titulo: string;
+  readonly filas: readonly { readonly etiqueta: string; readonly texto: string; readonly tono?: "acento" | "medio" }[];
+}
+
+/** Recorre los puntos con el puntero, el dedo o las flechas: raya vertical en el punto y su detalle fijo al lado. */
+function Recorrido({ detalle, puntos, ancho, alto, aria, children }: { readonly detalle: readonly DetallePunto[]; readonly puntos: readonly (readonly [number, number])[]; readonly ancho: number; readonly alto: number; readonly aria?: string | undefined; readonly children: React.ReactNode }) {
+  const [i, setI] = React.useState<number | null>(null);
+  const caja = React.useRef<HTMLDivElement>(null);
+  const n = puntos.length;
+  const cual = (e: React.PointerEvent) => {
+    const m = caja.current?.getBoundingClientRect();
+    if (!m || m.width === 0) return;
+    const x = ((e.clientX - m.left) / m.width) * ancho;
+    setI(puntos.reduce((mejor, q, k) => (Math.abs(q[0] - x) < Math.abs(puntos[mejor]![0] - x) ? k : mejor), 0));
+  };
+  const teclas = (e: React.KeyboardEvent) => {
+    const ir = { ArrowLeft: (i ?? n) - 1, ArrowRight: (i ?? -1) + 1, Home: 0, End: n - 1 }[e.key];
+    if (e.key === "Escape" && i !== null) return setI(null);
+    if (ir === undefined) return;
+    e.preventDefault();
+    setI(Math.max(0, Math.min(n - 1, ir)));
+  };
+  const punto = i === null ? undefined : puntos[i];
+  const d = i === null ? undefined : detalle[i];
+  return (
+    <div
+      ref={caja}
+      className="relative rounded-field focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      role="group"
+      aria-label={aria}
+      tabIndex={0}
+      data-testid="linea-recorrido"
+      style={{ touchAction: "pan-y", cursor: "crosshair" }}
+      onKeyDown={teclas}
+      onBlur={() => setI(null)}
+      onPointerMove={cual}
+      onPointerDown={cual}
+      onPointerLeave={() => setI(null)}
+      onPointerCancel={() => setI(null)}
+    >
+      {children}
+      {punto && d ? (
+        <>
+          <i aria-hidden="true" data-testid="linea-raya" className="pointer-events-none absolute top-0 w-px bg-foreground/50" style={{ left: punto[0], height: alto - 22 }} />
+          <i aria-hidden="true" className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-chart-1" style={{ left: punto[0], top: punto[1] }} />
+          <div
+            data-testid="linea-detalle"
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 z-[5] min-w-40 rounded-field border border-border bg-card px-3 py-2 shadow-elevated"
+            style={punto[0] > ancho / 2 ? { right: ancho - punto[0] + 10 } : { left: punto[0] + 10 }}
+          >
+            <p className="m-0 mb-1 text-xs font-semibold text-foreground">{d.titulo}</p>
+            {d.filas.map((f) => (
+              <p key={f.etiqueta} className="m-0 flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+                <i className={cn("size-2 shrink-0 rounded-full", f.tono === "acento" ? "bg-chart-1" : f.tono === "medio" ? "bg-chart-2" : "bg-transparent")} />
+                {f.etiqueta}
+                <b className="ml-auto pl-3 font-semibold tabular-nums text-foreground">{f.texto}</b>
+              </p>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <span className="sr-only" aria-live="polite">
+        {d ? `${d.titulo}. ${d.filas.map((f) => `${f.etiqueta}: ${f.texto}`).join("; ")}.` : ""}
+      </span>
+    </div>
+  );
+}
+
+/** Línea con área; `comparativa` va punteada a la misma escala y `rotulos` escribe el dato sobre el dibujo (máximo 2). Con `detalle`, cada punto se recorre. */
+export function Linea({ valores, etiquetas = [], alto = 170, aria, formato = entero, textos, comparativa, rotulos = [], detalle }: PropsSerie & { readonly comparativa?: readonly number[]; readonly rotulos?: readonly RotuloLinea[]; readonly detalle?: readonly DetallePunto[] }) {
   const [ref, ancho] = useAncho(520);
   const p = 18;
   const base = alto - 22;
@@ -176,37 +247,46 @@ export function Linea({ valores, etiquetas = [], alto = 170, aria, formato = ent
     const [alta, baja] = ra.y <= rb.y ? [ra, rb] : [rb, ra];
     baja.ty = Math.min(Math.max(baja.y, alta.y) + 20, base - 4);
   }
+  // Con `detalle` el nombre lo lleva el recorrido: el dibujo no se anuncia dos veces.
+  const nombre = detalle ? undefined : aria;
+  const dibujo = (
+    <svg className="chart" style={{ height: alto, maxHeight: "none" }} viewBox={`0 0 ${ancho} ${alto}`} role={nombre ? "img" : undefined} aria-label={nombre} aria-hidden={nombre ? undefined : true}>
+      <line className="grid" x1={p} x2={ancho - p} y1={base} y2={base} />
+      <line className="grid" x1={p} x2={ancho - p} y1={f1((base + techo) / 2)} y2={f1((base + techo) / 2)} strokeDasharray="3 5" />
+      {ultimo ? <path d={`${d} L${f1(ultimo[0])} ${base} L${f1(pts[0]![0])} ${base}Z`} className="area" fillOpacity={0.5} /> : null}
+      {comparativa && comparativa.length > 1 ? <path d={trazo(comparativa.map((v, i) => punto(v, i, comparativa.length)))} className="ln2" /> : null}
+      <path d={d} className="ln" pathLength={1} />
+      {pts.map((q, i) => (
+        <circle key={i} className="dot" cx={f1(q[0])} cy={f1(q[1])} r={pts.length > 16 ? 0 : 3.4}>
+          <title>{textos?.[i] ?? `${etiquetas[i] ?? ""}: ${formato(valores[i]!)}`}</title>
+        </circle>
+      ))}
+      {pts.map((q, i) =>
+        (pts.length - 1 - i) % paso === 0 ? (
+          <text key={i} className="axis" x={f1(q[0])} y={alto - 4} textAnchor={i === pts.length - 1 && pts.length > 1 ? "end" : i === 0 ? "start" : "middle"}>
+            {etiquetas[i] ?? ""}
+          </text>
+        ) : null,
+      )}
+      {escritos.map((r) => (
+        <g key={r.indice} data-testid="linea-rotulo">
+          <circle className="dot" cx={f1(r.x)} cy={f1(r.y)} r={4} />
+          <text className="rotulo" x={f1(r.x)} y={f1(r.ty)} textAnchor={r.ancla}>
+            {r.texto}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
   return (
     <div ref={ref} className="min-w-0">
-      <Globo forma="linea">
-        <svg className="chart" style={{ height: alto, maxHeight: "none" }} viewBox={`0 0 ${ancho} ${alto}`} role={aria ? "img" : undefined} aria-label={aria} aria-hidden={aria ? undefined : true}>
-          <line className="grid" x1={p} x2={ancho - p} y1={base} y2={base} />
-          <line className="grid" x1={p} x2={ancho - p} y1={f1((base + techo) / 2)} y2={f1((base + techo) / 2)} strokeDasharray="3 5" />
-          {ultimo ? <path d={`${d} L${f1(ultimo[0])} ${base} L${f1(pts[0]![0])} ${base}Z`} className="area" /> : null}
-          {comparativa && comparativa.length > 1 ? <path d={trazo(comparativa.map((v, i) => punto(v, i, comparativa.length)))} className="ln2" /> : null}
-          <path d={d} className="ln" pathLength={1} />
-          {pts.map((q, i) => (
-            <circle key={i} className="dot" cx={f1(q[0])} cy={f1(q[1])} r={pts.length > 16 ? 0 : 3.4}>
-              <title>{textos?.[i] ?? `${etiquetas[i] ?? ""}: ${formato(valores[i]!)}`}</title>
-            </circle>
-          ))}
-          {pts.map((q, i) =>
-            (pts.length - 1 - i) % paso === 0 ? (
-              <text key={i} className="axis" x={f1(q[0])} y={alto - 4} textAnchor={i === pts.length - 1 && pts.length > 1 ? "end" : i === 0 ? "start" : "middle"}>
-                {etiquetas[i] ?? ""}
-              </text>
-            ) : null,
-          )}
-          {escritos.map((r) => (
-            <g key={r.indice} data-testid="linea-rotulo">
-              <circle className="dot" cx={f1(r.x)} cy={f1(r.y)} r={4} />
-              <text className="rotulo" x={f1(r.x)} y={f1(r.ty)} textAnchor={r.ancla}>
-                {r.texto}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </Globo>
+      {detalle && detalle.length === pts.length ? (
+        <Recorrido detalle={detalle} puntos={pts} ancho={ancho} alto={alto} aria={aria}>
+          {dibujo}
+        </Recorrido>
+      ) : (
+        <Globo forma="linea">{dibujo}</Globo>
+      )}
     </div>
   );
 }

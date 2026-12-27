@@ -35,4 +35,6 @@ export const graficasEn: Traduccion<typeof graficas> = {
   "graficas.serie.anterior": "previous period",
   "graficas.eje.meta": "Target",
   "graficas.eje.antes": "Before",
+  "graficas.calor.franja": "{desde} to {hasta}, no {metrica}",
+  "graficas.calor.juntar": "Group the hours with no {metrica}",
 };

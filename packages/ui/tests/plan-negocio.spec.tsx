@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+// Dibujos del paquete «El negocio a la vista»: lo que prometen con datos, con un nulo y con teclado. El aspecto se revisa en el navegador.
+import { act, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { IdiomaProvider, Linea } from "../src/index";
+import { cargarIdioma } from "../src/i18n/mensajes";
+import { horasDeNegocio, tramosDeHoras } from "../src/lib/horas-negocio";
+import { MapaDiaHora } from "../src/plan/MapaDiaHora";
+import { ParBarras } from "../src/plan/ParBarras";
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let raiz: Root;
+let caja: HTMLElement;
+const pintar = (ui: ReactElement, idioma: "es" | "en" = "es") => act(() => raiz.render(<IdiomaProvider idiomaInicial={idioma}>{ui}</IdiomaProvider>));
+const q = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
+const qa = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
+const clic = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
+const tecla = (key: string) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  caja = document.createElement("div");
+  document.body.appendChild(caja);
+  raiz = createRoot(caja);
+});
+afterEach(() => {
+  act(() => raiz.unmount());
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
+
+describe("horas de día de negocio", () => {
+  it("empieza donde termina el hueco más largo y deja el cierre de madrugada al final", () => {
+    const abre12 = new Set([12, 13, 14, 18, 19, 20, 21, 22, 23, 0]);
+    expect(horasDeNegocio(abre12).slice(0, 13)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0]);
+    expect(tramosDeHoras(abre12).filter((x) => x.vacio).map((x) => [x.horas[0], x.horas.at(-1)])).toEqual([[15, 17], [1, 11]]);
+  });
+  it("sin datos o abierto las 24 horas va de 0 a 23, y siempre están las 24", () => {
+    expect(horasDeNegocio(new Set())[0]).toBe(0);
+    expect(horasDeNegocio(new Set(Array.from({ length: 24 }, (_, h) => h)))[0]).toBe(0);
+    expect([...horasDeNegocio(new Set([5]))].sort((a, b) => a - b)).toEqual(Array.from({ length: 24 }, (_, h) => h));
+  });
+  it("una sola hora sin venta no se junta", () => {
+    expect(tramosDeHoras(new Set([12, 13, 15, 16])).filter((x) => x.vacio)).toHaveLength(1);
+  });
+});
+
+describe("MapaDiaHora", () => {
+  const celdas = [{ dia: 0, hora: 13, valor: 100 }, { dia: 5, hora: 20, valor: 900 }, { dia: 5, hora: 21, valor: 300 }, { dia: 5, hora: 0, valor: 50 }];
+  const pesos = (v: number) => `$${v}`;
+  it("junta las horas sin ventas en franjas que se abren y se vuelven a juntar", () => {
+    pintar(<MapaDiaHora celdas={celdas} formato={pesos} metrica="ventas" sinDatos="Sin ventas" />);
+    expect(qa("[data-testid=mapa-franja]").map((b) => b.textContent)).toEqual(["2 p.m. a 7 p.m., sin ventas", "10 p.m. a 11 p.m., sin ventas", "1 a.m. a 12 p.m., sin ventas"]);
+    expect(q("[role=group]")!.getAttribute("aria-label")).toContain("Máximo: $900 el Sáb a las 8 p.m.");
+    clic(qa("[data-testid=mapa-franja]")[1]);
+    expect(qa("[data-testid=mapa-franja]")).toHaveLength(2);
+    clic(qa("button").find((b) => b.textContent === "Juntar las horas sin ventas"));
+    expect(qa("[data-testid=mapa-franja]")).toHaveLength(3);
+  });
+  it("solo se tocan las celdas con dato; las flechas saltan a la siguiente con dato y la abierta queda marcada", () => {
+    const elegir = vi.fn();
+    pintar(<MapaDiaHora celdas={celdas} formato={pesos} metrica="ventas" sinDatos="Sin ventas" alElegir={elegir} elegida={{ dia: 5, hora: 20 }} />);
+    expect(qa("button[data-testid=mapa-celda]").map((b) => b.getAttribute("aria-label"))).toContain("Sáb, 8 p.m.: $900");
+    expect(qa("button[data-testid=mapa-celda]")).toHaveLength(4);
+    const abierta = q("[data-celda='5:20']")!;
+    expect(abierta.getAttribute("aria-pressed")).toBe("true");
+    expect(abierta.tabIndex).toBe(0);
+    act(() => abierta.focus());
+    tecla("ArrowRight");
+    expect((document.activeElement as HTMLElement).dataset.celda).toBe("5:21");
+    tecla("ArrowRight");
+    expect((document.activeElement as HTMLElement).dataset.celda).toBe("5:0");
+    clic(document.activeElement);
+    expect(elegir).toHaveBeenLastCalledWith({ dia: 5, hora: 0, valor: 50 });
+  });
+  it("sin nada que dibujar lo dice; en inglés no queda español", async () => {
+    pintar(<MapaDiaHora celdas={[{ dia: 0, hora: 1, valor: 0 }]} formato={pesos} metrica="ventas" sinDatos="Sin ventas" />);
+    expect(q("[role=status]")!.textContent).toBe("Sin ventas");
+    await cargarIdioma("en");
+    act(() => raiz.unmount());
+    raiz = createRoot(caja);
+    pintar(<MapaDiaHora celdas={celdas} formato={pesos} metrica="sales" sinDatos="No sales" />, "en");
+    expect(qa("[data-testid=mapa-franja]").map((b) => b.textContent)).toContain("2 PM to 7 PM, no sales");
+  });
+});
+
+describe("ParBarras", () => {
+  it("las dos barras van a la misma escala; un cero se escribe sin barra", () => {
+    pintar(<ParBarras filas={[{ id: "a", etiqueta: "Este periodo", valor: 400, texto: "$4", acento: true }, { id: "b", etiqueta: "Lo normal", valor: 100, texto: "$1" }, { id: "c", etiqueta: "Nada", valor: 0, texto: "$0" }]} />);
+    expect(qa("[data-testid=par-barra]").map((b) => b.style.width)).toEqual([expect.stringMatching(/\b1\b/), expect.stringMatching(/\b0\.25\b/)]);
+    expect(qa("dd").map((d) => d.textContent)).toEqual(["$4", "$1", "$0"]);
+  });
+});
+
+describe("Linea con detalle", () => {
+  const detalle = [1, 2, 3].map((v) => ({ titulo: `Día ${v}`, filas: [{ etiqueta: "Este periodo", texto: `$${v}`, tono: "acento" as const }] }));
+  it("las flechas recorren los puntos, se lee en voz alta y Escape lo quita", () => {
+    pintar(<Linea valores={[1, 2, 3]} detalle={detalle} aria="Ventas" />);
+    const r = q("[data-testid=linea-recorrido]")!;
+    expect(r.getAttribute("aria-label")).toBe("Ventas");
+    expect(q("[data-testid=linea-detalle]")).toBeNull();
+    act(() => r.focus());
+    tecla("ArrowRight");
+    expect(q("[data-testid=linea-detalle]")!.textContent).toContain("Día 1");
+    tecla("End");
+    expect(q("[aria-live]")!.textContent).toBe("Día 3. Este periodo: $3.");
+    tecla("Escape");
+    expect(q("[data-testid=linea-detalle]")).toBeNull();
+  });
+  it("sin detalle queda el globo de siempre", () => {
+    pintar(<Linea valores={[1, 2, 3]} aria="Ventas" />);
+    expect(q("[data-testid=linea-recorrido]")).toBeNull();
+    expect(q("svg[role=img]")!.getAttribute("aria-label")).toBe("Ventas");
+  });
+});
