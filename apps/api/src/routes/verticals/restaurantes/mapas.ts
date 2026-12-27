@@ -7,7 +7,8 @@
 //   GET  /v1/restaurantes/:propertyId/admin/mapas/calor?desde&hasta&precision&alcance     entregas por celda, sin datos personales
 //   GET  /v1/restaurantes/:propertyId/admin/buscar?q=                                    Ctrl K: clientes (telefono enmascarado), pedidos y productos
 // La base es la autoridad (funciones definer y RLS con 42501); esta capa valida entradas, exige el rol y traduce.
-// Cuenta marcada como demo (037): en vivo, resumen y linea de tiempo suman recorridos calculados con la hora, siempre con `demostracion: true`.
+// Cuenta marcada como demo (037): en vivo, resumen y linea de tiempo suman recorridos calculados con la hora, siempre con `demostracion: true`
+// y solo si la pantalla los pide con `?demostracion=1` (la que pinta la etiqueta).
 // Base SIN la 112: las lecturas responden `disponible: false` (200) y el ping 503 honesto. Un dato ausente viaja como null, nunca como 0 ni como un punto inventado.
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -33,9 +34,11 @@ function repoMapas(deps: AppDeps, c: Context<CoreAuthHonoEnv>): MapasRepository 
   return deps.mapasRepo(c.get("db"));
 }
 
-/** Operacion en vivo con las motos de demostracion; null si la cuenta NO es de demostracion (la lectura real se usa tal cual). */
+/** Operacion en vivo con las motos de demostracion; null si la cuenta NO es de demostracion (la lectura real se usa tal cual). Solo para la pantalla
+ *  que lo pide con `?demostracion=1`, que es la que pinta la etiqueta: una que no la conozca nunca recibe un recorrido sin decir que es de ejemplo. */
 async function vivoDemo(deps: AppDeps, c: Context<CoreAuthHonoEnv>, propertyId: string, lectura?: OperacionEnVivo): Promise<{ readonly vivo: OperacionEnVivo; readonly enCaminoReales: number } | null> {
   const organizationId = c.get("organizationId");
+  if (c.req.query("demostracion") !== "1") return null;
   if (!(await esDemo(deps.demoRepo?.(c.get("db")), organizationId))) return null;
   const repo = repoMapas(deps, c);
   let real = lectura;

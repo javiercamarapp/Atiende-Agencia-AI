@@ -148,8 +148,8 @@ describe("recorridos de demostracion", () => {
     mapas.demostracion = relleno;
     mapas.enVivo = enVivo(ctx.propertyIdA);
     const base = `/v1/restaurantes/${ctx.propertyIdA}/admin/mapas`;
-    expect(await (await app.request(`${base}/en-vivo`, authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: true, ...mapas.enVivo });
-    const resumen = (await (await app.request(`${base}/resumen`, authedGet(ctx.staff.owner.token))).json()) as Record<string, unknown>;
+    expect(await (await app.request(`${base}/en-vivo?demostracion=1`, authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: true, ...mapas.enVivo });
+    const resumen = (await (await app.request(`${base}/resumen?demostracion=1`, authedGet(ctx.staff.owner.token))).json()) as Record<string, unknown>;
     expect(resumen).toMatchObject({ pedidosEnCamino: 0, repartidoresEnRuta: [] });
     expect(resumen).not.toHaveProperty("demostracion");
     expect(mapas.llamadas.some((l) => l.metodo === "pedidosDeDemostracion")).toBe(false);
@@ -162,9 +162,11 @@ describe("recorridos de demostracion", () => {
     mapas.demostracion = relleno;
     mapas.enVivo = enVivo(ctx.propertyIdA);
     const base = `/v1/restaurantes/${ctx.propertyIdA}/admin/mapas`;
-    const r = (await (await app.request(`${base}/en-vivo`, authedGet(ctx.staff.owner.token))).json()) as OperacionEnVivo;
+    const r = (await (await app.request(`${base}/en-vivo?demostracion=1`, authedGet(ctx.staff.owner.token))).json()) as OperacionEnVivo;
     expect(r).toMatchObject({ demostracion: true, pedidos: [{ id: PEDIDO, estado: "en_camino", demostracion: true }], repartidores: [{ demostracion: true, estadoUbicacion: "reciente" }] });
-    expect(await (await app.request(`${base}/resumen`, authedGet(ctx.staff.owner.token))).json()).toMatchObject({ demostracion: true, pedidosEnCamino: 1, repartidoresEnRuta: [{ pedidosEnCamino: 1 }] });
+    expect(await (await app.request(`${base}/resumen?demostracion=1`, authedGet(ctx.staff.owner.token))).json()).toMatchObject({ demostracion: true, pedidosEnCamino: 1, repartidoresEnRuta: [{ pedidosEnCamino: 1 }] });
+    // Una pantalla que no los pide (y por eso no pinta la etiqueta) recibe la lectura real.
+    expect(await (await app.request(`${base}/en-vivo`, authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: true, ...mapas.enVivo });
     expect(mapas.ubicaciones).toHaveLength(0);
     expect(new Set(mapas.llamadas.map((l) => l.metodo))).toEqual(new Set(["operacionEnVivo", "pedidosDeDemostracion", "resumenEnVivo"]));
   });
