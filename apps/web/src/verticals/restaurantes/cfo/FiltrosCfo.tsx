@@ -2,10 +2,10 @@
 // (para el admin acotado dice «Tus N sucursales»), «Comparar contra», conmutador Total / Por sucursal y Exportar.
 // Todo es un control real: el estado vive en la URL (la dueña de ese estado es `CfoLayout`), nada es maqueta.
 import { useEffect, useState } from "react";
-import { Download, Store } from "lucide-react";
+import { Download, SlidersHorizontal, Store } from "lucide-react";
 import { COMPARAR_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { AlcanceVista, CompararCfo } from "@atiende/domain-restaurantes/cfo";
-import { Button, Checkbox, Input, Selector, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, cn, traductorActivo, useT } from "@atiende/ui";
+import { Button, Checkbox, Input, Selector, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, cn, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { ATAJOS_RANGO, ETIQUETA_COMPARAR, atajoActivo, errorDeRango, etiquetaRango, type FiltrosCfo, type VistaCfo } from "./filtros-url.ts";
 import type { FormatoExportacionCfo } from "./cfo-client.ts";
@@ -52,7 +52,7 @@ function SelectorSucursales({ filtros, alcance, onCambiar }: Pick<FiltrosCfoProp
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="w-full justify-start gap-1.5 sm:w-auto" aria-label={t("restaurantes.cfo.filtros.sucursalesAria", { etiqueta: etiquetaSucursales(alcance, elegidas) })} data-testid="filtro-sucursales">
+        <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 justify-start gap-1.5 sm:flex-none" aria-label={t("restaurantes.cfo.filtros.sucursalesAria", { etiqueta: etiquetaSucursales(alcance, elegidas) })} data-testid="filtro-sucursales">
           <Store className="size-3.5" aria-hidden="true" />
           <span className="truncate">{etiquetaSucursales(alcance, elegidas)}</span>
         </Button>
@@ -151,52 +151,82 @@ function SelectorRango({ filtros, hoy, onCambiar }: Pick<FiltrosCfoProps, "filtr
   );
 }
 
+/** Lo que en el teléfono va dentro de «Filtros»: comparación, vista y exportar. `en` separa los id cuando la hoja está abierta. */
+function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: Omit<FiltrosCfoProps, "alcance" | "hoy"> & { readonly en: "barra" | "hoja" }) {
+  const t = useT(restaurantesCfo);
+  const idComparar = `cfo-comparar-${en}`;
+  return (
+    <>
+      <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
+        <label htmlFor={idComparar} className="shrink-0 text-xs text-muted-foreground">
+          {t("restaurantes.cfo.filtros.comparar")}
+        </label>
+        <Selector id={idComparar} size="sm" value={filtros.comparar} onChange={(e) => onCambiar({ comparar: e.target.value as CompararCfo })} wrapperClassName="w-full sm:w-52" data-testid={en === "barra" ? "filtro-comparar" : "filtro-comparar-hoja"}>
+          {COMPARAR_CFO.map((c) => (
+            <option key={c} value={c}>
+              {ETIQUETA_COMPARAR[c]}
+            </option>
+          ))}
+        </Selector>
+      </div>
+      {/* Envuelto: el padre directo de un segmentado va en una sola linea (contenido.css §3); sin envoltura esa regla
+          impedia que esta barra de filtros se partiera y en el movil la pagina CFO media ~950 px de ancho. */}
+      {porSucursal && <div className="min-w-0 max-w-full">
+        <RadioSegmentado<VistaCfo>
+          name={en === "barra" ? "cfo-vista" : "cfo-vista-hoja"}
+          label={t("restaurantes.cfo.filtros.vista")}
+          opciones={[
+            { id: "total", rotulo: t("restaurantes.cfo.filtros.total") },
+            { id: "sucursal", rotulo: t("restaurantes.cfo.filtros.porSucursal") },
+          ]}
+          value={filtros.vista}
+          onChange={(v) => onCambiar({ vista: v })}
+          className="gap-1"
+        />
+      </div>}
+      {exportar.visible && (
+        <div className="flex items-center gap-1.5 md:ml-auto" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
+          <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
+            <Download className="size-3.5" aria-hidden="true" />
+            {t("restaurantes.cfo.filtros.excel")}
+          </Button>
+          {exportar.pdf && <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
+            <Download className="size-3.5" aria-hidden="true" />
+            {t("restaurantes.cfo.filtros.pdf")}
+          </Button>}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar, porSucursal }: FiltrosCfoProps) {
   const t = useT(restaurantesCfo);
+  const secundarios = { filtros, onCambiar, exportar, porSucursal };
   return (
     <section aria-label={t("restaurantes.cfo.filtros.aria")} data-testid="cfo-filtros" className="min-w-0">
       <div className="flex flex-wrap items-center gap-2">
         <SelectorRango filtros={filtros} hoy={hoy} onCambiar={onCambiar} />
-        <SelectorSucursales filtros={filtros} alcance={alcance} onCambiar={onCambiar} />
-        <div className="flex w-full items-center gap-1.5 sm:w-auto">
-          <label htmlFor="cfo-comparar" className="shrink-0 text-xs text-muted-foreground">
-            {t("restaurantes.cfo.filtros.comparar")}
-          </label>
-          <Selector id="cfo-comparar" size="sm" value={filtros.comparar} onChange={(e) => onCambiar({ comparar: e.target.value as CompararCfo })} wrapperClassName="min-w-0 flex-1 sm:w-52 sm:flex-none" data-testid="filtro-comparar">
-            {COMPARAR_CFO.map((c) => (
-              <option key={c} value={c}>
-                {ETIQUETA_COMPARAR[c]}
-              </option>
-            ))}
-          </Selector>
+        <div className="flex w-full min-w-0 items-center gap-2 sm:contents">
+          <SelectorSucursales filtros={filtros} alcance={alcance} onCambiar={onCambiar} />
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5 sm:hidden" data-testid="filtros-mas">
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                {t("restaurantes.cfo.filtros.mas")}
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="bottom" aria-describedby={undefined} data-testid="filtros-hoja" className="flex flex-col items-start gap-4">
+              <SheetHeader>
+                <SheetTitle>{t("restaurantes.cfo.filtros.mas")}</SheetTitle>
+              </SheetHeader>
+              <FiltrosSecundarios en="hoja" {...secundarios} />
+            </SheetContent>
+          </Sheet>
         </div>
-        {/* Envuelto: el padre directo de un segmentado va en una sola linea (contenido.css §3); sin envoltura esa regla
-            impedia que esta barra de filtros se partiera y en el movil la pagina CFO media ~950 px de ancho. */}
-        {porSucursal && <div className="min-w-0 max-w-full">
-          <RadioSegmentado<VistaCfo>
-            name="cfo-vista"
-            label={t("restaurantes.cfo.filtros.vista")}
-            opciones={[
-              { id: "total", rotulo: t("restaurantes.cfo.filtros.total") },
-              { id: "sucursal", rotulo: t("restaurantes.cfo.filtros.porSucursal") },
-            ]}
-            value={filtros.vista}
-            onChange={(v) => onCambiar({ vista: v })}
-            className="gap-1"
-          />
-        </div>}
-        {exportar.visible && (
-          <div className="flex items-center gap-1.5 md:ml-auto" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
-            <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
-              <Download className="size-3.5" aria-hidden="true" />
-              {t("restaurantes.cfo.filtros.excel")}
-            </Button>
-            {exportar.pdf && <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
-              <Download className="size-3.5" aria-hidden="true" />
-              {t("restaurantes.cfo.filtros.pdf")}
-            </Button>}
-          </div>
-        )}
+        <div className="hidden min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex">
+          <FiltrosSecundarios en="barra" {...secundarios} />
+        </div>
       </div>
     </section>
   );

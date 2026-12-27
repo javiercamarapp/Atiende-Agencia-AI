@@ -11,11 +11,11 @@ import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { CfoExportarNoDisponibleError, descargarExportacionCfo, fetchAlcance, guardarArchivo, type ContextoCfo, type FormatoExportacionCfo } from "./cfo-client.ts";
 import { aplicarDrill, filtroDeParams, pedidosAbiertos, quitarDrill, type CfoPaginaProps } from "./contexto.ts";
-import { escribirFiltros, etiquetaRango, hoyLocal, leerFiltros, rangoElegido, ultimoPeriodoConDatos, type FiltrosCfo } from "./filtros-url.ts";
+import { escribirFiltros, etiquetaRangoCorto, hoyLocal, leerFiltros, rangoElegido, ultimoPeriodoConDatos, type FiltrosCfo } from "./filtros-url.ts";
 import { FiltrosCfoBarra } from "./FiltrosCfo.tsx";
 import { PAGINAS_CFO, SLUG_INICIAL_CFO } from "./paginas.ts";
 import { PedidosDrill } from "./PedidosDrill.tsx";
-import { AvisoNoSustitucion, CargaCfoVista, SinAccesoCfo } from "./piezas.tsx";
+import { AvisoNoSustitucion, CargaCfoVista, HuecoAvisosCfo, SinAccesoCfo } from "./piezas.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 export type CfoLayoutProps = RestaurantesShellContext & {
@@ -33,6 +33,7 @@ export function CfoLayout(props: CfoLayoutProps) {
 function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, fetchImpl, hoy }: CfoLayoutProps) {
   const t = useT(restaurantesCfo);
   const navRef = useRef<HTMLElement>(null);
+  const [hueco, setHueco] = useState<HTMLElement | null>(null);
   const [sp, setSp] = useSearchParams();
   const slugActual = (useParams()["*"] ?? "").split("/")[0] || SLUG_INICIAL_CFO;
   const hoyStr = useMemo(() => hoy ?? hoyLocal(), [hoy]);
@@ -144,11 +145,15 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                 porSucursal={pagina?.porSucursal === true}
                 exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, pdf: !pagina?.soloExcel, exportando, onExportar: (f) => void exportar(f) }}
               />
-              {pedido && (
-                <Callout tone="info" data-testid="cfo-periodo-con-datos">
-                  {t("restaurantes.cfo.periodoPedido", { pedido: etiquetaRango(pedido.desde, pedido.hasta), rango: etiquetaRango(filtrosEf.desde, filtrosEf.hasta) })}
-                </Callout>
-              )}
+              <p className="hidden flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground has-[[data-avisos]]:flex has-[[data-periodo]]:flex" data-testid="cfo-contexto">
+                {pedido && (
+                  <span data-testid="cfo-periodo-con-datos" data-periodo="">
+                    {t("restaurantes.cfo.periodoPedido", { pedido: etiquetaRangoCorto(pedido.desde, pedido.hasta, hoyStr), rango: etiquetaRangoCorto(filtrosEf.desde, filtrosEf.hasta, hoyStr) })}
+                  </span>
+                )}
+                {pedido && <span aria-hidden="true" className="hidden sm:[&:has(+_:not(:empty))]:inline">·</span>}
+                <span ref={setHueco} />
+              </p>
               {descartadas && (
                 <Callout tone="warning" data-testid="cfo-sucursal-descartada">
                   {t("restaurantes.cfo.sucursalDescartada", { lo: t(validas && validas.length > 0 ? "restaurantes.cfo.sucursalDescartadaSolo" : "restaurantes.cfo.sucursalDescartadaTodas") })}
@@ -163,7 +168,9 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                     {t("restaurantes.cfo.actualizando")}
                   </p>
                   <Suspense fallback={<EstadoCargando etiqueta={t("restaurantes.cfo.cargandoSeccion")} />}>
-                    <Pagina {...paginaProps} />
+                    <HuecoAvisosCfo.Provider value={hueco}>
+                      <Pagina {...paginaProps} />
+                    </HuecoAvisosCfo.Provider>
                   </Suspense>
                 </div>
               ) : (
