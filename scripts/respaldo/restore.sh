@@ -7,7 +7,10 @@
 # Guardias (en este orden, todas antes de escribir nada):
 #   1. El destino debe ser local (socket/localhost). Un host *.supabase.co/com se rechaza
 #      SIEMPRE. Para una base NUEVA en otra máquina: RESTORE_ALLOW_NON_LOCAL=1.
-#   2. Se verifica el sha256 de cada archivo contra manifest.json (respaldo íntegro).
+#   2. Se comprueba el HMAC de manifest.json con BACKUP_HMAC_KEY_FILE (restaurar ejecuta el SQL del
+#      respaldo: tiene que ser tuyo) y el sha256 de cada archivo. Sin llave: RESTORE_ALLOW_UNSIGNED=1,
+#      solo para un respaldo que acabas de crear. Un dump sin cifrar y sin autenticar pide además
+#      RESTORE_ALLOW_PLAINTEXT=1.
 #   3. El destino NO debe contener ninguno de los esquemas del respaldo.
 # Descifrado: RESTORE_AGE_IDENTITY=<archivo de llave privada age> para age; gpg usa su llavero.
 # RESTORE_BOOTSTRAP=1 aplica antes platform-bootstrap.sql (roles anon/authenticated/service_role,
@@ -42,6 +45,9 @@ TAKEN="$(psql -X -At -v ON_ERROR_STOP=1 -c "select string_agg(nspname, ',') from
 WORK="$(mktemp -d "${DRILL_TMPDIR:-/tmp}/atiende-restore.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 DUMP=""
+if [ -f "$BDIR/dump.pgdump" ] && [ -z "${BACKUP_HMAC_KEY_FILE:-}" ] && [ "${RESTORE_ALLOW_PLAINTEXT:-0}" != 1 ]; then
+  die "el dump no está cifrado ni autenticado: define BACKUP_HMAC_KEY_FILE, o RESTORE_ALLOW_PLAINTEXT=1 si lo acabas de crear tú"
+fi
 if   [ -f "$BDIR/dump.pgdump" ];     then DUMP="$BDIR/dump.pgdump"
 elif [ -f "$BDIR/dump.pgdump.age" ]; then
   need_bins age; [ -n "${RESTORE_AGE_IDENTITY:-}" ] || die "respaldo cifrado con age: define RESTORE_AGE_IDENTITY (archivo de llave privada)"

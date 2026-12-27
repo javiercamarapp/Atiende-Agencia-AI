@@ -30,6 +30,12 @@ PGS="postgres""ql"
 mkurl() { # <usuario> <host[:puerto]> <ruta-y-query> -> URL con la contraseña efímera
   printf '%s://%s:%s@%s/%s' "$PGS" "$1" "$PW" "$2" "$3"
 }
+# Los respaldos de las pruebas C, E y F se autentican con esta llave; el sintético de B usa la suya, de un solo uso.
+export RESTORE_ALLOW_PLAINTEXT=1
+LLAVE="$T/llave-hmac"; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$LLAVE"
+refirmar() { # <dir>: vuelve a escribir el manifest con la llave de estas pruebas
+  BACKUP_HMAC_KEY_FILE="$LLAVE" node "$R/cli.mjs" write-manifest "$1" "$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1]+"/manifest.json"));delete m.files;delete m.format;console.log(JSON.stringify(m))' "$1")"
+}
 ok()   { echo "   [PASS] $*"; }
 bad()  { echo "   [FAIL] $*"; FAILS=$((FAILS + 1)); }
 expect_rc() { # <esperado> <descripcion> <rc-real>
@@ -47,6 +53,8 @@ expect_rc 0 "drill sintético PASS" $rc
 [ $rc -eq 0 ] || tail -30 "$T/drill-ok.log"
 GOOD="$(ls -d "$KEEP"/atiende-* 2>/dev/null | head -1)"
 [ -n "$GOOD" ] || { bad "no quedó copia del respaldo sintético"; exit 1; }
+refirmar "$GOOD" || bad "no pude firmar el respaldo de prueba"
+export BACKUP_HMAC_KEY_FILE="$LLAVE"
 node -e '
   const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   const need = ["conteos_por_tabla","rls_activo","politicas_rls","grants","funciones_security_definer","checksums_del_respaldo","restauracion_sin_errores"];
@@ -71,11 +79,20 @@ node -e '
   c.counts.find((x) => x.table === "organization").rows += 1;          // "origen" tenía una fila más
   c.tables.find((x) => x.rls).rls = false;                              // "origen" no tenía RLS ahí
   fs.writeFileSync(p, JSON.stringify(c));' "$T/drift"
-node "$R/cli.mjs" write-manifest "$T/drift" "$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1]+"/manifest.json"));delete m.files;delete m.format;console.log(JSON.stringify(m))' "$T/drift")" || bad "no pude regenerar manifest del caso drift"
+refirmar "$T/drift" || bad "no pude regenerar manifest del caso drift"
 DRILL_REPORT_DIR="$T/rep-drift" bash "$R/drill.sh" --backup "$T/drift" >"$T/drift.log" 2>&1; rc=$?
 expect_rc 2 "catálogo de origen distinto => FAIL" $rc
 node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1]));const f=r.failed_checks;process.exit(f.includes("conteos_por_tabla")&&f.includes("rls_activo")?0:1)' "$T/rep-drift/report.json" \
   && ok "falla conteos_por_tabla y rls_activo" || bad "no detectó conteo/RLS distintos"
+
+echo "=== C2. un respaldo que no hizo el operador no se restaura ==="
+cp -R "$GOOD" "$T/ajeno"
+env -u BACKUP_HMAC_KEY_FILE node "$R/cli.mjs" write-manifest "$T/ajeno" "$(node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1]+"/manifest.json"));delete m.files;delete m.format;console.log(JSON.stringify(m))' "$T/ajeno")"
+DRILL_REPORT_DIR="$T/rep-ajeno" bash "$R/drill.sh" --backup "$T/ajeno" >"$T/ajeno.log" 2>&1; rc=$?
+expect_rc 2 "manifest sin autenticar, con sha256 correctos => FAIL" $rc
+[ ! -f "$T/rep-ajeno/restore-seconds" ] && ok "no llegó a pg_restore" || bad "restauró un respaldo sin autenticar"
+env -u BACKUP_HMAC_KEY_FILE -u RESTORE_ALLOW_UNSIGNED node "$R/cli.mjs" verify-manifest "$GOOD" >/dev/null 2>&1; rc=$?
+expect_rc 1 "sin llave configurada no se restaura sin permiso explícito" $rc
 
 echo "=== D. restore.sh se niega a restaurar donde no debe ==="
 for url in "$(mkurl postgres db.abcdefgh.supabase.co:5432 postgres)" "$(mkurl u aws-0-us-east-1.pooler.supabase.com:6543 postgres)"; do
@@ -106,6 +123,10 @@ expect_rc 1 "origen remoto sin cifrar rechazado" $rc
 grep -q "sin cifrado" "$T/bk.log" && ok "mensaje pide cifrado" || bad "mensaje inesperado"
 [ ! -d "$T/bk-remoto" ] && ok "no se creó nada en el destino" || bad "se creó el destino antes de validar"
 
+BACKUP_DATABASE_URL="$(mkurl postgres 10.255.255.1 "postgres?sslmode=disable")" BACKUP_ENCRYPT=gpg BACKUP_GPG_RECIPIENT=x BACKUP_DEST="$T/bk-remoto" bash "$R/backup.sh" >"$T/bk.log" 2>&1; rc=$?
+expect_rc 1 "origen remoto con sslmode=disable rechazado" $rc
+grep -q "exige TLS" "$T/bk.log" && ok "mensaje pide TLS" || bad "mensaje inesperado"
+
 # base pequeña con un esquema real de la lista (sin migraciones) para las pruebas rápidas
 "${PSQL_E[@]}" -d postgres -c "create database src" >/dev/null
 "${PSQL_E[@]}" -d src -c "create schema core; create table core.t(x int); insert into core.t select generate_series(1,50);" >/dev/null
@@ -124,10 +145,13 @@ echo "=== F. cifrado gpg y retención ==="
 if command -v gpg >/dev/null 2>&1; then
   export GNUPGHOME="$T/gnupg"; mkdir -m 700 "$GNUPGHOME"
   gpg --batch --quiet --passphrase '' --quick-gen-key "drill@example.invalid" default default never >/dev/null 2>&1
-  BACKUP_DATABASE_URL="$SRC_URL" BACKUP_DEST="$T/bk-gpg" BACKUP_ENCRYPT=gpg BACKUP_GPG_RECIPIENT="drill@example.invalid" bash "$R/backup.sh" >"$T/gpg.log" 2>&1; rc=$?
+  BACKUP_DATABASE_URL="$SRC_URL" BACKUP_DEST="$T/bk-gpg" BACKUP_ENCRYPT=gpg BACKUP_GPG_RECIPIENT="drill@example.invalid" BACKUP_STAGING_DIR="$T/etapa" bash -c 'mkdir -p "$BACKUP_STAGING_DIR" "$BACKUP_DEST"
+    bash "$1" & p=$!; while kill -0 $p 2>/dev/null; do find "$BACKUP_DEST" -name dump.pgdump >>"$2"; sleep 0.02; done; wait $p' _ "$R/backup.sh" "$T/claro.txt" >"$T/gpg.log" 2>&1; rc=$?
   expect_rc 0 "backup cifrado con gpg" $rc
   G="$(ls -d "$T"/bk-gpg/atiende-*)"
   [ -f "$G/dump.pgdump.gpg" ] && [ ! -f "$G/dump.pgdump" ] && ok "solo queda el .gpg (sin texto plano)" || bad "layout cifrado inesperado"
+  [ ! -s "$T/claro.txt" ] && ok "el dump en claro nunca estuvo en BACKUP_DEST" || bad "el dump en claro pasó por BACKUP_DEST"
+  [ -z "$(ls -A "$T/etapa")" ] && ok "el directorio temporal quedó limpio" || bad "quedó el dump en claro en el temporal"
   grep -aq "PGDMP" "$G/dump.pgdump.gpg" && bad "el .gpg contiene el dump en claro" || ok "el .gpg no contiene el dump en claro"
   DRILL_REPORT_DIR="$T/rep-gpg" bash "$R/drill.sh" --backup "$G" >"$T/gpg-drill.log" 2>&1; rc=$?
   expect_rc 0 "drill descifra y restaura el respaldo gpg" $rc
