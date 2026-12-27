@@ -22,16 +22,16 @@ function postFirmado(body: unknown, secreto: string | null): RequestInit {
 const texto = (pn: string, id: string) => ({ entry: [{ changes: [{ value: { metadata: { phone_number_id: pn }, messages: [{ id, from: "5219991234567", type: "text", text: { body: "Hola, quiero pedir" } }] } }] }] });
 const audio = (pn: string, id: string) => ({ entry: [{ changes: [{ value: { metadata: { phone_number_id: pn }, messages: [{ id, from: "5219991234567", type: "audio", audio: { id: "media-1", voice: true } }] } }] }] });
 
-async function setup() {
+async function setup(duena?: string) {
   const base = await buildTestDeps();
   base.restaurantesRepo.seedWhatsAppBranchChannel(base.organizationId, base.propertyId, "5550001");
   const fila: FilaCredencialSistema = {
     id: "cred-pm",
-    organization_id: base.organizationId,
+    organization_id: duena ?? base.organizationId,
     app_id: "100001",
     waba_id: "200001",
-    app_secret_cifrado: cifrador.cifrar(PM_SECRETO, aadCredencialMeta("cred-pm", base.organizationId, "app_secret")),
-    access_token_cifrado: cifrador.cifrar("token-pm", aadCredencialMeta("cred-pm", base.organizationId, "access_token")),
+    app_secret_cifrado: cifrador.cifrar(PM_SECRETO, aadCredencialMeta("cred-pm", duena ?? base.organizationId, "app_secret")),
+    access_token_cifrado: cifrador.cifrar("token-pm", aadCredencialMeta("cred-pm", duena ?? base.organizationId, "access_token")),
     verify_token_hash: hashVerifyToken(PM_VERIFY),
     phone_number_ids: ["5550001"],
   };
@@ -78,6 +78,13 @@ describe("POST /v1/restaurantes/whatsapp/webhook — app propia de la organizaci
   it("la app de PM no puede hablar por un numero que no es suyo (se acusa sin procesar)", async () => {
     const { app, vistos } = await setup();
     const res = await app.request("/v1/restaurantes/whatsapp/webhook", postFirmado(texto("1234567890", "wamid.pm2"), PM_SECRETO));
+    expect(res.status).toBe(200);
+    expect(vistos).toEqual([]);
+  });
+
+  it("si el numero esta capturado en OTRA organizacion, lo que firma la app propia no entra a ella", async () => {
+    const { app, vistos } = await setup("00000000-0000-4000-8000-0000000000aa");
+    const res = await app.request("/v1/restaurantes/whatsapp/webhook", postFirmado(texto("5550001", "wamid.pm9"), PM_SECRETO));
     expect(res.status).toBe(200);
     expect(vistos).toEqual([]);
   });

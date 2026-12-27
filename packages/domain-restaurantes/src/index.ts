@@ -492,6 +492,7 @@ export {
   listarCampanas,
   consintioMercadotecnia,
   registrarConsentimientoMarketing,
+  revocarAvisosPorTelefono,
   revocarMarketingPorTelefono,
 } from "./marketing/campanas.ts";
 export type {

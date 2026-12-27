@@ -11,7 +11,7 @@
 // sub-Hono ANTES/SIN heredar ningún middleware global de body-parsing, y este archivo
 // nunca importa ni usa `c.req.json()`.
 import { Hono } from "hono";
-import { descripcionSeguraDeError, FUNCION_ASINCRONA_MAX_MS, FUNCION_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, esperaEfectivaMs, extractMetaInboundMessages, procesarEstadosEntrega, liberarTurnoTrasFalloDeFaseB, extractMetaPhoneNumberId, extractMetaEchoes, registrarEcoDeApp, registrarMotivoNotaDeVoz, LIMITE_NOTAS_POR_ORGANIZACION_DIA, handleInboundWhatsAppMessage, recibirMensajeConEspera, resolveAgentConfig, responderTrasEspera, splitMetaPayloadByChannel, verifyMetaSignature, revocarMarketingPorTelefono, emitirNotificacionConCorreo } from "@atiende/domain-restaurantes";
+import { descripcionSeguraDeError, FUNCION_ASINCRONA_MAX_MS, FUNCION_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, esperaEfectivaMs, extractMetaInboundMessages, procesarEstadosEntrega, liberarTurnoTrasFalloDeFaseB, extractMetaPhoneNumberId, extractMetaEchoes, registrarEcoDeApp, registrarMotivoNotaDeVoz, LIMITE_NOTAS_POR_ORGANIZACION_DIA, handleInboundWhatsAppMessage, recibirMensajeConEspera, resolveAgentConfig, responderTrasEspera, splitMetaPayloadByChannel, verifyMetaSignature, revocarAvisosPorTelefono, revocarMarketingPorTelefono, emitirNotificacionConCorreo } from "@atiende/domain-restaurantes";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { extractMetaStatuses } from "@atiende/whatsapp-gateway";
 import type { EventoEntregaFallida } from "@atiende/domain-restaurantes";
@@ -213,6 +213,8 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
         const organizationId = channel?.organizationId ?? null;
         // Número no configurado en la plataforma: ack silencioso, no reintento (tambien para sus statuses: ningun wamid ajeno se procesa).
         if (!organizationId) continue;
+        // La app propia de una organizacion solo habla por ESA organizacion, aunque otra tenga capturado su numero.
+        if (quienFirmo.tipo === "credencial" && quienFirmo.organizationId !== organizationId) continue;
         if (estadosEntrega.length > 0) {
           // El tenant sale del `phone_number_id` firmado: un wamid de otra organizacion nunca coincide. Un fallo aqui jamas cambia la respuesta a Meta.
           const resumen = await procesarEstadosEntrega(
@@ -256,7 +258,11 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
           // Autopiloto 2: BAJA / ALTO tambien REVOCA el consentimiento de marketing de ese telefono en esta organizacion y mata los mensajes de campana
           // aun pendientes (la lista de supresion de plataforma, de abajo, ya los frena en el despachador). Best-effort con SAVEPOINT: base sin la 052 ->
           // no hace nada; nunca altera el turno ni la respuesta a Meta.
-          if (esPalabraBaja(message.body)) await revocarMarketingPorTelefono(db, organizationId, `+${message.from}`);
+          if (esPalabraBaja(message.body)) {
+            await revocarMarketingPorTelefono(db, organizationId, `+${message.from}`);
+            // Y el permiso de avisos que haya anotado el personal al capturar un pedido por telefono (091): la palabra del cliente manda.
+            await revocarAvisosPorTelefono(db, organizationId, `+${message.from}`);
+          }
           // SA-L-46: BAJA / STOP -> lista de supresion de plataforma + UNA confirmacion; PL-32: ALTA la reactiva. No pasa al agente.
           const atendida = await procesarBajaOAlta(db, {
             telefono: `+${message.from}`,
