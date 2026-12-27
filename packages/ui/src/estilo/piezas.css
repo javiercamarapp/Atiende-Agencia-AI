@@ -340,8 +340,6 @@ body:has(.barra-guardar) [data-sonner-toaster][data-y-position=bottom]{margin-bo
 @media (pointer:coarse){
   input[type=file]{min-height:44px;padding-block:6px} :is([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]){min-height:44px}
   .btn{overflow:visible} .tab{flex:none;min-width:44px;justify-content:center} label:has(>.at-check){min-height:44px;align-items:center} .sk-app textarea{min-height:44px} .sk-user>button{min-width:44px;justify-content:center}
-  :where(.sk-app button,.capa button,.chip,.btn,.toque,a.ph-migas,.ph-migas a){position:relative}
-  :is(.sk-app button,.capa button,.chip,.btn,.toque,a.ph-migas,.ph-migas a):not([role=switch],[data-tip],.sw,.maplibregl-map *,.at-mapa *)::after{content:"";position:absolute;top:50%;left:50%;width:100%;height:100%;min-width:44px;min-height:44px;transform:translate(-50%,-50%);border-radius:inherit}
   .at-check-input::after{content:"";position:absolute;inset:-13px}
 }
 .por-dia h3::first-letter{text-transform:uppercase}
@@ -366,3 +364,9 @@ body:has(.barra-guardar) [data-sonner-toaster][data-y-position=bottom]{margin-bo
 @keyframes sk-respira{50%{opacity:.55}}
 @keyframes lat-vivo{0%{box-shadow:0 0 0 0 rgba(22,120,74,.45)}70%,100%{box-shadow:0 0 0 8px rgba(22,120,74,0)}}
 @keyframes hoja{from{transform:translateY(100%)}}
+/* Zona de toque de 44 px. Fuera de la capa de componentes: ahí dentro Tailwind genera una copia con !important por cada clase que ve negada en el
+   código («!capa»), y esa copia volvía `relative` a todos los botones flotantes en pantallas táctiles (la X del historial quedaba a media hoja). */
+@media (pointer:coarse){
+  :where(.sk-app button,.capa button,.chip,.btn,.toque,a.ph-migas,.ph-migas a){position:relative}
+  :is(.sk-app button,.capa button,.chip,.btn,.toque,a.ph-migas,.ph-migas a):not([role=switch],[data-tip],.sw,.maplibregl-map *,.at-mapa *)::after{content:"";position:absolute;top:50%;left:50%;width:100%;height:100%;min-width:44px;min-height:44px;transform:translate(-50%,-50%);border-radius:inherit}
+}
