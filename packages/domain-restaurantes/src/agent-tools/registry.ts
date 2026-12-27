@@ -2535,6 +2535,10 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
     // R22 / T7-031: a DOMICILIO programado el modelo cotiza con programado_para (el resumen que el cliente confirmo dice «para las 8:30 pm») y al crear lo omite: la huella cambiaba y el
     // «sí, confirmo» terminaba en «problema tecnico». Si crear no trae hora, es la cotizada. Una hora DISTINTA sigue obligando a re-cotizar.
     if (input.canal !== "recoger" && programadoCotizado && toProgramadoPara(input.programado_para) === undefined) input = { ...input, programado_para: programadoCotizado };
+    // El modelo cotiza con la nota del cliente («agua de jamaica») y a veces la omite al crear: cocina recibia el pedido sin ella. Sin nota al crear, vale la de la
+    // ultima cotizacion (si el cliente la quito, la re-cotizacion ya la borro).
+    const notaCotizada = snap.context?.datosCierre?.notes;
+    if (notaCotizada && !textoOpcional(input.notes)?.trim()) input = { ...input, notes: notaCotizada };
     const cotizados = snap.context?.quotedItems && snap.context.quotedItems.length > 0 ? snap.context.quotedItems : undefined;
     // Revision de #528: la tortilla de un KILO no entra a la huella; si el cliente la cambia al crear (cotizo harina, crea maiz) la comanda llevaria la cotizada sin avisar.
     // Se rechaza ANTES de reclamar el pedido y se pide re-cotizar con la tortilla que el cliente quiere.
