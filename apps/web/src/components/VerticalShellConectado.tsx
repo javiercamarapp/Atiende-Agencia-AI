@@ -4,7 +4,7 @@
 // encabezado: son pildoras del pie del Sidebar (y seccion "Cuenta" de la hoja "Mas" movil). Cada vertical migrada monta este componente en
 // lugar de armar a mano el Sidebar, el MobileHeader y el BottomNav.
 import { useState } from "react";
-import { Bell, MessageCircle, ShieldCheck } from "lucide-react";
+import { Bell, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
 import { useT, VerticalShell } from "@atiende/ui";
 import type { SidebarPiePildora, VerticalShellProps } from "@atiende/ui";
 import { useNotifications } from "../lib/useNotifications.ts";
@@ -47,13 +47,15 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
   // PL-21: destino de "Seguridad de la cuenta" en el pie del Sidebar (y en la hoja "Mas" del movil, seccion "Cuenta").
   // Si el shell ya lo trae como item de navegacion no se duplica.
   const seguridadHref = seguridadHrefDe(notificacionesHref);
-  const yaEnNavegacion = shell.sections.some((sec) => sec.items.some((item) => item.to === seguridadHref));
+  const enNavegacion = (ruta: string | undefined) => shell.sections.some((sec) => sec.items.some((item) => item.to === ruta));
   const pie: SidebarPiePildora[] = [
     ...(shell.sidebarPie ?? []),
     // La campana del encabezado se quito: las notificaciones (y su punto de "sin leer") viven aqui, en escritorio y en "Mas" > "Cuenta".
     { label: t("nav.notificaciones"), to: notificacionesHref, icon: Bell, indicador: notif.hayNoLeidas, contador: notif.unreadCount },
-    ...(yaEnNavegacion ? [] : [{ label: t("nav.seguridadCuenta"), to: seguridadHref, icon: ShieldCheck }]),
-    ...(chat && chatDisponible ? [copilotoHref ? { label: t("nav.preguntaleATusDatos"), to: copilotoHref, icon: MessageCircle } : { label: t("nav.preguntaleATusDatos"), onClick: () => setChatAbierto(true), icon: MessageCircle }] : []),
+    // El plan y la facturación los lleva el dueño (o quien administra).
+    ...(shell.user?.rol === "owner" || shell.user?.rol === "admin" ? [{ label: t("nav.planYUso"), to: planHrefDe(notificacionesHref), icon: CreditCard }] : []),
+    ...(enNavegacion(seguridadHref) ? [] : [{ label: t("nav.seguridadCuenta"), to: seguridadHref, icon: ShieldCheck }]),
+    ...(chat && chatDisponible && !enNavegacion(copilotoHref) ? [copilotoHref ? { label: t("nav.preguntaleATusDatos"), to: copilotoHref, icon: MessageCircle } : { label: t("nav.preguntaleATusDatos"), onClick: () => setChatAbierto(true), icon: MessageCircle }] : []),
   ];
   return (
     <>

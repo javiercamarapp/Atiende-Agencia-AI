@@ -35,6 +35,7 @@ export const nav = {
   "nav.organizacion": "Organización",
   "nav.notificaciones": "Notificaciones",
   "nav.seguridadCuenta": "Seguridad de la cuenta",
+  "nav.planYUso": "Plan y uso",
   "nav.preguntaleATusDatos": "Pregúntale a tus datos",
   // Restaurantes
   "nav.agregados": "Agregados",

@@ -30,6 +30,7 @@ export const navEn: Traduccion<typeof nav> = {
   "nav.organizacion": "Organization",
   "nav.notificaciones": "Notifications",
   "nav.seguridadCuenta": "Account security",
+  "nav.planYUso": "Plan and usage",
   "nav.preguntaleATusDatos": "Ask your data",
   "nav.agregados": "Add-ons",
   "nav.cola": "Queue",
