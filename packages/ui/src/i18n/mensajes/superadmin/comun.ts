@@ -67,4 +67,8 @@ export const superadminComun = {
   "superadmin.comun.error.integraciones": "No se pudo cargar el estado de las integraciones.",
   "superadmin.comun.error.costoDiario": "No se pudo cargar el costo diario.",
   "superadmin.comun.error.guardarTope": "Guardar tope",
+  "superadmin.comun.cambio.cuenta": "Cuenta",
+  "superadmin.comun.cambio.hoy": "Hoy",
+  "superadmin.comun.cambio.quedara": "Quedará",
+  "superadmin.comun.cambio.sinValor": "Sin valor",
 } as const satisfies ModuloEs;

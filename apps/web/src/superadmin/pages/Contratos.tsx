@@ -15,6 +15,9 @@ import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
+import { CampoMes } from "@atiende/ui/plan/CampoMes";
+import { ContextoCambio, type CambioValor } from "../components/ContextoCambio.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ComoSeCalcula } from "../components/ComoSeCalcula.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
@@ -309,6 +312,31 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
   const vigencia = (v: Version) => `${fechaIsoATexto(v.vigenteDesde)} → ${v.vigenteHasta === null ? t("superadmin.comercial.con.sinFin") : fechaIsoATexto(v.vigenteHasta)}`;
   const descuento = (v: Version) => [v.descuentoBp === 0 && v.descuentoFijoCentavos > 0 ? null : bpATexto(v.descuentoBp), v.descuentoFijoCentavos > 0 ? t("superadmin.comercial.con.descFijo", { monto: centavosAPesos(v.descuentoFijoCentavos) }) : null].filter(Boolean).join(" · ");
 
+  /** Solo lo que cambia frente a la versión vigente; un campo a medio teclear no se compara. */
+  const cambios: readonly CambioValor[] = enmendada
+    ? (() => {
+        const entero = (x: string) => (/^\d{1,9}$/u.test(x.trim()) ? Number(x.trim()) : undefined);
+        const vacioCero = (x: string) => (x.trim() === "" ? 0 : pesosACentavos(x));
+        const pesos = (c: number | undefined) => (c === undefined ? null : centavosAPesos(c));
+        const texto = (n: number | undefined) => (n === undefined ? null : String(n));
+        const pct = porcentajeABp(descuentoPct);
+        const fin = (f: string | null) => (f === null || f === "" ? t("superadmin.comercial.con.sinFin") : fechaIsoATexto(f));
+        const todos: CambioValor[] = [
+          { id: "desde", etiqueta: t("superadmin.comercial.con.fDesde"), antes: fechaIsoATexto(enmendada.vigenteDesde), despues: desde ? fechaIsoATexto(desde) : null },
+          { id: "hasta", etiqueta: t("superadmin.comercial.con.fHasta"), antes: fin(enmendada.vigenteHasta), despues: fin(hasta) },
+          { id: "base", etiqueta: t("superadmin.comercial.mensualidad"), antes: pesos(enmendada.baseCentavos), despues: pesos(pesosACentavos(base)) },
+          { id: "sucursal", etiqueta: t("superadmin.comercial.con.fSucursal"), antes: pesos(enmendada.porSucursalCentavos), despues: pesos(pesosACentavos(porSucursal)) },
+          { id: "incluidas", etiqueta: t("superadmin.comercial.con.fIncluidas"), antes: String(enmendada.sucursalesIncluidas), despues: texto(entero(incluidas)) },
+          { id: "bolsa", etiqueta: t("superadmin.comercial.con.fBolsa"), antes: String(enmendada.bolsaMinutos), despues: texto(entero(bolsa)) },
+          { id: "minuto", etiqueta: t("superadmin.comercial.con.fMinuto"), antes: pesos(enmendada.excedenteCentavosMinuto), despues: pesos(pesosACentavos(excedente)) },
+          { id: "instalacion", etiqueta: t("superadmin.comercial.con.fInstalacion"), antes: pesos(enmendada.instalacionCentavos), despues: pesos(vacioCero(instalacion)) },
+          { id: "pct", etiqueta: t("superadmin.comercial.con.fPct"), antes: bpATexto(enmendada.descuentoBp), despues: pct === undefined ? null : bpATexto(pct) },
+          { id: "fijo", etiqueta: t("superadmin.comercial.con.fFijo"), antes: pesos(enmendada.descuentoFijoCentavos), despues: pesos(vacioCero(descuentoFijo)) },
+        ];
+        return todos.filter((c) => c.despues !== null && c.despues !== c.antes);
+      })()
+    : [];
+
   const colsVersiones: readonly DataTableColumna<Version>[] = [
     {
       id: "version",
@@ -409,7 +437,7 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
               </option>
             ))}
           </NativeSelect>
-          <Input type="month" className="w-auto" aria-label={t("superadmin.costos.contrato.mes")} value={mes} onChange={(e) => setMes(e.target.value)} />
+          <CampoMes className="w-full sm:w-52" etiqueta={t("superadmin.costos.contrato.mes")} valor={mes} alCambiar={setMes} />
           {disponible && org && (
             <Button className="sm:ml-auto" onClick={() => abrir("alta", null)}>
               {t("superadmin.comercial.con.nuevo")}
@@ -546,7 +574,15 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
         onOpenChange={(open) => !open && !guardando && setForm(null)}
         titulo={t(form?.modo === "alta" ? "superadmin.comercial.con.nuevoDe" : "superadmin.comercial.con.cambiarDe", { cuenta: org?.name ?? "" })}
         subtitulo={form?.modo === "alta" ? t("superadmin.comercial.con.subAlta") : t("superadmin.comercial.con.subCambio")}
-        anchoClase="max-w-2xl"
+        contexto={
+          enmendada ? (
+            <section aria-label={t("superadmin.comercial.con.antesDespues")}>
+              <h3 className="mb-2 text-sm font-semibold">{t("superadmin.comercial.con.antesDespues")}</h3>
+              {cambios.length > 0 ? <ContextoCambio cambios={cambios} /> : <p className="text-muted-foreground">{t("superadmin.comercial.con.sinCambios")}</p>}
+            </section>
+          ) : undefined
+        }
+        anchoClase="max-w-3xl"
         onGuardar={() => void guardar()}
         guardando={guardando}
         footer={
@@ -563,10 +599,10 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label={t("superadmin.comercial.con.fDesde")} required>
-            <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+            <CampoFecha etiqueta={t("superadmin.comercial.con.fDesde")} valor={desde || null} alCambiar={(d) => setDesde(d ?? "")} />
           </FormField>
           <FormField label={t("superadmin.comercial.con.fHasta")} hint={t(acorta ? "superadmin.comercial.con.fHastaAcorta" : "superadmin.comercial.con.fHastaNota")}>
-            <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+            <CampoFecha etiqueta={t("superadmin.comercial.con.fHasta")} valor={hasta || null} min={desde || undefined} borrable alCambiar={(d) => setHasta(d ?? "")} />
           </FormField>
           <FormField label={t("superadmin.comercial.mensualidad")} required>
             <Input inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} placeholder="5900" />

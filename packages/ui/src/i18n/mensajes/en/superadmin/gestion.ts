@@ -56,4 +56,9 @@ export const superadminGestionEn: Traduccion<typeof superadminGestion> = {
   "superadmin.gestion.slug": "Web address identifier",
   "superadmin.gestion.masCorto": "More",
   "superadmin.gestion.mas": "More actions: {nombre}",
+  "superadmin.gestion.darAltaNombre": "Create {nombre}",
+  "superadmin.gestion.pedir.alta": "Request new account",
+  "superadmin.gestion.pedir.suspender": "Request suspension",
+  "superadmin.gestion.pedir.reactivar": "Request reactivation",
+  "superadmin.gestion.pedir.cambiar_plan": "Request status change",
 };

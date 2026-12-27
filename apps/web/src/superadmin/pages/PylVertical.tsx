@@ -12,6 +12,7 @@ import { Download } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Cascada, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, PageContainer, Plegado, Rejilla, formatMoney, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { CampoMes } from "@atiende/ui/plan/CampoMes";
 import { textoBoton } from "../../lib/textos-comunes.ts";
 import { mensajeAviso } from "../lib/avisos.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
@@ -302,7 +303,7 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
         descripcion={t("superadmin.costos.pyl.descripcion")}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
-            <Input id="pyl-mes" type="month" aria-label={t("superadmin.costos.mes")} className="w-auto" value={mes} max={mesActual()} onChange={(e) => e.target.value && setMes(e.target.value)} />
+            <CampoMes id="pyl-mes" etiqueta={t("superadmin.costos.mes")} className="w-52" valor={mes} max={mesActual()} alCambiar={setMes} />
             {datos.disponible && (
               <>
                 <Button variant="outline" disabled={exportando} onClick={() => void exportar("vertical")}>

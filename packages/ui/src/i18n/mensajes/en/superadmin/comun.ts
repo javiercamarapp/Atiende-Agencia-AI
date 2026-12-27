@@ -67,4 +67,8 @@ export const superadminComunEn: Traduccion<typeof superadminComun> = {
   "superadmin.comun.error.integraciones": "Couldn't load the integrations.",
   "superadmin.comun.error.costoDiario": "Couldn't load the daily cost.",
   "superadmin.comun.error.guardarTope": "Save cap",
+  "superadmin.comun.cambio.cuenta": "Account",
+  "superadmin.comun.cambio.hoy": "Today",
+  "superadmin.comun.cambio.quedara": "Will be",
+  "superadmin.comun.cambio.sinValor": "No value",
 };

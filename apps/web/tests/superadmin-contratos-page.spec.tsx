@@ -2,6 +2,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SuperAdminContratosPage } from "../src/superadmin/pages/Contratos.tsx";
+import { elegirFechas } from "./test-utils/fechas.ts";
 import { changeValue, click, flushMicrotasks, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -73,9 +74,12 @@ function campo(etiqueta: string): HTMLInputElement | HTMLTextAreaElement {
   return document.getElementById(label.getAttribute("for") ?? "") as HTMLInputElement;
 }
 const dialogForm = () => document.body.querySelector('[role="dialog"] form') as HTMLFormElement;
-function llenarAlta(parche: Record<string, string> = {}) {
+async function llenarAlta(parche: Record<string, string> = {}) {
   const v: Record<string, string> = { "Vigente desde": "2026-11-01", "Mensualidad": "5900", "Por sucursal adicional": "4000", "Sucursales incluidas": "1", "Minutos de voz incluidos": "10000", "Minuto extra": "3", "Motivo": "Alta del contrato segun la propuesta firmada.", ...parche };
-  for (const [etiqueta, valor] of Object.entries(v)) changeValue(campo(etiqueta), valor);
+  for (const [etiqueta, valor] of Object.entries(v)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) await elegirFechas(campo(etiqueta), valor);
+    else changeValue(campo(etiqueta), valor);
+  }
 }
 
 describe("SuperAdminContratosPage -- lectura", () => {
@@ -154,18 +158,18 @@ describe("SuperAdminContratosPage -- alta y enmienda", () => {
     click(boton("Nuevo contrato")!);
     await esperar();
 
-    llenarAlta({ "Por sucursal adicional": "40.999" });
+    await llenarAlta({ "Por sucursal adicional": "40.999" });
     await submitForm(dialogForm());
     expect(document.body.textContent).toContain("hasta 2 decimales");
-    llenarAlta({ "Por sucursal adicional": "4000", "Motivo": "corto" });
+    await llenarAlta({ "Por sucursal adicional": "4000", "Motivo": "corto" });
     await submitForm(dialogForm());
     expect(document.body.textContent).toContain("al menos 20 caracteres");
-    llenarAlta({ "Motivo": "Alta del contrato segun la propuesta firmada.", "Descuento porcentual": "100.5" });
+    await llenarAlta({ "Motivo": "Alta del contrato segun la propuesta firmada.", "Descuento porcentual": "100.5" });
     await submitForm(dialogForm());
     expect(document.body.textContent).toContain("de 0 a 100");
     expect(writes).toHaveLength(0);
 
-    llenarAlta({ "Descuento porcentual": "12.5", "Instalación": "45000", "Descuento fijo": "19.99", "Vigente hasta": "2027-10-31" });
+    await llenarAlta({ "Descuento porcentual": "12.5", "Instalación": "45000", "Descuento fijo": "19.99", "Vigente hasta": "2027-10-31" });
     await submitForm(dialogForm());
     await esperar();
     expect(writes).toHaveLength(1);
@@ -184,7 +188,7 @@ describe("SuperAdminContratosPage -- alta y enmienda", () => {
     await esperar();
     click(boton("Nuevo contrato")!);
     await esperar();
-    llenarAlta();
+    await llenarAlta();
     await submitForm(dialogForm());
     await esperar();
     expect(writes[0]?.body.vigenteHasta).toBeNull();
@@ -202,9 +206,14 @@ describe("SuperAdminContratosPage -- alta y enmienda", () => {
     expect(campo("Mensualidad").value).toBe("7900");
     expect(campo("Descuento porcentual").value).toBe("10");
     expect(campo("Descuento fijo").value).toBe("50");
-    changeValue(campo("Vigente desde"), "2026-11-10");
+    expect(document.body.querySelector('[data-testid="contexto-cambio"]')).toBeNull(); // sin cambios no se dibuja nada
+    await elegirFechas(campo("Vigente desde"), "2026-11-10");
     changeValue(campo("Mensualidad"), "8500.50");
     changeValue(campo("Motivo"), "Sube la base por el alta de la quinta sucursal.");
+    // «Antes y después»: solo la fecha y la mensualidad, que son lo que cambió.
+    const cambios = [...document.body.querySelectorAll('[data-testid="contexto-cambio"] dt')].map((d) => d.textContent);
+    expect(cambios).toEqual(["Vigente desde", "Mensualidad (MXN)"]);
+    expect(document.body.querySelector('[data-testid="contexto-cambio"]')!.textContent).toContain("$8,500.50");
     await submitForm(dialogForm());
     await esperar();
     expect(writes[0]).toMatchObject({ method: "POST", url: "https://api.test/superadmin/contratos/c1/enmiendas", body: { vigenteDesde: "2026-11-10", baseCentavos: 850_050, descuentoBp: 1_000, descuentoFijoCentavos: 5_000 } });

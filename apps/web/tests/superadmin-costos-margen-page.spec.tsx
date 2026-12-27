@@ -78,13 +78,14 @@ describe("SuperAdminCostosMargenPage", () => {
 
   it("con margen nulo nunca dice «Sano» ni 0 en riesgo: dice «Sin calcular»", async () => {
     const sinMargen = { ...FILA, costoMxn: null, margenMxn: null, margenPct: null, riesgo: "bajo", alertas: [] };
-    stub({ ...base, tipoCambio: null, resumen: { organizaciones: 1, costoUsd: 8, costoMxn: null, ingresoMxn: 1598, organizacionesSinIngreso: 0, margenMxn: null, margenPct: null, enRiesgoAlto: 0, enRiesgoMedio: 0 }, organizaciones: [sinMargen] });
+    stub({ ...base, tipoCambio: { fecha: "2026-09-01", mxnPorUsd: 18, fuente: "x" }, resumen: { organizaciones: 1, costoUsd: 8, costoMxn: null, ingresoMxn: 1598, organizacionesSinIngreso: 0, margenMxn: null, margenPct: null, enRiesgoAlto: 0, enRiesgoMedio: 0 }, organizaciones: [sinMargen] });
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).not.toContain("Sano");
     expect(rendered.container.querySelector('[aria-label="Cuentas en riesgo: sin dato"]')).not.toBeNull();
     expect(t).toContain("Falta el margen de 1 de 1 cuentas");
+    expect(t).toContain("Sin calcular");
   });
 
   it("sin tipo de cambio avisa que el costo en pesos y el margen no se calculan", async () => {
@@ -94,8 +95,23 @@ describe("SuperAdminCostosMargenPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Falta el tipo de cambio");
     expect(t).toContain("US$4.00");
-    expect(t).toContain("Sin calcular");
     expect(t).not.toContain("Sano");
+    // Se dice una vez arriba: sin columnas ni cifras de margen que repitan «Sin calcular» por cuenta.
+    expect(t).not.toContain("Sin calcular");
+    expect([...rendered.container.querySelectorAll("th")].map((h) => h.textContent)).toEqual(["Cuenta", "Costo", "Ingreso", ""]);
+  });
+
+  it("con tipo de cambio dibuja el ingreso con sus costos dentro; si pierde, la barra es el costo y la raya lo que paga", async () => {
+    const por = { llm: 35, voz: 17.5, whatsapp: 8.75, telefonia: 8.75, otros: 0 };
+    const pierde = { ...FILA, organizationId: "o3", nombre: "Pierde", ingresoMxn: 50, margenMxn: -20, margenPct: -40, costoMxnPorCategoria: por };
+    stub({ ...base, tipoCambio: { fecha: "2026-09-01", mxnPorUsd: 17.5, fuente: "x" }, resumen: { organizaciones: 2, costoUsd: 8, costoMxn: 140, ingresoMxn: 1648, organizacionesSinIngreso: 0, margenMxn: 1508, margenPct: 91.5, enRiesgoAlto: 1, enRiesgoMedio: 0 }, organizaciones: [{ ...FILA, costoMxnPorCategoria: por }, pierde] });
+    rendered = render();
+    await esperar();
+    const barras = [...rendered.container.querySelectorAll('[data-testid="barra-partes"]')];
+    expect(barras.map((b) => b.getAttribute("aria-label"))).toEqual(["Los Taquitos de PM paga $1,598.00, cuesta $70.00 y queda $1,528.00.", "Pierde paga $50.00, cuesta $70.00 y queda $-20.00."]);
+    expect(barras[0]!.textContent).toContain("Queda");
+    expect(barras[1]!.textContent).not.toContain("Queda");
+    expect(barras[1]!.querySelector('[data-testid="parte-marca"]')).not.toBeNull();
   });
 
   it("base sin migrar: aviso honesto, sin tarjetas ni boton de tipo de cambio", async () => {

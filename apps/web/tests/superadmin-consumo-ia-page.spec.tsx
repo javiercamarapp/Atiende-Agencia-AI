@@ -110,13 +110,33 @@ describe("SuperAdminConsumoIaPage", () => {
     expect(texto()).toContain("20 %");
   });
 
+  it("abre con el tope y su marca de aviso; lo demás se elige en «Ver por», una vista a la vez", async () => {
+    stubApi();
+    rendered = await montar();
+    const c = rendered.container;
+    expect(c.querySelector('[data-testid="barra-partes"]')?.textContent).toMatch(/Aviso: \d+ %/);
+    const pestanas = [...c.querySelectorAll('[role="tab"]')];
+    expect(pestanas.map((p) => p.textContent)).toEqual(["Agente, hoy", "Cuenta", "Modelo", "Cuenta y agente", "Utilidad"]);
+    const activa = () => [...c.querySelectorAll('[role="tabpanel"][data-state="active"]')].map((p) => p.textContent);
+    expect(activa()).toHaveLength(1);
+    expect(activa()[0]).toContain("Gasto de hoy por agente");
+    expect(c.querySelector("#gasto-fechas")).toBeNull(); // «hoy» no lleva fechas
+    await act(async () => {
+      pestanas[1]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    expect(activa()[0]).toContain("Gasto por cuenta");
+    expect(c.querySelector("#gasto-fechas")).not.toBeNull();
+  });
+
   it("los insights que entrega el endpoint se pintan con su severidad; sin insights no aparece ninguna alerta", async () => {
     stubApi();
     rendered = await montar();
     const alertas = rendered.container.querySelector('ul[aria-label="Alertas de consumo de IA"]')!;
     expect(alertas.textContent).toContain("112 % de su tope mensual");
     expect(alertas.textContent).toContain("modelo de respaldo 20 %");
-    expect(alertas.textContent).toContain("no tiene tope diario");
+    // «Para saber» no compite con lo que hay que revisar: va plegado aparte.
+    expect(alertas.textContent).not.toContain("no tiene tope diario");
+    expect(texto()).toContain("Para saber");
     // Lo mas grave va primero y cada alerta dice su severidad con palabra.
     expect(alertas.querySelector("li")!.textContent).toContain("Urgente");
     rendered.unmount();

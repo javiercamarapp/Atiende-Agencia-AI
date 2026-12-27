@@ -139,7 +139,7 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     // Confirmar ejecuta la suspension: primero pide confirmacion y no llama al servidor.
     expect(dialogo()).not.toBeNull();
     expect(posts).toHaveLength(0);
-    click(botonDialogo("Aplicar cambio"));
+    click(botonDialogo("Suspender Los Taquitos de PM"));
     await esperar();
     expect(posts).toContain("https://api.test/superadmin/organizaciones/acciones/a1/confirmar");
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancelar")!);

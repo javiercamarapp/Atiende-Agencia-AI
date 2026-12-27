@@ -153,7 +153,11 @@ describe("SuperAdminPylVerticalPage", () => {
     rendered = render();
     await esperar();
     await act(async () => {
-      changeValue(rendered!.container.querySelector<HTMLInputElement>("#pyl-mes")!, "2026-05");
+      click(rendered!.container.querySelector("#pyl-mes")!);
+      await flushMicrotasks();
+    });
+    await act(async () => {
+      click(document.querySelector('[data-mes="2026-05"]')!);
     });
     await esperar();
     expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("?mes=2026-05"))).toBe(true);

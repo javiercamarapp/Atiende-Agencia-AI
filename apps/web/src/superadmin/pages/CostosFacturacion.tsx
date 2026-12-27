@@ -64,7 +64,7 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
       titulo={t("superadmin.paginas.costos.titulo")}
       descripcion={t("superadmin.paginas.costos.descripcion")}
       pestanas={[
-        { valor: "consumo", etiqueta: t("superadmin.paginas.costos.tab.consumo"), contenido: <div className="grid gap-4">{cifras}<SuperAdminConsumoIaPage {...props} /></div> },
+        { valor: "consumo", etiqueta: t("superadmin.paginas.costos.tab.consumo"), contenido: <div className="grid gap-4"><SuperAdminConsumoIaPage {...props} />{cifras}</div> },
         { valor: "facturacion", etiqueta: t("superadmin.paginas.costos.tab.facturacion"), contenido: <SuperAdminFacturacionPage {...props} /> },
         { valor: "costos", etiqueta: t("superadmin.paginas.costos.tab.costos"), contenido: <SuperAdminCostosMargenPage {...props} /> },
         { valor: "pyl", etiqueta: t("superadmin.paginas.costos.tab.pyl"), contenido: <SuperAdminPylVerticalPage {...props} /> },

@@ -56,4 +56,9 @@ export const superadminGestion = {
   "superadmin.gestion.slug": "Identificador en la dirección web",
   "superadmin.gestion.masCorto": "Más",
   "superadmin.gestion.mas": "Más acciones: {nombre}",
+  "superadmin.gestion.darAltaNombre": "Dar de alta {nombre}",
+  "superadmin.gestion.pedir.alta": "Pedir alta",
+  "superadmin.gestion.pedir.suspender": "Pedir suspensión",
+  "superadmin.gestion.pedir.reactivar": "Pedir reactivación",
+  "superadmin.gestion.pedir.cambiar_plan": "Pedir cambio de estado",
 } as const satisfies ModuloEs;

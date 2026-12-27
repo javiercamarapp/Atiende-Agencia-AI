@@ -15,6 +15,7 @@ import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { idCorto, paginacionSi } from "../lib/nombres-plataforma.ts";
 import { NOMBRE_VERTICAL } from "../lib/organizaciones.ts";
 import { ACCION_ESTADO_TONES } from "../lib/status-tones.ts";
+import { ContextoCambio, type CambioValor } from "../components/ContextoCambio.tsx";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
 interface Limite {
@@ -285,6 +286,17 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
   const planEditando = limitesDe ? planPorId.get(limitesDe) : undefined;
   const planesParaOrg = asignarA ? planes.filter((p) => p.activo && p.vertical === asignarA.vertical) : [];
 
+  const planActual = planForm?.nuevo === false ? planPorId.get(pId) : undefined;
+  const cambiosPlan = (p: Plan): readonly CambioValor[] => {
+    // Vacío = sin precio; a medio teclear no se compara.
+    const monto = (x: string) => (x.trim() === "" ? "—" : Number.isFinite(Number(x)) ? pesos(Number(x)) : null);
+    return [
+      { id: "base", etiqueta: t("superadmin.comercial.mensualidad"), antes: pesos(p.precioBaseMxn), despues: monto(pBase) },
+      { id: "asiento", etiqueta: t("superadmin.comercial.plan.fAsiento"), antes: pesos(p.precioAsientoMxn), despues: monto(pAsiento) },
+      { id: "incluidos", etiqueta: t("superadmin.comercial.plan.fIncluidos"), antes: String(p.asientosIncluidos), despues: /^\d+$/u.test(pIncluidos.trim()) ? String(Number(pIncluidos)) : null },
+    ];
+  };
+
   const historial = asignaciones.filter((a) => a.estado !== "pending" || a.venceEnMs <= Date.now());
   const nombrePlan = (id: string) => planPorId.get(id)?.nombre ?? id;
 
@@ -474,6 +486,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
         onOpenChange={(open) => !open && setPlanForm(null)}
         titulo={planForm?.nuevo ? t("superadmin.comercial.plan.nuevo") : t("superadmin.comercial.plan.editarPlan")}
         subtitulo={t("superadmin.comercial.plan.preciosNota")}
+        contexto={planActual ? <ContextoCambio cambios={cambiosPlan(planActual)} /> : undefined}
         anchoClase="max-w-lg"
         footer={
           <>
@@ -481,7 +494,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
               {t("comun.cancelar")}
             </Button>
             <Button type="submit" form="form-plan" disabled={trabajando === "plan"}>
-              {trabajando === "plan" ? t("superadmin.comercial.guardando") : t("comun.guardar")}
+              {trabajando === "plan" ? t("superadmin.comercial.guardando") : t("superadmin.comercial.plan.guardarPlan")}
             </Button>
           </>
         }
@@ -602,6 +615,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
         onOpenChange={(open) => !open && setAsignarA(null)}
         titulo={t("superadmin.comercial.plan.asignarDe", { cuenta: asignarA?.name ?? "" })}
         subtitulo={t("superadmin.costos.plan.asignarNota")}
+        contexto={asignarA ? <ContextoCambio cuenta={asignarA.name} cambios={[{ id: "plan", etiqueta: t("superadmin.costos.plan.col.plan"), antes: planDe(asignarA), despues: aPlan ? nombrePlan(aPlan) : null }]} /> : undefined}
         anchoClase="max-w-lg"
         footer={
           <>
