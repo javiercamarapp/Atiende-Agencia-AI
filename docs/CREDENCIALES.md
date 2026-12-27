@@ -161,7 +161,7 @@ Arquitectura, roles, privacidad y costos: `docs/LLM-GATEWAY.md`.
 
 | Variable | Dónde se obtiene | Habilita | Sin ella |
 |---|---|---|---|
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Upstash → tu base Redis → REST API | Rate limiting compartido entre instancias (`packages/core-ratelimit`), circuit breaker de modelos y piso por hora de alertas | Cada instancia cuenta en memoria: sigue protegiendo, pero no globalmente |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Upstash → tu base Redis → REST API | Rate limiting compartido entre instancias (`packages/core-ratelimit`), circuit breaker de modelos y piso por hora de alertas | Los topes de entrada se comparten por la base (migración 0122); sin ella, y para el resto de topes, cada instancia cuenta en memoria |
 
 La concurrencia de una misma conversación de WhatsApp no depende de Redis: la serializa una lease atómica en Postgres
 (`claim_whatsapp_conversation`).
