@@ -30,7 +30,7 @@ import type { Clave } from "@atiende/ui";
 import { restaurantesComandas } from "@atiende/ui/i18n/restaurantes/comandas";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { ClipboardCopy, Clock, Info, RefreshCw } from "lucide-react";
-import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
+import { fechaHoraEsMx, horaEsMx } from "../../../lib/formato-fecha.ts";
 import { minutosDesde, textoMinutos } from "../lib/semaforo.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
@@ -338,7 +338,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                 <ComandaPapel
                   titulo={folioVisible(c)}
                   sub={`${p.cliente.nombre} · ${telefonoEnmascarado(p.cliente.telefono)}`}
-                  tiempo={porCapturar ? textoMinutos(espera) : ETIQUETA_ESTADO_COMANDA[c.estado]}
+                  tiempo={porCapturar ? textoMinutos(espera) : horaEsMx(c.creadoEn)}
                   tiempoNota={
                     tarde ? (
                       <span data-testid={`tarde-${c.id}`}>
@@ -363,11 +363,9 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                     <StatusBadge tone="neutral" dot={false}>
                       {t(p.tipo === "domicilio" ? "restaurantes.canal.domicilio" : "restaurantes.canal.recoger")}
                     </StatusBadge>
-                    {porCapturar ? (
-                      <StatusBadge tone={c.estado === "captura_manual" ? "neutral" : TONO_ESTADO_COMANDA[c.estado]} dot={c.estado !== "captura_manual"} data-testid={`estado-${c.id}`}>
-                        {ETIQUETA_ESTADO_COMANDA[c.estado]}
-                      </StatusBadge>
-                    ) : null}
+                    <StatusBadge tone={c.estado === "captura_manual" ? "neutral" : TONO_ESTADO_COMANDA[c.estado]} dot={c.estado !== "captura_manual"} data-testid={`estado-${c.id}`}>
+                      {ETIQUETA_ESTADO_COMANDA[c.estado]}
+                    </StatusBadge>
                     <span className="text-xs text-muted-foreground">{nombreSucursal(c.propertyId)} (POS {p.sucursal}){/* // i18n-ignorar: «POS» es sigla, igual en ingles */}</span>
                   </div>
                   {p.notas && <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.comandas.notas", { notas: p.notas })}</p>}
