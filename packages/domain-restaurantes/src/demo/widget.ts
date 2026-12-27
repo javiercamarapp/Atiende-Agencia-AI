@@ -9,7 +9,7 @@
 //     NUNCA se encola en `messaging_outbox` (el unico camino hacia Graph API). Las comandas siguen la ruta normal (cocina).
 //   * No toca organizaciones reales: solo opera sobre una organizacion marcada en `restaurantes.demo_organization`.
 //
-// Cada visitante tiene una sesion EFIMERA (id generado por el navegador -> telefono ficticio del rango reservado `0009`),
+// Cada visitante tiene una sesion EFIMERA (id generado por el navegador -> telefono ficticio propio del rango reservado `0009`, `DemoRepository.telefonoDeSesion`),
 // con topes de tasa por IP, por sesion y por organizacion (tope de costo). Ver `DEMO_WIDGET_LIMITS`.
 import { createHash, randomUUID } from "node:crypto";
 import type { HandoffAgentGate } from "../conversaciones/repository.ts";
@@ -38,7 +38,7 @@ export const DAY_SECONDS = 24 * 60 * 60;
 /** `session_id` lo genera el navegador (16-64 caracteres seguros): fija la conversacion efimera. */
 export const DEMO_SESSION_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** Telefono ficticio determinista de la sesion: `+52 0009xxxxxx`. Mismo `session_id` = misma conversacion. */
+/** Telefono ficticio calculado a partir de la sesion: solo para la base sin la 0125 (dos sesiones pueden coincidir; ver `DemoRepository.telefonoDeSesion`). */
 export function demoPhoneForSession(sessionId: string): string {
   const digest = createHash("sha256").update(`demo-widget:${sessionId}`).digest();
   const sixDigits = digest.readUInt32BE(0) % 1_000_000;
@@ -108,14 +108,14 @@ export interface DemoWidgetTurnDeps {
  */
 export async function runDemoWidgetTurn(
   deps: DemoWidgetTurnDeps,
-  args: { readonly organizationId: string; readonly sessionId: string; readonly message: string; readonly propertyId?: string | null },
+  args: { readonly organizationId: string; readonly sessionId: string; readonly message: string; readonly propertyId?: string | null; /** El que asigno `DemoRepository.telefonoDeSesion`. */ readonly phone: string },
 ): Promise<DemoWidgetTurnResult> {
   if (!DEMO_SESSION_ID_RE.test(args.sessionId)) throw new DemoWidgetValidationError("session_id invalido.");
   const message = sanitizeWidgetMessage(args.message);
   const outcome = await handleInboundWhatsAppMessage(deps.repo, deps.turnHandler, {
     organizationId: args.organizationId,
     messageId: `demo-widget:${args.sessionId}:${randomUUID()}`,
-    phone: demoPhoneForSession(args.sessionId),
+    phone: args.phone,
     body: message,
     phoneNumberId: "demo-widget",
     propertyId: args.propertyId ?? null,
