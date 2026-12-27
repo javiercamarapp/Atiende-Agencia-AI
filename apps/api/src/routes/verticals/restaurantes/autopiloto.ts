@@ -34,6 +34,7 @@ import { dispatchWhatsAppVertical } from "../../internal/whatsapp-dispatch.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { plantillasAprobadas } from "../../../mensajeria/aprobadas.ts";
 import { resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { assertOperadorPuede } from "./permisos-accion.ts";
 import { softRestaurantComandaDeps, softRestaurantPortFor, softRestaurantStoreFor } from "./softrestaurant-wiring.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -139,6 +140,8 @@ export function restaurantesAutopilotoRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     const scope = await resolveEffectivePropertyIds(deps, c, organizationId, null);
     const visibles = await auto.listarSolicitudes(organizationId, { propertyIds: scope, estado: "pendiente", limite: 200 });
     const previa = visibles.valor.find((s) => s.id === solicitudId);
+    // Cancelar o rechazar anula la venta: el mismo permiso que cancelar desde el pedido.
+    if (previa && (raw.decision === "cancelar" || raw.decision === "rechazar")) await assertOperadorPuede(deps, c, previa.propertyId, "cancelar");
     try {
       const r = await resolverSolicitudAprobacion(
         {
