@@ -17,6 +17,8 @@ export interface AccessTokenClaims {
   /** null = todas las properties de la organización. */
   readonly property_ids: string[] | null;
   readonly email: string;
+  /** Epoch seconds de emisión (`iat`); lo pone `signAccessToken`. */
+  readonly iat?: number;
   readonly type: "access";
 }
 

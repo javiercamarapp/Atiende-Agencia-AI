@@ -15,7 +15,7 @@ import { StaffSecurityUnavailableError, verifyPassword } from "@atiende/db";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
-import { issueSession } from "./auth.ts";
+import { exigirSesionViva, issueSession } from "./auth.ts";
 import type { AppDeps } from "../deps.ts";
 
 const ACCION_RATE_LIMIT = { max: 20, windowMs: 5 * 60_000 } as const;
@@ -118,8 +118,8 @@ export function authCuentaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
     if (!deps.staffSecurityRepo) throw noDisponible();
     const repo = deps.staffSecurityRepo;
-    const staff = await deps.coreRepo.findStaffById(userId);
-    if (!staff) throw Errors.unauthorized();
+    // Entrega una sesión nueva: la pide el dispositivo que todavía tiene la suya, no quien solo conserva un token de acceso.
+    const { staff } = await exigirSesionViva(deps, userId, (await readJsonCapped<{ refreshToken?: unknown }>(c.req.raw, 4 * 1024)).refreshToken);
     await orNoDisponible(() => repo.revokeAllSessions(userId));
     return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
   });

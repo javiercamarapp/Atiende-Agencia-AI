@@ -252,6 +252,19 @@ export async function sesionOReto(deps: AppDeps, c: Context, staff: StaffUserRow
   return c.json({ code: "second_factor_required", message: "Escribe el código de tu app de autenticación para entrar.", reto: tokenPlain, venceEn }, 403);
 }
 
+/**
+ * Prueba de que quien pide una sesión nueva todavía tiene una viva: su refresh token, sin gastarlo. El token de acceso solo no alcanza, porque sigue siendo
+ * válido unos minutos después de cerrar sesión o de cambiar la contraseña.
+ */
+export async function exigirSesionViva(deps: AppDeps, userId: string, refreshToken: unknown): Promise<{ readonly staff: StaffUserRow; readonly claims: RefreshTokenClaims }> {
+  const claims = typeof refreshToken === "string" ? await verifyRefreshToken(refreshToken, deps.env.jwtSecret).catch(() => null) : null;
+  const staff = claims?.sub === userId ? await deps.coreRepo.findStaffById(userId) : null;
+  if (!claims || !staff || !refreshVigente(claims, staff) || (await deps.coreRepo.isRefreshTokenRevoked(claims.jti)) || (claims.fam !== undefined && (await deps.coreRepo.isRefreshTokenRevoked(claims.fam)))) {
+    throw Errors.unauthorized("Tu sesión venció. Inicia sesión de nuevo.");
+  }
+  return { staff, claims };
+}
+
 export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
 
@@ -510,14 +523,9 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const body = (await c.req.json().catch(() => ({}))) as SelectOrgBody;
     if (typeof body.organizationId !== "string" || !body.organizationId) throw Errors.validation("organizationId requerido");
 
-    // El par nuevo es una sesión más de la cuenta: nace de una sesión viva (su refresh token), nunca solo del token de acceso, que sigue siendo válido
-    // unos minutos después de cerrar sesión o de cambiar la contraseña.
+    // El par nuevo es una sesión más de la cuenta y desciende del mismo inicio de sesión: si ese inicio se corta, también esta.
     const userId = c.get("userId");
-    const vigente = typeof body.refreshToken === "string" ? await verifyRefreshToken(body.refreshToken, deps.env.jwtSecret).catch(() => null) : null;
-    const staff = vigente?.sub === userId ? await deps.coreRepo.findStaffById(userId) : null;
-    if (!vigente || !staff || !refreshVigente(vigente, staff) || (await deps.coreRepo.isRefreshTokenRevoked(vigente.jti)) || (vigente.fam !== undefined && (await deps.coreRepo.isRefreshTokenRevoked(vigente.fam)))) {
-      throw Errors.unauthorized("Tu sesión venció. Inicia sesión de nuevo.");
-    }
+    const { staff, claims: vigente } = await exigirSesionViva(deps, userId, body.refreshToken);
 
     const memberships = await deps.coreRepo.findMembershipsByUserId(userId);
     const membership = memberships.find((m) => m.organizationId === body.organizationId);
@@ -534,7 +542,7 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       deps.env.jwtSecret,
       deps.env.accessTokenTtlSeconds,
     );
-    const refreshToken = await signRefreshToken(userId, deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds, { corte: corteDeSesiones(staff) });
+    const refreshToken = await signRefreshToken(userId, deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds, { corte: corteDeSesiones(staff), familia: vigente.fam });
     await registrarSesionBestEffort(deps, { c }, userId, refreshToken);
     return c.json({ token, refreshToken }, 200);
   });
@@ -561,12 +569,13 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   }
 
   /** Quién llama, si mandó sesión; `null` sin encabezado. Una sesión inválida o vencida es 401 (la web la renueva y reintenta), nunca "sin sesión". */
-  async function sesionOpcional(c: Context): Promise<string | null> {
+  async function sesionOpcional(c: Context): Promise<{ readonly sub: string; readonly iat: number } | null> {
     const header = c.req.header("authorization");
     if (header === undefined) return null;
     if (!header.startsWith("Bearer ")) throw Errors.unauthorized();
     try {
-      return (await verifyAccessToken(header.slice("Bearer ".length).trim(), deps.env.jwtSecret)).sub;
+      const { sub, iat = 0 } = await verifyAccessToken(header.slice("Bearer ".length).trim(), deps.env.jwtSecret);
+      return { sub, iat };
     } catch {
       throw Errors.unauthorized("Tu sesión venció. Inicia sesión de nuevo.");
     }
@@ -595,8 +604,11 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const { cuentaId } = invitacion;
     if (cuentaId !== null) {
       if (llamador === null) throw Errors.staffInviteRequiereSesion();
-      if (llamador !== cuentaId) throw Errors.staffInviteOtraCuenta(enmascararCorreoInvitado(invitacion.email));
+      if (llamador.sub !== cuentaId) throw Errors.staffInviteOtraCuenta(enmascararCorreoInvitado(invitacion.email));
       if (invitacion.yaMiembro) throw Errors.staffInviteYaMiembro();
+      // Al aceptar se entrega una sesión nueva: no puede nacer de un token de acceso anterior al último corte de sesiones de la cuenta.
+      const cuenta = await deps.coreRepo.findStaffById(cuentaId);
+      if (!cuenta || !refreshVigente({ iat: llamador.iat }, cuenta)) throw Errors.unauthorized("Tu sesión venció. Inicia sesión de nuevo.");
     }
     // Con cuenta existente, nombre y contraseña no se usan (la persona conserva los suyos): la función SQL solo exige que no vengan vacíos.
     const { fullName, password } = cuentaId === null ? validateCuentaNueva(raw) : { fullName: "cuenta existente", password: null };
