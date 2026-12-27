@@ -11,6 +11,9 @@
   [data-cop] { --at-ctl-h: 36px; }
 }
 
+/* La trama vive en los márgenes: sin espacio a los lados de la columna se encimaba al texto. */
+@media (max-width: 1180px) { [data-cop="trama"] { display: none; } }
+
 /* ---- Control compacto (botones de tema, preguntas, «Cómo se calculó») ------------------------------------------- */
 .cop-ctl.cop-ctl {
   position: relative;

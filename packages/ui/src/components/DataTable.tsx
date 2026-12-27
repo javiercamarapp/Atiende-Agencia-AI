@@ -318,7 +318,7 @@ export function DataTable<T>({
                 const ariaSort = !ordenable ? undefined : activa ? (orden!.direccion === "asc" ? "ascending" : "descending") : "none";
                 const Icono = !activa ? ArrowUpDown : orden!.direccion === "asc" ? ArrowUp : ArrowDown;
                 return (
-                  <TableHead key={c.id} scope="col" aria-sort={ariaSort} className={cn(ALINEAR[c.alinear ?? "left"], c.className)}>
+                  <TableHead key={c.id} scope="col" aria-sort={ariaSort} className={cn(ALINEAR[c.alinear ?? "left"], c === principal && "col-fija", c.className)}>
                     {ordenable ? (
                       <button
                         type="button"
@@ -359,7 +359,7 @@ export function DataTable<T>({
                     </TableCell>
                   )}
                   {columnas.map((c) => (
-                    <TableCell key={c.id} className={cn(ALINEAR[c.alinear ?? "left"], c.className)}>
+                    <TableCell key={c.id} className={cn(ALINEAR[c.alinear ?? "left"], c === principal && "col-fija", c.className)}>
                       {c.celda(fila)}
                     </TableCell>
                   ))}

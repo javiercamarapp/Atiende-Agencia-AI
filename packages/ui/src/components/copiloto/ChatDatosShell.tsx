@@ -171,7 +171,11 @@ export function ChatDatosShell({
       data-variante={variante}
     >
       {/* Solo en la portada: con conversación, los puntos quedaban detrás del texto. */}
-      {hayConversacion ? null : <CampoPixeles color="hsl(var(--copiloto-acento))" />}
+      {hayConversacion ? null : (
+        <div data-cop="trama" aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <CampoPixeles color="hsl(var(--copiloto-acento))" />
+        </div>
+      )}
 
       {puedeHistorial ? (
         <div data-cop="hist-fila-boton" className="relative flex justify-end mb-6">

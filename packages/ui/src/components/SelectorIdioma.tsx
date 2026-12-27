@@ -44,7 +44,7 @@ export function SelectorIdioma({ className }: { className?: string }) {
               setIdioma(valor);
               cambiarIdioma(valor);
             }}
-            className="at-idioma-opcion flex items-center justify-center rounded-full text-xs font-medium"
+            className="at-idioma-opcion"
           >
             {valor}
           </button>
