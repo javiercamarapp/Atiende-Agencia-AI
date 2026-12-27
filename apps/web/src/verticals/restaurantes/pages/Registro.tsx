@@ -166,7 +166,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
           <Button type="submit" className="w-full">
             {enviando === "correo" ? "Enviando enlace…" : "Recibir enlace para crear mi restaurante"}
           </Button>
-          <p className="m-0 text-xs text-muted-foreground">Sin contraseñas: entras con un enlace a tu correo o con Google.</p>
+          <p className="m-0 text-xs text-muted-foreground">Sin contraseñas: entras con un enlace a tu correo.</p>
         </fieldset>
 
         <p className="m-0 text-center text-sm text-muted-foreground">

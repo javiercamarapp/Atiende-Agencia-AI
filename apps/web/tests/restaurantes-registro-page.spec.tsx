@@ -62,6 +62,18 @@ describe("RestaurantesRegistroPage", () => {
     expect(typeof (iniciar.body as { msLlenado: number }).msLlenado).toBe("number");
   });
 
+  it("sin Google configurado la pantalla no lo menciona", async () => {
+    const f = fetchFalso({ google: false });
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/restaurantes/registro"]}>
+        <RestaurantesRegistroPage apiBaseUrl="https://api.test" fetchImpl={f.impl} />
+      </MemoryRouter>,
+    );
+    await esperarHasta(() => f.llamadas.some((l) => l.url.endsWith("/estado")), "estado del registro");
+    expect(rendered.container.textContent).toContain("entras con un enlace a tu correo.");
+    expect(rendered.container.textContent).not.toContain("Google");
+  });
+
   it("con Google: navega a la URL que devuelve el servidor", async () => {
     const f = fetchFalso({ iniciar: () => respuesta(200, { ok: true, metodo: "google", url: "https://accounts.google.com/o/oauth2?x=1" }) });
     const irA = vi.fn();
