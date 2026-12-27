@@ -46,7 +46,7 @@ export function ConectarWhatsappMeta({ apiBaseUrl, token, propertyId, branchId, 
       setResultado(r);
       onConectado(r.phoneNumberId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo conectar el número.");
+      setError(err instanceof Error ? err.message : t("restaurantes.reglas.meta.error"));
     } finally {
       setTrabajando(false);
     }
@@ -64,7 +64,7 @@ export function ConectarWhatsappMeta({ apiBaseUrl, token, propertyId, branchId, 
   if (!cfg.disponible) {
     return (
       <Callout tone="neutral" data-testid={`es-no-disponible-${branchId}`}>
-        Conectar tu propio número desde aquí no está disponible aún: requiere configurar la app de Meta de la plataforma ({cfg.faltantes.join(", ")}). Mientras tanto, pide a soporte que conecte tu número.
+        {t("restaurantes.reglas.meta.noDisponible")}
       </Callout>
     );
   }
@@ -72,9 +72,9 @@ export function ConectarWhatsappMeta({ apiBaseUrl, token, propertyId, branchId, 
     <div className="flex flex-col gap-2" data-testid={`es-${branchId}`}>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" onClick={() => void conectar()} disabled={trabajando} loading={trabajando}>
-          Conectar mi número con Meta
+          {t("restaurantes.reglas.meta.conectar")}
         </Button>
-        <span className="text-xs text-muted-foreground">Abre una ventana de Meta para elegir o crear tu cuenta de WhatsApp Business y tu número.</span>
+        <span className="text-xs text-muted-foreground">{t("restaurantes.reglas.meta.ayuda")}</span>
       </div>
       {error && (
         <p role="alert" className="m-0 text-sm text-destructive">
@@ -82,9 +82,8 @@ export function ConectarWhatsappMeta({ apiBaseUrl, token, propertyId, branchId, 
         </p>
       )}
       {resultado && (
-        <Callout tone="success" titulo="Número conectado">
-          {resultado.numero ?? resultado.phoneNumberId}
-          {resultado.nombreVerificado ? ` (${resultado.nombreVerificado})` : ""} ya recibe y envía mensajes de esta sucursal. Guarda este PIN de verificación en dos pasos de tu número: <strong>{resultado.pin}</strong>. No lo volveremos a mostrar.
+        <Callout tone="success" titulo={t("restaurantes.reglas.meta.conectado")}>
+          {t("restaurantes.reglas.meta.yaRecibe", { numero: `${resultado.numero ?? resultado.phoneNumberId}${resultado.nombreVerificado ? ` (${resultado.nombreVerificado})` : ""}` })} <strong>{resultado.pin}</strong>. {t("restaurantes.reglas.meta.pinUnaVez")}
         </Callout>
       )}
     </div>
