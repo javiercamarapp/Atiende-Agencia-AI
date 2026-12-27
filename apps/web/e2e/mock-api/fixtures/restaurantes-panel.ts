@@ -581,14 +581,14 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
   {
     metodo: "GET",
     patron: `${B}/conversaciones/:canal/:conversationId`,
-    manejador: (p) => ({ canal: p.params["canal"], conversationId: p.params["conversationId"], transcripcionDisponible: true, mensajes: [{ rol: "cliente", texto: "Hola, quiero una orden de tacos", creadoEn: "2026-09-30T18:00:00.000Z" }, { rol: "agente", texto: "Con gusto, para cuando la necesita?", creadoEn: "2026-09-30T18:00:10.000Z" }], handoff: p.estado.obtener<{ estado: string } | null>("rest.handoff", () => ({ estado: "pendiente" })) ? { handoffId: "ho-1", estado: p.estado.obtener("rest.handoff-estado", () => "pendiente"), solicitadoPor: "agente", motivo: "El cliente pidio hablar con una persona", solicitadaEn: "2026-09-30T18:02:00.000Z", tomadaPor: null, tomadaPorNombre: null } : null, notas: p.estado.obtener("rest.handoff-notas", () => [] as unknown[]) }),
+    manejador: (p) => ({ canal: p.params["canal"], conversationId: p.params["conversationId"], transcripcionDisponible: true, mensajes: [{ rol: "cliente", texto: "Hola, quiero una orden de tacos", creadoEn: haceMin(8) }, { rol: "agente", texto: "Con gusto, para cuando la necesita?", creadoEn: haceMin(7) }], handoff: p.estado.obtener<{ estado: string } | null>("rest.handoff", () => ({ estado: "pendiente" })) ? { handoffId: "ho-1", estado: p.estado.obtener("rest.handoff-estado", () => "pendiente"), solicitadoPor: "agente", motivo: "El cliente pidio hablar con una persona", solicitadaEn: haceMin(6), tomadaPor: null, tomadaPorNombre: null } : null, notas: p.estado.obtener("rest.handoff-notas", () => [] as unknown[]) }),
   },
   {
     metodo: "GET",
     patron: `${B}/conversaciones`,
     manejador: (p) => {
       const estado = p.estado.obtener("rest.handoff-estado", () => "pendiente");
-      return { disponible: true, total: 1, nextOffset: null, cobertura: COBERTURA, items: [{ canal: "whatsapp", conversationId: "conv-1", telefono: "+529995550101", vistaPrevia: "Hola, quiero una orden de tacos", actividadEn: "2026-09-30T18:02:00.000Z", estado, handoffId: "ho-1", motivo: "El cliente pidio hablar con una persona", solicitadaEn: "2026-09-30T18:02:00.000Z", tomadaPor: null, tomadaPorNombre: null, resultadoVoz: null, escalacion: null }] };
+      return { disponible: true, total: 1, nextOffset: null, cobertura: COBERTURA, items: [{ canal: "whatsapp", conversationId: "conv-1", telefono: "+529995550101", vistaPrevia: "Hola, quiero una orden de tacos", actividadEn: haceMin(6), estado, handoffId: "ho-1", motivo: "El cliente pidio hablar con una persona", solicitadaEn: haceMin(6), tomadaPor: null, tomadaPorNombre: null, resultadoVoz: null, escalacion: null }] };
     },
   },
   { metodo: "POST", patron: `${B}/conversaciones/:canal/:conversationId/tomar`, manejador: (p) => { p.estado.guardar("rest.handoff-estado", "tomada"); return { handoffId: "ho-1" }; } },
