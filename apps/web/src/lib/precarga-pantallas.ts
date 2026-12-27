@@ -26,6 +26,9 @@ function redAjustada(nav: Navigator): boolean {
   return c?.saveData === true || c?.effectiveType === "slow-2g" || c?.effectiveType === "2g";
 }
 
+/** En el teléfono no hay puntero que avise: los destinos de la barra de abajo se bajan con la pantalla ya quieta. */
+export const ESPERA_BARRA_MS = 4_000;
+
 /** Un solo juego de oyentes para todos los enlaces. Devuelve la función que los quita. */
 export function instalarPrecargaDePantallas(tabla: TablaPantallas, opciones: { readonly haySesion: () => boolean }, destino: Window = window): () => void {
   const precargar = (pathname: string) => {
@@ -38,8 +41,16 @@ export function instalarPrecargaDePantallas(tabla: TablaPantallas, opciones: { r
   };
   const eventos = ["pointerover", "focusin", "pointerdown"] as const;
   for (const e of eventos) destino.document.addEventListener(e, alApuntar, { passive: true });
-  if (opciones.haySesion()) precargar(destino.location.pathname);
+  let reloj: number | undefined;
+  if (opciones.haySesion()) {
+    precargar(destino.location.pathname);
+    if (destino.matchMedia?.("(pointer: coarse)").matches && !redAjustada(destino.navigator))
+      reloj = destino.setTimeout(() => {
+        for (const a of destino.document.querySelectorAll<HTMLAnchorElement>("nav.sk-dock a[href]")) precargar(a.pathname);
+      }, ESPERA_BARRA_MS);
+  }
   return () => {
+    destino.clearTimeout(reloj);
     for (const e of eventos) destino.document.removeEventListener(e, alApuntar);
   };
 }

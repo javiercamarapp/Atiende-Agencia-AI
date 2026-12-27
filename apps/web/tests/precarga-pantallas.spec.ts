@@ -3,7 +3,7 @@
 // Descarga por adelantado de la pantalla que se está por abrir: qué enlaces cuentan, cuáles no, y que un fallo nunca recargue la página.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cargaPerezosa, instalarManejadorPreloadError } from "../src/lib/carga-perezosa.tsx";
-import { instalarPrecargaDePantallas, piezasDeRuta, type TablaPantallas } from "../src/lib/precarga-pantallas.ts";
+import { ESPERA_BARRA_MS, instalarPrecargaDePantallas, piezasDeRuta, type TablaPantallas } from "../src/lib/precarga-pantallas.ts";
 
 const pieza = () => ({ precargar: vi.fn() });
 let inicio: ReturnType<typeof pieza>;
@@ -73,6 +73,33 @@ describe("instalarPrecargaDePantallas", () => {
     expect(pedidos.precargar).not.toHaveBeenCalled();
     quitar = instalarPrecargaDePantallas(tabla, { haySesion: () => true });
     expect(pedidos.precargar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("barra de abajo del teléfono", () => {
+  const conToque = (toque: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: toque && q === "(pointer: coarse)" }));
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<nav class="sk-dock"><a href="/restaurantes/demo/pedidos">Pedidos</a></nav><a href="/restaurantes/demo/operacion/nuevo">Nuevo</a>';
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("con pantalla táctil baja sus destinos pasados unos segundos, y solo esos", () => {
+    conToque(true);
+    quitar = instalarPrecargaDePantallas(tabla, { haySesion: () => true });
+    vi.advanceTimersByTime(ESPERA_BARRA_MS - 1);
+    expect(pedidos.precargar).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(pedidos.precargar).toHaveBeenCalledTimes(1);
+    expect(nuevo.precargar).not.toHaveBeenCalled();
+  });
+  it("sin sesión o con puntero no baja nada por su cuenta", () => {
+    conToque(true);
+    instalarPrecargaDePantallas(tabla, { haySesion: () => false })();
+    conToque(false);
+    quitar = instalarPrecargaDePantallas(tabla, { haySesion: () => true });
+    vi.advanceTimersByTime(ESPERA_BARRA_MS * 2);
+    expect(pedidos.precargar).not.toHaveBeenCalled();
   });
 });
 
