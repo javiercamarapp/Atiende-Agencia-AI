@@ -158,7 +158,7 @@
 .chat{display:flex;flex-direction:column;gap:10px} .msg{max-width:92%;padding:10px 13px;border-radius:14px;font-size:13.5px} .msg.u{align-self:flex-end;background:var(--accent-c);color:#fff} .msg.a{align-self:flex-start;background:var(--bg);color:var(--txt)} .msg .src{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chk{display:flex;align-items:center;padding-top:2px} .chk input{width:18px;height:18px;accent-color:#0E0E10}
  
-.sk-res{display:flex;flex-direction:column;margin-top:10px;max-height:50vh;overflow:auto} .sk-r{display:flex;align-items:center;gap:10px;padding:0 10px;min-height:38px;border-radius:10px} .sk-r:hover,.sk-r.sel{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent-c)} .sk-r em{margin-left:auto;font-size:12px;color:var(--muted-c);font-style:normal}
+.sk-res{display:flex;flex-direction:column;margin-top:10px;max-height:50vh;overflow:auto} .sk-r{display:flex;align-items:center;gap:10px;padding:0 10px;min-height:38px;border-radius:10px} .sk-r:hover,.sk-r.sel{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent-c)} .sk-r em{margin-left:auto;font-size:12px;color:var(--muted-c);font-style:normal} @media (max-width:860px){.sk-r{min-height:44px}}
 .sk-r-t{font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted-c);font-weight:700;padding:10px 10px 4px}
 /* Entrada (una vez por sesión y ruta, ver `useEntradaUnica`): solo transform y opacity, y todo termina antes de 700 ms. */
 @media (prefers-reduced-motion:no-preference){
