@@ -10,6 +10,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCarga
 import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { actualizarEstadoSolicitudArco, fetchConfiguracionPrivacidad, fetchSolicitudesArco, guardarConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
 import type { ConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -277,7 +278,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
           ) : null}
           {!error && items !== null && !(disponible && items.length === 0 && estado === "" && derecho === "") && (
             <div className="min-w-0 overflow-x-auto p-0.5 [&_.overflow-x-auto]:overflow-x-visible" tabIndex={0} role="region" aria-label={t("restaurantes.privacidad.region.aria")}>
-              <SolicitudesArcoPanel solicitudes={items} disponible={disponible} puedeGestionar respuestaDias={plazos.respuestaDias} ejecucionDias={plazos.ejecucionDias} onCambiarEstado={cambiarEstado} />
+              <SolicitudesArcoPanel solicitudes={items.map((s) => ({ ...s, telefono: telefonoLegible(s.telefono) }))} disponible={disponible} puedeGestionar respuestaDias={plazos.respuestaDias} ejecucionDias={plazos.ejecucionDias} onCambiarEstado={cambiarEstado} />
             </div>
           )}
           {!error && items !== null && disponible && items.length > 0 && (
