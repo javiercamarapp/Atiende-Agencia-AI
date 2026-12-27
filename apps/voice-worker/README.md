@@ -63,6 +63,9 @@ Logs solo con `eventoSinPII` (lista cerrada de campos; la llamada se correlacion
 | `VOICE_DNIS_MAP` | sí | JSON `{ "<número>": { "orgSlug", "organizationId", "propertyId", "branchSlug", "secretoEnv", "topeMensualUsd"?, "modoEntrada"?, "numerosSucursal"? } }` (`numerosSucursal`: líneas de la sucursal que desvían al puente). `secretoEnv` **nombra** la variable que trae el secreto de la sucursal (nunca va en el JSON) |
 | `<secretoEnv>` | sí, una por sucursal | Secreto de la sucursal (`POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto`, se muestra una vez) |
 | `VOICE_TOPE_MENSUAL_USD` | no | Tope de gasto de voz **de plataforma** por organización y mes. **Sin valor (o `sin_tope`) = sin tope**: ninguna llamada se corta por gasto y `/salud` lo muestra en `avisos`. Para poner un tope: un número en USD (p. ej. `100`). Un `topeMensualUsd` en la tabla DNIS lo sobreescribe por organización |
+| `VOICE_MAX_LLAMADAS_SIMULTANEAS` | no | Llamadas que atiende a la vez este worker (por omisión 20). La que excede oye el pregrabado de falla y se cuelga **sin abrir proveedores** |
+| `VOICE_MAX_LLAMADAS_POR_NUMERO` | no | De esas, cuántas a la vez por número puente (sucursal); por omisión 8, para que una sucursal no ocupe las de las demás |
+| `VOICE_MAX_LLAMADAS_POR_HORA_LLAMANTE` | no | Llamadas por hora desde un mismo teléfono de origen (por omisión 20) |
 | `VOICE_ROOM_PREFIX` | no | Prefijo de las salas SIP (por defecto `llamada-`) |
 | `VOICE_ASSETS_DIR` | no | Carpeta de los pregrabados (por defecto `assets/`) |
 | `PORT` | no | Puerto de `/salud` (por defecto 8080) |
@@ -99,7 +102,7 @@ Variables para encenderlo: `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `OPENROUTER
 ## Pasos para la primera llamada real
 
 Variables en `docs/CREDENCIALES.md` y orden de activación por sucursal en `docs/VOZ-PM.md` (sección 6). Resumen: pregrabados (`npm run voz:pregrabados`, luego `-- --verificar`) -> prueba ciega
-contra Gemini real -> `npm run voz:livekit` y `npm run voz:twilio` (ensayo y `--ejecutar`) -> `VOICE_DNIS_MAP` -> `bash scripts/voz/desplegar-worker.sh --ejecutar` -> 5 llamadas de prueba -> desvío condicional.
+contra Gemini real -> `LIVEKIT_ALLOWED_ADDRESSES` (rangos de señalización de Twilio; sin ella el script no crea el trunk) -> `npm run voz:livekit` y `npm run voz:twilio` (ensayo y `--ejecutar`) -> `VOICE_DNIS_MAP` -> `bash scripts/voz/desplegar-worker.sh --ejecutar` -> 5 llamadas de prueba -> desvío condicional.
 
 ## Dónde vive el proceso
 

@@ -60,6 +60,8 @@ export interface ConfigWorker {
   readonly vad: { readonly silencioFinMs?: number; readonly sensibilidadFin?: "END_SENSITIVITY_HIGH" | "END_SENSITIVITY_LOW" | null };
   /** Tope de costo por llamada en micro-USD (`VOICE_COSTO_MAX_LLAMADA_USD`); null = el de la plataforma (US$0.50, `COSTO_MAX_LLAMADA_MICRO_USD`). */
   readonly costoMaxLlamadaMicroUsd: number | null;
+  /** Topes de llamadas (ausente en pruebas antiguas = los de omision). */
+  readonly cupos?: CuposLlamadas;
   readonly dnis: ReadonlyMap<string, EntradaDnis>;
   /** Tope mensual de plataforma en micro-USD (null = sin tope de plataforma). */
   readonly topeMensualPlataformaMicroUsd: number | null;
@@ -69,6 +71,14 @@ export interface ConfigWorker {
 }
 
 /** Numero marcado en una forma canonica comparable: solo digitos, ultimos 10 (el plan de numeracion mexicano: 52 + 10 digitos). */
+/** Cuantas llamadas se atienden: cada una abre una sesion de pago y ocupa el unico proceso del worker. */
+export interface CuposLlamadas {
+  readonly simultaneas: number;
+  readonly simultaneasPorNumero: number;
+  readonly porHoraYLlamante: number;
+}
+export const CUPOS_LLAMADAS_POR_OMISION: CuposLlamadas = Object.freeze({ simultaneas: 20, simultaneasPorNumero: 8, porHoraYLlamante: 20 });
+
 export function normalizarNumero(numero: string | null | undefined): string | null {
   if (typeof numero !== "string") return null;
   const digitos = numero.replace(/\D/g, "");
@@ -241,6 +251,19 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     avisos.push("VOICE_TOPE_MENSUAL_USD vacio: sin tope mensual de voz por organizacion (ninguna llamada se corta por gasto; un topeMensualUsd en VOICE_DNIS_MAP lo fija por organizacion).");
   }
   if ((opts.pregrabadosFaltantes?.length ?? 0) > 0) motivos.push(`Faltan ${opts.pregrabadosFaltantes?.length} audios pregrabados en assets/ (corre scripts/voz-pregrabados.ts).`);
+  const entero = (nombre: string, omision: number): number => {
+    const crudo = (env[nombre] ?? "").trim();
+    if (crudo === "") return omision;
+    const n = Number(crudo);
+    if (Number.isInteger(n) && n >= 1 && n <= 1_000) return n;
+    motivos.push(`${nombre} debe ser un entero entre 1 y 1000.`);
+    return omision;
+  };
+  const cupos: CuposLlamadas = {
+    simultaneas: entero("VOICE_MAX_LLAMADAS_SIMULTANEAS", CUPOS_LLAMADAS_POR_OMISION.simultaneas),
+    simultaneasPorNumero: entero("VOICE_MAX_LLAMADAS_POR_NUMERO", CUPOS_LLAMADAS_POR_OMISION.simultaneasPorNumero),
+    porHoraYLlamante: entero("VOICE_MAX_LLAMADAS_POR_HORA_LLAMANTE", CUPOS_LLAMADAS_POR_OMISION.porHoraYLlamante),
+  };
   const puerto = Number(env.PORT ?? env.VOICE_WORKER_PORT ?? 8080);
   return {
     estado: motivos.length === 0 ? "configurado" : "no_configurado",
@@ -262,6 +285,7 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     proveedoresZdr,
     vad,
     costoMaxLlamadaMicroUsd: costoMax,
+    cupos,
     dnis: tabla,
     topeMensualPlataformaMicroUsd: tope,
     assetsDir: lleno(env.VOICE_ASSETS_DIR) ? env.VOICE_ASSETS_DIR.trim() : "assets",

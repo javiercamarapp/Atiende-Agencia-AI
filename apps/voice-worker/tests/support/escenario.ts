@@ -3,15 +3,16 @@ import { expect, vi } from "vitest";
 import { crearEscaleraLlamada } from "@atiende/voice-core";
 import type { EscalonLlamada } from "@atiende/voice-core";
 import { OPCIONES_ESCALERA_PM } from "../../src/llamada.ts";
+import type { CuposLlamadas } from "../../src/config.ts";
 import type { DepsAtencion } from "../../src/llamada.ts";
 import { TelefoniaFalsa } from "../../src/telefonia/falsa.ts";
 import { Worker } from "../../src/worker.ts";
 import type { MundoApi } from "./mundo-api.ts";
 
-export async function escenario(api: MundoApi, escalones: () => EscalonLlamada[], extra: Partial<DepsAtencion> = {}) {
+export async function escenario(api: MundoApi, escalones: () => EscalonLlamada[], extra: Partial<DepsAtencion> = {}, cupos?: CuposLlamadas) {
   const telefonia = new TelefoniaFalsa();
   const worker = new Worker({
-    config: api.config,
+    config: cupos ? { ...api.config, cupos } : api.config,
     telefonia,
     log: () => undefined,
     deps: api.depsAtencion({ crearEscalera: () => crearEscaleraLlamada(escalones(), { ...OPCIONES_ESCALERA_PM, ahora: api.reloj.ahora }), ...extra }),

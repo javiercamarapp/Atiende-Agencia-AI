@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { crearEscaleraLlamada } from "@atiende/voice-core";
 import { cargarConfig } from "../src/config.ts";
+import { idDeLlamada } from "../src/llamada.ts";
 import { TelefoniaFalsa } from "../src/telefonia/falsa.ts";
 import { Worker, crearServidorSalud } from "../src/worker.ts";
 import { AgenteGuionado } from "./support/agente-guionado.ts";
@@ -87,6 +88,39 @@ describe("worker configurado", () => {
     await vi.waitFor(() => expect(api.peticiones.filter((p) => p.endsWith("/llamada/contexto")).length).toBe(2), { timeout: 5_000, interval: 5 });
     segunda.clienteCuelga();
     await vi.waitFor(() => expect(t.worker.salud().llamadasAtendidas).toBeGreaterThanOrEqual(1), { timeout: 5_000, interval: 5 });
+  });
+});
+
+describe("cupos de llamadas", () => {
+  it("la que excede el cupo de su numero o de su telefono se cuelga sin pedir contexto ni abrir proveedor, y las demas siguen", async () => {
+    const api = await crearMundoApi();
+    let escaleras = 0;
+    const t = await escenario(api, () => ((escaleras += 1), [new AgenteGuionado([]).escalon()]), {}, { simultaneas: 5, simultaneasPorNumero: 2, porHoraYLlamante: 1 });
+    const una = t.telefonia.llamar({ id: "l-1", dnis: NUMERO_SUCURSAL, desde: "+5219991110001" });
+    const repetida = t.telefonia.llamar({ id: "l-2", dnis: NUMERO_SUCURSAL, desde: "+5219991110001" });
+    t.telefonia.llamar({ id: "l-3", dnis: NUMERO_SUCURSAL, desde: "+5219991110002" });
+    const lleno = t.telefonia.llamar({ id: "l-4", dnis: NUMERO_SUCURSAL, desde: "+5219991110003" });
+    await vi.waitFor(() => expect([repetida.colgadaPorSistema, lleno.colgadaPorSistema]).toEqual([true, true]), { timeout: 5_000, interval: 5 });
+    await vi.waitFor(() => expect(escaleras).toBe(2), { timeout: 5_000, interval: 5 });
+    expect(una.colgadaPorSistema).toBe(false);
+    expect(t.worker.salud()).toMatchObject({ llamadasActivas: 2, llamadasSinCupo: 2 });
+    expect(api.peticiones.filter((p) => p.endsWith("/llamada/contexto"))).toHaveLength(2);
+    await t.worker.detener(10);
+  });
+
+  it("los topes se leen del entorno y un valor invalido se dice", () => {
+    expect(cargarConfig({}).cupos).toEqual({ simultaneas: 20, simultaneasPorNumero: 8, porHoraYLlamante: 20 });
+    expect(cargarConfig({ VOICE_MAX_LLAMADAS_POR_NUMERO: "3" }).cupos?.simultaneasPorNumero).toBe(3);
+    expect(cargarConfig({ VOICE_MAX_LLAMADAS_SIMULTANEAS: "0" }).motivos.join(" ")).toContain("VOICE_MAX_LLAMADAS_SIMULTANEAS");
+  });
+});
+
+describe("id de la llamada", () => {
+  it("no lleva el nombre de la sala (puede traer el telefono) y es estable por sala", () => {
+    const id = idDeLlamada("llamada-_+5219991234567_abc", "llave-de-prueba");
+    expect(id).not.toMatch(/999|llamada-_/);
+    expect(id).toBe(idDeLlamada("llamada-_+5219991234567_abc", "llave-de-prueba"));
+    expect(id).not.toBe(idDeLlamada("llamada-_+5219991234567_abd", "llave-de-prueba"));
   });
 });
 
