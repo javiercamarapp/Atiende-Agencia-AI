@@ -3,7 +3,7 @@
 // WhatsApp propio. Solo owner/admin (el servidor, admin-modelo-pm.ts + RLS, es el enforcement
 // real). Se monta bajo demanda desde Sucursales.tsx: no carga nada hasta que se abre.
 import { useEffect, useState } from "react";
-import { Button, Checkbox, EstadoCargando, EstadoError, Input, Label, Selector, useConfirm, useT } from "@atiende/ui";
+import { Button, Checkbox, EstadoCargando, EstadoError, Input, Label, notify, Selector, useConfirm, useT } from "@atiende/ui";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
 import { etiquetaFecha as fechaPuente } from "../cfo/filtros-url.ts";
 import { fetchKnownZones } from "../lib/config-client.ts";
@@ -52,7 +52,6 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fallo, setFallo] = useState<Fallo | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { confirmar, dialogo } = useConfirm();
 
@@ -111,6 +110,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
     void load();
   }, [apiBaseUrl, token, propertyId, branchId]);
 
+  const [intentoAgente, setIntentoAgente] = useState(0);
   useEffect(() => {
     let cancelado = false;
     setAgente(null);
@@ -125,7 +125,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
     return () => {
       cancelado = true;
     };
-  }, [apiBaseUrl, token, propertyId, branchId]);
+  }, [apiBaseUrl, token, propertyId, branchId, intentoAgente]);
 
   async function handleCambiarAgente(activo: boolean) {
     if (!activo) {
@@ -140,10 +140,9 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
     }
     setSaving(true);
     setFallo(null);
-    setNotice(null);
     try {
       setAgente(await updateInterruptorAgenteWhatsapp(fetch, apiBaseUrl, token, propertyId, branchId, activo));
-      setNotice(t(activo ? "restaurantes.reglas.agente.encendido" : "restaurantes.reglas.agente.apagado"));
+      notify.success(t(activo ? "restaurantes.reglas.agente.encendido" : "restaurantes.reglas.agente.apagado"));
     } catch (err) {
       setFallo({ seccion: "agente", mensaje: err instanceof Error ? err.message : t("restaurantes.reglas.agente.errorCambiar"), reintentar: () => void handleCambiarAgente(activo) });
     } finally {
@@ -174,7 +173,6 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
     }
     setSaving(true);
     setFallo(null);
-    setNotice(null);
     // Son DOS escrituras (politica y zonas). Si la segunda falla, la primera ya quedo guardada: el aviso lo dice y
     // "Reintentar" repite solo las zonas (QA-restaurantes-R1-botones-13 / caos-19).
     let politicaGuardada = soloZonas;
@@ -189,7 +187,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         politicaGuardada = true;
       }
       await updateZonasReparto(fetch, apiBaseUrl, token, propertyId, branchId, [...zonasElegidas]);
-      setNotice(t("restaurantes.reglas.guardadas"));
+      notify.success(t("restaurantes.reglas.guardadas"));
     } catch (err) {
       const detalle = err instanceof Error ? err.message : t("restaurantes.reglas.error.desconocido");
       setFallo(
@@ -216,15 +214,14 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
     }
     setSaving(true);
     setFallo(null);
-    setNotice(null);
     try {
       if (vaciar) {
         if (whatsappGuardado) await deleteWhatsappSucursal(fetch, apiBaseUrl, token, propertyId, branchId);
         setWhatsappGuardado(null);
-        setNotice(t(whatsappGuardado ? "restaurantes.reglas.wa.desconectado" : "restaurantes.reglas.wa.guardado"));
+        notify.success(t(whatsappGuardado ? "restaurantes.reglas.wa.desconectado" : "restaurantes.reglas.wa.guardado"));
       } else {
         setWhatsappGuardado(await updateWhatsappSucursal(fetch, apiBaseUrl, token, propertyId, branchId, whatsapp.trim()));
-        setNotice(t("restaurantes.reglas.wa.guardado"));
+        notify.success(t("restaurantes.reglas.wa.guardado"));
       }
     } catch (err) {
       setFallo({ seccion: "whatsapp", mensaje: err instanceof Error ? err.message : t("restaurantes.reglas.wa.error"), reintentar: () => void handleGuardarWhatsapp() });
@@ -251,7 +248,6 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
     }
     setSaving(true);
     setFallo(null);
-    setNotice(null);
     try {
       await createPuente(fetch, apiBaseUrl, token, propertyId, {
         branchIds: [branchId],
@@ -261,7 +257,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         ...(puenteMotivo.trim() ? { motivo: puenteMotivo.trim() } : {}),
       });
       setPuentes((await fetchPuentes(fetch, apiBaseUrl, token, propertyId)).filter((p) => p.branchId === branchId));
-      setNotice(t(puenteCerrado ? "restaurantes.reglas.puente.cierreGuardado" : "restaurantes.reglas.puente.guardado"));
+      notify.success(t(puenteCerrado ? "restaurantes.reglas.puente.cierreGuardado" : "restaurantes.reglas.puente.guardado"));
       // Formulario limpio: un segundo clic no crea la misma fecha otra vez.
       setPuenteDesde("");
       setPuenteHasta("");
@@ -306,7 +302,6 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
   return (
     <div className="mt-3 flex flex-col gap-4 border-t border-border pt-3">
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
-      {notice && <p className="m-0 text-xs text-muted-foreground">{notice}</p>}
 
       <section className="flex flex-col gap-2">
         <h3 className="sec-t">{t("restaurantes.reglas.horario")}</h3>
@@ -487,7 +482,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       <section className="flex flex-col gap-2 border-t border-border pt-3" data-testid={`agente-whatsapp-${branchId}`}>
         <h3 className="sec-t">{t("restaurantes.reglas.agente")}</h3>
         {errorAgente ? (
-          <EstadoError titulo={t("restaurantes.reglas.agente.noLeido")} mensaje={errorAgente} compacto className="w-full" />
+          <EstadoError titulo={t("restaurantes.reglas.agente.noLeido")} mensaje={errorAgente} compacto className="w-full" onReintentar={() => setIntentoAgente((n) => n + 1)} />
         ) : agente === null ? (
           <EstadoCargando etiqueta={t("restaurantes.reglas.agente.leyendo")} />
         ) : !agente.disponible ? (
