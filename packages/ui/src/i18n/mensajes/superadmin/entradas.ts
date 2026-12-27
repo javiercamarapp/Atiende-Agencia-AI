@@ -34,5 +34,9 @@ export const superadminEntradas = {
   "superadmin.entradas.form.elige": "Elige una cuenta",
   "superadmin.entradas.form.id": "Identificador de la cuenta",
   "superadmin.entradas.form.placeholder": "Ej. El cliente avisa que no le llegan pedidos y hay que revisar su configuración.",
+  "superadmin.entradas.aviso.dentro": "Dentro de {cuenta}, solo lectura.",
+  "superadmin.entradas.aviso.quedan": "Quedan {min} min.",
+  "superadmin.entradas.aviso.terminar": "Terminar sesión",
+  "superadmin.entradas.aviso.error": "No se pudo terminar la sesión. Sigue abierta; inténtalo de nuevo.",
   "superadmin.entradas.actualizando": "Actualizando…",
 } as const satisfies ModuloEs;
