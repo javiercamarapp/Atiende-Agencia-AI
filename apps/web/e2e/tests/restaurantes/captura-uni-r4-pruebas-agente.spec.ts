@@ -92,7 +92,7 @@ test.describe("UNI-R4 pruebas del agente @recorrido", () => {
     await expect(page.getByRole("dialog", { name: /Vista previa de llamada/ })).toBeVisible();
   });
 
-  test("Agente de voz: «Vista previa» arriba a la derecha, orbe, chip «● Llamada en curso» y boton que pasa a «Terminar llamada»", async ({ page, mock, vigilante }, info) => {
+  test("Agente de voz: «Vista previa» arriba a la derecha, orbe, chip con el turno y boton que pasa a «Terminar llamada»", async ({ page, mock, vigilante }, info) => {
     await simularLlamada(page);
     await page.goto(`${BASE}/agente-voz`);
     const abrir = page.getByRole("button", { name: "Vista previa", exact: true }).locator("visible=true").first();
@@ -123,7 +123,7 @@ test.describe("UNI-R4 pruebas del agente @recorrido", () => {
 
     await mock.limpiarRegistro();
     await vista.getByRole("button", { name: "Iniciar llamada de prueba" }).last().click();
-    await expect(vista.getByTestId("chip-estado")).toHaveText("● Llamada en curso", { timeout: 15_000 });
+    await expect(vista.getByTestId("chip-estado")).toHaveText("Escuchando", { timeout: 15_000 });
     const terminar = vista.getByRole("button", { name: "Terminar llamada" }).last();
     await expect(terminar).toBeVisible();
     await expect(terminar).toHaveClass(/bg-destructive/);

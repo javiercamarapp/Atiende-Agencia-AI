@@ -11,7 +11,6 @@ import { click, keydown, renderComponent, type RenderedComponent } from "./test-
 let rendered: RenderedComponent | undefined;
 
 beforeEach(() => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null); // jsdom no implementa canvas; CampoPixeles ya tolera ctx nulo
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -57,7 +56,7 @@ describe("<VistaPreviaLlamada />", () => {
   it("tocar el orbe también inicia la llamada", () => {
     const c = controlador();
     pintar(c);
-    click(rendered!.container.querySelector('button[title="Iniciar llamada"]')!);
+    click(rendered!.container.querySelector('button[title="Iniciar llamada de prueba"]')!);
     expect(c.iniciar).toHaveBeenCalledTimes(1);
   });
 
@@ -73,9 +72,9 @@ describe("<VistaPreviaLlamada />", () => {
 
   it("con la llamada activa el chip refleja el modo, el orbe lo recibe y el botón termina la llamada", () => {
     for (const [modo, chip] of [
-      ["escuchando", "● Escuchando"],
-      ["pensando", "● Pensando"],
-      ["hablando", "● Hablando"],
+      ["escuchando", "Escuchando"],
+      ["pensando", "Pensando"],
+      ["hablando", "Hablando"],
     ] as const) {
       const c = controlador({ modo });
       pintar(c);
@@ -119,7 +118,7 @@ describe("<VistaPreviaLlamada />", () => {
     const alerta = rendered!.container.querySelector('[role="alert"]')!;
     expect(alerta.textContent).toContain("No se pudo acceder al micrófono.");
     expect(alerta.textContent).toContain("Puedes volver a intentarlo.");
-    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')?.textContent).toBe("Error");
+    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')?.textContent).toBe("Con error");
     click(q("Reintentar llamada")!);
     expect(c.iniciar).toHaveBeenCalledTimes(1);
   });
@@ -140,16 +139,14 @@ describe("<VistaPreviaLlamada />", () => {
     expect(c.iniciar).not.toHaveBeenCalled();
   });
 
-  it("etiquetasChip reemplaza solo el texto del chip por modo (el modo real queda en data-modo) y videoSiempre mantiene el video del orbe en la llamada", () => {
+  it("etiquetasChip reemplaza solo el texto del chip por modo (el modo real queda en data-modo)", () => {
     const etiquetasChip = { escuchando: "● Llamada en curso" } as const;
-    pintar(controlador({ modo: "escuchando" }), { etiquetasChip, videoSrc: "/media/orbe.mp4", videoSiempre: true });
+    pintar(controlador({ modo: "escuchando" }), { etiquetasChip });
     expect(rendered!.container.querySelector('[data-testid="chip-estado"]')?.textContent).toBe("● Llamada en curso");
     expect(rendered!.container.querySelector('[role="dialog"]')?.getAttribute("data-modo")).toBe("escuchando");
-    expect(rendered!.container.querySelector(".voz-orbe")?.getAttribute("data-video")).toBe("visible");
     rendered!.unmount();
     pintar(controlador({ modo: "hablando" }), { etiquetasChip });
-    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')?.textContent).toBe("● Hablando");
-    expect(rendered!.container.querySelector(".voz-orbe")?.getAttribute("data-video")).toBe("oculto");
+    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')?.textContent).toBe("Hablando");
   });
 
   it("en móvil (matchMedia < 768 px) se monta por portal en <body> como pantalla fija completa y reacciona al cambio de tamaño", () => {

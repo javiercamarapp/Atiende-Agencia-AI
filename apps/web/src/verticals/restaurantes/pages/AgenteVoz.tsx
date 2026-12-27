@@ -598,19 +598,13 @@ function VistaPreviaVoz({ apiBaseUrl, token, propertyId, nombreSucursal, vozId, 
       : estadoMotivo.tipo === "detalle"
         ? t("restaurantes.agenteVoz.vp.noDisponible", { detalle: estadoMotivo.detalle })
         : t(estadoMotivo.tipo === "comprobando" ? "restaurantes.agenteVoz.vp.comprobando" : estadoMotivo.tipo === "no_activo" ? "restaurantes.agenteVoz.vp.noActivo" : "restaurantes.agenteVoz.vp.errorSalud");
-  // Chip como en el original: «Vista previa» en reposo y «● Llamada en curso» mientras dura la llamada (escuchando, pensando o hablando).
-  const enCurso = t("restaurantes.agenteVoz.chip.enCurso");
-  const etiquetasChip = useMemo(() => ({ escuchando: enCurso, pensando: enCurso, hablando: enCurso }), [enCurso]);
   return (
     <VistaPreviaLlamada
       controller={controller}
       nombreAgente={t("restaurantes.agenteVoz.titulo")}
       nombreSucursal={nombreSucursal}
       onCerrar={onCerrar}
-      videoSrc={`${import.meta.env.BASE_URL}media/orbe-agente.mp4`}
-      videoSiempre
       portalEn={portalEn}
-      etiquetasChip={etiquetasChip}
       {...(motivo ? { motivoNoDisponible: motivo } : {})}
       pie={
         <>

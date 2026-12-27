@@ -520,8 +520,8 @@ describe("llamada de prueba (vista previa real)", () => {
     const llamada = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/preview/sesion"))!;
     expect(JSON.parse((llamada[1] as RequestInit).body as string)).toEqual({ voiceId: "Kore" });
     expect(socket.url).toBe(`${SESION_PREVIEW.websocketUrl}?access_token=${SESION_PREVIEW.tokenProveedor}`);
-    // Como el original: «Vista previa» en reposo y «● Llamada en curso» mientras dura la llamada (el modo real sigue en data-modo y en el orbe).
-    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')!.textContent).toBe("● Llamada en curso");
+    // Como el original: «Vista previa» en reposo; durante la llamada el chip dice de quién es el turno.
+    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')!.textContent).toBe("Escuchando");
     expect(rendered!.container.querySelector('[role="dialog"]')!.getAttribute("data-modo")).toBe("escuchando");
     expect(rendered!.container.querySelector(".voz-orbe")!.getAttribute("data-video")).toBe("visible");
     expect(Array.from(rendered!.container.querySelectorAll("button")).find((b) => b.textContent === "Terminar llamada")!.className).toContain("bg-destructive");
@@ -567,7 +567,7 @@ describe("llamada de prueba (vista previa real)", () => {
     await settle();
     click(boton("Iniciar llamada de prueba")!);
     await settle();
-    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')!.textContent).toBe("Error");
+    expect(rendered!.container.querySelector('[data-testid="chip-estado"]')!.textContent).toBe("Con error");
     expect(socket.url).toBe("");
   });
 

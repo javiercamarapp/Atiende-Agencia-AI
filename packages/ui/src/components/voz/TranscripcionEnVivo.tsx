@@ -1,5 +1,7 @@
 import { useRef } from "react";
 import type { ReactNode } from "react";
+import { useT } from "../../i18n/proveedor";
+import { restaurantesAgenteVoz } from "../../i18n/mensajes/restaurantes/agenteVoz.ts";
 import { AtiendeMark } from "../AtiendeLogo.js";
 import { TextoEscribiendose } from "./TextoEscribiendose.js";
 import type { LineaTranscripcion } from "./tipos.js";
@@ -18,6 +20,7 @@ export interface TranscripcionEnVivoProps {
  * vuelve a teclear al cerrarse (evita repetir lo que el usuario acaba de leer).
  */
 export function TranscripcionEnVivo({ lineas, vacio }: TranscripcionEnVivoProps) {
+  const t = useT(restaurantesAgenteVoz);
   // ids que alguna vez fueron parciales: al volverse definitivas no se re-tipean.
   const vistasParciales = useRef<Set<string>>(new Set());
   for (const l of lineas) if (l.parcial) vistasParciales.current.add(l.id);
@@ -25,7 +28,7 @@ export function TranscripcionEnVivo({ lineas, vacio }: TranscripcionEnVivoProps)
   if (lineas.length === 0) return <>{vacio ?? null}</>;
 
   return (
-    <div className="space-y-5" role="log" aria-live="polite" aria-label="Transcripción de la llamada">
+    <div className="space-y-5" role="log" aria-live="polite" aria-label={t("restaurantes.agenteVoz.llamada.transcripcion")}>
       {lineas.map((l, i) => {
         const propio = l.rol === "usuario";
         const esUltima = i === lineas.length - 1;

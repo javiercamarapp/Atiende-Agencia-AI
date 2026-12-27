@@ -4,7 +4,7 @@ import { ElegirPunto } from "./ElegirPunto.tsx";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button, Callout, Checkbox, EstadoCargando, EstadoError, FormDialog, FormField, Input, RadioSegmentado, Selector, notify, useT } from "@atiende/ui";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
@@ -14,7 +14,7 @@ import type { PasoActivacion } from "../../lib/alta-sucursal-client.ts";
 import { fetchBranchDetail, updateBranchDetail } from "../../lib/branches-client.ts";
 import { createKnownZone, fetchBranchTimezone, fetchKnownZones } from "../../lib/config-client.ts";
 import type { KnownZone } from "../../lib/config-client.ts";
-import { interpretarCoordenadasPegadas, urlVerEnMapa } from "../../lib/coordenadas.ts";
+import { interpretarCoordenadasPegadas } from "../../lib/coordenadas.ts";
 import { NOMBRES_DIAS, fetchPoliticaSucursal, fetchZonasReparto, updatePoliticaSucursal, updateZonasReparto } from "../../lib/modelo-pm-client.ts";
 import type { PoliticaSucursal, TurnoHorario } from "../../lib/modelo-pm-client.ts";
 
