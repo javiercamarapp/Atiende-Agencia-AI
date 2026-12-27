@@ -135,6 +135,6 @@ describe("Copiloto en ingles", () => {
     await act(async () => undefined);
     expect(montado.container.textContent).toContain("Pinned answers");
     expect(montado.container.textContent).toContain("You haven't pinned anything yet.");
-    expect(montado.container.querySelector("a")?.textContent).toBe("Open the Copilot");
+    expect(montado.container.querySelector("a")?.textContent).toBe("Open Ask your data");
   });
 });
