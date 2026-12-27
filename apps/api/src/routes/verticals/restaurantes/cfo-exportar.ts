@@ -18,6 +18,7 @@ import type { ConsultaCfo, ServicioCfo, VistaExportacionCfo } from "@atiende/dom
 import { Errors } from "../../../errors.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { descargarLogo, logoComun } from "../../../pdf/logo.ts";
 import { nombreOrganizacion } from "../../../data-chat/reporte-routes.ts";
 import { assertAccion } from "./permisos-accion.ts";
 import { consumirTopesEnSesionDeSistema } from "./rate-limit-sistema.ts";
@@ -119,7 +120,10 @@ export function restaurantesCfoExportarRoutes(deps: AppDeps): Hono<CoreAuthHonoE
       // Encabezado y hora del documento: el nombre real y la zona del negocio. Sin nombre en la base, el identificador corto de siempre.
       const nombre = await nombreOrganizacion(c.get("db"), ctx.organizationId);
       const { zonaHoraria } = await deps.restaurantesRepo(c.get("db")).findBranchZonaHoraria(c.req.param("propertyId") ?? "");
+      const enAlcance = new Set(ctx.sucursales.map((s) => s.propertyId));
+      const logo = formato === "pdf" ? await descargarLogo(logoComun((await deps.restaurantesRepo(c.get("db")).listBranchesForOrganization(ctx.organizationId)).filter((s) => enAlcance.has(s.propertyId)))) : null;
       const alcance: AlcanceExportacion = {
+        logo,
         organizacion: nombre === "Atiende" ? `Organización ${orgCorta(ctx.organizationId)}` : nombre,
         zonaHoraria: diaLocalSucursal(generadoEn, zonaHoraria).zonaHoraria,
         vista,

@@ -6,7 +6,7 @@
 // Determinista: fecha de creacion/modificacion = `generadoEn` (inyectada), no el reloj del proceso.
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
-import { ALTO_ENCABEZADO, dibujarEncabezado, FONDO_TABLA, GRIS_TEXTO, LINEA, TINTA } from "../../../pdf/encabezado.ts";
+import { ALTO_ENCABEZADO, dibujarEncabezado, dibujarFirma, FONDO_TABLA, GRIS_TEXTO, LINEA, TINTA } from "../../../pdf/encabezado.ts";
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -129,9 +129,10 @@ export async function tablaAPdf(t: TablaPdf): Promise<Uint8Array> {
 
   const total = paginas.length;
   paginas.forEach((p, i) => {
-    p.drawText(recortar(t.pie, CONTENT_W - 90, regular), { x: MARGIN, y: FOOTER_Y, size: 7.5, font: regular, color: COLOR_MUTED });
+    p.drawText(recortar(t.pie, CONTENT_W - 150, regular), { x: MARGIN, y: FOOTER_Y, size: 7.5, font: regular, color: COLOR_MUTED });
     const der = `Página ${i + 1} de ${total}`;
-    p.drawText(der, { x: PAGE_W - MARGIN - ancho(der, regular, 7.5), y: FOOTER_Y, size: 7.5, font: regular, color: COLOR_MUTED });
+    dibujarFirma(p, negrita, PAGE_W - MARGIN, FOOTER_Y);
+    p.drawText(der, { x: PAGE_W - MARGIN - 62 - ancho(der, regular, 7.5), y: FOOTER_Y, size: 7.5, font: regular, color: COLOR_MUTED });
   });
   return doc.save();
 }
