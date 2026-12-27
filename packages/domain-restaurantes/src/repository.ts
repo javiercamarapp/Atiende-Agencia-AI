@@ -246,7 +246,8 @@ export interface TierDistributionRow {
 }
 
 export interface RestaurantesRepository {
-  findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string } | null>;
+  /** `status` = estado de la organizacion en la plataforma (`suspended` corta el panel); ausente si la fuente no lo trae. */
+  findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string; status?: string } | null>;
   findBranch(organizationId: string, selector: { slug?: string; name?: string }): Promise<Branch | null>;
   /** Bloque dinámico "SUCURSALES REALES" del prompt de WhatsApp (Fase 2,
    * generalización obligatoria por multi-tenancy — ver diseño §2.2): nombre,

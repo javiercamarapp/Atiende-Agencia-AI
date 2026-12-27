@@ -113,6 +113,7 @@ import type {
   StorefrontCatalogRow,
 } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
+import { ESTADOS_PEDIDO_TERMINADO, digitosBusquedaMinima } from "./telefono-minimo.ts";
 import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, ResumenConfigRechazadaError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA, MOTIVOS_ESCALACION_DESACTIVABLES, TONOS_AGENTE_WHATSAPP, type TonoAgenteWhatsApp } from "./types.ts";
 import { fotoConfigAgente } from "./whatsapp/agent-config-editor.ts";
 import { leerHorarioPersistido } from "./horarios.ts";
@@ -703,9 +704,9 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   // Una organizacion archivada (core.organization.archived_at, 0109) no se resuelve por slug: ni pagina publica, ni voz, ni widget.
   // `to_jsonb(o) ->> 'archived_at'` da NULL cuando la columna no existe, asi que la misma consulta sirve contra la base sin migrar sin
   // provocar un 42703 (que abortaria la transaccion compartida) ni pagar un SAVEPOINT en la ruta de voz.
-  async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string } | null> {
-    const { rows } = await this.db.query<{ id: string; slug: string; name: string }>(
-      `select o.id, o.slug, o.name from core.organization o
+  async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string; status?: string } | null> {
+    const { rows } = await this.db.query<{ id: string; slug: string; name: string; status?: string }>(
+      `select o.id, o.slug, o.name, o.status from core.organization o
        where o.slug = $1 and o.vertical = 'restaurantes' and (to_jsonb(o) ->> 'archived_at') is null;`,
       [slug],
     );
@@ -2984,7 +2985,18 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         conditions.push(`customer_name ilike $${iNombre} escape '\\'`);
       } else {
         params.push(`%${digitos}%`);
-        conditions.push(`(customer_name ilike $${iNombre} escape '\\' or regexp_replace(customer_phone, '[^0-9]', '', 'g') like $${params.length})`);
+        let porTelefono = `regexp_replace(customer_phone, '[^0-9]', '', 'g') like $${params.length}`;
+        if (filter.telefonoMinimo) {
+          // Telefono enmascarado en pedidos terminados: la busqueda no puede revelar los digitos ocultos (telefono-minimo.ts).
+          params.push([...ESTADOS_PEDIDO_TERMINADO]);
+          porTelefono = `(status <> all($${params.length}::text[]) and ${porTelefono})`;
+          const visibles = digitosBusquedaMinima(filter.busqueda);
+          if (visibles !== null) {
+            params.push(visibles);
+            porTelefono = `(${porTelefono} or right(regexp_replace(customer_phone, '[^0-9]', '', 'g'), length($${params.length}::text)) = $${params.length}::text)`;
+          }
+        }
+        conditions.push(`(customer_name ilike $${iNombre} escape '\\' or ${porTelefono})`);
       }
     }
 

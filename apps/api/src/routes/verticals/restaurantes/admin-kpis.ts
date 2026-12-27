@@ -17,7 +17,7 @@
 // `deps.coreRepo.findMembershipsByUserId` (el mismo puerto, ya production-ready, que
 // usan las rutas de login) — nunca vía una query cruda nueva contra `c.get("db")`.
 import { Hono } from "hono";
-import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
+import { authMiddleware, dbSession, organizationSuspendedError, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import {
   isStatsPeriod,
@@ -165,14 +165,16 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     if (!org) throw Errors.notFound(`Restaurante "${c.req.param("orgSlug")}" no encontrado.`);
 
     const memberships = await deps.coreRepo.findMembershipsByUserId(c.get("userId"));
-    if (!memberships.some((m) => m.organizationId === org.id)) {
-      throw Errors.forbidden("No perteneces a esta organización.");
-    }
+    const membresia = memberships.find((m) => m.organizationId === org.id);
+    if (!membresia) throw Errors.forbidden("No perteneces a esta organización.");
+    // Esta ruta no pasa por `requirePropertyMembership` (no hay sucursal en la URL): el corte por suspension se repite aqui.
+    if (org.status === "suspended") throw organizationSuspendedError();
 
     const branches = await repo.listBranchesForOrganization(org.id);
     if (branches.length > 0) {
       const capacidades = await leerCapacidadesDeCuenta(deps, repo, org.id, branches.map((b) => b.propertyId));
-      const ventas = await repo.lastSaleByBranch(org.id, branches.map((b) => b.propertyId));
+      // La hora de la ultima venta sirve para abrir en la sucursal con movimiento; el repartidor no consulta ventas.
+      const ventas = membresia.verticalRole === "repartidor" ? new Map<string, Date>() : await repo.lastSaleByBranch(org.id, branches.map((b) => b.propertyId));
       return c.json({
         branches: branches.map((b) => ({
           propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null, ultimaVenta: ventas.get(b.propertyId)?.toISOString() ?? null, capacidades,
@@ -182,8 +184,7 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     // Alta autoservicio: una organizacion recien registrada solo tiene su primera sucursal INACTIVA (0071/0077). Sin este respaldo el
     // panel quedaba en «no tiene ninguna sucursal configurada» y el dueño no podia ni configurarla. Solo cuando NO hay ninguna activa
     // (las organizaciones que ya operan no cambian) y solo para owner/admin; la sucursal sigue sin recibir pedidos hasta activarla.
-    const membresia = memberships.find((m) => m.organizationId === org.id);
-    if (!membresia || (membresia.platformRole !== "owner" && membresia.platformRole !== "admin")) return c.json({ branches: [] });
+    if (membresia.platformRole !== "owner" && membresia.platformRole !== "admin") return c.json({ branches: [] });
     const todas = await repo.listBranchesForOrganizationAdmin(org.id);
     return c.json({ branches: todas.filter((b) => b.status === "inactive").map((b) => ({ propertyId: b.propertyId, name: b.name, slug: b.slug, status: b.status })) });
   });

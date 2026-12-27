@@ -10,15 +10,15 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { puedeEjecutar, CUSTOMER_FRECUENCIAS, CUSTOMER_ORDENES, CUSTOMER_SEGMENTOS, CUSTOMER_TIERS, ClienteMemoriaNoDisponibleError, esProcedenciaValida, IMPORTACION_MAX_FILAS, MANAGER_ROLES, STAFF_INVITE_ROLES, UUID_PATTERN, getCustomerDetailById, maskPhone, prepararImportacionClientes } from "@atiende/domain-restaurantes";
-import type { CustomerAddressChanges, CustomerFrecuencia, CustomerListItem, CustomerOrdenCartera, CustomerSegmento, CustomerProfilePatch, CustomerTier, PreferenceAction } from "@atiende/domain-restaurantes";
+import { puedeEjecutar, CUSTOMER_FRECUENCIAS, CUSTOMER_ORDENES, CUSTOMER_SEGMENTOS, CUSTOMER_TIERS, ClienteMemoriaNoDisponibleError, esProcedenciaValida, IMPORTACION_MAX_FILAS, MANAGER_ROLES, STAFF_INVITE_ROLES, UUID_PATTERN, getCustomerDetailById, listarCarteraMinima, maskPhone, prepararImportacionClientes } from "@atiende/domain-restaurantes";
+import type { CustomerAddressChanges, CustomerFrecuencia, CustomerListFilter, CustomerListItem, CustomerOrdenCartera, CustomerSegmento, CustomerProfilePatch, CustomerTier, PreferenceAction, RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { assertAccion } from "./permisos-accion.ts";
 import { telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
 import type { AppDeps } from "../../../deps.ts";
-import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { assertAdminGeneral, parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 const MS_POR_DIA = 86_400_000;
 /** 5,000 renglones con todos los campos al maximo caben holgados; el tope real de filas lo valida el dominio. */
@@ -159,6 +159,16 @@ function parseAddressChanges(body: Record<string, unknown>, requireAddress: bool
   };
 }
 
+/** Deja solo los pedidos de las sucursales de `alcance`. La ficha no trae la sucursal por id: se lee por pedido (son a lo mucho 20). */
+async function pedidosDelAlcance<T extends { readonly id: string }>(repo: RestaurantesRepository, organizationId: string, pedidos: readonly T[], alcance: readonly string[]): Promise<readonly T[]> {
+  const visibles: T[] = [];
+  for (const p of pedidos) {
+    const pedido = await repo.findOrderById(organizationId, p.id);
+    if (pedido && alcance.includes(pedido.propertyId)) visibles.push(p);
+  }
+  return visibles;
+}
+
 export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
 
@@ -186,7 +196,9 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     const orden = parseOrden(c.req.query("orden"));
     // Ordenar por gasto dice quien gasta mas aunque el monto no viaje.
     if (orden === "gastado") assertAccion(c, "ventas.ver");
-    const page = await repo.listCustomers(c.get("organizationId"), { search, limit, cursor, nivel, frecuencia, inactivoDias, propertyId, procedencia, segmento, orden });
+    const filtro: CustomerListFilter = { search, limit, cursor, nivel, frecuencia, inactivoDias, propertyId, procedencia, segmento, orden };
+    // Quien ve el telefono enmascarado tampoco puede deducirlo buscando (telefono-minimo.ts).
+    const page = vistaMinimaPii(c) ? await listarCarteraMinima(repo, c.get("organizationId"), filtro) : await repo.listCustomers(c.get("organizationId"), filtro);
     return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, vistaMinimaPii(c), veGasto(c))), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
   });
 
@@ -286,6 +298,7 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
 
   app.put("/v1/restaurantes/:propertyId/admin/customers/policy", async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
+    await assertAdminGeneral(deps, c); // la política es de toda la organización
     const repo = deps.restaurantesRepo(c.get("db"));
     const body = await readJsonCapped<Record<string, unknown>>(c.req.raw, 1024);
     const umbral = optionalSmallInt(body.umbralNoRecogidos, "umbralNoRecogidos", 0, 20);
@@ -310,12 +323,15 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
       if (!ficha) throw Errors.notFound("Cliente no encontrado.");
       // Lectura de la ficha completa (nombre, telefono, direcciones, historial) = acceso a datos personales: queda en la bitacora de accesos.
       await repo.registrarAcceso({ organizationId, propertyId: c.req.param("propertyId") ?? null, actorUserId: c.get("userId"), action: "pii.cliente_ficha", entityId: customerId });
+      // El cliente es de toda la organización, pero el detalle de cada pedido es de su sucursal (misma regla que admin-orders.ts).
+      const alcance = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+      const orders = alcance === null ? ficha.orders : await pedidosDelAlcance(repo, organizationId, ficha.orders, alcance);
       const tier = await repo.calcCustomerTier(organizationId, customerId);
       const notes = await repo.getCustomerNotes(organizationId, customerId);
       // Minimo de PII para `staff`: telefono enmascarado y sin correo (pii-minimo.ts).
       const minima = vistaMinimaPii(c);
       const cliente = minima ? { ...ficha.customer, phone: telefonoDeCliente(true, ficha.customer.phone), email: null } : ficha.customer;
-      return c.json({ ficha: { ...ficha, customer: cliente, tier, notes } });
+      return c.json({ ficha: { ...ficha, orders, customer: cliente, tier, notes } });
     } catch (err) {
       return traducirErrorCliente(err);
     }
@@ -448,6 +464,8 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
   // ARCO: acceso (exportar todo lo que se guarda del titular) y cancelacion de la memoria. Solo owner/admin.
   app.get("/v1/restaurantes/:propertyId/admin/customers/:customerId/arco-export", async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
+    // El expediente reúne chats, llamadas y pedidos de TODAS las sucursales: lo entrega quien las gobierna todas.
+    await assertAdminGeneral(deps, c);
     const repo = deps.restaurantesRepo(c.get("db"));
     const customerId = requireUuid(c.req.param("customerId"), "customerId");
     try {
@@ -462,6 +480,7 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
 
   app.post("/v1/restaurantes/:propertyId/admin/customers/:customerId/borrar-memoria", async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
+    await assertAdminGeneral(deps, c); // borra al cliente para todas las sucursales
     const repo = deps.restaurantesRepo(c.get("db"));
     const customerId = requireUuid(c.req.param("customerId"), "customerId");
     try {
@@ -480,6 +499,8 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     const detail = await getCustomerDetailById(repo, c.get("organizationId"), c.req.param("customerId"));
     if (!detail) throw Errors.notFound("Cliente no encontrado.");
     if (detail.isNew) return c.json({ customer: detail });
+    // Mismos datos personales que la ficha (nombre y domicilios): misma huella en la bitacora de accesos.
+    await repo.registrarAcceso({ organizationId: c.get("organizationId"), propertyId: c.req.param("propertyId") ?? null, actorUserId: c.get("userId"), action: "pii.cliente_ficha", entityId: c.req.param("customerId") });
     const notes = await repo.getCustomerNotes(c.get("organizationId"), c.req.param("customerId"));
     return c.json({ customer: { ...detail, notes } });
   });
