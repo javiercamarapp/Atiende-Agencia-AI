@@ -77,12 +77,14 @@ describe("SuperAdminCostosMargenPage", () => {
   });
 
   it("sin tipo de cambio avisa que el costo en pesos y el margen no se calculan", async () => {
-    stub({ ...base, tipoCambio: null, resumen: { organizaciones: 1, costoUsd: 4, costoMxn: null, ingresoMxn: 1598, organizacionesSinIngreso: 0, margenMxn: null, margenPct: null, enRiesgoAlto: 0, enRiesgoMedio: 0 }, organizaciones: [{ ...FILA, costoMxn: null, margenMxn: null, margenPct: null, alertas: [], riesgo: "bajo" }] });
+    stub({ ...base, tipoCambio: null, resumen: { organizaciones: 1, costoUsd: 4, costoMxn: null, ingresoMxn: 1598, organizacionesSinIngreso: 0, margenMxn: null, margenPct: null, enRiesgoAlto: 0, enRiesgoMedio: 0 }, organizaciones: [{ ...FILA, costoMxn: null, margenMxn: null, margenPct: null, alertas: [], riesgo: "desconocido" }] });
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Falta el tipo de cambio");
     expect(t).toContain("US$4.00");
+    expect(t).toContain("Sin datos");
+    expect(t).not.toContain("Sano");
   });
 
   it("base sin migrar: aviso honesto, sin tarjetas ni boton de tipo de cambio", async () => {
