@@ -7,6 +7,7 @@ import { Activity } from "lucide-react";
 import { Callout, DataTable, EstadoCargando, EstadoError, EstadoVacio, Leyenda, Linea, PageContainer, PageHeader, Plegado, Selector, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, Tarjeta, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesIndicadoresWhatsapp } from "@atiende/ui/i18n/restaurantes/indicadoresWhatsapp";
 import { ConocimientoNegocio } from "../components/ConocimientoNegocio.tsx";
 import { fetchWhatsappKpi } from "../lib/whatsapp-kpi-client.ts";
@@ -153,9 +154,7 @@ export function IndicadoresWhatsappPage({ apiBaseUrl, token, propertyId, role, n
       />
 
       {!puedeVer ? (
-        <Callout tone="info">
-          {t("restaurantes.indicadoresWhatsapp.soloRoles")}
-        </Callout>
+        <SinAcceso titulo={t("restaurantes.indicadoresWhatsapp.sinAcceso")} mensaje={t("restaurantes.indicadoresWhatsapp.soloRoles")} />
       ) : (
         <Tabs defaultValue="general" className="flex flex-col gap-3">
           <TabsList variante="linea">

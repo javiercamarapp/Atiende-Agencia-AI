@@ -69,6 +69,7 @@ function BarrasConciliacion({ p, t }: { readonly p: Propuesta; readonly t: T }) 
         cortes={[]}
         filas={[
           { id: "liq", etiqueta: t("restaurantes.automatizaciones.barra.plataformas"), texto: formatoMxn(liq), tramos: [{ desde: 0, hasta: liq, tono: "acento" }] },
+          // i18n-ignorar: marca
           { id: "sr", etiqueta: "SoftRestaurant", texto: formatoMxn(sr), tramos: [{ desde: 0, hasta: sr, tono: "suave" }] },
         ]}
       />

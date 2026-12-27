@@ -80,4 +80,5 @@ export const restaurantesIndicadoresWhatsapp = {
   "restaurantes.indicadoresWhatsapp.barra.conPedido": "Con pedido",
   "restaurantes.indicadoresWhatsapp.barra.sinPedido": "Sin pedido",
   "restaurantes.indicadoresWhatsapp.barra.aparte": "Pueden tener pedido o no.",
+  "restaurantes.indicadoresWhatsapp.sinAcceso": "Los indicadores son para dueños y administradores",
 } as const satisfies ModuloEs;

@@ -102,4 +102,5 @@ export const restaurantesConfiguracion = {
   "restaurantes.configuracion.zonas.pegadoError": "Ese texto no trae un punto. Pega el enlace largo de Google Maps o elige el lugar en el mapa.",
   "restaurantes.configuracion.zonas.escribir": "Escribir latitud y longitud",
   "restaurantes.configuracion.zonas.verEnMapa": "Ver en el mapa",
+  "restaurantes.configuracion.sinAcceso": "La configuración es para dueños y administradores",
 } as const satisfies ModuloEs;

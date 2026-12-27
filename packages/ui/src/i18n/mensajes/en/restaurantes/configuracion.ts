@@ -102,4 +102,5 @@ export const restaurantesConfiguracionEn: Traduccion<typeof restaurantesConfigur
   "restaurantes.configuracion.zonas.pegadoError": "That text has no point. Paste the long Google Maps link or choose the place on the map.",
   "restaurantes.configuracion.zonas.escribir": "Type latitude and longitude",
   "restaurantes.configuracion.zonas.verEnMapa": "View on map",
+  "restaurantes.configuracion.sinAcceso": "Settings are for owners and administrators",
 };

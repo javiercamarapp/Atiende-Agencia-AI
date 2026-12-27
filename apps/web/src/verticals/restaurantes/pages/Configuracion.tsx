@@ -18,8 +18,9 @@
 // inventar sin dirección explícita.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, EstadoCargando, EstadoError, Input, Label, Selector, notify, PageContainer, PageHeader, Plegado, Tarjeta, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
+import { Button, EstadoCargando, EstadoError, Input, Label, Selector, notify, PageContainer, PageHeader, Plegado, Tarjeta, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
 import { createKnownZone, deleteKnownZone, fetchBranchTimezone, fetchKnownZones, fetchWhatsappConfig, updateBranchTimezone, updateWhatsappConfig } from "../lib/config-client.ts";
@@ -208,7 +209,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     return (
       <PageContainer padding="none">
         <PageHeader titulo={t("restaurantes.configuracion.titulo")} />
-        <Callout tone="info">{t("restaurantes.configuracion.soloAdmin")}</Callout>
+        <SinAcceso titulo={t("restaurantes.configuracion.sinAcceso")} mensaje={t("restaurantes.configuracion.soloAdmin")} />
       </PageContainer>
     );
   }

@@ -80,4 +80,5 @@ export const restaurantesIndicadoresWhatsappEn: Traduccion<typeof restaurantesIn
   "restaurantes.indicadoresWhatsapp.barra.conPedido": "With an order",
   "restaurantes.indicadoresWhatsapp.barra.sinPedido": "Without an order",
   "restaurantes.indicadoresWhatsapp.barra.aparte": "They may or may not have an order.",
+  "restaurantes.indicadoresWhatsapp.sinAcceso": "Metrics are for owners and administrators",
 };
