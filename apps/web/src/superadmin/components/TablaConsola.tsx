@@ -1,25 +1,11 @@
 // DataTable de la consola con renglones de dos líneas en teléfono: título, una línea de apoyo y lo que va al final (cifra o botones). Desde
 // 861 px (donde el dock deja su lugar a la barra) es la DataTable de siempre, con su orden, su paginación y sus estados. Cargando, error y vacío siempre los pinta la DataTable.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Button, DataTable, useT } from "@atiende/ui";
 import type { DataTableProps } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
-
-const CONSULTA = "(max-width: 860px)";
-const leer = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(CONSULTA).matches;
-
-function useTelefono(): boolean {
-  const [v, setV] = useState(leer);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia(CONSULTA);
-    const alCambiar = () => setV(mq.matches);
-    mq.addEventListener("change", alCambiar);
-    return () => mq.removeEventListener("change", alCambiar);
-  }, []);
-  return v;
-}
+import { useTelefono } from "../lib/use-telefono.ts";
 
 export interface RenglonTelefono {
   readonly titulo: ReactNode;

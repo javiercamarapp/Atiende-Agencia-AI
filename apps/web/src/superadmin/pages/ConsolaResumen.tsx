@@ -13,7 +13,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   cn,
   AreaChartSimple,
-  AvisoFila,
   BarChartSimple,
   Button,
   Card,
@@ -27,6 +26,7 @@ import {
   PageContainer,
   PageHeader,
   PillLink,
+  Plegado,
   RadioSegmentado,
   Rejilla,
   SectionLabel,
@@ -42,10 +42,11 @@ import type { Clave, DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminConsola } from "@atiende/ui/i18n/superadmin/consola";
-import { LogIn } from "lucide-react";
+import { LogIn, TriangleAlert } from "lucide-react";
 import { CifraConsola, LineaDatos } from "../components/CifraConsola.tsx";
 import type { DatoLinea } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
+import { formatoRelativo } from "../../lib/notificaciones-presentacion.ts";
 import { primerNombreOCorreo } from "../../lib/greeting.ts";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { nombreIa } from "../lib/nombres-ia.ts";
@@ -65,6 +66,7 @@ import {
   ventanaSerie,
 } from "../lib/consola-client.ts";
 import { useCarga } from "../lib/use-carga.ts";
+import { useTelefono } from "../lib/use-telefono.ts";
 import type { Carga } from "../lib/use-carga.ts";
 import type { AgentesActividad, CorridaCron, ConsolaResumen, CuentaResumen } from "../lib/consola-client.ts";
 import { fetchImpersonacionJson } from "./Impersonacion.tsx";
@@ -82,6 +84,7 @@ interface Medida {
   readonly nota?: string;
   readonly delta?: { readonly pct: number; readonly bueno: boolean } | null;
   readonly avance?: number;
+  readonly meta?: string;
 }
 
 type Lectura = Medida | { readonly sinDato: string };
@@ -100,7 +103,7 @@ const entero = (n: number): string => n.toLocaleString(localeActivo());
 /** Plural del catalogo con la cifra ya formateada (`{n}`), igual que antes: `entero(n)` + la forma que toca. */
 const plural = (clave: Clave, n: number): string => tr(clave, { count: n, n: entero(n) });
 
-const AGENTE_CORRIDA_TONOS: Readonly<Record<string, "neutral" | "danger">> = { ok: "neutral", error: "danger" };
+const AGENTE_CORRIDA_TONOS: Readonly<Record<string, "neutral" | "danger">> = { error: "danger" };
 
 // ---- pagina -----------------------------------------------------------------------------------------------------------
 
@@ -122,6 +125,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const [params, setParams] = useSearchParams();
   const rango = params.get("rango") === "7" ? "7" : "todo";
 
+  const enTelefono = useTelefono();
   const [entrando, setEntrando] = useState<CuentaResumen | null>(null);
 
   async function entrar(motivo?: string): Promise<void> {
@@ -139,7 +143,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
 
   const lee = (medir: (d: ConsolaResumen) => Lectura) => leer(resumen, medir);
   const cifra = (testid: string, etiqueta: string, m: Lectura, oscura = false) =>
-    "sinDato" in m ? <CifraConsola testid={testid} etiqueta={etiqueta} valor={null} sinDato={m.sinDato} oscura={oscura} /> : <CifraConsola testid={testid} etiqueta={etiqueta} valor={m.value} nota={m.nota} delta={m.delta} avance={m.avance} oscura={oscura} />;
+    "sinDato" in m ? <CifraConsola testid={testid} etiqueta={etiqueta} valor={null} sinDato={m.sinDato} oscura={oscura} /> : <CifraConsola testid={testid} etiqueta={etiqueta} valor={m.value} nota={m.nota} delta={m.delta} avance={m.avance} meta={m.meta} oscura={oscura} />;
 
   // ---- las cuatro cifras que mandan; el ingreso dice de donde sale (Facturacion lo calcula con otra fuente) ---------------------
   const principales = (
@@ -153,7 +157,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
           const total = Math.round(m.totalMxn);
           const avance = Math.min(100, Math.round((total / META_MRR_MXN) * 100));
           const sinPrecio = m.organizacionesSinPrecio > 0 ? ` · ${plural("superadmin.consola.sinPrecio", m.organizacionesSinPrecio)}` : "";
-          return { value: `$${entero(total)}`, avance, nota: `${avance} % ${t("superadmin.consola.movilMeta")} · ${t("superadmin.consola.kpi.mrrFuente")}${sinPrecio}` };
+          return { value: `$${entero(total)}`, avance, meta: t("superadmin.consola.meta", { pct: conPct(avance) }), nota: `${t("superadmin.consola.kpi.mrrFuente")}${sinPrecio}` };
         }),
         true,
       )}
@@ -213,8 +217,9 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   ];
 
   // ---- lo roto primero ----------------------------------------------------------------------------------------------------------
-  const fallidas = agentes.estado === "ok" ? (agentes.data.ultimaCorrida.valor ?? []).filter((c) => c.estado === "error") : [];
-  const falla = fallidas[0];
+  const corridas = agentes.estado === "ok" ? (agentes.data.ultimaCorrida.valor ?? []) : [];
+  // La que lleva más fallos seguidos manda; las demás fallidas van en la tarjeta de tareas.
+  const falla = corridas.filter((c) => c.estado === "error").sort((a, b) => b.fallosConsecutivos - a.fallosConsecutivos)[0];
 
   // ---- pildoras: solo hacia rutas que existen en rutas.ts ----------------------------------------------------------------
   const acciones = (
@@ -232,26 +237,20 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   return (
     <PageContainer padding="none" size="xl" className="[&>*]:min-w-0">
       <PageHeader titulo={`${saludoMexico()}, ${nombre}`} descripcion={t("superadmin.consola.subtitulo")} acciones={acciones} />
-      {falla ? (
-        <AvisoFila
-          data-testid="aviso-falla"
-          accion={
-            <Button asChild variant="outline" size="sm">
-              <Link to="/superadmin/operacion?tab=salud">{t("superadmin.consola.falla.ver")}</Link>
-            </Button>
-          }
-        >
-          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <StatusBadge tone="danger">{fallidas.length === 1 ? t("superadmin.consola.corrida.fallo") : t("superadmin.consola.falla.varias", { n: fallidas.length })}</StatusBadge>
-            <span>{fallidas.length === 1 ? [nombreIa(falla.cron), fechaHoraCorta(falla.terminoEn)].filter(Boolean).join(" · ") : fallidas.map((c) => nombreIa(c.cron)).join(", ")}</span>
-          </span>
-        </AvisoFila>
-      ) : null}
+      {falla ? <FallaPrincipal corrida={falla} /> : null}
       {principales}
-      {resumen.estado === "ok" ? <LineaDatos datos={secundarias} aria={t("superadmin.consola.masCifras")} /> : null}
+      {resumen.estado === "ok" ? (
+        enTelefono ? (
+          <Plegado titulo={t("superadmin.consola.masCifras")} cuenta={secundarias.length}>
+            <LineaDatos datos={secundarias} aria={t("superadmin.consola.masCifras")} />
+          </Plegado>
+        ) : (
+          <LineaDatos datos={secundarias} aria={t("superadmin.consola.masCifras")} />
+        )
+      ) : null}
       <Rejilla cols="g21">
         <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
-        <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
+        <BloqueCorridas agentes={agentes} principal={falla?.cron ?? null} onReintentar={recargarAgentes} />
       </Rejilla>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -358,13 +357,33 @@ function BloqueAgentes({ agentes, onReintentar }: { agentes: Carga<AgentesActivi
   );
 }
 
-/** Las que fallaron van primero; el resto conserva el orden del servidor. */
-const fallidasPrimero = (corridas: readonly CorridaCron[]): readonly CorridaCron[] => [...corridas].sort((a, b) => Number(b.estado === "error") - Number(a.estado === "error"));
+/** Lo que falló, arriba de todo: qué tarea, hace cuánto, cuántas veces seguidas y a dónde ir. */
+function FallaPrincipal({ corrida }: { corrida: CorridaCron }) {
+  const t = useT(superadminComun, superadminConsola);
+  const cuando = corrida.terminoEn ? formatoRelativo(corrida.terminoEn) : null;
+  const seguidos = corrida.fallosConsecutivos > 1 ? t("superadmin.consola.falla.seguidos", { count: corrida.fallosConsecutivos }) : null;
+  return (
+    <Card data-testid="aviso-falla" className="flex flex-col gap-4 border-destructive/40 p-[18px] sm:flex-row sm:items-center sm:p-6">
+      <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-destructive text-white">
+        <TriangleAlert className="size-6" strokeWidth={1.75} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="m-0 font-display text-xl font-semibold text-foreground" title={corrida.nombre}>{t("superadmin.consola.falla.titulo", { tarea: nombreIa(corrida.cron) })}</h2>
+        <p className="m-0 mt-1 text-ui text-muted-foreground">{[cuando, seguidos].filter(Boolean).join(" · ")}</p>
+      </div>
+      <Button asChild className="max-sm:min-h-11">
+        <Link to="/superadmin/operacion?tab=salud">{t("superadmin.consola.falla.revisar")}</Link>
+      </Button>
+    </Card>
+  );
+}
 
-/** Tareas automaticas de la plataforma: nombre, ultima ejecucion y resultado, en una linea cada una. */
-function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActividad>; onReintentar: () => void }) {
+/** Tareas automaticas: solo las que no van bien (menos la que ya encabeza la pagina); las demas, plegadas y en orden. */
+function BloqueCorridas({ agentes, principal, onReintentar }: { agentes: Carga<AgentesActividad>; principal: string | null; onReintentar: () => void }) {
   const t = useT(superadminComun, superadminConsola);
   const corridas = agentes.estado === "ok" ? agentes.data.ultimaCorrida.valor : null;
+  const bien = (corridas ?? []).filter((c) => c.estado === "ok");
+  const malas = (corridas ?? []).filter((c) => c.estado !== "ok" && c.cron !== principal);
   return (
     <Card className={cn("p-[18px]", agentes.estado === "cargando" && "min-h-[238px]")} role="region" aria-labelledby="resumen-ultima-corrida">
       <div className="flex items-center justify-between gap-3">
@@ -379,11 +398,14 @@ function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActiv
         {agentes.estado === "ok" && corridas === null && <p className="text-xs text-muted-foreground">{agentes.data.ultimaCorrida.razon ?? t("superadmin.consola.corrida.sinDato")}</p>}
         {corridas !== null && corridas.length === 0 && <EstadoVacio compacto titulo={t("superadmin.consola.corrida.vacioTitulo")} mensaje={t("superadmin.consola.corrida.vacio")} />}
         {corridas !== null && corridas.length > 0 && (
-          <ul>
-            {fallidasPrimero(corridas).map((c) => (
-              <FilaCorrida key={c.cron} corrida={c} />
-            ))}
-          </ul>
+          <>
+            {malas.length > 0 ? <ul>{malas.map((c) => <FilaCorrida key={c.cron} corrida={c} />)}</ul> : null}
+            {bien.length > 0 ? (
+              <Plegado titulo={t(principal ? "superadmin.consola.corrida.demas" : "superadmin.consola.corrida.todas")} cuenta={bien.length}>
+                <ul>{bien.map((c) => <FilaCorrida key={c.cron} corrida={c} />)}</ul>
+              </Plegado>
+            ) : null}
+          </>
         )}
       </div>
     </Card>
@@ -399,9 +421,9 @@ function FilaCorrida({ corrida }: { corrida: CorridaCron }) {
         <span className="block truncate text-ui text-foreground" title={corrida.nombre}>{nombreIa(corrida.cron)}</span>
         <span className="block text-xs text-muted-foreground">{cuando ?? t("superadmin.consola.sinCorridasRegistradas")}</span>
       </span>
-      {cuando !== null && (
+      {cuando !== null && corrida.estado !== "ok" && (
         <StatusBadge tone={AGENTE_CORRIDA_TONOS[corrida.estado] ?? "neutral"}>
-          {corrida.estado === "ok" ? t("superadmin.consola.corrida.ok") : corrida.estado === "error" ? t("superadmin.consola.corrida.fallo") : corrida.estado}
+          {corrida.estado === "error" ? t("superadmin.consola.corrida.fallo") : corrida.estado}
         </StatusBadge>
       )}
     </li>

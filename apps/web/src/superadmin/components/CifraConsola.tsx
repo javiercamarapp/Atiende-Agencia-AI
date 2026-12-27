@@ -14,18 +14,28 @@ export interface CifraConsolaProps {
   readonly delta?: { readonly pct: number; readonly bueno: boolean } | null;
   /** Avance de 0 a 100, solo si hay una meta o un tope real. */
   readonly avance?: number | null;
+  /** Qué hay al final de la barra: una raya fina marca la meta y esto la nombra. */
+  readonly meta?: string;
   /** La tarjeta azul: una por pantalla. */
   readonly oscura?: boolean;
   readonly testid?: string;
 }
 
-export function CifraConsola({ etiqueta, valor, nota, sinDato, delta, avance, oscura = false, testid = "stat-card" }: CifraConsolaProps) {
+export function CifraConsola({ etiqueta, valor, nota, sinDato, delta, avance, meta, oscura = false, testid = "stat-card" }: CifraConsolaProps) {
   const t = useT(superadminComun);
   return (
     <div data-testid={testid} className={cn("kpi h-full", oscura && "dark")}>
       <span className="kpi-l">{etiqueta}</span>
       <b className="kpi-v" aria-label={valor === null ? `${etiqueta}: ${t("superadmin.comun.sinDato")}` : undefined}>{valor === null ? <span className="sd">—</span> : <CifraTexto texto={valor} />}</b>
-      {valor !== null && typeof avance === "number" ? <Progreso valor={avance} etiqueta={etiqueta} /> : null}
+      {valor !== null && typeof avance === "number" ? (
+        <span className="block w-full">
+          <span className="relative block">
+            <Progreso valor={avance} etiqueta={etiqueta} />
+            {meta ? <i aria-hidden="true" className={cn("absolute -inset-y-1 right-0 w-0.5", oscura ? "bg-white" : "bg-foreground")} /> : null}
+          </span>
+          {meta ? <span className="kpi-s mt-1 block text-right">{meta}</span> : null}
+        </span>
+      ) : null}
       <span className="kpi-s">
         {valor === null ? (
           (sinDato ?? t("superadmin.comun.sinDatoPunto"))

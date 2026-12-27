@@ -1,5 +1,6 @@
 // Fixtures del back office de plataforma (/superadmin/*). Solo la persona `plataforma-superadmin` ve estas rutas.
 // La plataforma solo opera restaurantes: tres cuentas sinteticas (la de las personas de prueba y dos mas).
+import { SWITCHABLE_AGENT_ROLES, SWITCHABLE_CRONS } from "../../../../api/src/platform-switches.ts";
 import { fallo } from "../respuestas.ts";
 import { orgDe } from "../personas.ts";
 import type { Ruta } from "../tipos.ts";
@@ -62,6 +63,9 @@ function resumenConsola() {
   };
 }
 
+/** Relativo a la peticion: una fecha fija haria leer «hace 88 días» en una tarea que corre cada cinco minutos. */
+const haceMin = (min: number): string => new Date(Date.now() - min * 60_000).toISOString();
+
 function agentesConsola() {
   return {
     disponible: true,
@@ -74,9 +78,9 @@ function agentesConsola() {
     },
     ultimaCorrida: {
       valor: [
-        { cron: "/internal/restaurantes/cierres-dia", vertical: "restaurantes", nombre: "Cierre del día", estado: "ok", terminoEn: "2026-09-30T05:00:12.000Z", duracionMs: 12_000, fallosConsecutivos: 0, tareas: "no medido" },
-        { cron: "/internal/restaurantes/promover-programados", vertical: "restaurantes", nombre: "Promoción de pedidos programados", estado: "error", terminoEn: "2026-09-30T17:45:01.000Z", duracionMs: 900, fallosConsecutivos: 2, tareas: "no medido" },
-        { cron: "/internal/superadmin/resumen-diario", vertical: "plataforma", nombre: "Parte diario", estado: "ok", terminoEn: "2026-09-30T15:00:11.000Z", duracionMs: 11_000, fallosConsecutivos: 0, tareas: "no medido" },
+        { cron: "/internal/restaurantes/cierres-dia", vertical: "restaurantes", nombre: "Cierre del día", estado: "ok", terminoEn: haceMin(6 * 60), duracionMs: 12_000, fallosConsecutivos: 0, tareas: "no medido" },
+        { cron: "/internal/restaurantes/promover-programados", vertical: "restaurantes", nombre: "Promoción de pedidos programados", estado: "error", terminoEn: haceMin(15), duracionMs: 900, fallosConsecutivos: 2, tareas: "no medido" },
+        { cron: "/internal/superadmin/resumen-diario", vertical: "plataforma", nombre: "Parte diario", estado: "ok", terminoEn: haceMin(3 * 60), duracionMs: 11_000, fallosConsecutivos: 0, tareas: "no medido" },
       ],
     },
     notas: ["«tareas x/y» no se mide: el latido de cron no registra tareas; la bitácora de corridas real es SA-L-07."],
@@ -261,7 +265,7 @@ export const rutasSuperadmin: readonly Ruta[] = [
   { metodo: "GET", patron: "/superadmin/model-ops", manejador: () => modelOps() },
   { metodo: "GET", patron: "/superadmin/interruptores", manejador: (p) => ({
       disponible: true,
-      catalogo: { globales: ["llm", "crons"], agentes: ["restaurantes:whatsapp_agent", "restaurantes:data_chat"], crons: ["/internal/restaurantes/cierres-dia", "/internal/restaurantes/promover-programados"] },
+      catalogo: { globales: ["llm", "crons"], agentes: SWITCHABLE_AGENT_ROLES, crons: SWITCHABLE_CRONS },
       interruptores: p.estado.obtener("sa.interruptores", () => [] as unknown[]),
     }) },
   { metodo: "PUT", patron: "/superadmin/interruptores", manejador: (p) => {
