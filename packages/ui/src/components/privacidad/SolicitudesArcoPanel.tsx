@@ -1,16 +1,18 @@
 // Panel de seguimiento de solicitudes de derechos ARCO (acceso, rectificación,
 // cancelación, oposición). Presentacional: no hace fetch; la página (apps/web) le
-// pasa los datos y las acciones. Muestra el semáforo de plazos, el estado de cada
+// pasa los datos y las acciones. Primero los días que quedan, luego el estado de cada
 // solicitud y las acciones que el staff puede tomar. No es asesoría legal.
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { Badge } from "../ui/badge.js";
 import { Button } from "../ui/button.js";
 import { Card, CardContent } from "../ui/card.js";
 import { Input } from "../ui/input.js";
 import { DataTable, type DataTableColumna } from "../DataTable.js";
 import { EstadoVacio } from "../EstadoVacio.js";
-import { StatCard } from "../StatCard.js";
+import { useT } from "../../i18n/proveedor";
+import { useFormatos } from "../../i18n/useFormatos";
+import { datos } from "../../i18n/mensajes/datos.ts";
 
 export type SolicitudArcoDerecho = "acceso" | "rectificacion" | "cancelacion" | "oposicion";
 export type SolicitudArcoEstado = "pendiente_confirmacion" | "recibida" | "en_proceso" | "bloqueada" | "resuelta" | "rechazada" | "cancelada_titular" | "expirada";
@@ -53,12 +55,6 @@ export const SOLICITUD_ARCO_ESTADO_LABEL: Record<SolicitudArcoEstado, string> = 
   expirada: "Expirada sin confirmar",
 };
 
-const PLAZO_LABEL: Record<Exclude<SolicitudArcoPlazo, null>, string> = {
-  en_plazo: "En plazo",
-  por_vencer: "Por vencer",
-  vencida: "Vencida",
-};
-
 /** Acciones que el staff puede tomar según el estado y el derecho (espeja la
  * función SQL `citas.update_data_rights_request_status`; el servidor siempre
  * revalida). */
@@ -69,26 +65,19 @@ export function accionesDisponibles(estado: SolicitudArcoEstado, derecho: Solici
   return [];
 }
 
-const ACCION_LABEL: Record<SolicitudArcoAccion, string> = {
-  en_proceso: "Iniciar",
-  bloqueada: "Bloquear datos",
-  resuelta: "Resolver",
-  rechazada: "Rechazar",
-};
+const DIA_MS = 86_400_000;
 
-function formatearFecha(iso: string | null): string {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleDateString("es-MX", { dateStyle: "medium" });
-  } catch {
-    return iso;
-  }
+/** Fecha límite vigente: responder mientras está recibida; cumplir después. Cerrada o sin confirmar no tiene. */
+function limite(s: SolicitudArcoVista): string | null {
+  if (s.estado === "recibida") return s.respuestaVenceEn;
+  return s.estado === "en_proceso" || s.estado === "bloqueada" ? s.ejecucionVenceEn : null;
 }
 
-function plazoVariant(plazo: SolicitudArcoPlazo): "destructive" | "secondary" | "outline" {
-  if (plazo === "vencida") return "destructive";
-  if (plazo === "por_vencer") return "secondary";
-  return "outline";
+/** Días de calendario que quedan (negativo = ya venció); una fecha ilegible no se adivina. */
+function diasRestantes(iso: string, ahora: number): number | null {
+  const dia = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DIA_MS;
+  const vence = new Date(iso);
+  return Number.isNaN(vence.getTime()) ? null : dia(vence) - dia(new Date(ahora));
 }
 
 export interface SolicitudesArcoPanelProps {
@@ -105,6 +94,8 @@ export interface SolicitudesArcoPanelProps {
 }
 
 export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, respuestaDias, ejecucionDias, onCambiarEstado, mensajeNoDisponible }: SolicitudesArcoPanelProps) {
+  const t = useT(datos);
+  const f = useFormatos();
   const [accionando, setAccionando] = useState<{ id: string; accion: SolicitudArcoAccion } | null>(null);
   const [nota, setNota] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -114,8 +105,8 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
     return (
       <EstadoVacio
         icon={ShieldCheck}
-        titulo="Seguimiento ARCO no disponible aún"
-        mensaje={mensajeNoDisponible ?? "El seguimiento de solicitudes de derechos ARCO todavía no está habilitado en esta base de datos. Cuando se habilite, las solicitudes que lleguen por WhatsApp o por llamada aparecerán aquí."}
+        titulo={t("datos.arco.tituloNo")}
+        mensaje={mensajeNoDisponible ?? t("datos.arco.mensajeNo")}
       />
     );
   }
@@ -127,7 +118,7 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
   async function confirmar() {
     if (!accionando) return;
     if (accionando.accion === "rechazada" && nota.trim() === "") {
-      setErrorAccion("Indica el motivo del rechazo.");
+      setErrorAccion(t("datos.arco.faltaMotivo"));
       return;
     }
     setEnviando(true);
@@ -137,7 +128,7 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
       setAccionando(null);
       setNota("");
     } catch (err) {
-      setErrorAccion(err instanceof Error ? err.message : "No se pudo actualizar la solicitud.");
+      setErrorAccion(err instanceof Error ? err.message : t("datos.arco.errorActualizar"));
     } finally {
       setEnviando(false);
     }
@@ -151,20 +142,20 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
     ) : editando ? (
       <div className="flex flex-col gap-2 min-w-[220px]">
         <Input
-          aria-label={accionando.accion === "rechazada" ? "Motivo del rechazo" : "Nota (opcional)"}
-          placeholder={accionando.accion === "rechazada" ? "Motivo del rechazo (obligatorio)" : "Nota (opcional)"}
+          aria-label={accionando.accion === "rechazada" ? t("datos.arco.motivo") : t("datos.arco.nota")}
+          placeholder={accionando.accion === "rechazada" ? t("datos.arco.motivoObligatorio") : t("datos.arco.nota")}
           value={nota}
           maxLength={1000}
           onChange={(e) => setNota(e.target.value)}
         />
         {errorAccion && (
-          <span role="alert" className="text-[11px] text-destructive">
+          <span role="alert" className="text-xs text-destructive">
             {errorAccion}
           </span>
         )}
         <div className="flex gap-2">
           <Button type="button" size="sm" onClick={confirmar} disabled={enviando}>
-            {enviando ? "Guardando…" : `Confirmar: ${ACCION_LABEL[accionando.accion]}`}
+            {enviando ? t("datos.guardando") : t("datos.arco.confirmar", { accion: t(`datos.arco.accion.${accionando.accion}`) })}
           </Button>
           <Button
             type="button"
@@ -177,7 +168,7 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
               setErrorAccion(null);
             }}
           >
-            Cancelar
+            {t("datos.arco.cancelar")}
           </Button>
         </div>
       </div>
@@ -195,25 +186,41 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
               setErrorAccion(null);
             }}
           >
-            {ACCION_LABEL[accion]}
+            {t(`datos.arco.accion.${accion}`)}
           </Button>
         ))}
       </div>
     );
   }
 
+  const ahora = Date.now();
+  function celdaPlazo(s: SolicitudArcoVista) {
+    const iso = limite(s);
+    const dias = iso === null ? null : diasRestantes(iso, ahora);
+    if (iso === null || dias === null) return <span className="text-xs text-muted-foreground">{t("datos.arco.sinPlazo")}</span>;
+    const texto = dias < 0 ? t("datos.arco.vencio", { count: -dias }) : dias === 0 ? t(Date.parse(iso) < ahora ? "datos.arco.vencioHoy" : "datos.arco.hoy") : t("datos.arco.faltan", { count: dias });
+    return (
+      <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+        <b>{texto}</b>
+        {s.plazo === "vencida" || s.plazo === "por_vencer" ? <Badge variant={s.plazo === "vencida" ? "destructive" : "warning"}>{t(`datos.arco.plazo.${s.plazo}`)}</Badge> : null}
+        <span className="text-xs text-muted-foreground">{t(s.estado === "recibida" ? "datos.arco.responder" : "datos.arco.cumplir", { fecha: f.fecha(iso) })}</span>
+      </div>
+    );
+  }
+
   const columnas: DataTableColumna<SolicitudArcoVista>[] = [
-    { id: "folio", encabezado: "Folio", principal: true, celda: (s) => <span className="font-mono text-xs">{s.folio}</span> },
-    { id: "derecho", encabezado: "Derecho", celda: (s) => <span className="text-xs">{SOLICITUD_ARCO_DERECHO_LABEL[s.derecho]}</span> },
+    { id: "plazo", encabezado: t("datos.arco.col.plazo"), principal: true, celda: celdaPlazo },
+    { id: "folio", encabezado: t("datos.arco.col.folio"), celda: (s) => <span className="font-mono text-xs">{s.folio}</span> },
+    { id: "derecho", encabezado: t("datos.arco.col.derecho"), celda: (s) => <span className="text-xs">{t(`datos.arco.derecho.${s.derecho}`)}</span> },
     {
       id: "titular",
-      encabezado: "Titular",
+      encabezado: t("datos.arco.col.titular"),
       celda: (s) => (
         <div className="flex flex-col gap-1 text-xs text-muted-foreground max-md:items-end">
           <span>{s.telefono}</span>
           {s.identidadVerificadaPor === "llamada_identificador" && (
-            <Badge variant="secondary" className="w-fit text-xs" title="El identificador de llamada puede falsearse">
-              Llamada: verifica identidad por otra vía
+            <Badge variant="secondary" className="w-fit text-xs" title={t("datos.arco.identidadAyuda")}>
+              {t("datos.arco.identidad")}
             </Badge>
           )}
         </div>
@@ -221,47 +228,30 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
     },
     {
       id: "estado",
-      encabezado: "Estado",
+      encabezado: t("datos.arco.col.estado"),
       celda: (s) => (
         <div className="flex flex-col gap-1 max-md:items-end">
-          <span className="text-xs">{SOLICITUD_ARCO_ESTADO_LABEL[s.estado]}</span>
-          {s.notaResolucion && <span className="text-[11px] text-muted-foreground">{s.notaResolucion}</span>}
+          <span className="text-xs">{t(`datos.arco.estado.${s.estado}`)}</span>
+          {s.notaResolucion && <span className="text-xs text-muted-foreground">{s.notaResolucion}</span>}
         </div>
       ),
     },
-    {
-      id: "vence",
-      encabezado: "Vence",
-      celda: (s) => (
-        <div className="flex flex-col gap-1 whitespace-nowrap text-xs max-md:items-end">
-          <span>{formatearFecha(s.estado === "recibida" ? s.respuestaVenceEn : s.ejecucionVenceEn)}</span>
-          {s.plazo && (
-            <Badge variant={plazoVariant(s.plazo)} className="w-fit text-xs">
-              {PLAZO_LABEL[s.plazo]}
-            </Badge>
-          )}
-        </div>
-      ),
-    },
-    ...(puedeGestionar ? [{ id: "acciones", encabezado: "Acciones", celda: celdaAcciones }] : []),
+    ...(puedeGestionar ? [{ id: "acciones", encabezado: t("datos.arco.col.acciones"), celda: celdaAcciones }] : []),
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <StatCard icon={Clock} label="Abiertas" value={String(abiertas.length)} nota={`Respuesta en ${respuestaDias} días, ejecución ${ejecucionDias} días más`} />
-        <StatCard icon={AlertTriangle} label="Por vencer" value={String(porVencer)} nota="Faltan 5 días o menos" />
-        <StatCard icon={AlertTriangle} label="Vencidas" value={String(vencidas)} nota="Atiéndelas primero" />
-      </div>
-
       {solicitudes.length === 0 ? (
-        <EstadoVacio icon={CheckCircle2} titulo="Sin solicitudes" mensaje="Todavía no hay solicitudes de derechos ARCO con estos filtros." />
+        <EstadoVacio icon={CheckCircle2} titulo={t("datos.arco.vacioTitulo")} mensaje={t("datos.arco.vacio")} />
       ) : (
-        <Card className="overflow-hidden">
-          <CardContent className="p-0">
-            <DataTable columnas={columnas} filas={solicitudes} obtenerId={(s) => s.id} etiqueta="Solicitudes de derechos ARCO" paginacion={false} />
-          </CardContent>
-        </Card>
+        <>
+          <p className="muted sm">{t("datos.arco.resumen", { abiertas: abiertas.length, porVencer, vencidas, respuesta: respuestaDias, ejecucion: ejecucionDias })}</p>
+          <Card className="overflow-hidden">
+            <CardContent className="p-0">
+              <DataTable columnas={columnas} filas={solicitudes} obtenerId={(s) => s.id} etiqueta={t("datos.arco.tabla")} paginacion={false} />
+            </CardContent>
+          </Card>
+        </>
       )}
     </div>
   );
