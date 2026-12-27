@@ -94,4 +94,7 @@ export const restaurantesAltaSucursalEn: Traduccion<typeof restaurantesAltaSucur
   "restaurantes.alta.primera.titulo": "Create your first branch",
   "restaurantes.alta.primera.texto": "With it you can load your menu, set your hours and start taking orders.",
   "restaurantes.alta.falta.avance": "{hechos} of {total} done",
+  "restaurantes.alta.inicio.abierta": "“{sucursal}” is open",
+  "restaurantes.alta.inicio.abiertaTexto": "It can take orders during its hours.",
+  "restaurantes.alta.inicio.irInicio": "Go to Home",
 };

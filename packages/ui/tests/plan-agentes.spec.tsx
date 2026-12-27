@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ArcoEspera, parteEspera } from "../src/plan/ArcoEspera";
 
+import { EscenaAvance } from "../src/plan/EscenaAvance";
 import { SemanaGuardias, partesDelDia, type TramoGuardia } from "../src/plan/SemanaGuardias";
 
 const tramo = (x: Partial<TramoGuardia>): TramoGuardia => ({ id: "a", dia: 0, desde: 1080, hasta: 1500, tipo: "turno", titulo: "Lucía Xool", aria: "Lunes, Cena", ...x });
@@ -42,5 +43,17 @@ describe("ArcoEspera", () => {
   });
   it("el color sale del nivel que manda el servidor, no de los minutos", () => {
     expect(renderToStaticMarkup(<ArcoEspera minutos={1} tope={10} nivel={2} icono={null} />)).toContain("stroke-destructive");
+  });
+});
+
+describe("EscenaAvance", () => {
+  it("enseña una capa por paso hecho, en su orden, y al abrir ninguna se anima", () => {
+    const html = renderToStaticMarkup(<EscenaAvance hechas={["entregas", "menu"]} />);
+    expect([...html.matchAll(/data-capa="(\w+)"/g)].map((m) => m[1])).toEqual(["menu", "entregas"]);
+    expect(html).not.toContain("animate-");
+    expect(html).toContain('aria-hidden="true"');
+  });
+  it("mientras se lee sale solo la base", () => {
+    expect(renderToStaticMarkup(<EscenaAvance hechas={null} />)).not.toContain("data-capa");
   });
 });
