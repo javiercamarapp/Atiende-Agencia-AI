@@ -309,3 +309,15 @@ describe("rotacion del secreto de sucursal por staff (owner/admin)", () => {
   });
 });
 
+describe("bitacora de rechazos de voz", () => {
+  it("los intentos sin credencial valida siempre se rechazan, pero solo se anota un numero acotado", async () => {
+    const s = await setup();
+    const intentar = (ip: string) => s.app.request(`/v1/restaurantes/${ORG}/customers/lookup`, jsonRequestInit({ phone: "9991111111" }, { ...tokenHeader("v1.falso.falso"), "x-forwarded-for": ip }));
+    for (let i = 0; i < 25; i += 1) expect((await intentar("203.0.113.5")).status).toBe(401);
+    expect(s.restaurantesRepo.voiceToolAudit.filter((a) => a.outcome === "denied")).toHaveLength(10);
+    expect((await intentar("203.0.113.6")).status).toBe(401);
+    expect(s.restaurantesRepo.voiceToolAudit.filter((a) => a.outcome === "denied")).toHaveLength(11);
+    const { body } = await s.mint("call-1", "9991111111");
+    expect((await s.app.request(`/v1/restaurantes/${ORG}/customers/lookup`, jsonRequestInit({}, { ...tokenHeader(body.call_token!), "x-forwarded-for": "203.0.113.5" }))).status).toBe(200);
+  });
+});
