@@ -58,6 +58,12 @@ export function ImportarClientesDialog({ open, onOpenChange, apiBaseUrl, token, 
     if (inputRef.current) inputRef.current.value = "";
   }
 
+  /** Cancelar y Cerrar dejan el dialogo limpio, igual que la X o Escape. */
+  function cerrar() {
+    reiniciar();
+    onOpenChange(false);
+  }
+
   const columnas = archivo ? Math.max(0, ...archivo.filas.map((f) => f.length)) : 0;
   const encabezados = archivo ? (conEncabezado ? archivo.filas[0] ?? [] : []) : [];
   const nombreColumna = (i: number) =>
@@ -148,13 +154,13 @@ export function ImportarClientesDialog({ open, onOpenChange, apiBaseUrl, token, 
             <Button type="button" variant="outline" className="rounded-full px-6" onClick={reiniciar}>
               {t("restaurantes.clientes.imp.otro")}
             </Button>
-            <Button type="button" className="rounded-full px-6" onClick={() => onOpenChange(false)}>
+            <Button type="button" className="rounded-full px-6" onClick={cerrar}>
               {t("restaurantes.clientes.imp.cerrar")}
             </Button>
           </>
         ) : (
           <>
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => onOpenChange(false)} disabled={trabajando}>
+            <Button type="button" variant="outline" className="rounded-full px-6" onClick={cerrar} disabled={trabajando}>
               {t("restaurantes.cancelar")}
             </Button>
             <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => void revisar()} disabled={!archivo || sinTelefono || excedeTope || trabajando} loading={trabajando && !vista}>
