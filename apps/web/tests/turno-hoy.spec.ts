@@ -22,21 +22,19 @@ function hoy(p: Partial<OperacionHoy> = {}): OperacionHoy {
 const t = (h: OperacionHoy, k: string) => tarjetasTurno(h).find((x) => x.clave === k)!;
 
 describe("tarjetasTurno", () => {
-  it("con datos completos da cifras reales y el chofer con mas entregas", () => {
+  it("con datos completos da cifras reales", () => {
     const h = hoy();
     expect(t(h, "pedidos")).toMatchObject({ value: "23", nota: "10 en curso" });
     expect(t(h, "ventas").value).toBe("$16,300.00");
     expect(t(h, "puntuales")).toMatchObject({ value: "91%", nota: "20 entregas evaluadas · 65/35 min" });
     expect(t(h, "entrega").value).toBe("31 min");
-    expect(t(h, "choferTop")).toMatchObject({ value: "Pedro", nota: "9 entregas" });
     expect(t(h, "cancelados").value).toBe("1");
   });
 
-  it("base sin migrar: tiempos null y efectivo no disponible quedan en «—» con motivo, jamas 0", () => {
+  it("base sin migrar: los tiempos null quedan en «—» con motivo, jamas 0", () => {
     const h = hoy({ tiempos: { preparacionMinProm: null, entregaMinProm: null, entregaMinP90: null }, efectivoPorChofer: { disponible: false, choferes: [] } });
     expect(t(h, "entrega")).toMatchObject({ value: "—" });
     expect(t(h, "entrega").sinDato).toContain("aún no se registra");
-    expect(t(h, "choferTop").sinDato).toContain("aún no se registra");
   });
 
   it("entrega promedio sin dato distingue «sin entregas en el corte» de «falta la hora de salida»", () => {

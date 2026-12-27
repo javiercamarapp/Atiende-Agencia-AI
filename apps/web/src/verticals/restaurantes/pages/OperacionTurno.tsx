@@ -2,10 +2,10 @@
 // Estados honestos: cargando, error con Reintentar, «no disponible aun» si el servidor no tiene la ruta (501/404) y «—» con motivo por tarjeta.
 // Visible para quien tiene `turno.ver` (owner, admin, staff): el acceso real lo impone el servidor; aqui solo se pinta lo que devuelve.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, RadioSegmentado, formatMoney, useI18n, useT } from "@atiende/ui";
+import { Button, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, RadioSegmentado, Rejilla, Tarjeta, formatMoney, useI18n, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { OperacionHoy, TurnoHoy } from "@atiende/domain-restaurantes/operacion";
-import { Hourglass, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { AlertasTurno } from "../components/hoy/AlertasTurno.tsx";
 import { BarraCanales } from "../components/hoy/BarraCanales.tsx";
@@ -74,9 +74,9 @@ export function OperacionTurnoPage({ apiBaseUrl, token, propertyId, nombreSucurs
       <PageHeader titulo={`${t("restaurantes.operacion.turno.titulo")}${nombreSucursal ? ` · ${nombreSucursal}` : ""}`} />
 
       {carga.fase === "no_disponible" ? (
-        <EstadoVacio icon={Hourglass} titulo={t("restaurantes.operacion.turno.titulo")} mensaje={t("restaurantes.operacion.turno.noDisponible")} />
+        <EstadoVacio imagen="reloj" titulo={t("restaurantes.operacion.turno.titulo")} mensaje={t("restaurantes.operacion.turno.noDisponible")} />
       ) : (
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+        <div className="flex w-full flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <RadioSegmentado name="corte-turno" label={t("restaurantes.operacion.turno.corte")} opciones={OPCIONES} value={turno} onChange={setTurno} />
             <div className="flex items-center gap-2">
@@ -102,9 +102,17 @@ export function OperacionTurnoPage({ apiBaseUrl, token, propertyId, nombreSucurs
                 {t("restaurantes.operacion.turno.corteValor", { corte: etiquetaCorte(datos.corte) })}
               </p>
               <AlertasTurno alertas={alertas} />
-              <TarjetasTurno tarjetas={tarjetas} />
-              <BarraCanales canales={canales} />
-              <EfectivoPorChofer datos={datos} />
+              {datos.pedidos.total === 0 && alertas.length === 0 && datos.efectivoPorChofer.choferes.length === 0 ? (
+                <EstadoVacio imagen="reloj" titulo={t("restaurantes.operacion.turno.sinPedidos")} mensaje={t("restaurantes.operacion.turno.sinPedidosTexto")} />
+              ) : (
+                <Rejilla cols="g12">
+                  <EfectivoPorChofer datos={datos} />
+                  <Pila>
+                    <TarjetasTurno tarjetas={tarjetas} />
+                    <BarraCanales canales={canales} />
+                  </Pila>
+                </Rejilla>
+              )}
             </>
           )}
         </div>
@@ -117,25 +125,24 @@ function EfectivoPorChofer({ datos }: { readonly datos: OperacionHoy }) {
   const t = useT(restaurantesOperacion);
   const { disponible, choferes } = datos.efectivoPorChofer;
   return (
-    <section aria-label={t("restaurantes.operacion.turno.efectivoAria")} className="card p-[18px]">
-      <h2 className="m-0 mb-2 text-base font-semibold text-foreground">{t("restaurantes.operacion.turno.efectivo")}</h2>
+    <Tarjeta variante="dark" titulo={t("restaurantes.operacion.turno.efectivo")}>
       {!disponible ? (
-        <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.operacion.turno.efectivoNoDisponible")}</p>
+        <p className="muted m-0 text-base">{t("restaurantes.operacion.turno.efectivoNoDisponible")}</p>
       ) : choferes.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.operacion.turno.efectivoVacio")}</p>
+        <p className="muted m-0 text-base">{t("restaurantes.operacion.turno.efectivoVacio")}</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        <ul className="m-0 list-none divide-y divide-[var(--oscuro-line)] p-0" aria-label={t("restaurantes.operacion.turno.efectivoAria")}>
           {choferes.map((c) => (
-            <li key={c.repartidorId} className="flex items-baseline justify-between gap-2 text-base text-foreground">
-              <span>
-                {c.nombre} <span className="text-sm text-muted-foreground">({t("restaurantes.operacion.turno.entregas", { count: c.entregas })})</span>
-
+            <li key={c.repartidorId} className="flex items-baseline justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <span className="min-w-0">
+                <span className="block text-base">{c.nombre}</span>
+                <span className="muted block text-sm">{t("restaurantes.operacion.turno.entregas", { count: c.entregas })}</span>
               </span>
-              <span className="tabular-nums font-semibold">${formatMoney(c.efectivoPorEntregar)}</span>
+              <b className="shrink-0 text-2xl font-semibold tabular-nums">${formatMoney(c.efectivoPorEntregar)}</b>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Tarjeta>
   );
 }

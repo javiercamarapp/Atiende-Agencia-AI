@@ -1,11 +1,27 @@
 // Panel movil del encargado (Los Taquitos de PM): la Cola contra la API simulada. Flujo: ver la cola -> aceptar (una sola escritura,
 // doble toque seguro) -> el pedido pasa a «En preparación» -> Listo; botones >= 56 dp y estados honestos.
 import { expect, test } from "../helpers/fixtures.ts";
+import type { Page } from "@playwright/test";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 const COLA = `/restaurantes/${restaurantes.orgSlug}/operacion`;
 
+/** Desde 1181 px la cola va en cuatro columnas; estas pruebas recorren las pestañas. */
+async function enPestanas(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 0) > 1180) await page.setViewportSize({ width: 1100, height: 800 });
+}
+
 test.describe("operacion encargado: cola", () => {
+  test("en escritorio van las cuatro etapas a la vez: aceptar pasa el pedido a la columna de al lado", async ({ page, iniciarSesion, vigilante }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await iniciarSesion("restaurantes", "staff");
+    await page.goto(COLA);
+    for (const x of ["nuevos", "preparacion", "listos", "camino"]) await expect(page.getByTestId(`columna-${x}`)).toBeVisible();
+    await page.getByRole("button", { name: "Aceptar pedido #150" }).click();
+    await expect(page.getByTestId("columna-preparacion").getByTestId("tarjeta-pedido-150")).toBeVisible();
+    vigilante.verificar();
+  });
+
   test("lista los pedidos con semaforo en texto, boton grande y alerta de pedido nuevo", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "staff");
     await page.goto(COLA);
@@ -26,6 +42,7 @@ test.describe("operacion encargado: cola", () => {
   });
 
   test("aceptar manda una sola escritura, el pedido pasa a preparacion y despues a Listo", async ({ page, iniciarSesion, mock, vigilante }) => {
+    await enPestanas(page);
     await iniciarSesion("restaurantes", "staff");
     await page.goto(COLA);
     await mock.limpiarRegistro();
@@ -50,6 +67,7 @@ test.describe("operacion encargado: cola", () => {
   });
 
   test("el pedido en camino de mas de 90 min se ve en rojo", async ({ page, iniciarSesion, vigilante }) => {
+    await enPestanas(page);
     await iniciarSesion("restaurantes", "staff");
     await page.goto(COLA);
     await page.getByTestId("pestana-camino").click();

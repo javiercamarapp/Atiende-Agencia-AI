@@ -11,12 +11,13 @@ import { Hourglass, Inbox, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { TarjetaPedido } from "../components/operacion/TarjetaPedido.tsx";
+import { useEscritorio } from "../components/operacion/useEscritorio.ts";
 import { SILENCIO_MS, crearAlertaRepetida, vibrarAviso } from "../lib/alerta-pedido-nuevo.ts";
 import { aceptarPedido, entregarEnMostrador, ErrorOperacion, fetchCola, marcarListo, nuevaLlave } from "../lib/operacion-client.ts";
 import { PESTANAS_COLA, conteosPorPestana, minutosVivos, ordenarCola, pestanaDe } from "../lib/operacion-presentacion.ts";
+import { semaforoPedido } from "../lib/semaforo.ts";
 import type { PestanaCola } from "../lib/operacion-presentacion.ts";
 import { etiquetaActualizado, guardarSonido, leerSonido, reproducirAviso } from "../lib/sondeo-pedidos.ts";
-import { aplicarTemaAutomatico } from "../lib/tema-nocturno.ts";
 import { solicitarWakeLock } from "../lib/wake-lock.ts";
 import type { ControlWakeLock, EstadoWakeLock } from "../lib/wake-lock.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
@@ -41,6 +42,7 @@ const TEXTO_WAKE: Readonly<Record<EstadoWakeLock, Clave>> = {
 
 export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: RestaurantesShellContext) {
   const t = useT(restaurantesOperacion);
+  const enColumnas = useEscritorio();
   const [cola, setCola] = useState<ColaSalida | null>(null);
   const [consultadoEnMs, setConsultadoEnMs] = useState<number>(() => Date.now());
   const [ultimaOk, setUltimaOk] = useState<number | null>(null);
@@ -56,9 +58,6 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
   const llaves = useRef(new Map<string, string>());
   const wakeRef = useRef<ControlWakeLock | null>(null);
   const fetchImpl = useMemo<typeof fetch>(() => (input, init) => globalThis.fetch(input, init), []);
-
-  // Modo oscuro automatico (de noche o si el sistema esta en oscuro), restaurado al salir.
-  useEffect(() => aplicarTemaAutomatico(), []);
 
   // Reloj local: los minutos avanzan entre consultas.
   useEffect(() => {
@@ -157,10 +156,13 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
 
   const base = `/restaurantes/${orgSlug}/operacion`;
   const conteos = useMemo(() => conteosPorPestana(pedidos), [pedidos]);
-  const visibles = useMemo(
-    () => ordenarCola(pedidos.filter((p) => pestanaDe(p) === pestana), consultadoEnMs, ahoraMs),
-    [ahoraMs, consultadoEnMs, pedidos, pestana],
-  );
+  const porPestana = useMemo(() => {
+    const de = (cual: PestanaCola) => ordenarCola(pedidos.filter((p) => pestanaDe(p) === cual), consultadoEnMs, ahoraMs);
+    return { nuevos: de("nuevos"), preparacion: de("preparacion"), listos: de("listos"), camino: de("camino") };
+  }, [ahoraMs, consultadoEnMs, pedidos]);
+  const sinNada = PESTANAS_COLA.every((x) => conteos[x.valor] === 0);
+  // Rojo solo si alguno ya pasó de tarde: que haya pedidos nuevos es lo normal.
+  const nuevosTarde = porPestana.nuevos.some((p) => semaforoPedido(p.estado, p.canal, minutosVivos(p, consultadoEnMs, ahoraMs)) === "rojo");
 
   if (cola === null && error === null) {
     return (
@@ -184,10 +186,46 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
     );
   }
 
+  const sonando = sonido && silenciadaHasta <= ahoraMs;
+  const lista = (cual: PestanaCola) => (
+    <ul className="space-y-3" aria-label={t("restaurantes.operacion.cola.listaAria", { pestana: String(PESTANAS_COLA.find((x) => x.valor === cual)?.etiqueta) })}>
+      {porPestana[cual].map((p) => (
+        <li key={p.id}>
+          <TarjetaPedido
+            pedido={p}
+            minutos={minutosVivos(p, consultadoEnMs, ahoraMs)}
+            ocupado={ocupados.has(p.id)}
+            sinReconocer={p.estado === "pending" && !reconocidos.has(p.id)}
+            alAccion={(pedido, accion) => void ejecutar(pedido, accion)}
+            alReconocer={reconocer}
+            rutaViajes={`${base}/viajes`}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+  const cuenta = (cual: PestanaCola) => (
+    <StatusBadge tone={cual === "nuevos" && nuevosTarde ? "danger" : "neutral"} dot={false} className="ml-1.5 text-sm" aria-label={t("restaurantes.operacion.cola.conteoAria", { n: conteos[cual] })}>
+      {conteos[cual]}
+    </StatusBadge>
+  );
+
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.operacion.cola.titulo")} meta={<span aria-live="off">{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
-      <div className="mx-auto w-full min-w-0 max-w-3xl space-y-3 pb-6">
+      <PageHeader
+        titulo={t("restaurantes.operacion.cola.titulo")}
+        meta={<span aria-live="off">{etiquetaActualizado(ultimaOk, ahoraMs)}</span>}
+        acciones={
+          <Button type="button" variant={sonido ? "outline" : "default"} className="h-auto min-h-12 whitespace-normal py-2 text-base" onClick={() => (sonido ? desactivarSonido() : void activarSonido())} iconLeft={sonido ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}>
+            {t(sonido ? "restaurantes.operacion.sonidoActivado" : "restaurantes.operacion.cola.activarSonido")}
+          </Button>
+        }
+      />
+      <div className={enColumnas ? "w-full min-w-0 space-y-3 pb-6" : "mx-auto w-full min-w-0 max-w-3xl space-y-3 pb-6"}>
+        <p className="text-sm text-muted-foreground">
+          {sonido ? `${t(TEXTO_WAKE[wake])} ` : ""}
+          {t("restaurantes.operacion.avisoSonidoLimites")}
+        </p>
         {sinConexion && (
           <div role="status" className="flex items-center gap-2 rounded-[18px] bg-warning-tint px-4 py-3 text-ui text-warning">
             <WifiOff className="size-5 shrink-0" aria-hidden="true" />
@@ -202,11 +240,12 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
               <p className="text-lg font-bold text-foreground">
                 {sinReconocer.length === 1 ? t("restaurantes.operacion.cola.nuevoUno", { numero: String(sinReconocer[0]!.numero) }) : t("restaurantes.operacion.cola.nuevosVarios", { n: sinReconocer.length })}
               </p>
-              {sonido && silenciadaHasta <= ahoraMs ? (
+              {sonando ? <p className="text-base text-muted-foreground">{t("restaurantes.operacion.cola.tocaParaDetener")}</p> : null}
+              {sonando ? (
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-14 w-full text-lg"
+                  className="h-14 w-full text-lg min-[701px]:w-auto min-[701px]:px-8"
                   onClick={() => {
                     alerta.silenciar();
                     setSilenciadaHasta(Date.now() + SILENCIO_MS);
@@ -220,20 +259,6 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
           )}
         </div>
 
-        <div className="space-y-2 card p-3">
-          {sonido ? (
-            <Button type="button" variant="outline" className="h-auto min-h-14 w-full whitespace-normal py-2 text-lg" onClick={desactivarSonido} iconLeft={<Volume2 className="size-5" aria-hidden="true" />}>
-              {t("restaurantes.operacion.sonidoActivado")}
-            </Button>
-          ) : (
-            <Button type="button" variant="outline" className="h-auto min-h-14 w-full whitespace-normal py-2 text-lg" onClick={() => void activarSonido()} iconLeft={<VolumeX className="size-5" aria-hidden="true" />}>
-              {t("restaurantes.operacion.cola.activarSonido")}
-            </Button>
-          )}
-          {sonido && <p className="text-sm text-muted-foreground">{t(TEXTO_WAKE[wake])}</p>}
-          <p className="text-sm text-muted-foreground">{t("restaurantes.operacion.avisoSonidoLimites")}</p>
-        </div>
-
         {conProblema > 0 && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
             <span>{conProblema === 1 ? t("restaurantes.operacion.cola.problemaUno") : t("restaurantes.operacion.cola.problemaVarios", { n: conProblema })}</span>
@@ -243,39 +268,38 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
           </div>
         )}
 
-        <Tabs value={pestana} onValueChange={(v) => setPestana(v as PestanaCola)}>
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
+        {sinNada ? (
+          <EstadoVacio imagen="comanda" titulo={t("restaurantes.operacion.cola.vacioTodo")} mensaje={t("restaurantes.operacion.cola.vacioTodoMensaje")} />
+        ) : enColumnas ? (
+          <div className="grid grid-cols-4 items-start gap-4" data-testid="cola-columnas">
             {PESTANAS_COLA.map((pes) => (
-              <TabsTrigger aria-controls={undefined} key={pes.valor} value={pes.valor} className="h-12 justify-center text-base" data-testid={`pestana-${pes.valor}`}>
-                {pes.etiqueta}
-                <StatusBadge tone={pes.valor === "nuevos" && conteos.nuevos > 0 ? "danger" : "neutral"} dot={false} className="ml-1.5 text-sm" aria-label={t("restaurantes.operacion.cola.conteoAria", { n: conteos[pes.valor] })}>
-                  {conteos[pes.valor]}
-                </StatusBadge>
-              </TabsTrigger>
+              <section key={pes.valor} aria-labelledby={`cola-${pes.valor}`} className="min-w-0 space-y-3" data-testid={`columna-${pes.valor}`}>
+                <h2 id={`cola-${pes.valor}`} className="sec-t flex items-center">
+                  {pes.etiqueta}
+                  {cuenta(pes.valor)}
+                </h2>
+                {porPestana[pes.valor].length === 0 ? <p className="text-ui text-muted-foreground">{t("restaurantes.operacion.cola.columnaVacia")}</p> : lista(pes.valor)}
+              </section>
             ))}
-          </TabsList>
-        </Tabs>
-
-        {visibles.length === 0 ? (
-          <EstadoVacio icon={Inbox} titulo={t("restaurantes.operacion.cola.vacioTitulo")} mensaje={t("restaurantes.operacion.cola.vacio", { pestana: String(PESTANAS_COLA.find((x) => x.valor === pestana)?.etiqueta) })} />
+          </div>
         ) : (
-          <ul className="space-y-3" aria-label={t("restaurantes.operacion.cola.listaAria", { pestana: String(PESTANAS_COLA.find((x) => x.valor === pestana)?.etiqueta) })}>
-
-            {visibles.map((p) => (
-              <li key={p.id}>
-                <TarjetaPedido
-                  pedido={p}
-                  minutos={minutosVivos(p, consultadoEnMs, ahoraMs)}
-                  ocupado={ocupados.has(p.id)}
-                  sinReconocer={p.estado === "pending" && !reconocidos.has(p.id)}
-                  sonando={sonido && silenciadaHasta <= ahoraMs}
-                  alAccion={(pedido, accion) => void ejecutar(pedido, accion)}
-                  alReconocer={reconocer}
-                  rutaViajes={`${base}/viajes`}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <Tabs value={pestana} onValueChange={(v) => setPestana(v as PestanaCola)}>
+              <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
+                {PESTANAS_COLA.map((pes) => (
+                  <TabsTrigger aria-controls={undefined} key={pes.valor} value={pes.valor} className="h-12 justify-center text-base" data-testid={`pestana-${pes.valor}`}>
+                    {pes.etiqueta}
+                    {cuenta(pes.valor)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            {porPestana[pestana].length === 0 ? (
+              <EstadoVacio icon={Inbox} titulo={t("restaurantes.operacion.cola.vacioTitulo")} mensaje={t("restaurantes.operacion.cola.vacio", { pestana: String(PESTANAS_COLA.find((x) => x.valor === pestana)?.etiqueta) })} />
+            ) : (
+              lista(pestana)
+            )}
+          </>
         )}
       </div>
     </PageContainer>
