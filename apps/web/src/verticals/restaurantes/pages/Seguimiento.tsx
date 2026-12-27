@@ -11,6 +11,7 @@ import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
 import { horaEsMx } from "../../../lib/formato-fecha.ts";
 import { useDocumentTitle } from "../../../shell/use-document-title.ts";
 import { useLecturaViva, useSegundosDesde } from "../components/envivo/useLecturaViva.ts";
+import { useEscritorio } from "../components/operacion/useEscritorio.ts";
 import { textoAntiguedad } from "../lib/en-vivo-presentacion.ts";
 import { fetchSeguimiento, llegadaDe, pasosSeguimiento } from "../lib/seguimiento-client.ts";
 import type { Seguimiento } from "../lib/seguimiento-client.ts";
@@ -42,7 +43,7 @@ export function geometriaSeguimiento(s: Seguimiento, textos: { readonly domicili
   const u = s.repartidor?.ubicacion;
   if (!u) return { puntos, lineas: [] };
   const atMs = Date.parse(u.recordedAt);
-  puntos.push({ id: "repartidor", tipo: "repartidor", lat: u.lat, lng: u.lng, titulo: s.repartidor?.nombre ?? textos.repartidor, desactualizado: u.antiguedadS > POSICION_VIEJA_S, rumbo: u.rumbo, atMs, pedidos: 1 });
+  puntos.push({ id: "repartidor", tipo: "repartidor", lat: u.lat, lng: u.lng, titulo: s.repartidor?.nombre ?? textos.repartidor, desactualizado: u.antiguedadS > POSICION_VIEJA_S, rumbo: u.rumbo, atMs });
   const lineas: LineaMapa[] = s.destino ? [{ id: "entrega", desde: { lat: u.lat, lng: u.lng }, hasta: { lat: s.destino.lat, lng: s.destino.lng }, sigueA: "repartidor", desdeMs: atMs }] : [];
   return { puntos, lineas };
 }
@@ -77,6 +78,7 @@ export function SeguimientoPage({ apiBaseUrl }: { readonly apiBaseUrl: string })
 
 function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readonly recibidoAt: number; readonly sinConexion: boolean }) {
   const t = useT(restaurantesSeguimiento);
+  const escritorio = useEscritorio();
   const desdeConsulta = useSegundosDesde(recibidoAt) ?? 0;
   const { puntos, lineas } = useMemo(() => geometriaSeguimiento(s, { domicilio: t("restaurantes.seguimiento.mapa.domicilio"), repartidor: t("restaurantes.seguimiento.mapa.repartidor") }), [s, t]);
   const rutas = useRutas(lineas);
@@ -123,7 +125,7 @@ function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readon
         <div className="min-w-0 lg:order-1">
           {puntos.length > 0 ? (
             <Suspense fallback={<RegionCargando etiqueta={t("restaurantes.seguimiento.mapa")} className="min-h-80 rounded-xl border border-border bg-canvas" />}>
-              <MapaBase etiqueta={t("restaurantes.seguimiento.mapa")} alto="xl" puntos={puntos} lineas={lineas} rutas={rutas} centro={s.sucursal ?? s.destino} />
+              <MapaBase etiqueta={t("restaurantes.seguimiento.mapa")} alto={escritorio ? "xl" : "l"} puntos={puntos} lineas={lineas} rutas={rutas} centro={s.sucursal ?? s.destino} />
             </Suspense>
           ) : (
             <EstadoVacio compacto variante="centrado" titulo={t("restaurantes.seguimiento.mapa")} mensaje={t("restaurantes.seguimiento.mapa.sin")} />
