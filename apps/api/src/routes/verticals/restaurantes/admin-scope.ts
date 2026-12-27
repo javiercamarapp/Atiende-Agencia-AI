@@ -32,6 +32,17 @@ export async function resolveEffectivePropertyIds(deps: AppDeps, c: Context<Core
   return [branchId];
 }
 
+/** ¿`sucursales` (null = todas) cabe en el alcance de quien gestiona (null = todas)? Un administrador de sucursal solo gobierna las suyas. */
+export function dentroDelAlcance(alcance: readonly string[] | null, sucursales: readonly string[] | null): boolean {
+  if (alcance === null) return true;
+  return sucursales !== null && sucursales.length > 0 && sucursales.every((id) => alcance.includes(id));
+}
+
+/** ¿Trabaja en alguna sucursal del alcance? (null = todas). Para listas de trabajo (a quién despachar), no para gestionar la cuenta. */
+export function comparteSucursal(alcance: readonly string[] | null, sucursales: readonly string[] | null): boolean {
+  return alcance === null || sucursales === null || sucursales.some((id) => alcance.includes(id));
+}
+
 export function parseBranchId(raw: string | undefined): string | null {
   if (raw === undefined || raw === "") return null;
   if (raw.length > 200) throw Errors.validation("branchId inválido.");

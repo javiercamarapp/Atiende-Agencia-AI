@@ -6,7 +6,7 @@ export * from "./types.ts";
 export type { RepositorioKpiVoz, RepositorioLlamadasVoz } from "./repositorios.ts";
 export { firmarPreviewToken, verificarPreviewToken, PREVIEW_TOKEN_TTL_MAX_SEGUNDOS, PREVIEW_TOKEN_TTL_POR_DEFECTO_SEGUNDOS } from "./preview-token.ts";
 export type { PreviewTokenPayload, PreviewTokenEntrada, PreviewTokenVerificacion } from "./preview-token.ts";
-export { redactarTranscripcion } from "./transcripcion.ts";
+export { redactarFragmentos, redactarTranscripcion } from "./transcripcion.ts";
 export { VozNoConfiguradaError, VozProveedorError } from "./provider.ts";
 export type { VoiceAgentProvider, VozHerramientaDeclaracion, VozSalud, VozSesionPreviewEntrada, VozSesionPreviewProveedor } from "./provider.ts";
 export { GeminiLiveProvider, GEMINI_LIVE_MODELO } from "./gemini-live-provider.ts";

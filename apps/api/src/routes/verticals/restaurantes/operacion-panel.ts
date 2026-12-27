@@ -35,6 +35,8 @@ import { dispatchWhatsAppVertical } from "../../internal/whatsapp-dispatch.ts";
 import { assertAccion, assertOperadorPuede } from "./permisos-accion.ts";
 import { vistaMinimaPii } from "./pii-minimo.ts";
 import { softRestaurantComandaDeps } from "./softrestaurant-wiring.ts";
+import { crearGuardTelefono } from "../../../supresion/index.ts";
+import { consumirTopesEnSesionDeSistema } from "./rate-limit-sistema.ts";
 
 type Ctx = Context<CoreAuthHonoEnv>;
 
@@ -123,8 +125,8 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
   }
 
   /** Corre en la sesion de SISTEMA (la del agente), en su propia transaccion ya confirmada al volver. La persona ya fue autorizada en la suya. */
-  function enSistema<T>(fn: (d: { repo: RestaurantesRepository; panel: OperacionPanelRepository; auto: ReturnType<NonNullable<AppDeps["autopilotoRepo"]>> | null }) => Promise<T>): Promise<T> {
-    return deps.engine.withAppSession({ userId: null }, (db) => fn({ repo: deps.restaurantesRepo(db), panel: deps.operacionPanelRepo!(db), auto: deps.autopilotoRepo?.(db) ?? null }));
+  function enSistema<T>(fn: (d: { repo: RestaurantesRepository; panel: OperacionPanelRepository; auto: ReturnType<NonNullable<AppDeps["autopilotoRepo"]>> | null; estaDeBaja: (telefono: string) => Promise<boolean> }) => Promise<T>): Promise<T> {
+    return deps.engine.withAppSession({ userId: null }, (db) => fn({ repo: deps.restaurantesRepo(db), panel: deps.operacionPanelRepo!(db), auto: deps.autopilotoRepo?.(db) ?? null, estaDeBaja: crearGuardTelefono(db) }));
   }
 
   async function permisos(c: Ctx, repo: RestaurantesRepository): Promise<PermisosTarjeta> {
@@ -154,8 +156,18 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     repos(c);
     const entrada = await cuerpo(c, esquemaCotizarPedidoOperador);
     const alcance = alcanceDe(c, entrada.propertyId);
+    await cobrarTopeDeCaptura(c, "cotizar", 300);
     return c.json(await enSistema((d) => cotizarCaptura(d, alcance, entrada)));
   });
+
+  /** Tope por persona y por cuenta (10 minutos): cada cotizacion a domicilio puede medir una ruta con un servicio de pago. */
+  async function cobrarTopeDeCaptura(c: Ctx, accion: "cotizar" | "capturar", porPersona: number): Promise<void> {
+    const agotado = await consumirTopesEnSesionDeSistema(deps, [
+      { scope: `operacion-${accion}-persona`, actor: c.get("userId"), maxRequests: porPersona, windowSeconds: 600 },
+      { scope: `operacion-${accion}-cuenta`, actor: c.get("organizationId"), maxRequests: porPersona * 6, windowSeconds: 600 },
+    ]);
+    if (agotado !== null) throw Errors.tooManyRequests("Van muchas cotizaciones seguidas. Espera un momento e inténtalo de nuevo.");
+  }
 
   function alcanceDe(c: Ctx, propertyId: string): AlcanceCaptura {
     if (propertyId !== parametro(c, "propertyId")) throw Errors.validation("propertyId: no coincide con la sucursal de la ruta.");
@@ -168,6 +180,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const entrada = await cuerpo(c, esquemaCrearPedidoOperador);
     const alcance = alcanceDe(c, entrada.propertyId);
     await assertOperadorPuede(deps, c, alcance.propertyId, "capturar");
+    await cobrarTopeDeCaptura(c, "capturar", 120);
     const actor = c.get("userId");
     const confirmarYa = entrada.confirmarYa ?? entrada.canalCaptura === "llamada";
     if (!(await panel.capturaDisponible())) throw new OperacionNoDisponibleError("198");
@@ -184,7 +197,12 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     // Crear el pedido y registrar quien lo capturo es UNA transaccion de sistema (como el agente). Confirmarlo va en la sesion de la persona, para que el
     // historial diga quien lo acepto; si eso fallara, el pedido queda «recibido» en la cola y un reintento con la misma llave lo confirma.
     const recientes = entrada.forzarDuplicado === true ? [] : await pedidosRecientesDelCliente(panel, alcance, entrada.cliente.telefono);
-    const creada = await enSistema((d) => crearCaptura(d, alcance, actor, entrada, llave, recientes));
+    const creada = await enSistema(async (d) => {
+      // Quien ya pidio BAJA no recibe avisos aunque el personal marque que acepto: solo el propio cliente la quita (ALTA).
+      const dadoDeBaja = entrada.consentimientoWhatsapp.otorgado && (await d.estaDeBaja(entrada.cliente.telefono));
+      const r = await crearCaptura(d, alcance, actor, entrada, llave, recientes, dadoDeBaja);
+      return dadoDeBaja ? { ...r, bloqueadoPorBaja: true } : r;
+    });
     const order = await pedidoDeSucursal(c, repo, creada.order.id);
     if (!creada.yaRegistrada) await repo.registrarAuditoria({ organizationId: alcance.organizationId, actorUserId: actor, action: "pedido.capturado", entityType: "pedido", entityId: order.id, campo: "canal_captura", antes: null, despues: entrada.canalCaptura });
     const { order: final, aviso } = await confirmarYAvisar(c, repo, order, confirmarYa, creada.avisoWhatsapp, creada.bloqueadoPorBaja);

@@ -7,6 +7,7 @@
 // "no disponible" sin romper el pedido ni el webhook que la invoca, y las acciones del panel lanzan `MarketingNoDisponibleError` (503).
 // Los errores de negocio de la base (P0001: requiere_tarifa, requiere_marketing_activo, requiere_nuevo_borrador, requiere_plantilla_aprobada, requiere_whatsapp_conectado, tope_mensual_excedido,
 // campana_no_aprobable) salen como `MarketingRechazadoError` con su codigo: el panel los muestra como "requiere X", nunca como un 500.
+import { canonicalizeMexicanPhone } from "../phone.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 
@@ -297,6 +298,33 @@ export async function revocarMarketingPorTelefono(session: TenantDbSession, orga
     });
   } catch {
     return { estado: "error", revocados: 0 };
+  }
+}
+
+/**
+ * BAJA: revoca el consentimiento de avisos por WhatsApp que registro el personal (migracion 091) para ese telefono, en las dos formas en que se guarda un celular
+ * de Mexico (+52 y +521). `false` si no habia nada que revocar o la base no tiene la 091. Nunca lanza ni aborta la transaccion del webhook.
+ */
+export async function revocarAvisosPorTelefono(session: TenantDbSession, organizationId: string, telefono: string): Promise<boolean> {
+  const diez = canonicalizeMexicanPhone(telefono);
+  const formas = diez ? [`+52${diez}`, `+521${diez}`] : [telefono];
+  try {
+    return await runWithSavepointFallback<boolean>({
+      session,
+      savepointName: "sp_avisos_baja",
+      primary: async () => {
+        let alguno = false;
+        for (const f of formas) {
+          const { rows } = await session.query<{ revocado: boolean }>(`select restaurantes.revocar_consentimiento_aviso($1::uuid, $2::text) as revocado;`, [organizationId, f]);
+          alguno = rows[0]?.revocado === true || alguno;
+        }
+        return alguno;
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => false,
+    });
+  } catch {
+    return false;
   }
 }
 

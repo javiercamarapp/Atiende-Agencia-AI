@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { sinClausulasCaeMal, textoDeclaradoSinNegaciones } from "../src/whatsapp/cerebro-v2/salud.ts";
 import { adaptarPromptPmV2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { PM_CONFIG_POR_OMISION, buildSystemPrompt } from "../src/whatsapp/llm-turn-handler.ts";
+import { hayResidualConContenido } from "../src/whatsapp/cerebro-v2/residual.ts";
+import { esPeticionDeCancelar } from "../src/whatsapp/cerebro-v2/cancelacion.ts";
 import { pareceSoloNombre } from "../src/whatsapp/contadores-agente.ts";
 
 const ms = (f: () => unknown) => {
@@ -77,5 +79,20 @@ describe("redos: mismo comportamiento que antes", () => {
   });
   it("textoDeclaradoSinNegaciones conserva la cita sin la negación", () => {
     expect(textoDeclaradoSinNegaciones("No tengo alergia al cacahuate , pero sí al camarón")).toBe(textoDeclaradoSinNegaciones("No tengo alergia al cacahuate, pero sí al camarón"));
+  });
+});
+
+describe("redos: palabras repetidas en un mensaje de cliente", () => {
+  const residual = (t: string, riesgo: string) => hayResidualConContenido([riesgo, t], new Set([riesgo]), () => false, (c) => c === riesgo);
+  it("la lista de productos se revisa palabra por palabra", () => {
+    for (const p of ["pastor ", "pollo res ", "la coca "]) expect(ms(() => residual(`la ${p.repeat(400)}zz`, "asco"))).toBeLessThan(50);
+    expect(residual("la coca y los tacos de pastor porfa", "asco")).toBe(false);
+    expect(residual("una coca", "asco")).toBe(true);
+    expect(residual("la direccion es calle 24", "asco")).toBe(true);
+  });
+  it("la cortesía al final de una cancelación se acepta con o sin comas, y repetida no cuesta más", () => {
+    const pide = (t: string) => esPeticionDeCancelar(t);
+    for (const t of ["no quiero el pedido", "no quiero el pedido, gracias", "no quiero el pedido gracias por favor", "no quiero el pedido!! ya comi, gracias.", "no quiero el pedido . , porfa"]) expect(pide(t), t).toBe(true);
+    for (const p of ["gracias ", "porfa, ", " ", "ya comi "]) expect(ms(() => pide(`no quiero el pedido ${p.repeat(180)}zz`))).toBeLessThan(50);
   });
 });

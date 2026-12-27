@@ -204,6 +204,9 @@ export interface CreateOrderInput {
   readonly branchName?: string;
   readonly customerName: string;
   readonly customerPhone: string;
+  /** El teléfono solo lo dictó quien llama (la línea no lo dio): el pedido se toma, pero no se liga ni escribe en la ficha del titular de ese número, y la
+   * comanda lo dice. Lo pone el servidor, nunca el modelo. */
+  readonly telefonoSinVerificar?: boolean;
   readonly customerAddress?: string;
   /** Fase de correo — ver migrations/011_email_outbox_dispatch.sql: opcional a
    * propósito (restaurantes es voz/WhatsApp-first, ver validateCreateOrderPayload
@@ -586,6 +589,8 @@ export interface OrderListFilter {
   readonly dateTo?: Date;
   /** Historial: texto normalizado por `normalizarBusquedaPedidos` (2-60 caracteres) que se busca en el nombre del cliente y, con 4+ digitos, en su telefono. */
   readonly busqueda?: string;
+  /** Quien consulta ve enmascarado el telefono de los pedidos terminados: en ellos la busqueda solo compara los ultimos 4 digitos o el numero completo. */
+  readonly telefonoMinimo?: boolean;
   /** Historial: solo pedidos que no llegaron a `entregado` por problema: `problema` (incidencia) y `cancelado`. Se combina con `status` (AND). */
   readonly soloIncidencias?: boolean;
   /** Solo pedidos con transferencia que nadie ha revisado (`pendiente` o `por_verificar`) y que no se cancelaron. Base sin la 108: lista vacia. */

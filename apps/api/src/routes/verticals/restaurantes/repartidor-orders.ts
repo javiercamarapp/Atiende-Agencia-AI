@@ -11,7 +11,7 @@ import { Hono } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { emitirNotificacion } from "@atiende/db";
-import { cobroDePedido, REPARTIDOR_ROLES, changeAssignedOrderStatus, isOrderStatus, maskPhone, toWhatsAppRecipient, OrderStatusTransitionError } from "@atiende/domain-restaurantes";
+import { cobroDePedido, REPARTIDOR_ROLES, changeAssignedOrderStatus, enmascararTelefonosEnTexto, isOrderStatus, maskPhone, telefonoAlternoDeNotas, toWhatsAppRecipient, OrderStatusTransitionError } from "@atiende/domain-restaurantes";
 import type { Order, OrderCobroInfo, RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
@@ -43,7 +43,8 @@ function serializeOrder(o: Order, info?: OrderCobroInfo) {
     total: o.total,
     status: o.status,
     items: o.items,
-    notes: o.notes,
+    // Las notas pueden traer un telefono alterno: tambien sale solo de «Llamar».
+    notes: enmascararTelefonosEnTexto(o.notes),
     paymentMethod: o.paymentMethod,
     orderNumber: o.orderNumber ?? null,
     pagoTransferenciaEstado: cobro.pagoTransferenciaEstado,
@@ -121,7 +122,8 @@ export function restaurantesRepartidorOrdersRoutes(deps: AppDeps): Hono<CoreAuth
     if (acceso.intentos > MAX_LLAMADAS_POR_PEDIDO) {
       throw Errors.tooManyRequests("Ya pediste el teléfono de este pedido varias veces. Si necesitas más, avisa a tu encargado.");
     }
-    return c.json({ telefono });
+    const alterno = telefonoAlternoDeNotas(order.notes);
+    return c.json({ telefono, ...(alterno ? { telefonoAlterno: toWhatsAppRecipient(alterno) } : {}) });
   });
 
   // Puerto de `update_assigned_order_status()` del origen (ver

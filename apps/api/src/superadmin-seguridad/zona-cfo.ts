@@ -27,6 +27,7 @@ import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import type { ZonaCfoAccion } from "@atiende/db";
 import type { AppDeps } from "../deps.ts";
 import { Errors } from "../errors.ts";
+import { logEvent } from "../logger.ts";
 import { exigirStepUp } from "./step-up.ts";
 
 export interface RutaFinanciera {
@@ -54,6 +55,8 @@ export const RUTAS_FINANCIERAS: readonly RutaFinanciera[] = [
   { pattern: /^\/superadmin\/contratos\/estimacion$/, recurso: "contratos/estimacion", finanzas: true },
   { pattern: /^\/superadmin\/gasto-api\/(resumen|organizaciones|desglose)$/, recurso: "gasto-api", finanzas: true },
   { pattern: /^\/superadmin\/gasto-api\/por-rol$/, recurso: "gasto-api/por-rol", finanzas: true },
+  { pattern: /^\/superadmin\/gasto-api\/consumo-ia$/, recurso: "gasto-api/consumo-ia", finanzas: true },
+  { pattern: /^\/superadmin\/gasto-api\/organizaciones\/[^/]+\/topes-rol$/, recurso: "gasto-api/organizaciones/:id/topes-rol", finanzas: true },
   { pattern: /^\/superadmin\/facturacion\/(resumen|organizaciones)$/, recurso: "facturacion", finanzas: true },
   { pattern: /^\/superadmin\/facturacion\/(webhooks-recientes|webhooks-bitacora)$/, recurso: "facturacion/webhooks", finanzas: false },
 ];
@@ -85,6 +88,8 @@ const CLAVE_VALIDA = /^[A-Za-z0-9_]{1,40}$/u;
 const CLAVE_SENSIBLE = /token|secret|password|passwd|key|authorization|cookie/iu;
 const MAX_FILTROS = 20;
 const MAX_VALOR = 120;
+/** La bitácora rechaza filtros de más de 2000 caracteres: se recorta antes, para que una consulta larga no la deje sin registrar. */
+const MAX_TOTAL = 1500;
 
 /** Filtros de la consulta para la bitacora: SOLO parametros de query saneados (nunca cabeceras ni cuerpo). */
 export function filtrosDeConsulta(c: Context<CoreAuthHonoEnv>): Record<string, unknown> {
@@ -93,7 +98,12 @@ export function filtrosDeConsulta(c: Context<CoreAuthHonoEnv>): Record<string, u
   for (const [k, v] of new URL(c.req.url).searchParams.entries()) {
     if (n >= MAX_FILTROS) break;
     if (!CLAVE_VALIDA.test(k) || CLAVE_SENSIBLE.test(k) || k in filtros) continue;
-    filtros[k] = v.slice(0, MAX_VALOR);
+    const valor = v.slice(0, MAX_VALOR);
+    if (JSON.stringify(filtros).length + JSON.stringify(valor).length + k.length > MAX_TOTAL) {
+      filtros._recortado = true;
+      break;
+    }
+    filtros[k] = valor;
     n += 1;
   }
   filtros._ruta = c.req.path.slice(0, 160);
@@ -131,7 +141,8 @@ export function zonaCfoMiddleware(deps: AppDeps): MiddlewareHandler<CoreAuthHono
     const registrarDenegado = async (recurso: string): Promise<void> => {
       try {
         await deps.engine.withAppSession({ userId: callerId }, (db) => repo(db).logAccess(callerId, "denegado", recurso, filtrosDeConsulta(c)));
-      } catch {
+      } catch (err) {
+        logEvent(c, "error", "zona_cfo_denegado_sin_registrar", { recurso, message: err instanceof Error ? err.message : String(err) });
         // Mejor esfuerzo: el error original (403/503) es el que debe llegar al cliente.
       }
     };

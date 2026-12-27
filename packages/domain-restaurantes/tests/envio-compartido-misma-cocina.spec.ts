@@ -53,6 +53,25 @@ describe("un solo envio entre marcas de la misma cocina", () => {
     expect(info?.monto).toBe(0);
   });
 
+  it("un pedido que no pago envio no exenta al siguiente: el tercero paga el suyo", async () => {
+    const m = await mundo();
+    await m.crear(m.carne);
+    await m.crear(m.sandwich);
+    expect((await m.cotizar(m.carne)).envio).toMatchObject({ monto: 54 });
+  });
+
+  it("un destino que en linea recta ya pasa del maximo se rechaza sin gastar una medicion de ruta", async () => {
+    const m = await mundo();
+    const sucursal = (await m.repo.findBranch(m.organizationId, { slug: "carne" }))!;
+    await m.repo.guardarTarifaEnvio(m.organizationId, sucursal.propertyId, { ...TARIFA, kmMaximo: 8 });
+    let medidas = 0;
+    (m.repo as { medirRutaKm?: unknown }).medirRutaKm = async () => ((medidas += 1), 6);
+    await expect(m.cotizar(m.carne, { ubicacion: { lat: COCINA.lat + 1, lng: COCINA.lng } })).rejects.toThrow(/entrega hasta 8 km/);
+    expect(medidas).toBe(0);
+    await m.cotizar(m.carne);
+    expect(medidas).toBe(1);
+  });
+
   it("el resumen no muestra $0 ni «gratis»", () => {
     const texto = resumenCanonico({ lineas: [{ name: "Platillo", quantity: 1, lineTotal: 160 }], total: 160, descuento: 0, canal: "domicilio", envio: { monto: 0, kmCobrados: 6, conLluvia: false, compartidoCon: "Marca Carne" }, datos: { pago: "efectivo" } } as never);
     expect(texto).toContain("Envío: incluido en su pedido de Marca Carne");

@@ -514,7 +514,7 @@ const CANCELACION_R64 = [
   String.raw`(?<!\b(?:no|que|porque)\s)(?<!\b(?:si|cuando)\b[^.,;!?\n]*)\bme\s+(?:lo|la)\s+cancelan\b`,
   // Revisión 67 (R67-2): también con un MOTIVO puro detrás («no quiero el pedido, ya comí / ya se me quitó el hambre /
   // cambié de opinión / ya es tarde / lo pedí en otro lado»): el motivo no cambia nada, es la misma cancelación.
-  String.raw`(?<!\bya\s)\bno\s+(?:quiero|queremos)\s+(?:(?:mi|el|la|ese|este|esa|esta)\s+(?:pedido|orden)\b|${PEDIDO_NOMBRADO_R65})\s*[.!]*(?:\s*,?\s*(?:gracias|por\s+favor|porfa(?:vor)?|${MOTIVO_PURO_CANCELAR})\b[.!]*)*\s*$`,
+  String.raw`(?<!\bya\s)\bno\s+(?:quiero|queremos)\s+(?:(?:mi|el|la|ese|este|esa|esta)\s+(?:pedido|orden)\b|${PEDIDO_NOMBRADO_R65})(?:\s*[.!]+)?(?:\s*(?:,\s*)?(?:gracias|por\s+favor|porfa(?:vor)?|${MOTIVO_PURO_CANCELAR})\b[.!]*)*\s*$`,
   String.raw`\b(?:ya\s+no\s+(?:quiero|queremos)\s+(?:nada\s+de\s+)?|no\s+(?:quiero|queremos)\s+nada\s+de\s+)lo\s+que\s+(?:pedi|pedimos|ordene|ordenamos)\b(?!\s+(?:de|del)\b)(?![^.!?\n]*\b(?:mejor|en\s+vez|en\s+lugar|cambi\w*|quiero\s+otr\w*)\b)`,
 ].join("|");
 // Revisión 57 (R57-6): «no quiero el pedido ya». Revisión 65 (R65-3): se quita si el mismo mensaje cambia la entrega o el

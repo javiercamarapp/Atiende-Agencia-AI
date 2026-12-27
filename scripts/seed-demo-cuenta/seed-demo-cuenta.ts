@@ -16,7 +16,7 @@ import { construirPlanDemoCuenta, DemoCuentaError } from "../../packages/domain-
 import { renderDemoCuentaArchivoSql } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/emit-sql.ts";
 import { renderOperacionArchivoSql, renderOperacionLimpiezaSql } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/operacion-sql.ts";
 import { normalizarOwnerEmail, renderDemoCuentaDoBlock, renderEsquemaRequeridoDemoCuenta } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/sql.ts";
-import { assertPuedeAplicar, describirObjetivo, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
+import { assertPuedeAplicar, describirObjetivo, opcionesConexionSeed, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
 
 const USO = `Uso: vite-node scripts/seed-demo-cuenta/seed-demo-cuenta.ts -- [--apply] [--confirm-host=<host>] [--owner-email=<correo>]
      vite-node scripts/seed-demo-cuenta/seed-demo-cuenta.ts -- --emit-sql=<archivo.sql> [--owner-email=<correo>]
@@ -81,7 +81,7 @@ async function main(): Promise<number> {
 
   // `pg` se importa solo al escribir: el dry-run y los tests no necesitan el driver.
   const { default: pg } = await import("pg");
-  const client = new pg.Client({ connectionString: process.env.SEED_DATABASE_URL });
+  const client = new pg.Client(opcionesConexionSeed(process.env.SEED_DATABASE_URL, process.env.DATABASE_CA_CERT));
   await client.connect();
   try {
     const faltantes = await client.query<{ faltante: string; migracion: string }>(renderEsquemaRequeridoDemoCuenta());

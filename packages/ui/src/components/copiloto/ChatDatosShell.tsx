@@ -43,6 +43,7 @@ export function ChatDatosShell({
   onConversacionCambia,
   zonaHoraria,
   preguntaInicial,
+  preguntaSugerida,
   ahora = () => new Date(),
 }: ChatDatosShellProps) {
   const copiloto = useCopiloto({
@@ -54,7 +55,7 @@ export function ChatDatosShell({
   const { mensajes, enviando, fase, pasos, conversacionId, abriendo, errorAbrir } = copiloto;
 
   const { t } = useIdiomaCopiloto();
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useState(conversacionInicial ? "" : (preguntaSugerida ?? ""));
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [categoriasVisibles, setCategoriasVisibles] = useState(false);

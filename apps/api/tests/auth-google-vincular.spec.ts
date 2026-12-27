@@ -9,7 +9,7 @@ import { signOAuthState } from "@atiende/core-auth";
 import { InMemoryStaffSecurityRepository } from "@atiende/db";
 import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
-import { buildRestaurantesKpiTestContext, authedJson } from "./restaurantes-admin-kpis-fixtures.ts";
+import { CLAVE_DE_PRUEBA, buildRestaurantesKpiTestContext, authedJson } from "./restaurantes-admin-kpis-fixtures.ts";
 import { TEST_ENV } from "./fixtures.ts";
 import { startFakeGoogleOAuthServer, type FakeGoogleOAuthServer } from "./support/fakeGoogleOAuth.ts";
 
@@ -36,20 +36,20 @@ async function setup(googleConfigured = true) {
 
 /** Inicia el vinculo y recorre el authorize del servidor falso: devuelve code+state del callback. */
 async function autorizar(app: ReturnType<typeof buildApp>, token: string, orgSlug = "los-taquitos-de-pm") {
-  const res = await app.request("/auth/google/vincular/iniciar", authedJson(token, { orgSlug }));
+  const res = await app.request("/auth/google/vincular/iniciar", authedJson(token, { orgSlug, password: CLAVE_DE_PRUEBA }));
   expect(res.status).toBe(200);
   const { url } = (await res.json()) as { url: string };
   const authorized = await fetch(url, { redirect: "manual" });
   const cb = new URL(authorized.headers.get("location")!);
-  return { code: cb.searchParams.get("code")!, state: cb.searchParams.get("state")! };
+  return { code: cb.searchParams.get("code")!, state: cb.searchParams.get("state")!, cookie: res.headers.get("set-cookie")!.split(";")[0]! };
 }
 
 describe("vincular Google desde la cuenta", () => {
   it("camino feliz: vincula, regresa a Seguridad con google_link=ok, NO emite codigo de intercambio ni sesion", async () => {
     const { app, ctx, security } = await setup();
     fakeGoogle.setNextUser({ sub: "g-sub-nuevo", email: "Dueña.Personal@gmail.com", emailVerified: true });
-    const { code, state } = await autorizar(app, ctx.staff.owner.token);
-    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizar(app, ctx.staff.owner.token);
+    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     expect(cb.status).toBe(302);
     const dest = new URL(cb.headers.get("location")!);
     expect(dest.pathname).toBe("/restaurantes/los-taquitos-de-pm/seguridad");
@@ -64,8 +64,8 @@ describe("vincular Google desde la cuenta", () => {
   it("el correo de Google puede ser distinto al de la cuenta (es el usuario autenticado quien elige)", async () => {
     const { app, ctx, security } = await setup();
     fakeGoogle.setNextUser({ sub: "g-otro-correo", email: "otro-correo@gmail.com", emailVerified: true });
-    const { code, state } = await autorizar(app, ctx.staff.owner.token);
-    await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizar(app, ctx.staff.owner.token);
+    await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(1);
   });
 
@@ -73,8 +73,8 @@ describe("vincular Google desde la cuenta", () => {
     const { app, ctx, core, security } = await setup();
     await core.linkGoogleIdentity({ staffId: ctx.staff.staffSucursalA.id, sub: "g-compartido", email: "x@gmail.com" });
     fakeGoogle.setNextUser({ sub: "g-compartido", email: "x@gmail.com", emailVerified: true });
-    const { code, state } = await autorizar(app, ctx.staff.owner.token);
-    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizar(app, ctx.staff.owner.token);
+    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     expect(new URL(cb.headers.get("location")!).searchParams.get("google_link")).toBe("google_ya_vinculada");
     expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(0);
     expect(await security.listGoogleIdentities(ctx.staff.staffSucursalA.id)).toHaveLength(1);
@@ -84,8 +84,8 @@ describe("vincular Google desde la cuenta", () => {
     const { app, ctx, security } = await setup();
     for (let i = 0; i < 2; i += 1) {
       fakeGoogle.setNextUser({ sub: "g-repetido", email: "r@gmail.com", emailVerified: true });
-      const { code, state } = await autorizar(app, ctx.staff.owner.token);
-      const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+      const { code, state, cookie } = await autorizar(app, ctx.staff.owner.token);
+      const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
       expect(new URL(cb.headers.get("location")!).searchParams.get("google_link")).toBe("ok");
     }
     expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(1);
@@ -94,8 +94,8 @@ describe("vincular Google desde la cuenta", () => {
   it("correo de Google sin verificar -> error y no vincula", async () => {
     const { app, ctx, security } = await setup();
     fakeGoogle.setNextUser({ sub: "g-sin-verificar", email: "s@gmail.com", emailVerified: false });
-    const { code, state } = await autorizar(app, ctx.staff.owner.token);
-    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizar(app, ctx.staff.owner.token);
+    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     expect(new URL(cb.headers.get("location")!).searchParams.get("google_link")).toBe("correo_no_verificado");
     expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(0);
   });
@@ -133,8 +133,8 @@ describe("vincular Google desde la cuenta", () => {
   it("el flujo link jamas inicia sesion, aunque el correo de Google coincida con una cuenta existente", async () => {
     const { app, ctx } = await setup();
     fakeGoogle.setNextUser({ sub: "g-login-vs-link", email: ctx.staff.owner.email, emailVerified: true });
-    const { code, state } = await autorizar(app, ctx.staff.owner.token);
-    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizar(app, ctx.staff.owner.token);
+    const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     const dest = new URL(cb.headers.get("location")!);
     // aunque el correo de Google coincide con una cuenta existente, el flujo link jamas emite sesion
     expect(dest.pathname).not.toMatch(/auth\/google\/callback$/);
@@ -154,7 +154,7 @@ describe("vincular Google desde la cuenta", () => {
     it("vertical fuera de la lista cerrada -> 400; sin vertical se asume restaurantes", async () => {
       const { app, ctx } = await setup();
       expect((await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm", vertical: "../x" }))).status).toBe(400);
-      const sin = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm" }));
+      const sin = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm", password: CLAVE_DE_PRUEBA }));
       expect(sin.status).toBe(200);
     });
   });

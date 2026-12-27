@@ -25,6 +25,8 @@ export const DEMO_WIDGET_LIMITS = {
   maxMessageChars: 600,
   /** Mensajes por minuto desde una misma IP. */
   perIpPerMinute: 20,
+  /** Mensajes por dia desde una misma IP: una fraccion del tope de la organizacion, para que un solo origen no agote la demo de todos. */
+  perIpPerDay: 200,
   /** Mensajes por sesion (visitante) y dia: tope de costo por demo individual. */
   perSessionPerDay: 40,
   /** Mensajes por organizacion demo y dia: tope de costo total de la demo. */

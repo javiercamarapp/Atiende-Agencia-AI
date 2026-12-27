@@ -27,7 +27,7 @@ contesta llamadas**: nunca atiende a medias.
    (`numerosSucursal`) o el número del encabezado de desvío (`Diversion` / `History-Info`) NO es del cliente (un desvío puede re-originar la llamada). En ese caso no se emite token: el agente **pide el
    teléfono, lo repite en grupos y lo registra** con `confirmar_telefono_llamante` (herramienta solo del worker, una vez por llamada; mientras tanto ninguna otra herramienta corre); recién entonces se emite el token.
 4. `POST /internal/restaurantes/voz/llamada/contexto` (secreto interno): interruptor de la sucursal, instrucción del agente (perfil de PM + sucursal marcada, con las reglas H1-H18 al final)
-   y gasto de voz del mes. Después, **en paralelo**: la conversación, el aviso de privacidad y `POST .../voice/call-token` (secreto de la sucursal: el token por llamada). El modelo nunca decide la sucursal;
+   y gasto de voz del mes. Después, **en paralelo**: la conversación, el aviso de privacidad y `POST .../voice/call-token` (secreto de la sucursal y `INTERNAL_SECRET`: el token por llamada; sin el interno el teléfono cuenta como dictado). El modelo nunca decide la sucursal;
    el teléfono sale del From confiable o de lo que el cliente dicta y confirma. Modo de entrada y aviso de tope corren en segundo plano (no retrasan el saludo: el arranque bajó de ~800 a ~335 ms con 150 ms por viaje).
 5. `evaluarInicioLlamada`: si la sucursal está **deshabilitada** (`voz_config.habilitado = false`) o el gasto del mes alcanzó el **tope mensual**, no se abre
    sesión con el proveedor: se dice el pregrabado (`saludo_respaldo_*` según la hora de Mérida, o `tope_mensual`) y se deja un callback.
@@ -63,6 +63,9 @@ Logs solo con `eventoSinPII` (lista cerrada de campos; la llamada se correlacion
 | `VOICE_DNIS_MAP` | sí | JSON `{ "<número>": { "orgSlug", "organizationId", "propertyId", "branchSlug", "secretoEnv", "topeMensualUsd"?, "modoEntrada"?, "numerosSucursal"? } }` (`numerosSucursal`: líneas de la sucursal que desvían al puente). `secretoEnv` **nombra** la variable que trae el secreto de la sucursal (nunca va en el JSON) |
 | `<secretoEnv>` | sí, una por sucursal | Secreto de la sucursal (`POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto`, se muestra una vez) |
 | `VOICE_TOPE_MENSUAL_USD` | no | Tope de gasto de voz **de plataforma** por organización y mes. **Sin valor (o `sin_tope`) = sin tope**: ninguna llamada se corta por gasto y `/salud` lo muestra en `avisos`. Para poner un tope: un número en USD (p. ej. `100`). Un `topeMensualUsd` en la tabla DNIS lo sobreescribe por organización |
+| `VOICE_MAX_LLAMADAS_SIMULTANEAS` | no | Llamadas que atiende a la vez este worker (por omisión 20). La que excede oye el pregrabado de falla y se cuelga **sin abrir proveedores** |
+| `VOICE_MAX_LLAMADAS_POR_NUMERO` | no | De esas, cuántas a la vez por número puente (sucursal); por omisión 8, para que una sucursal no ocupe las de las demás |
+| `VOICE_MAX_LLAMADAS_POR_HORA_LLAMANTE` | no | Llamadas por hora desde un mismo teléfono de origen (por omisión 20) |
 | `VOICE_ROOM_PREFIX` | no | Prefijo de las salas SIP (por defecto `llamada-`) |
 | `VOICE_ASSETS_DIR` | no | Carpeta de los pregrabados (por defecto `assets/`) |
 | `PORT` | no | Puerto de `/salud` (por defecto 8080) |
@@ -99,7 +102,7 @@ Variables para encenderlo: `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `OPENROUTER
 ## Pasos para la primera llamada real
 
 Variables en `docs/CREDENCIALES.md` y orden de activación por sucursal en `docs/VOZ-PM.md` (sección 6). Resumen: pregrabados (`npm run voz:pregrabados`, luego `-- --verificar`) -> prueba ciega
-contra Gemini real -> `npm run voz:livekit` y `npm run voz:twilio` (ensayo y `--ejecutar`) -> `VOICE_DNIS_MAP` -> `bash scripts/voz/desplegar-worker.sh --ejecutar` -> 5 llamadas de prueba -> desvío condicional.
+contra Gemini real -> `LIVEKIT_ALLOWED_ADDRESSES` (rangos de señalización de Twilio; sin ella el script no crea el trunk) -> `npm run voz:livekit` y `npm run voz:twilio` (ensayo y `--ejecutar`) -> `VOICE_DNIS_MAP` -> `bash scripts/voz/desplegar-worker.sh --ejecutar` -> 5 llamadas de prueba -> desvío condicional.
 
 ## Dónde vive el proceso
 

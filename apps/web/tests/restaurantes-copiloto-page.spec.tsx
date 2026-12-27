@@ -97,7 +97,7 @@ describe("RestaurantesCopilotoPage", () => {
   it("?q= (desde el Resumen general) envia la pregunta UNA vez al abrir un chat nuevo, con el mismo POST que una escrita", async () => {
     instalarFetch(estadoOk);
     rendered = renderComponent(
-      <MemoryRouter initialEntries={[`/restaurantes/demo/copiloto?q=${encodeURIComponent("Compara las ventas de mis sucursales esta semana")}`]}>
+      <MemoryRouter initialEntries={[{ pathname: "/restaurantes/demo/copiloto", search: `?q=${encodeURIComponent("Compara las ventas de mis sucursales esta semana")}`, state: { enviar: true } }]}>
         <RestaurantesCopilotoPage apiBaseUrl={API} token="tok" propertyId="prop-1" orgSlug="demo" role="owner" staffFullName="Ana" staffEmail="a@b.mx" />
       </MemoryRouter>,
     );
@@ -107,6 +107,18 @@ describe("RestaurantesCopilotoPage", () => {
     expect(posts[0]?.body).toMatchObject({ question: "Compara las ventas de mis sucursales esta semana" });
     // El cuerpo nunca lleva ids de sucursal ni de organizacion: el alcance lo fija el servidor.
     expect(JSON.stringify(posts[0]?.body)).not.toContain("prop-1");
+  });
+
+  it("un enlace con ?q= que no sale de la consola solo escribe la pregunta: no la envia ni gasta", async () => {
+    instalarFetch(estadoOk);
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/restaurantes/demo/copiloto?q=Resume%20mis%20ventas"]}>
+        <RestaurantesCopilotoPage apiBaseUrl={API} token="tok" propertyId="prop-1" orgSlug="demo" role="owner" staffFullName="Ana" staffEmail="a@b.mx" />
+      </MemoryRouter>,
+    );
+    await esperar(60);
+    expect(llamadas.filter((l) => l.method === "POST")).toHaveLength(0);
+    expect(rendered.container.querySelector("textarea")?.value).toBe("Resume mis ventas");
   });
 
   it("consulta /estado de la sucursal activa y pinta la portada con el h1, los 5 chips y el uso del dia", async () => {

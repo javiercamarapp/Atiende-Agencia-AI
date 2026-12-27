@@ -26,6 +26,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { assertNumeroNoEsDeOtraCuenta, MENSAJE_NUMERO_DE_CUENTA } from "./whatsapp-embedded-signup.ts";
 
 const PHONE_NUMBER_ID_RE = /^\d{5,32}$/;
 const PROPINA_POLITICAS: readonly PropinaPolitica[] = ["nunca", "siempre", "solo_tarjeta"];
@@ -365,6 +366,9 @@ export function restaurantesAdminModeloPmRoutes(deps: AppDeps): Hono<CoreAuthHon
     if (typeof raw.phoneNumberId !== "string" || !PHONE_NUMBER_ID_RE.test(raw.phoneNumberId)) {
       throw Errors.validation("phoneNumberId inválido -- se esperaban solo dígitos (5 a 32).");
     }
+    // El número compartido de la cuenta no se amarra a una sucursal: todos los chats entrarían como de ella (misma regla que el alta con Meta).
+    if ((await repo.getWhatsappChannelConfig(organizationId)).phoneNumberId === raw.phoneNumberId) throw Errors.conflict(MENSAJE_NUMERO_DE_CUENTA);
+    await assertNumeroNoEsDeOtraCuenta(deps, organizationId, raw.phoneNumberId);
     const anterior = (await repo.listWhatsappBranchChannels(organizationId)).find((n) => n.propertyId === branch.propertyId);
 
     let guardado;

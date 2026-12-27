@@ -94,6 +94,11 @@ function buildSubscriptionEvent(opts: {
   });
 }
 
+/** Deja la cuenta con el plan que la consola le asignó (lo que escribe el webhook de Stripe). */
+async function conPlan(coreRepo: InMemoryCoreRepository, organizationId: string, priceId: string, seats = 1) {
+  await coreRepo.upsertOrganizationBilling({ organizationId, stripeCustomerId: "cus_plan", stripeSubscriptionId: "sub_plan", priceId, seats, status: "cancelada", currentPeriodEnd: null });
+}
+
 describe("POST /billing/checkout", () => {
   it("el owner de la organización crea un checkout real -- metadata siempre lleva tenant_id/vertical", async () => {
     const base = await buildTestDeps();
@@ -101,6 +106,7 @@ describe("POST /billing/checkout", () => {
     const stripe = new FakeSaasStripeClient();
     const deps = { ...base.deps, saasBillingStripeClient: stripe };
     const app = buildApp(deps);
+    await conPlan(coreRepo, base.organizationId, "price_real_599", 3);
 
     const ownerId = (await coreRepo.findStaffByEmail(base.ownerEmail))!.id;
     const token = await tokenFor(deps, ownerId, base.ownerEmail);
@@ -128,6 +134,7 @@ describe("POST /billing/checkout", () => {
     const app = buildApp(deps);
     const ownerId = (await coreRepo.findStaffByEmail(base.ownerEmail))!.id;
     const token = await tokenFor(deps, ownerId, base.ownerEmail);
+    await conPlan(coreRepo, base.organizationId, "price_1");
     await app.request("/billing/checkout", jsonRequestInit({ organizationId: base.organizationId, priceId: "price_1", seats: 1 }, { authorization: `Bearer ${token}` }));
     const exito = new URL(stripe.calls[0]!.successUrl.replace("{CHECKOUT_SESSION_ID}", "cs_test"));
     const cancelado = new URL(stripe.calls[0]!.cancelUrl);
@@ -175,7 +182,7 @@ describe("POST /billing/checkout", () => {
     expect(res.status).toBe(403);
   });
 
-  it("un superadmin de plataforma puede iniciar checkout aunque no sea miembro de la organización", async () => {
+  it("un superadmin que no es de la organización no paga ni abre el portal por aquí (usa la consola, con su verificación y bitácora)", async () => {
     const base = await buildTestDeps();
     const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
     const superId = randomUUID();
@@ -191,8 +198,24 @@ describe("POST /billing/checkout", () => {
       "/billing/checkout",
       jsonRequestInit({ organizationId: base.organizationId, priceId: "price_real_599", seats: 1 }, { authorization: `Bearer ${token}` }),
     );
-    expect(res.status).toBe(200);
-    expect(stripe.calls).toHaveLength(1);
+    expect(res.status).toBe(403);
+    expect(stripe.calls).toHaveLength(0);
+  });
+
+  it("quien paga no elige otro precio ni menos asientos que los de su plan, y sin plan asignado no hay qué pagar", async () => {
+    const base = await buildTestDeps();
+    const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
+    const stripe = new FakeSaasStripeClient();
+    const deps = { ...base.deps, saasBillingStripeClient: stripe };
+    const app = buildApp(deps);
+    const token = await tokenFor(deps, (await coreRepo.findStaffByEmail(base.ownerEmail))!.id, base.ownerEmail);
+    const pagar = async (priceId: string, seats: number) => (await app.request("/billing/checkout", jsonRequestInit({ organizationId: base.organizationId, priceId, seats }, { authorization: `Bearer ${token}` }))).status;
+    expect(await pagar("price_plan", 5)).toBe(403);
+    await conPlan(coreRepo, base.organizationId, "price_plan", 5);
+    expect(await pagar("price_barato", 5)).toBe(403);
+    expect(await pagar("price_plan", 1)).toBe(403);
+    expect(stripe.calls).toHaveLength(0);
+    expect(await pagar("price_plan", 5)).toBe(200);
   });
 
   it("una organización inexistente responde 404", async () => {

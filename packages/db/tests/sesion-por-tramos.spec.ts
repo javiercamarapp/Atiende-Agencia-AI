@@ -1,0 +1,134 @@
+// La sesion por tramos suelta la conexion mientras el trabajo espera a un modelo, sin perder el aislamiento por cuenta: cada tramo vuelve a fijar rol y claims.
+// Y una sesion terminada no acepta mas consultas, aunque un trabajo abandonado siga vivo. Con un pool doble del driver (sin Postgres).
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const reg = vi.hoisted(() => ({ activas: 0, sql: [] as string[], params: [] as unknown[][], config: [] as unknown[] }));
+vi.mock("pg", () => {
+  class C {
+    async query(sql: string, params?: unknown[]): Promise<{ rows: unknown[]; command: string }> {
+      reg.sql.push(sql);
+      if (params) reg.params.push(params);
+      return { rows: [], command: /^commit/i.test(sql) ? "COMMIT" : "X" };
+    }
+    release(): void {
+      reg.activas -= 1;
+    }
+  }
+  class P {
+    constructor(cfg: unknown) {
+      reg.config.push(cfg);
+    }
+    async connect(): Promise<C> {
+      reg.activas += 1;
+      return new C();
+    }
+    on(): void {}
+    async end(): Promise<void> {}
+  }
+  return { default: { Pool: P } };
+});
+
+const { openManagedPostgres, SessionClosedError } = await import("../src/managed-postgres-engine.ts");
+const { conSesionPorTramos, motorPorTramos, soltarSesion } = await import("../src/sesion-por-tramos.ts");
+const { runWithSavepointFallback } = await import("../src/savepoint-fallback.ts");
+
+const claims = { userId: "u-1" };
+const cuantas = (re: RegExp) => reg.sql.filter((s) => re.test(s)).length;
+beforeEach(() => {
+  reg.activas = 0;
+  reg.sql.length = 0;
+  reg.params.length = 0;
+  reg.config.length = 0;
+});
+
+describe("conSesionPorTramos", () => {
+  it("suelta la conexion durante la espera y cada tramo repite rol y claims", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x" });
+    const r = await conSesionPorTramos(engine, claims, async ({ db, soltar }) => {
+      await db.query("select 1");
+      expect(reg.activas).toBe(1);
+      await soltar();
+      expect(reg.activas).toBe(0);
+      await db.query("select 2");
+      return "ok";
+    });
+    expect(r).toBe("ok");
+    expect(reg.activas).toBe(0);
+    expect(cuantas(/^begin/)).toBe(2);
+    expect(cuantas(/^commit/)).toBe(2);
+    expect(cuantas(/set local role authenticated/)).toBe(2);
+    expect(reg.params.filter((p) => p[0] === "u-1")).toHaveLength(2);
+  });
+
+  it("mientras esperan, muchas sesiones del mismo proceso no le quitan el turno a otra", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x", admissionTimeoutMs: 50 });
+    let terminar!: () => void;
+    const modelo = new Promise<void>((ok) => (terminar = ok));
+    const lentas = Array.from({ length: 20 }, () =>
+      conSesionPorTramos(engine, claims, async ({ soltar }) => {
+        await soltar();
+        await modelo;
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 5));
+    await expect(engine.withAppSession({ userId: "otra" }, async () => "atendida")).resolves.toBe("atendida");
+    terminar();
+    await Promise.all(lentas);
+  });
+
+  it("si el trabajo lanza se revierte el tramo abierto y se conserva el error", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x" });
+    await expect(
+      conSesionPorTramos(engine, claims, async ({ db }) => {
+        await db.query("select 1");
+        throw new Error("original");
+      }),
+    ).rejects.toThrow("original");
+    expect(cuantas(/^rollback;/)).toBe(1);
+    expect(cuantas(/^commit/)).toBe(0);
+    expect(reg.activas).toBe(0);
+  });
+
+  it("no suelta a la mitad de un savepoint y rechaza el de un tramo cerrado", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x" });
+    await conSesionPorTramos(engine, claims, async ({ db, soltar }) => {
+      const v = await runWithSavepointFallback({ session: db, primary: async () => (await soltar(), "hecho"), isRecoverable: () => false, fallback: async () => "no" });
+      expect(v).toBe("hecho");
+      expect(cuantas(/^commit/)).toBe(0);
+      await soltar();
+      await expect(db.exec("RELEASE SAVEPOINT viejo")).rejects.toThrow(/tramo ya cerrado/);
+    });
+  });
+
+  it("al terminar ya no acepta consultas", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x" });
+    let fuga: { query(sql: string): Promise<unknown> } | undefined;
+    await motorPorTramos(engine).withAppSession(claims, async (db) => {
+      fuga = db;
+      await soltarSesion(db);
+    });
+    await expect(fuga!.query("select 1")).rejects.toThrow(/ya termino/);
+  });
+});
+
+describe("withAppSession: una sesion cerrada no consulta la conexion de otro", () => {
+  it("un trabajo abandonado recibe SessionClosedError, tambien si la sesion termino con error", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x" });
+    let fuga: { query(sql: string): Promise<unknown>; exec(sql: string): Promise<void> } | undefined;
+    await engine.withAppSession(claims, async (db) => void (fuga = db));
+    const antes = reg.sql.length;
+    await expect(fuga!.query("select 1")).rejects.toBeInstanceOf(SessionClosedError);
+    await engine.withAppSession(claims, async (db) => { fuga = db; throw new Error("x"); }).catch(() => undefined);
+    await expect(fuga!.exec("rollback to savepoint a")).rejects.toBeInstanceOf(SessionClosedError);
+    expect(reg.sql.slice(antes).some((s) => /savepoint|select 1$/.test(s))).toBe(false);
+  });
+});
+
+describe("certificado del servidor", () => {
+  it("con el certificado de la autoridad se verifica; uno mal pegado no abre", () => {
+    const pem = "-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----";
+    openManagedPostgres({ connectionString: "postgres://x", sslCa: pem });
+    expect(reg.config.at(-1)).toMatchObject({ ssl: { ca: pem, rejectUnauthorized: true } });
+    expect(() => openManagedPostgres({ connectionString: "postgres://x", sslCa: "no-es-pem" })).toThrow(/PEM/);
+  });
+});

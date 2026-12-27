@@ -20,7 +20,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { dispatchWhatsAppVertical, triggerRestaurantesWhatsAppDispatchInline } from "../../internal/whatsapp-dispatch.ts";
 import { assertOperadorPuede } from "./permisos-accion.ts";
-import { correoDePedido, telefonoDePedido, vistaMinimaPii } from "./pii-minimo.ts";
+import { correoDePedido, notasDePedido, telefonoDePedido, vistaMinimaPii } from "./pii-minimo.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 import { softRestaurantComandaDeps, softRestaurantStoreFor } from "./softrestaurant-wiring.ts";
@@ -70,7 +70,8 @@ function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, sch
     status: o.status,
     items: o.items,
     source: o.source,
-    notes: o.notes,
+    // Un telefono escrito en las notas (p. ej. el alterno) sigue la misma regla que el del pedido.
+    notes: notasDePedido(minima, o.notes, o.status),
     paymentMethod: o.paymentMethod,
     // Estado real de la transferencia (108/196): pendiente | por_verificar | verificado | no_llego; `null` con otra forma de pago.
     pagoTransferenciaEstado: cobro.pagoTransferenciaEstado,
@@ -156,6 +157,13 @@ function parseStatus(raw: string | undefined) {
   return raw;
 }
 
+/** Permiso operativo que pide un cambio de estado, o `null` si basta con ser del mostrador. */
+export function accionDeCambio(order: Pick<Order, "status" | "deliveredAt">, siguiente: Order["status"]): "cancelar" | "despachar" | null {
+  if (siguiente === "cancelado" || siguiente === "no_recogido") return "cancelar";
+  if (siguiente === "en_camino" || siguiente === "entregado" || siguiente === "completado") return "despachar";
+  return order.status === "entregado" || order.deliveredAt ? "despachar" : null;
+}
+
 interface StatusBody {
   readonly status?: unknown;
   /** `false` = no avisar por WhatsApp al cliente de este cambio (aviso opcional de "listo para recoger"). */
@@ -204,7 +212,7 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     if (status === undefined || status === "pending" || status === "programado") {
       await promoverAlConsultar(c, repo, organizationId, propertyIds);
     }
-    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, transferenciaPorVerificar, limit, cursor });
+    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, transferenciaPorVerificar, telefonoMinimo: vistaMinimaPii(c), limit, cursor });
     return c.json({ orders: await serializeOrders(repo, organizationId, page.orders, vistaMinimaPii(c)), nextCursor: page.nextCursor });
   });
 
@@ -319,8 +327,9 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     }
     // Perfil operativo (migracion 090): el cajero no cancela ni pone en camino; el encargado y el dueño/admin si.
     // Despachar incluye salir a reparto y cerrar la entrega: el cajero tampoco marca «entregado» ni «completado».
-    if (raw.status === "cancelado") await assertOperadorPuede(deps, c, order.propertyId, "cancelar");
-    else if (raw.status === "en_camino" || raw.status === "entregado" || raw.status === "completado") await assertOperadorPuede(deps, c, order.propertyId, "despachar");
+    // Cuenta tambien de donde viene el pedido: «no recogido» anula la venta igual que cancelar, y reabrir uno entregado mueve el efectivo por rendir.
+    const accion = accionDeCambio(order, raw.status);
+    if (accion !== null) await assertOperadorPuede(deps, c, order.propertyId, accion);
     // Taxonomia cerrada de cancelacion (A-24/C-13): cancelar SIN motivo se rechaza antes de tocar el pedido.
     let motivoCancelacion: string | null = null;
     if (raw.status === "cancelado") {

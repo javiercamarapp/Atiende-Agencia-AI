@@ -170,14 +170,21 @@ export function GoogleCard({
   const [ocupado, setOcupado] = useState(false);
   const [quitando, setQuitando] = useState<string | null>(null);
   const [password, setPassword] = useState("");
+  const [vinculando, setVinculando] = useState(false);
   const { configured, available, identities } = estado.google;
 
-  async function vincular() {
+  async function vincular(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (ocupado) return;
+    if (password.length === 0) {
+      onError(t("cuenta.google.faltaPassVincular"));
+      return;
+    }
     setOcupado(true);
     onError(null);
     onAviso(null);
     try {
-      const url = await cuenta.iniciarVinculoGoogle(fetch, apiBaseUrl, token, orgSlug);
+      const url = await cuenta.iniciarVinculoGoogle(fetch, apiBaseUrl, token, orgSlug, password);
       window.location.href = url;
     } catch (err) {
       onError(mensaje(err));
@@ -224,7 +231,11 @@ export function GoogleCard({
                 <p className="text-xs text-muted-foreground">{t("cuenta.google.desde", { fecha: fechaHoraEsMx(g.linkedAt) })}</p>
               </div>
               {quitando !== g.id && (
-                <Button size="xs" variant="outline" onClick={() => setQuitando(g.id)} disabled={ocupado}>
+                <Button size="xs" variant="outline" onClick={() => {
+                  setVinculando(false);
+                  setPassword("");
+                  setQuitando(g.id);
+                }} disabled={ocupado}>
                   {t("cuenta.google.quitar")}
                 </Button>
               )}
@@ -250,9 +261,36 @@ export function GoogleCard({
         ))}
         {estado.available && available && (
           <>
-            <Button size="xs" variant="outline" className="self-start" onClick={() => void vincular()} disabled={ocupado || !configured}>
-              {t(ocupado ? "cuenta.google.abriendo" : "cuenta.google.vincular")}
-            </Button>
+            {vinculando ? (
+              <form onSubmit={(e) => void vincular(e)} className="flex flex-col gap-2" noValidate>
+                <FormField label={t("cuenta.google.tuPass")}>
+                  <Input id="cuenta-google-vincular-pass" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </FormField>
+                <div className="flex gap-2">
+                  <Button type="submit" size="xs" loading={ocupado}>
+                    {t(ocupado ? "cuenta.google.abriendo" : "cuenta.google.continuar")}
+                  </Button>
+                  <Button type="button" size="xs" variant="ghost" onClick={() => setVinculando(false)} disabled={ocupado}>
+                    {t("cuenta.cancelar")}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <Button
+                size="xs"
+                variant="outline"
+                className="self-start"
+                onClick={() => {
+                  setQuitando(null);
+                  setPassword("");
+                  setVinculando(true);
+                }}
+                disabled={ocupado || !configured || !estado.hasPassword}
+              >
+                {t("cuenta.google.vincular")}
+              </Button>
+            )}
+            {configured && !estado.hasPassword && <p className="text-xs text-muted-foreground">{t("cuenta.google.sinPass")}</p>}
             {!configured && <p className="text-xs text-muted-foreground">{t("cuenta.google.apagado")}</p>}
           </>
         )}

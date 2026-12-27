@@ -116,6 +116,10 @@ export class ProductionCoreRepository implements CoreRepository {
     return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).revokeRefreshToken(input));
   }
 
+  consumirRefreshToken(input: RevokeRefreshTokenInput & { readonly familia: string | null }): Promise<"ok" | "reciente" | "repetido"> {
+    return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).consumirRefreshToken(input));
+  }
+
   isRefreshTokenRevoked(jti: string): Promise<boolean> {
     return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).isRefreshTokenRevoked(jti));
   }

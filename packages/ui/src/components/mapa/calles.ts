@@ -32,6 +32,13 @@ export function aLngLat(z: number, x: number, y: number, px: number, py: number,
   return [gx * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * gy))) * 180) / Math.PI];
 }
 
+/** Cuantas teselas cubren la caja, SIN armar la lista: con un punto muy lejano son millones. `Infinity` si la caja no es valida. */
+export function cuantasTeselas(caja: [number, number, number, number], z: number): number {
+  const [x0, y0] = teselaDe(caja[0], caja[3], z), [x1, y1] = teselaDe(caja[2], caja[1], z);
+  const n = (x1 - x0 + 1) * (y1 - y0 + 1);
+  return Number.isFinite(n) && n >= 1 ? n : Infinity;
+}
+
 /** Teselas de un zoom que cubren una caja [oeste, sur, este, norte]. */
 export function teselasDeCaja(caja: [number, number, number, number], z: number): [number, number][] {
   const [x0, y0] = teselaDe(caja[0], caja[3], z), [x1, y1] = teselaDe(caja[2], caja[1], z);
@@ -389,7 +396,7 @@ async function calcular(puntos: readonly LngLat[], o: OpcionesTrazo): Promise<Tr
   const bajarJson = o.bajarJson ?? ((u: string) => fetch(u).then((r) => r.json() as Promise<unknown>));
   const caja = cajaConMargen(puntos, 900);
   // Zoom 14 tiene todas las calles; en rutas largas se baja a 13 o 12 (sin calles de servicio) para no bajar de más.
-  const z = [ZOOM_CALLES, ZOOM_CALLES - 1, ZOOM_CALLES - 2].find((n) => teselasDeCaja(caja, n).length <= MAX_TESELAS);
+  const z = [ZOOM_CALLES, ZOOM_CALLES - 1, ZOOM_CALLES - 2].find((n) => cuantasTeselas(caja, n) <= MAX_TESELAS);
   if (z === undefined) return trazoRecto(puntos);
   const lista = teselasDeCaja(caja, z);
   const url = await plantillaTeselas(bajarJson);

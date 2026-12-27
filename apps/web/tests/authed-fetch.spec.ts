@@ -153,6 +153,20 @@ describe("withAuthRefresh", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it("dos pestañas renuevan a la vez con el mismo token: la que llega tarde usa la sesión que guardó la otra, sin cerrar ninguna", async () => {
+    const { ctx, store } = fakeCtx("restaurantes", { token: "viejo", refreshToken: "r1", email: "a@b.com" });
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/refresh")) {
+        setTimeout(() => store.persist({ token: "de-la-otra", refreshToken: "r2", email: "a@b.com" }), 50);
+        return new Response("{}", { status: 429 });
+      }
+      return new Response("{}", { status: new Headers(init?.headers).get("authorization") === "Bearer de-la-otra" ? 200 : 401 });
+    }) as unknown as typeof fetch;
+    const res = await withAuthRefresh(fetchImpl, "http://api.local", ctx, "viejo", (t) => fetchImpl("http://api.local/algo", { headers: { authorization: `Bearer ${t}` } }));
+    expect(res.status).toBe(200);
+    expect(store.calls.cleared).toBe(0);
+  });
+
   it("401 + refresh responde 200 pero sin token/refreshToken válidos -> tratado como refresh fallido", async () => {
     const fetchImpl = vi.fn(async (url: string) => {
       if (url === "http://api.local/auth/refresh") return new Response(JSON.stringify({ ok: true }), { status: 200 });

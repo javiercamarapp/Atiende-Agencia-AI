@@ -6,6 +6,7 @@
 # Modos (uno solo):
 #   drill.sh --latest [DIR]      el respaldo más reciente de DIR (default BACKUP_DEST o ./respaldos)
 #   drill.sh --backup <dir>      un respaldo concreto
+#     (los dos exigen BACKUP_HMAC_KEY_FILE; ver las excepciones en restore.sh)
 #   drill.sh --synthetic         crea una base semilla efímera con TODAS las migraciones de
 #                                supabase/migrations/, datos ficticios, la respalda con
 #                                backup.sh y restaura ese respaldo. Es lo que corre el CI.
@@ -45,6 +46,10 @@ DRILL_START_MS="$(now_ms)"
 
 if [ "$MODE" = synthetic ]; then
   SYNTHETIC=1; STRICT=1
+  # El respaldo lo fabrica esta misma corrida, en un directorio propio: se autentica con una llave de un solo uso.
+  BACKUP_HMAC_KEY_FILE="$(mktemp "${DRILL_TMPDIR:-/tmp}/atiende-hmac.XXXXXX")"; export BACKUP_HMAC_KEY_FILE
+  SERVER_DIRS+=("$BACKUP_HMAC_KEY_FILE")
+  node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))' >"$BACKUP_HMAC_KEY_FILE"
   log "sintético: levantando base de origen efímera y aplicando supabase/migrations/"
   start_ephemeral_pg; SRC_DIR="$EPH_DIR"; SRC_PORT="$EPH_PORT"
   export PGOPTIONS="-c client_min_messages=error"

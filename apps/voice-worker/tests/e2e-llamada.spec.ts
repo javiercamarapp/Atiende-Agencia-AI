@@ -8,6 +8,7 @@ import type { SumideroLog } from "@atiende/voice-core";
 import { lookupCustomer } from "@atiende/domain-restaurantes";
 import { BRANCH_SLUG_PRINCIPAL } from "../../../packages/domain-restaurantes/src/voz/simulador/mundo-voz.ts";
 import type { MemoriaTools } from "../../../packages/domain-restaurantes/src/voz/simulador/tipos.ts";
+import { idDeLlamada } from "../src/llamada.ts";
 import { Worker } from "../src/worker.ts";
 import { TelefoniaFalsa } from "../src/telefonia/falsa.ts";
 import { AgenteGuionado } from "./support/agente-guionado.ts";
@@ -148,7 +149,7 @@ describe("llamada de punta a punta (telefonia falsa + proveedor guionado + API r
       ["gemini-3.8-live", "voz", "voz_restaurantes"],
       ["gemini-3.8-live", "voz", "voz_restaurantes"],
     ]);
-    expect(api.llamadaRepo.eventos[0]?.refId).toBe("llamada-A:gemini-3.8-live");
+    expect(api.llamadaRepo.eventos[0]?.refId).toBe(`${idDeLlamada("llamada-A", api.config.internalSecret)}:gemini-3.8-live`);
 
     // Modo de entrada y franja de cada llamada (sin desvio en la linea: el modo configurado, `total`).
     expect([...api.llamadaRepo.modos.values()].map((m) => m.modo)).toEqual(["total", "total"]);

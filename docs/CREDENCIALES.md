@@ -35,6 +35,7 @@ y la API entera no arranca. Sin esa marca la variable es opcional: su ausencia d
 | Variable | Dónde se obtiene | Secreta | Habilita | Sin ella | Arranque |
 |---|---|:-:|---|---|:-:|
 | `DATABASE_URL` | Supabase → Project Settings → Database → Connection string, **pooler de transacción** (puerto 6543); el modo sesión se agota con los cold starts de Vercel | Sí | Todo el motor Postgres | `buildProductionDeps()` lanza al arrancar | **Sí** |
+| `DATABASE_CA_CERT` | Supabase → Project Settings → Database → SSL Configuration → certificado (PEM; los saltos de línea pueden ir como `\n`) | No | La conexión a Postgres **verifica** el certificado del servidor | Se cifra, pero sin comprobar quién contesta | No |
 
 Ningún código de servidor lee `SUPABASE_URL`, `SUPABASE_ANON_KEY` ni `SUPABASE_SERVICE_ROLE_KEY`; no se configuran.
 
@@ -156,11 +157,18 @@ Arquitectura, roles, privacidad y costos: `docs/LLM-GATEWAY.md`.
 | `OPENROUTER_COUNTRY_OF_RESIDENCE` | ISO 3166-1 alpha-2 | No | Alimenta un gate de residencia que ningún caller activa hoy |
 | `OPENAI_API_KEY` + `OPENAI_MODEL` | — | No | Legado: ya no encienden el LLM (sin ZDR garantizado) |
 
+## Rutas de Google (costo de envío por km)
+
+| Variable | Dónde se obtiene | Secreta | Nota |
+|---|---|:-:|---|
+| `GOOGLE_MAPS_API_KEY` | Google Cloud → Routes API | Sí | Mide los km por calles al cobrar un envío. Sin ella se usa la estimación. Fija también una cuota diaria en la consola |
+| `GOOGLE_ROUTES_MAX_DIA` | entero | No | Mediciones de pago por día en toda la plataforma (1,000 por omisión). Al llegar se usa la estimación |
+
 ## Redis distribuido (Upstash, opcional)
 
 | Variable | Dónde se obtiene | Habilita | Sin ella |
 |---|---|---|---|
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Upstash → tu base Redis → REST API | Rate limiting compartido entre instancias (`packages/core-ratelimit`), circuit breaker de modelos y piso por hora de alertas | Cada instancia cuenta en memoria: sigue protegiendo, pero no globalmente |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Upstash → tu base Redis → REST API | Rate limiting compartido entre instancias (`packages/core-ratelimit`), circuit breaker de modelos y piso por hora de alertas | Los topes de entrada se comparten por la base (migración 0122); sin ella, y para el resto de topes, cada instancia cuenta en memoria |
 
 La concurrencia de una misma conversación de WhatsApp no depende de Redis: la serializa una lease atómica en Postgres
 (`claim_whatsapp_conversation`).

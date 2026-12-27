@@ -12,7 +12,8 @@ import { fusionarRenglonesPorProducto } from "./promotions.ts";
 import type { CustomerMemory } from "./cliente-360/types.ts";
 import { normalizePhone } from "./phone.ts";
 import type { RestaurantesRepository } from "./repository.ts";
-import type { CustomerLookupResult, CustomerTier, OrderHistoryItem, PersistedOrderItem } from "./types.ts";
+import { coincideBusquedaMinima } from "./telefono-minimo.ts";
+import type { CustomerListFilter, CustomerListItem, CustomerListPage, CustomerLookupResult, CustomerTier, OrderHistoryItem, PersistedOrderItem } from "./types.ts";
 
 /** Cuando el cliente es BLACK o PLATINUM el agente (voz o WhatsApp, o el staff
  * humano leyendo el resultado en el panel) debe tratarlo con calidez extra/prioridad
@@ -191,4 +192,28 @@ async function resultadoDesdeMemoria(repo: RestaurantesRepository, organizationI
     })),
     ...(reincidencia.requiereConfirmacion ? { requiereConfirmacionSucursal: true } : {}),
   };
+}
+
+/** Bloque y tope de la busqueda minima: con mas coincidencias que esto la persona afina el texto. */
+const MINIMA_BLOQUE = 200;
+const MINIMA_MAX_BLOQUES = 5;
+
+/**
+ * Cartera para quien ve los telefonos enmascarados. Un texto que parece telefono solo encuentra por los ultimos 4 digitos (los que ya se ven) o por el
+ * numero completo; cualquier otra busqueda sigue igual. Sin cursor en ese caso: la existencia de mas paginas tambien diria si hubo coincidencia.
+ */
+export async function listarCarteraMinima(repo: Pick<RestaurantesRepository, "listCustomers">, organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage> {
+  const search = filter.search?.trim();
+  if (!search || !/^[\d+\s().-]+$/.test(search)) return repo.listCustomers(organizationId, filter);
+  const customers: CustomerListItem[] = [];
+  let cursor: string | undefined;
+  let filtrosDisponibles = true;
+  for (let i = 0; i < MINIMA_MAX_BLOQUES && customers.length < filter.limit; i++) {
+    const pagina = await repo.listCustomers(organizationId, { ...filter, limit: MINIMA_BLOQUE, cursor });
+    filtrosDisponibles = pagina.filtrosDisponibles;
+    customers.push(...pagina.customers.filter((c) => coincideBusquedaMinima(search, { nombre: c.name, telefono: c.phone })));
+    if (!pagina.nextCursor) break;
+    cursor = pagina.nextCursor;
+  }
+  return { customers: customers.slice(0, filter.limit), nextCursor: null, filtrosDisponibles };
 }

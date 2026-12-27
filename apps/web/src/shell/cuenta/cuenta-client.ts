@@ -152,9 +152,10 @@ export function clienteCuenta(vertical: VerticalCuenta) {
     return (await res.json()) as T;
   }
 
+  /** `payload` como función se arma en cada intento: tras renovar la sesión, el refresh token guardado ya es otro. */
   async function enviar<T>(fetchImpl: typeof fetch, url: string, token: string, payload: unknown = {}): Promise<T> {
     const res = await withAuthRefresh(fetchImpl, apiBaseUrlFromRequestUrl(url), ctx, token, (t) =>
-      fetchImpl(url, { method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify(payload) }),
+      fetchImpl(url, { method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify(typeof payload === "function" ? (payload as () => unknown)() : payload) }),
     );
     if (!res.ok) throw new CuentaError(await readWriteErrorMessage(res, `No se pudo completar la operación (${res.status}).`));
     return (await res.json()) as T;
@@ -217,7 +218,7 @@ export function clienteCuenta(vertical: VerticalCuenta) {
 
     /** Corta todas las demas sesiones; el servidor devuelve una sesion nueva para ESTE dispositivo. */
     async cerrarOtrasSesiones(fetchImpl: typeof fetch, apiBaseUrl: string, token: string): Promise<void> {
-      persistirSesionNueva(await enviar<{ token: string; refreshToken: string }>(fetchImpl, `${apiBaseUrl}/auth/sessions/cerrar-todas`, token, {}));
+      persistirSesionNueva(await enviar<{ token: string; refreshToken: string }>(fetchImpl, `${apiBaseUrl}/auth/sessions/cerrar-todas`, token, () => ({ refreshToken: currentRefreshToken() })));
     },
 
     /** Camino de respaldo si la lista de dispositivos no esta disponible: corte por fecha de las sesiones previas. */
@@ -240,8 +241,8 @@ export function clienteCuenta(vertical: VerticalCuenta) {
     },
 
     /** Devuelve la URL de Google a la que hay que navegar para vincular la cuenta. */
-    async iniciarVinculoGoogle(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, orgSlug: string): Promise<string> {
-      const r = await enviar<{ url: string }>(fetchImpl, `${apiBaseUrl}/auth/google/vincular/iniciar`, token, { orgSlug, vertical });
+    async iniciarVinculoGoogle(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, orgSlug: string, password: string): Promise<string> {
+      const r = await enviar<{ url: string }>(fetchImpl, `${apiBaseUrl}/auth/google/vincular/iniciar`, token, { orgSlug, vertical, password });
       return r.url;
     },
 
@@ -256,7 +257,7 @@ export function clienteCuenta(vertical: VerticalCuenta) {
     },
 
     /** Empieza el alta: el secreto llega UNA vez y no queda activo hasta confirmar un código. */
-    iniciarDosPasos: (fetchImpl: typeof fetch, apiBaseUrl: string, token: string) => enviarDosPasos<{ secret: string; otpauthUrl: string }>(fetchImpl, `${apiBaseUrl}/auth/2fa/setup`, token, {}),
+    iniciarDosPasos: (fetchImpl: typeof fetch, apiBaseUrl: string, token: string, password: string) => enviarDosPasos<{ secret: string; otpauthUrl: string }>(fetchImpl, `${apiBaseUrl}/auth/2fa/setup`, token, { password }),
 
     /** Activa; devuelve los códigos de recuperación (única vez). */
     confirmarDosPasos: async (fetchImpl: typeof fetch, apiBaseUrl: string, token: string, code: string) =>

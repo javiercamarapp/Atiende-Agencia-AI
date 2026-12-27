@@ -52,8 +52,9 @@ const TRUNKING = "https://trunking.twilio.com/v1";
 const API = "https://api.twilio.com/2010-04-01";
 export const NOMBRE_NUMERO = "atiende-voz";
 
+/** Señalizacion cifrada (TLS); el audio va cifrado por el `Secure` del trunk (SRTP). */
 export function sipUriDeLivekit(host: string): string {
-  return `sip:${host};transport=tcp`;
+  return `sip:${host};transport=tls`;
 }
 
 export async function configurarTwilio(o: OpcionesTwilio): Promise<ResultadoTwilio> {
@@ -122,12 +123,22 @@ export async function configurarTwilio(o: OpcionesTwilio): Promise<ResultadoTwil
     }
 
     // 2) Trunk (por nombre).
-    const trunks = await lista<{ sid: string; friendly_name: string }>(`${TRUNKING}/Trunks?PageSize=100`, "trunks");
-    let trunkSid: string | null = trunks.find((t) => t.friendly_name === o.nombreTrunk)?.sid ?? null;
-    if (trunkSid) pasos.push({ paso: "trunk", estado: "ya_existia", detalle: `${o.nombreTrunk} (${trunkSid}).` });
+    const trunks = await lista<{ sid: string; friendly_name: string; secure?: boolean }>(`${TRUNKING}/Trunks?PageSize=100`, "trunks");
+    const existente = trunks.find((t) => t.friendly_name === o.nombreTrunk);
+    let trunkSid: string | null = existente?.sid ?? null;
+    if (trunkSid) {
+      pasos.push({ paso: "trunk", estado: "ya_existia", detalle: `${o.nombreTrunk} (${trunkSid}).` });
+      if (existente?.secure !== true) {
+        if (o.dryRun) pasos.push({ paso: "trunk_cifrado", estado: "se_haria", detalle: "El trunk no exige TLS y SRTP: se activaria (Secure)." });
+        else {
+          await llamar("POST", `${TRUNKING}/Trunks/${trunkSid}`, { Secure: "true" });
+          pasos.push({ paso: "trunk_cifrado", estado: "hecho", detalle: "TLS y SRTP activados en el trunk." });
+        }
+      }
+    }
     else if (o.dryRun) pasos.push({ paso: "trunk", estado: "se_haria", detalle: `Se crearia el Elastic SIP Trunk ${o.nombreTrunk}.` });
     else {
-      const t = await llamar<{ sid: string }>("POST", `${TRUNKING}/Trunks`, { FriendlyName: o.nombreTrunk });
+      const t = await llamar<{ sid: string }>("POST", `${TRUNKING}/Trunks`, { FriendlyName: o.nombreTrunk, Secure: "true" });
       trunkSid = t.sid;
       pasos.push({ paso: "trunk", estado: "hecho", detalle: `${o.nombreTrunk} (${t.sid}).` });
     }
@@ -142,6 +153,8 @@ export async function configurarTwilio(o: OpcionesTwilio): Promise<ResultadoTwil
         await llamar("POST", `${TRUNKING}/Trunks/${trunkSid}/OriginationUrls`, { FriendlyName: "livekit", SipUrl: uri, Priority: "10", Weight: "10", Enabled: "true" });
         pasos.push({ paso: "origination", estado: "hecho", detalle: `${uri}.` });
       }
+      const sinTls = urls.filter((u) => u.enabled && u.sip_url !== uri && !/^sips:|;transport=tls\b/i.test(u.sip_url));
+      if (sinTls.length > 0) pasos.push({ paso: "origination_sin_cifrar", estado: "bloqueado", detalle: `Hay ${sinTls.length} destino(s) activos sin TLS en el trunk: borralos en la consola de Twilio (el script no borra).` });
     } else pasos.push({ paso: "origination", estado: "se_haria", detalle: `Tras crear el trunk se apuntaria a ${uri}.` });
 
     // 4) Numero asociado al trunk.

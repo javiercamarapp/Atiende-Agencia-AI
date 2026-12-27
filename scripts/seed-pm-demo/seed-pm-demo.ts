@@ -12,7 +12,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPmSeedPlan, PmSeedError, renderPmSeedDoBlock, renderSchemaPreflightSql } from "../../packages/domain-restaurantes/src/seed/pm-demo.ts";
-import { assertPuedeAplicar, describirObjetivo, parseSeedArgs, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
+import { assertPuedeAplicar, describirObjetivo, opcionesConexionSeed, parseSeedArgs, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
 import { loadSeedInputs } from "./inputs.ts";
 
 export { loadSeedInputs };
@@ -56,7 +56,7 @@ async function main(): Promise<number> {
 
   // `pg` se importa solo al escribir: el dry-run y los tests no necesitan el driver.
   const { default: pg } = await import("pg");
-  const client = new pg.Client({ connectionString: process.env.SEED_DATABASE_URL });
+  const client = new pg.Client(opcionesConexionSeed(process.env.SEED_DATABASE_URL, process.env.DATABASE_CA_CERT));
   await client.connect();
   try {
     const faltantes = await client.query<{ faltante: string; migracion: string }>(renderSchemaPreflightSql({ demo: args.demo }));

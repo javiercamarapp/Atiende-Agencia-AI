@@ -54,6 +54,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { assertNumeroNoEsDeOtraCuenta } from "./whatsapp-embedded-signup.ts";
 
 interface UpsertWhatsappConfigBody {
   readonly phoneNumberId?: unknown;
@@ -186,6 +187,7 @@ export function restaurantesAdminConfigRoutes(deps: AppDeps): Hono<CoreAuthHonoE
       throw Errors.validation("phoneNumberId inválido -- se esperaban solo dígitos (5 a 32).");
     }
 
+    await assertNumeroNoEsDeOtraCuenta(deps, organizationId, raw.phoneNumberId);
     const anterior = await deps.restaurantesRepo(c.get("db")).getWhatsappChannelConfig(organizationId);
 
     let actualizado;

@@ -63,6 +63,8 @@ export interface OAuthStateClaims {
   /** Solo `purpose: "signup"` (registro autoservicio): hash (sha256) del token de la solicitud de registro, el mismo que guarda la base
    *  (0077). El `state` va firmado por el servidor y vive 10 min: el callback lo usa tal cual, sin volver a hashear nada. */
   readonly registroHash?: string;
+  /** Huella (sha256) del valor aleatorio guardado en una cookie HttpOnly del navegador que inició el flujo: el callback exige el mismo navegador. */
+  readonly navegador?: string;
 }
 
 function secretKey(secret: string): Uint8Array {

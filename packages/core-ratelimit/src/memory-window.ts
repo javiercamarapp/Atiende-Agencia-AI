@@ -23,6 +23,8 @@
 interface Bucket {
   timestamps: number[];
   expiresAt: number;
+  /** Llegó a su tope: olvidarla reabriría el límite. */
+  full: boolean;
 }
 
 const MAX_KEYS = 5000; // backstop de memoria
@@ -42,6 +44,7 @@ export class InMemoryWindowStore {
       this.buckets.set(key, {
         timestamps,
         expiresAt: (timestamps.length ? Math.max(...timestamps) : now) + windowMs,
+        full: timestamps.length >= limit,
       });
     };
 
@@ -62,7 +65,8 @@ export class InMemoryWindowStore {
     }
     if (this.buckets.size <= MAX_KEYS) return;
 
-    const byExpiry = [...this.buckets.entries()].sort((a, b) => a[1].expiresAt - b[1].expiresAt);
+    // Una cubeta en su tope se descarta al final: llenar el mapa con llaves nuevas no debe reabrir un límite.
+    const byExpiry = [...this.buckets.entries()].sort((a, b) => Number(a[1].full) - Number(b[1].full) || a[1].expiresAt - b[1].expiresAt);
     const excess = this.buckets.size - TARGET_AFTER_PRUNE;
     for (let i = 0; i < excess; i++) {
       const entry = byExpiry[i];

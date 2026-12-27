@@ -9,10 +9,13 @@ import {
   checkRestoreTarget,
   compareCatalogs,
   evaluateTargets,
+  macDelManifest,
+  manifestAutentico,
   parseSchemas,
   redact,
   reportToMarkdown,
   selectRetention,
+  tlsParaConexion,
 } from "../lib.mjs";
 
 const DAY = 86_400_000;
@@ -170,4 +173,26 @@ test("evaluateTargets/buildReport: RPO y RTO incumplidos producen FAIL aunque lo
 test("evaluateTargets: un drill sintético se marca no representativo", () => {
   const t = evaluateTargets({ backupCreatedAtMs: 0, drillStartMs: 1000, drillEndMs: 2000, restoreSeconds: 1, rpoTargetSeconds: 10, rtoTargetSeconds: 10, synthetic: true });
   assert.equal(t.representative, false);
+});
+
+test("tlsParaConexion: remota siempre cifrada, con certificado se verifica, local como se pida", () => {
+  const h = "db.ejemplo.com";
+  assert.deepEqual(tlsParaConexion({ host: h }), { sslmode: "require", verifica: false });
+  assert.deepEqual(tlsParaConexion({ host: h, rootcert: "/ca.pem" }), { sslmode: "verify-full", verifica: true });
+  assert.equal(tlsParaConexion({ host: h, sslmode: "verify-full" }).sslmode, "verify-full");
+  for (const debil of ["disable", "allow", "prefer", "otro"]) assert.throws(() => tlsParaConexion({ host: h, sslmode: debil }), /TLS|desconocido/);
+  assert.equal(tlsParaConexion({ host: "/tmp/sock" }).sslmode, "");
+  assert.equal(tlsParaConexion({ host: "localhost", sslmode: "disable" }).sslmode, "disable");
+});
+
+test("manifestAutentico: cualquier cambio, otra llave o la falta de marca lo invalidan", () => {
+  const llave = "k".repeat(32);
+  const m = { format: 1, name: "a", schemas: ["core"], files: { "dump.pgdump": "aa" } };
+  const firmado = { ...m, hmac: macDelManifest(m, llave) };
+  assert.equal(manifestAutentico(firmado, llave), true);
+  assert.equal(manifestAutentico({ hmac: firmado.hmac, files: m.files, schemas: m.schemas, name: "a", format: 1 }, llave), true);
+  assert.equal(manifestAutentico({ ...firmado, files: { "dump.pgdump": "bb" } }, llave), false);
+  assert.equal(manifestAutentico(firmado, "z".repeat(32)), false);
+  assert.equal(manifestAutentico(m, llave), false);
+  assert.throws(() => macDelManifest(m, "corta"), /32 bytes/);
 });

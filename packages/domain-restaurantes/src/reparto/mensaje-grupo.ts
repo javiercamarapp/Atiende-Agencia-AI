@@ -31,6 +31,13 @@ function limpio(texto: string | null | undefined, max: number): string | null {
   return t ? t.slice(0, max) : null;
 }
 
+const DESDE_LA_CALLE = /\s+(?:(?:calle|c\.|av|ave|avenida|andador|privada|priv|prol|blvd|boulevard|carretera|carr|km|entre|esq|esquina|num|numero|número|casa|depto|departamento|mz|manzana|lote|lt|cp|c\.p|tel|cel)(?![\p{L}\d])|\d{3}|\d{1,2}[a-z]?\s+(?:x\s+|y\s+)?\d|#).*$/iu;
+
+/** La colonia sin lo que siga de calle o numero. Conserva las que llevan numero en el nombre («5 de Febrero», «Vergel 2»). */
+export function coloniaSinDomicilio(colonia: string | null | undefined): string | null {
+  return limpio(limpio(colonia, 120)?.replace(DESDE_LA_CALLE, ""), 60);
+}
+
 function lineaCobro(d: DatosMensajeGrupo): string {
   const total = montoGrupo(d.total);
   if (d.formaPago === "tarjeta") return `Cobrar ${total} con terminal`;
@@ -49,7 +56,8 @@ function lineaCobro(d: DatosMensajeGrupo): string {
 
 export function mensajeGrupoRepartidores(d: DatosMensajeGrupo): string {
   const marca = (limpio(d.marca, 60) ?? "PEDIDO").toUpperCase();
-  const colonia = (limpio(d.colonia, 60) ?? "COLONIA POR CONFIRMAR").toUpperCase();
+  // Sin datos completos solo sale la colonia: una deducida del texto de la direccion puede traer la calle (la 215 ya la corta en la base).
+  const colonia = (limpio(d.clienteDireccion === null ? coloniaSinDomicilio(d.colonia) : d.colonia, 60) ?? "COLONIA POR CONFIRMAR").toUpperCase();
   const lineas = [`${marca} PARA ${colonia} ${montoGrupo(d.total)}`];
   if (d.folio !== null) lineas.push(`Pedido #${d.folio}`);
   const referencia = limpio(d.referencia, 240);

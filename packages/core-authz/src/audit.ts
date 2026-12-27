@@ -56,11 +56,15 @@ export interface AuditSink {
  * `core.authz_audit_log` (packages/db) o reutiliza `admin_audit_log` si la
  * vertical ya la tiene.
  */
+/** Tope de memoria: es el piso cuando la base no recibe la fila, y quien insiste sin permiso no debe poder hacerlo crecer. */
+const MAX_ENTRADAS = 1000;
+
 export class InMemoryAuditSink implements AuditSink {
   readonly entries: AuthzAuditEntry[] = [];
 
   record(entry: AuthzAuditEntry): void {
-    this.entries.push(entry);
+    if (this.entries.length >= MAX_ENTRADAS) this.entries.splice(0, this.entries.length - MAX_ENTRADAS + 1);
+    this.entries.push({ ...entry, route: entry.route.slice(0, 300), userAgent: entry.userAgent?.slice(0, 200) ?? entry.userAgent });
   }
 
   /** Solo las entradas denegadas — azúcar para tests/dashboards. */

@@ -18,10 +18,10 @@ import { Button, Callout, EstadoCargando, useT } from "@atiende/ui";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import type { LoginSession } from "../lib/auth-client.ts";
-import { decideLandingPath, persistSession, rutaTrasEntrar } from "../lib/auth-client.ts";
+import { decideLandingPath, logout, persistSession, readPersistedSession, rutaTrasEntrar } from "../lib/auth-client.ts";
 import { SegundoFactorRequerido, lanzarSiPideSegundoFactor } from "../lib/segundo-factor.ts";
 import { SegundoFactorPantalla } from "./SegundoFactorPantalla.tsx";
-import { persistSuperadminSession } from "../superadmin/lib/auth-client.ts";
+import { persistSuperadminSession, readPersistedSuperadminSession } from "../superadmin/lib/auth-client.ts";
 
 const POR_VERTICAL: Record<string, { decide: (s: LoginSession) => string; persist: (storage: Storage, s: LoginSession) => void }> = {
   restaurantes: { decide: decideLandingPath, persist: persistSession },
@@ -35,6 +35,8 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
   const [error, setError] = useState<string | null>(null);
   /** La cuenta tiene la verificación en dos pasos activa: falta el código. */
   const [reto, setReto] = useState<string | null>(null);
+  /** Ya hay otra cuenta abierta en este navegador: la persona decide si la cambia. */
+  const [cambio, setCambio] = useState<{ readonly actual: string; readonly session: LoginSession; readonly superadmin: boolean } | null>(null);
   // Evita un doble canje si React StrictMode monta el efecto dos veces en
   // desarrollo -- el `code` de la URL es de un solo uso REAL (el backend lo
   // invalida en el primer canje, ver `core.consume_auth_exchange_code`); un
@@ -86,9 +88,20 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
     if (!res.ok || !config) throw new Error("no se pudo resolver la sesión");
     const body = (await res.json()) as { email: string; fullName?: string; organizations: LoginSession["organizations"]; isPlatformSuperadmin?: boolean };
     const session: LoginSession = { token, refreshToken, email: body.email, fullName: body.fullName ?? "", organizations: body.organizations };
+    // El enlace no demuestra que ESTA persona haya pedido entrar: si ya hay otra cuenta abierta, cambiarla lo decide ella.
+    const abierta = (body.isPlatformSuperadmin ? readPersistedSuperadminSession(window.localStorage) : readPersistedSession(window.localStorage))?.email;
+    if (abierta && abierta.toLowerCase() !== session.email.toLowerCase()) {
+      setCambio({ actual: abierta, session, superadmin: body.isPlatformSuperadmin === true });
+      return;
+    }
+    abrir(session, body.isPlatformSuperadmin === true);
+  }
+
+  function abrir(session: LoginSession, superadmin: boolean) {
+    const config = POR_VERTICAL[vertical ?? ""]!;
     // Back office de plataforma — sin importar por dónde entró (Google/magic link no distinguen), un superadmin
     // real SIEMPRE aterriza en /superadmin, nunca en el landing normal de esa vertical.
-    if (body.isPlatformSuperadmin) {
+    if (superadmin) {
       persistSuperadminSession(window.localStorage, session);
       navigate(rutaTrasEntrar(window.localStorage, "/superadmin"), { replace: true });
       return;
@@ -106,6 +119,25 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
         onSesion={(session) => completar(session).catch(() => setError(t("cuenta.entrada.error")))}
         onReiniciar={() => navigate(`/${vertical ?? ""}/login`, { replace: true })}
       />
+    );
+
+  if (cambio && !error)
+    return (
+      <MarcoPublico titulo={t("cuenta.entrada.otraTitulo")}>
+        <Callout tone="warning">{t("cuenta.entrada.otraTexto", { actual: cambio.actual, nueva: cambio.session.email })}</Callout>
+        <Button
+          onClick={() => {
+            // La que no se abre tampoco se queda viva en el servidor.
+            void logout(fetch, apiBaseUrl.replace(/\/$/, ""), cambio.session.refreshToken).catch(() => undefined);
+            navigate("/", { replace: true });
+          }}
+        >
+          {t("cuenta.entrada.otraQuedar")}
+        </Button>
+        <Button variant="outline" onClick={() => abrir(cambio.session, cambio.superadmin)}>
+          {t("cuenta.entrada.otraSeguir", { nueva: cambio.session.email })}
+        </Button>
+      </MarcoPublico>
     );
 
   if (error) {

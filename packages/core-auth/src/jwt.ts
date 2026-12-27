@@ -17,6 +17,8 @@ export interface AccessTokenClaims {
   /** null = todas las properties de la organización. */
   readonly property_ids: string[] | null;
   readonly email: string;
+  /** Epoch seconds de emisión (`iat`); lo pone `signAccessToken`. */
+  readonly iat?: number;
   readonly type: "access";
 }
 
@@ -44,6 +46,11 @@ export interface RefreshTokenClaims {
    * un usuario de una sola vez, sin necesitar enumerar sus `jti` individuales (ver
    * `packages/db/migrations/0006_revoke_all_sessions.sql`). */
   readonly iat: number;
+  /** Corte de sesiones (`sessions_revoked_at`, en ms; 0 = nunca) que tenía la cuenta cuando se comprobó su identidad. Si ya no coincide, hubo un corte
+   *  después y el token no vale: así tampoco sobrevive el que se estaba emitiendo a la vez. Ausente = token anterior a este dato (se compara `iat`). */
+  readonly corte?: number;
+  /** Inicio de sesión del que desciende este token; se hereda en cada rotación. Ausente = token anterior a este dato. */
+  readonly fam?: string;
   readonly type: "refresh";
 }
 
@@ -67,8 +74,8 @@ export async function signAccessToken(
     .sign(secretKey(secret));
 }
 
-export async function signRefreshToken(sub: string, secret: string, ttlSeconds: number): Promise<string> {
-  return new SignJWT({ type: "refresh" })
+export async function signRefreshToken(sub: string, secret: string, ttlSeconds: number, sesion: { readonly corte?: number; readonly familia?: string } = {}): Promise<string> {
+  return new SignJWT({ type: "refresh", fam: sesion.familia ?? randomUUID(), ...(sesion.corte === undefined ? {} : { corte: sesion.corte }) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${ttlSeconds}s`)

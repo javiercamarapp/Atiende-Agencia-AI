@@ -2,6 +2,7 @@
 // Google (servidor OAuth falso local, `state` con purpose 'signup'). La autorizacion real, los topes en SQL y la creacion atomica
 // (organizacion en prueba + cuenta verificada + membresia owner + sucursal inactiva) se verifican en scripts/verify-registro-autoservicio/.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nombreParaCorreo } from "../src/routes/registro-restaurantes.ts";
 import { resetDefaultRateLimiterForTests } from "@atiende/core-ratelimit";
 import { InMemoryRegistroAutoservicioRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
@@ -138,11 +139,29 @@ describe("registro autoservicio de restaurantes: correo", () => {
     expect((await t.app.request(INICIAR, jsonRequestInit(cuerpo({ correo: "dueno9@restaurante.mx" })))).status).toBe(429);
   });
 
-  it("tope en la base (3 enlaces vigentes por correo) se traduce a 429", async () => {
+  it("tope en la base (3 enlaces vigentes por correo): el mismo 202 que con una cuenta existente, y no sale otro correo", async () => {
     const t = await setup();
     const correo = "repetido@restaurante.mx";
     for (let i = 0; i < 3; i++) await t.repo.solicitar({ vertical: "restaurantes", metodo: "correo", correo, nombreNegocio: "Resto", nombreSucursal: "Centro", nombreCompleto: "Ana", zonaHoraria: null, tokenHash: `h${i}`.padEnd(64, "0"), origenHash: `o${i}`.padEnd(64, "0"), ttlMinutos: 30 });
-    expect((await t.app.request(INICIAR, jsonRequestInit(cuerpo({ correo })))).status).toBe(429);
+    expect((await t.app.request(INICIAR, jsonRequestInit(cuerpo({ correo })))).status).toBe(202);
+    expect(t.correos).toHaveLength(0);
+  });
+
+  it("lo que rechaza la captura no depende de que el correo tenga cuenta (zona fuera del catálogo)", async () => {
+    const t = await setup();
+    for (const correo of [t.base.ownerEmail, "nadie@restaurante.mx"]) expect((await t.app.request(INICIAR, jsonRequestInit(cuerpo({ correo, zonaHoraria: "America/Narnia" })))).status).toBe(400);
+    expect(t.correos).toHaveLength(0);
+  });
+
+  it("un destinatario no recibe correos sin fin aunque las peticiones lleguen de muchas conexiones", async () => {
+    const t = await setup();
+    for (let i = 0; i < 8; i++) expect((await t.app.request(INICIAR, jsonRequestInit(cuerpo({ correo: t.base.ownerEmail }), { "x-forwarded-for": `10.0.${i}.1` }))).status).toBe(202);
+    expect(t.correos).toHaveLength(5);
+  });
+
+  it("un nombre con forma de dirección web no viaja en el correo sin confirmar", () => {
+    for (const malo of ["Gana premio.mx ya", "bit.ly/abc", "soporte@algo"]) expect(nombreParaCorreo(malo)).toBe("tu restaurante");
+    for (const bueno of ["Taquería Lupita", "Tacos S.A. de C.V.", "Mariscos No. 5"]) expect(nombreParaCorreo(bueno)).toBe(bueno);
   });
 
   it("enlace vencido o inventado -> 404; token mal formado -> 400", async () => {
@@ -156,9 +175,10 @@ describe("registro autoservicio de restaurantes: correo", () => {
     expect(t.repo.organizaciones).toHaveLength(0);
   });
 
-  it("sin la migracion 0077 o sin repositorio: 503 honesto (nunca 500)", async () => {
+  it("sin la migracion 0077 o sin repositorio: nunca 500 ni un correo que no lleva a ningún lado", async () => {
     const noMigrado = await setup({ noMigrado: true });
-    expect((await noMigrado.app.request(INICIAR, jsonRequestInit(cuerpo()))).status).toBe(503);
+    expect((await noMigrado.app.request(INICIAR, jsonRequestInit(cuerpo()))).status).toBe(202);
+    expect(noMigrado.correos).toHaveLength(0);
     expect((await noMigrado.app.request(CONFIRMAR, jsonRequestInit({ token: "y".repeat(43) }))).status).toBe(503);
     const sinRepo = await setup({ sinRepo: true });
     expect((await sinRepo.app.request(INICIAR, jsonRequestInit(cuerpo()))).status).toBe(503);
@@ -182,7 +202,7 @@ describe("registro autoservicio de restaurantes: Google", () => {
     const { url } = (await ini.json()) as { url: string };
     const autorizado = await originalFetch(url, { redirect: "manual" });
     const cb = new URL(autorizado.headers.get("location")!);
-    return t.app.request(`/auth/google/callback?code=${cb.searchParams.get("code")}&state=${cb.searchParams.get("state")}`);
+    return t.app.request(`/auth/google/callback?code=${cb.searchParams.get("code")}&state=${cb.searchParams.get("state")}`, { headers: { cookie: ini.headers.get("set-cookie")!.split(";")[0]! } });
   }
 
   it("Google con correo verificado y sin cuenta: crea la organizacion y entra con codigo de intercambio (nunca el JWT en la URL)", async () => {

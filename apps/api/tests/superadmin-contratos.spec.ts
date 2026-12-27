@@ -8,7 +8,7 @@ import type { ContratosRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { SENSITIVE_ROUTES, isSensitiveRoute } from "../src/superadmin-seguridad/step-up.ts";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 afterEach(() => vi.useRealTimers());
 
@@ -65,7 +65,7 @@ async function setup(opciones: { repo?: ContratosRepository | null; zona?: InMem
       return sa;
     },
     async activarMfa(sa: { token: string }) {
-      const enr = await app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)));
+      const enr = await app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(sa.token)));
       const { secreto } = (await enr.json()) as { secreto: string };
       const ver = await app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(secreto, Date.now()) }, bearer(sa.token)));
       return ((await ver.json()) as { stepUpToken: string }).stepUpToken;

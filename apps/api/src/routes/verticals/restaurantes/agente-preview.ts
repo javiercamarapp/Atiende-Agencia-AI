@@ -13,6 +13,7 @@
 import { Hono } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
+import { motorPorTramos, soltarSesion } from "@atiende/db";
 import { DAY_SECONDS, STAFF_INVITE_ROLES, getCustomerDetailById, telefonoFicticioPreview, validarConfigAgenteWhatsapp } from "@atiende/domain-restaurantes";
 import type { ConversationMessage, WhatsAppAgentConfigInput } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
@@ -58,7 +59,7 @@ function parseMensajes(raw: unknown): readonly ConversationMessage[] {
 export function restaurantesAgentePreviewRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
   const path = "/v1/restaurantes/:propertyId/admin/agente-whatsapp/preview/mensaje";
-  app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  app.use(path, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
 
   app.post(path, async (c) => {
     c.header("Cache-Control", "no-store");
@@ -105,6 +106,8 @@ export function restaurantesAgentePreviewRoutes(deps: AppDeps): Hono<CoreAuthHon
       if (!customer) throw Errors.notFound("Cliente no encontrado.");
     }
 
+    // Todo lo que habia que leer con la sesion del staff ya se leyo: el turno abre la suya y esta no se queda tomada mientras el modelo piensa.
+    await soltarSesion(c.get("db"));
     const turno = await deps.turnHandler.handleInboundMessage({
       organizationId,
       phone: telefonoFicticioPreview(body.sesionId),

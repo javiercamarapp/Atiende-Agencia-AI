@@ -1,6 +1,7 @@
 // Fixture compartido de los tests de MFA / interruptores / organizaciones del
 // superadmin: arma una app con los tres repos en memoria + guard de interruptores,
 // y siembra superadmins reales (core + los tres repos).
+import { hashPassword } from "@atiende/db";
 import { randomUUID } from "node:crypto";
 import type { InMemoryCoreRepository } from "@atiende/db";
 import { InMemoryMfaRepository, InMemoryOrgAdminRepository, InMemoryPlatformSwitchRepository } from "@atiende/db";
@@ -64,7 +65,7 @@ export async function seguridadSetup(options: SeguridadSetupOptions = {}): Promi
     async superadmin(email = `sa-${randomUUID()}@atiende.ai`) {
       const id = randomUUID();
       const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
-      coreRepo.addStaff({ id, email, passwordHash: null, fullName: "Superadmin", createdVia: "seed", emailVerifiedAt: new Date().toISOString() });
+      coreRepo.addStaff({ id, email, passwordHash: await HASH_SUPERADMIN, fullName: "Superadmin", createdVia: "seed", emailVerifiedAt: new Date().toISOString() });
       coreRepo.addPlatformSuperadmin(id);
       mfa.seedSuperadmin(id);
       switches.seedSuperadmin(id);
@@ -77,6 +78,9 @@ export async function seguridadSetup(options: SeguridadSetupOptions = {}): Promi
     },
   };
 }
+
+export const CLAVE_SUPERADMIN = "clave-de-prueba-superadmin";
+const HASH_SUPERADMIN = hashPassword(CLAVE_SUPERADMIN);
 
 export function bearer(token: string, extra: Record<string, string> = {}): Record<string, string> {
   return { authorization: `Bearer ${token}`, ...extra };

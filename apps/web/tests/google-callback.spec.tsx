@@ -44,6 +44,18 @@ describe("GoogleCallbackPage", () => {
     expect([...c.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Negocio unoPropietario", "Negocio dosPropietario"]);
   });
 
+  it("con otra cuenta abierta en el navegador no la cambia sola: la persona decide", async () => {
+    window.localStorage.setItem("atiende.restaurantes.session", JSON.stringify({ token: "t0", refreshToken: "r0", email: "yo@b.mx", fullName: "", organizations: [] }));
+    const rutas = { "/auth/exchange-code": { status: 200, body: { token: "t", refreshToken: "r" } }, "/auth/me": { status: 200, body: { email: "otra@b.mx", organizations: [] } }, "/auth/logout": { status: 200, body: { ok: true } } };
+    const c = await volver(rutas);
+    expect(c.textContent).toContain("yo@b.mx");
+    const guardada = () => JSON.parse(window.localStorage.getItem("atiende.restaurantes.session")!) as { email: string };
+    expect(guardada().email).toBe("yo@b.mx");
+    const boton = (texto: string) => [...c.querySelectorAll("button")].find((b) => b.textContent?.includes(texto))!;
+    act(() => boton("Entrar como").click());
+    expect(guardada().email).toBe("otra@b.mx");
+  });
+
   it("un enlace ya usado ofrece volver a entrar, sin mencionar a Google", async () => {
     const c = await volver({ "/auth/exchange-code": { status: 400, body: {} } });
     expect(c.textContent).not.toContain("Google");

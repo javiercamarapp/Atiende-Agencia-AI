@@ -25,6 +25,7 @@ export const restaurantesChofer = {
   "restaurantes.chofer.legado.errorSucursales": "No se pudieron cargar las sucursales.",
   "restaurantes.chofer.llamar": "Llamar",
   "restaurantes.chofer.numeroInvalido": "El número del cliente no es válido. Avisa al encargado.",
+  "restaurantes.chofer.telefonoAlterno": "Otro teléfono que dejó: {telefono}",
   "restaurantes.chofer.errorNumero": "No se pudo obtener el número del cliente.",
   "restaurantes.chofer.errorNumeroSinRed": "Sin conexión: no se pudo obtener el número.",
   "restaurantes.chofer.pendienteEnviado": "Se envió una entrega que estaba guardada en tu celular.",

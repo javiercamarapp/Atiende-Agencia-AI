@@ -149,6 +149,19 @@ describe("secreto por sucursal", () => {
     expect((await s.mint("c3", "9991111111", LEGACY)).res.status).toBe(200);
   });
 
+  it("con solo el secreto de la sucursal el telefono cuenta como dictado; el servicio de voz, que ademas manda el interno, lo da por bueno", async () => {
+    const s = await setup();
+    await s.restaurantesRepo.upsertCustomer(s.organizationId, "9991111111", "Ana");
+    await s.restaurantesRepo.rotateVoiceBranchSecret(s.organizationId, s.propertyId, hashVoiceSecret("vbs_a"), "s_a", 3600);
+    const ficha = async (callId: string, cabeceras: Record<string, string>) => {
+      const { body } = await s.mint(callId, "9991111111", { "x-atiende-tool-secret": "vbs_a", ...cabeceras });
+      return (await s.app.request(`/v1/restaurantes/${ORG}/customers/lookup`, jsonRequestInit({}, tokenHeader(body.call_token!)))).json();
+    };
+    expect(await ficha("c1", {})).toEqual({ isNew: true });
+    expect(await ficha("c2", { "x-atiende-internal-secret": "otro" })).toEqual({ isNew: true });
+    expect(await ficha("c3", { "x-atiende-internal-secret": s.deps.env.internalSecret })).toMatchObject({ isNew: false, name: "Ana" });
+  });
+
   it("un secreto de sucursal de OTRA organizacion no se acepta", async () => {
     const s = await setup();
     const otraOrg = randomUUID();
@@ -309,3 +322,15 @@ describe("rotacion del secreto de sucursal por staff (owner/admin)", () => {
   });
 });
 
+describe("bitacora de rechazos de voz", () => {
+  it("los intentos sin credencial valida siempre se rechazan, pero solo se anota un numero acotado", async () => {
+    const s = await setup();
+    const intentar = (ip: string) => s.app.request(`/v1/restaurantes/${ORG}/customers/lookup`, jsonRequestInit({ phone: "9991111111" }, { ...tokenHeader("v1.falso.falso"), "x-forwarded-for": ip }));
+    for (let i = 0; i < 25; i += 1) expect((await intentar("203.0.113.5")).status).toBe(401);
+    expect(s.restaurantesRepo.voiceToolAudit.filter((a) => a.outcome === "denied")).toHaveLength(10);
+    expect((await intentar("203.0.113.6")).status).toBe(401);
+    expect(s.restaurantesRepo.voiceToolAudit.filter((a) => a.outcome === "denied")).toHaveLength(11);
+    const { body } = await s.mint("call-1", "9991111111");
+    expect((await s.app.request(`/v1/restaurantes/${ORG}/customers/lookup`, jsonRequestInit({}, { ...tokenHeader(body.call_token!), "x-forwarded-for": "203.0.113.5" }))).status).toBe(200);
+  });
+});

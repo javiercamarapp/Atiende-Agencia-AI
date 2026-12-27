@@ -130,7 +130,7 @@ describe("POST /auth/sessions/listar y /cerrar", () => {
     expect((await app.request("/auth/sessions/cerrar", authedJson(a.token, { sessionId: "no-es-uuid" }))).status).toBe(400);
     security.available = false;
     expect((await app.request("/auth/sessions/cerrar", authedJson(a.token, { sessionId: "00000000-0000-4000-8000-000000000001" }))).status).toBe(503);
-    expect((await app.request("/auth/sessions/cerrar-todas", authedJson(a.token, {}))).status).toBe(503);
+    expect((await app.request("/auth/sessions/cerrar-todas", authedJson(a.token, { refreshToken: a.refreshToken }))).status).toBe(503);
   });
 });
 
@@ -141,7 +141,7 @@ describe("POST /auth/sessions/cerrar-todas", () => {
     const b = await login(app, ctx.staff.owner, "otra");
     // el JWT usa segundos: asegura que las previas se emitieron en un segundo anterior al corte
     await new Promise((r) => setTimeout(r, 1100));
-    const res = await app.request("/auth/sessions/cerrar-todas", authedJson(a.token, {}));
+    const res = await app.request("/auth/sessions/cerrar-todas", authedJson(a.token, { refreshToken: a.refreshToken }));
     expect(res.status).toBe(200);
     const nueva = (await res.json()) as { token: string; refreshToken: string };
     expect((await app.request("/auth/refresh", json({ refreshToken: b.refreshToken }))).status).toBe(401);
@@ -156,7 +156,7 @@ describe("POST /auth/sessions/cerrar-todas", () => {
     const dueña = await login(app, ctx.staff.owner);
     const analista = await login(app, ctx.staff.staffSucursalA);
     await new Promise((r) => setTimeout(r, 1100));
-    expect((await app.request("/auth/sessions/cerrar-todas", authedJson(dueña.token, {}))).status).toBe(200);
+    expect((await app.request("/auth/sessions/cerrar-todas", authedJson(dueña.token, { refreshToken: dueña.refreshToken }))).status).toBe(200);
     expect((await app.request("/auth/refresh", json({ refreshToken: analista.refreshToken }))).status).toBe(200);
   });
 });

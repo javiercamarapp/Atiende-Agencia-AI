@@ -124,6 +124,7 @@ export function sttConRespaldo(principal: PuertoSttVoz, respaldo: PuertoSttVoz, 
 
 class TtsConRespaldo implements SesionTts {
   private respaldoAbierto: SesionTts | null = null;
+  private cerrada = false;
 
   constructor(
     private principal: SesionTts | null,
@@ -133,8 +134,15 @@ class TtsConRespaldo implements SesionTts {
   ) {}
 
   private async sesionRespaldo(): Promise<SesionTts> {
-    this.respaldoAbierto ??= await this.respaldo.abrir(this.opcionesRespaldo);
-    return this.respaldoAbierto;
+    if (this.respaldoAbierto) return this.respaldoAbierto;
+    const s = await this.respaldo.abrir(this.opcionesRespaldo);
+    // La llamada termino mientras abria: `cerrar()` ya paso y nadie mas cerraria esta sesion.
+    if (this.cerrada) {
+      await s.cerrar().catch(() => undefined);
+      throw new Error("tts_cerrado");
+    }
+    this.respaldoAbierto = s;
+    return s;
   }
 
   usarRespaldo(s: SesionTts): void {
@@ -173,6 +181,7 @@ class TtsConRespaldo implements SesionTts {
   }
 
   async cerrar(): Promise<void> {
+    this.cerrada = true;
     await Promise.allSettled([this.principal?.cerrar(), this.respaldoAbierto?.cerrar()]);
   }
 }

@@ -4,7 +4,7 @@
 // ¿el catálogo restaurado coincide con el de origen?, ¿se cumplió RPO/RTO?) vive
 // aquí para poder probarse con `node --test` sin levantar nada. Los .sh solo
 // orquestan pg_dump / pg_restore / initdb.
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 
 // Esquemas de aplicación que se respaldan. Atiende es solo restaurantes. `mcp_cfdi`
@@ -59,6 +59,47 @@ export function checkRestoreTarget(urlOrHost, { allowRemote = false } = {}) {
   if (socket || LOOPBACK.has(host)) return { ok: true, reason: "destino local" };
   if (allowRemote) return { ok: true, reason: "destino remoto permitido explícitamente (RESTORE_ALLOW_NON_LOCAL=1)" };
   return { ok: false, reason: "el destino no es local; para una base NUEVA remota fija RESTORE_ALLOW_NON_LOCAL=1" };
+}
+
+/** `true` si PGHOST (socket o loopback) es esta máquina. */
+export function esLocal(hostOrUrl) {
+  const { host, socket } = parseHost(hostOrUrl);
+  return socket || LOOPBACK.has(host);
+}
+
+const SSLMODES = new Set(["disable", "allow", "prefer", "require", "verify-ca", "verify-full"]);
+const SSLMODES_CIFRADOS = new Set(["require", "verify-ca", "verify-full"]);
+
+/**
+ * TLS de la conexión. Local: lo que se haya pedido. Remota: nunca por debajo de `require`; con el certificado de la
+ * autoridad (`rootcert`) el valor por omisión es `verify-full`, que también comprueba con quién se habla.
+ */
+export function tlsParaConexion({ host, sslmode, rootcert }) {
+  const modo = String(sslmode ?? "").trim();
+  if (modo !== "" && !SSLMODES.has(modo)) throw new Error("sslmode desconocido");
+  if (esLocal(host)) return { sslmode: modo, verifica: true };
+  if (modo !== "" && !SSLMODES_CIFRADOS.has(modo)) throw new Error(`una base remota exige TLS: sslmode=${modo} no lo garantiza (usa verify-full, o require)`);
+  const efectivo = modo || (rootcert ? "verify-full" : "require");
+  return { sslmode: efectivo, verifica: efectivo === "verify-full" };
+}
+
+/** Lo que cubre la autenticación del manifest: todo su contenido menos la propia marca, con las llaves en orden. */
+function canonico(v) {
+  if (Array.isArray(v)) return `[${v.map(canonico).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonico(v[k])}`).join(",")}}`;
+  return JSON.stringify(v ?? null);
+}
+
+export function macDelManifest(manifest, llave) {
+  if (Buffer.byteLength(llave) < 32) throw new Error("la llave de autenticación del respaldo debe tener al menos 32 bytes");
+  const { hmac: _hmac, ...resto } = manifest;
+  return createHmac("sha256", llave).update(canonico(resto)).digest("hex");
+}
+
+export function manifestAutentico(manifest, llave) {
+  const esperado = Buffer.from(macDelManifest(manifest, llave), "hex");
+  const dado = /^[0-9a-f]{64}$/.test(String(manifest.hmac ?? "")) ? Buffer.from(manifest.hmac, "hex") : null;
+  return dado !== null && timingSafeEqual(esperado, dado);
 }
 
 /** Quita credenciales y secretos de un texto antes de imprimirlo/guardarlo. */

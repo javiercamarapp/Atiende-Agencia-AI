@@ -27,6 +27,7 @@
 //    closed) sigue siendo la barrera global mientras dure la avería.
 // ─────────────────────────────────────────────────────────────────────────────
 import { createHash } from 'node:crypto';
+import { almacenPara } from './almacen-compartido.ts';
 
 export interface LoginLockoutOptions {
   /** Default: `process.env.UPSTASH_REDIS_REST_URL`. */
@@ -153,6 +154,12 @@ export class LoginLockout {
       this.onEvent?.({ type: 'redis_failure', op: 'status' });
       degraded = true;
     }
+    const compartido = degraded ? null : almacenPara('auth:login');
+    const conteo = compartido ? await compartido.contar(`${this.keyPrefix}${h}`, this.failureWindowMs, { sumar: false, renovar: true }) : null;
+    if (conteo) {
+      const falta = conteo.n === 0 ? 0 : lockDurationMs(conteo.n, this.threshold, this.baseLockMs, this.maxLockMs) - conteo.msDesdeUltimo;
+      return { locked: falta > 0, retryAfterMs: Math.max(0, falta), degraded: false };
+    }
     const e = this.mem.get(h);
     const now = Date.now();
     if (e && e.lockedUntil > now) return { locked: true, retryAfterMs: e.lockedUntil - now, degraded };
@@ -181,6 +188,12 @@ export class LoginLockout {
       this.onEvent?.({ type: 'redis_failure', op: 'failure' });
       degraded = true;
     }
+    const compartido = degraded ? null : almacenPara('auth:login');
+    const conteo = compartido ? await compartido.contar(`${this.keyPrefix}${h}`, this.failureWindowMs, { sumar: true, renovar: true }) : null;
+    if (conteo) {
+      const lock = lockDurationMs(conteo.n, this.threshold, this.baseLockMs, this.maxLockMs);
+      return { failures: conteo.n, locked: lock > 0, retryAfterMs: lock, degraded: false };
+    }
     const now = Date.now();
     const prev = this.mem.get(h);
     const base = prev && prev.forgetAt > now ? prev : { failures: 0, forgetAt: 0, lockedUntil: 0 };
@@ -199,6 +212,7 @@ export class LoginLockout {
   async recordSuccess(key: string): Promise<void> {
     const h = this.hashed(key);
     this.mem.delete(h);
+    if (!this.isRedisConfigured()) await almacenPara('auth:login')?.borrar(`${this.keyPrefix}${h}`);
     if (this.isRedisConfigured()) {
       const r = await this.redis(['DEL', `${this.keyPrefix}fail:${h}`, `${this.keyPrefix}lock:${h}`]);
       if (r === null) this.onEvent?.({ type: 'redis_failure', op: 'success' });
@@ -210,8 +224,9 @@ export class LoginLockout {
       if (e.forgetAt <= now && e.lockedUntil <= now) this.mem.delete(k);
     }
     if (this.mem.size <= MAX_KEYS) return;
-    // Backstop: descarta primero las que expiran antes (nunca una bloqueada vigente mientras haya otras).
-    const byExpiry = [...this.mem.entries()].sort((a, b) => Math.max(a[1].forgetAt, a[1].lockedUntil) - Math.max(b[1].forgetAt, b[1].lockedUntil));
+    // Backstop: descarta primero las que expiran antes, y una bloqueada vigente solo cuando ya no queda ninguna otra.
+    const bloqueada = (e: MemEntry): number => (e.lockedUntil > now ? 1 : 0);
+    const byExpiry = [...this.mem.entries()].sort((a, b) => bloqueada(a[1]) - bloqueada(b[1]) || a[1].forgetAt - b[1].forgetAt);
     const excess = this.mem.size - Math.floor(MAX_KEYS * 0.75);
     for (let i = 0; i < excess; i++) {
       const entry = byExpiry[i];
@@ -233,7 +248,19 @@ export function getDefaultLoginLockout(): LoginLockout {
   return defaultLockout;
 }
 
+let accountLockout: LoginLockout | undefined;
+
+/**
+ * Fallos contra UNA cuenta desde cualquier IP (la llave es solo el correo). Umbral alto y bloqueo corto: no distingue a la dueña de quien prueba
+ * contraseñas, así que el caller debe pausar únicamente la contraseña y dejar abiertas las otras formas de entrar.
+ */
+export function getAccountLoginLockout(): LoginLockout {
+  accountLockout ??= new LoginLockout({ keyPrefix: 'lockout-cuenta:', threshold: 50, baseLockMs: 60_000, maxLockMs: 15 * 60_000, failureWindowMs: 60 * 60_000 });
+  return accountLockout;
+}
+
 /** Solo para pruebas: descarta la instancia por-proceso. */
 export function resetDefaultLoginLockoutForTests(): void {
+  accountLockout = undefined;
   defaultLockout = undefined;
 }

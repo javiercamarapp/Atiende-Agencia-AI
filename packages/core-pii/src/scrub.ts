@@ -44,17 +44,31 @@ function aplicarPatrones(texto: string): string {
   return salida;
 }
 
+/** Lo que se redacta de mas alla del tope: basta para que un dato que empieza justo antes del corte se reconozca entero. */
+const MARGEN_RECORTE = 1000;
+
+/** Recorta ANTES de redactar (el resto se iba a tirar igual) y en un espacio, para no dejar a medias la ultima palabra. */
+function recortarEntrada(texto: string, max: number): string {
+  if (texto.length <= max + MARGEN_RECORTE) return texto;
+  const corte = texto.slice(0, max + MARGEN_RECORTE);
+  for (let i = corte.length - 1; i >= max; i -= 1) if (/\s/.test(corte[i]!)) return corte.slice(0, i);
+  return corte;
+}
+
 export function scrubTexto(texto: string, opciones: OpcionesScrubTexto = {}): string {
+  const max = opciones.maxLargo;
+  const entrada = max === undefined ? texto : recortarEntrada(texto, max);
   let salida: string;
   if (opciones.preservarUuid) {
     // split con grupo de captura: los indices impares son UUIDs y se dejan tal cual.
-    const trozos = texto.split(new RegExp(`(${PATRON_UUID.source})`, "gi"));
+    const trozos = entrada.split(new RegExp(`(${PATRON_UUID.source})`, "gi"));
     salida = trozos.map((trozo, i) => (i % 2 === 1 ? trozo : aplicarPatrones(trozo))).join("");
   } else {
-    salida = aplicarPatrones(texto);
+    salida = aplicarPatrones(entrada);
   }
-  const max = opciones.maxLargo;
-  return max !== undefined && salida.length > max ? `${salida.slice(0, max - 1)}…` : salida;
+  if (max === undefined) return salida;
+  if (entrada.length < texto.length && salida.length <= max) return `${salida.slice(0, max - 1)}…`;
+  return salida.length > max ? `${salida.slice(0, max - 1)}…` : salida;
 }
 
 /** Error -> objeto plano redactado. Nunca lanza. */

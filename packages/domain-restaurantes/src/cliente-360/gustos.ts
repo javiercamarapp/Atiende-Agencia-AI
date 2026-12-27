@@ -1,5 +1,6 @@
 // Gustos del cliente: se DERIVAN de pedidos confirmados (nunca de lo que el modelo supone) y se PROPONEN al cliente.
 // Funciones puras: sin base de datos, sin reloj implicito.
+import { enlaceDeMapaSeguro } from "../whatsapp/location.ts";
 import { sanitizeInlineText } from "../text-sanitize.ts";
 import type { CreateOrderInput, DefaultComplement, PersistedOrderItem } from "../types.ts";
 import type { ClosureAddress, ClosureObservation, CustomerPreference, PreferenceKind, TasteProposal } from "./types.ts";
@@ -51,7 +52,7 @@ export function extraerObservaciones(args: {
 export function extraerDomicilio(input: Pick<CreateOrderInput, "customerAddress" | "colonia"> & { readonly addressLabel?: string; readonly accessNotes?: string; readonly mapsUrl?: string }, propertyId: string | null): ClosureAddress | null {
   const address = typeof input.customerAddress === "string" ? sanitizeInlineText(input.customerAddress, 1000) : "";
   if (!address) return null;
-  const mapsUrl = typeof input.mapsUrl === "string" && /^https:\/\/[^\s]+$/.test(input.mapsUrl.trim()) && input.mapsUrl.trim().length <= 500 ? input.mapsUrl.trim() : undefined;
+  const mapsUrl = enlaceDeMapaSeguro(input.mapsUrl) ?? undefined;
   const label = typeof input.addressLabel === "string" ? sanitizeInlineText(input.addressLabel, 60) : "";
   const access = typeof input.accessNotes === "string" ? sanitizeInlineText(input.accessNotes, 300) : "";
   const colonia = typeof input.colonia === "string" ? sanitizeInlineText(input.colonia, 120) : "";

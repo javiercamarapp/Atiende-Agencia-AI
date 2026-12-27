@@ -33,6 +33,7 @@ import type { DataRightStaffTargetStatus, DataRightStatus, DataRightType, Privac
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { assertAdminGeneral } from "./admin-scope.ts";
 
 const PRIVACIDAD_ROLES: readonly RestaurantesRole[] = ["owner", "admin"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -178,6 +179,8 @@ export function restaurantesPrivacidadRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
 
   app.put(`${root}/configuracion`, async (c) => {
     assertVerticalRole(c, PRIVACIDAD_ROLES);
+    // Una sola fila por organización: la cambia quien gobierna todas las sucursales.
+    await assertAdminGeneral(deps, c);
     const body = await readJsonCapped<Record<string, unknown>>(c.req.raw, 4 * 1024);
     const responsibleName = nullableText(body.responsable, "responsable");
     const noticeUrl = nullableText(body.avisoUrl, "avisoUrl");

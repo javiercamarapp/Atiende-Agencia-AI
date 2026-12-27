@@ -109,6 +109,15 @@ cambia el acceso de quien ya es miembro y revoca las invitaciones al dar de baja
 las invitaciones cuyo creador perdió su rango por cualquier otra vía o antes de desplegar ese código. El enlace viaja solo en el correo: sin
 `RESEND_API_KEY` la invitación se guarda y la pantalla avisa que el correo no pudo salir.
 
+**Sesiones, topes y alcance por sucursal (migraciones 0120, 0121, 0122 y 205).** Cualquier orden respecto al código es seguro; entre ellas, la 205 va después de la 0121.
+La API ya aplica las reglas sin ellas. La 0120 gasta cada refresh token en un solo paso y corta los enlaces pendientes; la 0121 y la 205 repiten el alcance por sucursal
+junto al dato, completan el borrado de un cliente y hacen que la purga respete los bloqueos legales; la 0122 comparte los topes de entrada entre instancias cuando no
+hay Redis (sin ella cada instancia cuenta por su cuenta). Verificación: `scripts/verify-sesiones-y-alcance`. Tras desplegar, vincular Google y activar la verificación en
+dos pasos piden la contraseña actual, y quien tenga una pestaña abierta con la versión anterior solo tiene que recargarla para esas dos acciones.
+
+**Barridos con reparto justo (migración 215).** Cualquier orden es seguro: mismas firmas y columnas. Reparte entre organizaciones el tope de los barridos de avisos, tomas y
+propuestas, conserva los últimos 2,000 mensajes por conversación y corta la calle de la colonia que va al grupo de repartidores. Verificación: `scripts/verify-barridos-reparto-justo`.
+
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.

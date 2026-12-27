@@ -30,6 +30,7 @@ import type { ContextoAvisoEnCamino, EstadoAvisoEnCamino, LecturaConfigAvisoEnCa
 import { ClienteMemoriaNoDisponibleError, OrderConflictError, OrderValidationError, WhatsAppAgentConfigConflictError, WhatsappNumberInUseError } from "./errors.ts";
 import { fotoConfigAgente } from "./whatsapp/agent-config-editor.ts";
 import { RestaurantesConfigUnavailableError } from "./repository.ts";
+import { ESTADOS_PEDIDO_TERMINADO, coincideBusquedaMinima } from "./telefono-minimo.ts";
 import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA } from "./types.ts";
 import type { LecturaResumenConfig, ResumenConfig } from "./types.ts";
 import { diaLocalSucursal } from "./voz/kpi.ts";
@@ -224,6 +225,7 @@ class KeyedMutex {
 }
 
 interface StoredOrganization {
+  readonly status?: string;
   readonly id: string;
   readonly slug: string;
   readonly name: string;
@@ -524,7 +526,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
 
   // ---- RestaurantesRepository ----
 
-  async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string } | null> {
+  async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string; status?: string } | null> {
     const id = this.organizationIdBySlug.get(slug);
     if (!id) return null;
     return this.organizations.get(id) ?? null;
@@ -2319,7 +2321,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
         const digitos = digitosBusquedaTelefono(filter.busqueda);
         const porNombre = o.customerName.toLowerCase().includes(filter.busqueda.toLowerCase());
         const porTelefono = digitos !== null && o.customerPhone.replace(/\D/g, "").includes(digitos);
-        if (!porNombre && !porTelefono) return false;
+        const oculto = filter.telefonoMinimo === true && (ESTADOS_PEDIDO_TERMINADO as readonly string[]).includes(o.status);
+        if (oculto ? !coincideBusquedaMinima(filter.busqueda, { nombre: o.customerName, telefono: o.customerPhone }) : !porNombre && !porTelefono) return false;
       }
       return true;
     });

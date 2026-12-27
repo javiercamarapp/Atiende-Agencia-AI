@@ -285,6 +285,8 @@ export interface ChatDatosShellProps {
   readonly zonaHoraria?: string;
   /** Pregunta que se envia sola al montar un chat nuevo (llega de otra pantalla, p. ej. `?q=`). Se ignora si se abre una conversacion. */
   readonly preguntaInicial?: string;
+  /** Pregunta que llega en un enlace: solo se escribe en la caja de un chat nuevo y la persona decide si la envia. */
+  readonly preguntaSugerida?: string;
   /** Reloj inyectable (pruebas). */
   readonly ahora?: () => Date;
 }

@@ -56,7 +56,7 @@ export function buildVozTurnoPuertos(
             return { zonaHoraria: config.timezone, nombreNegocio: config.businessName === FALLBACK_CONFIG.businessName ? null : config.businessName };
           },
           agente: async (args) => {
-            const repo = repoDeVoz(base, { telefono: args.telefono, callId: args.callId });
+            const repo = repoDeVoz(base, { telefono: args.telefono, callId: args.callId, telefonoDictado: args.telefonoDictado });
             const handler = construirHandler(db, gatewayDeVoz(gateway), {}, undefined, {
               repo,
               opciones: {

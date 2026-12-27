@@ -62,6 +62,10 @@ describe("SuperAdminSeguridadPage", () => {
     await esperar();
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Activar verificación"))!);
     await esperar();
+    changeValue(document.querySelector("#mfa-password") as HTMLInputElement, "clave-actual");
+    await submitForm(document.querySelector("#form-mfa-password") as HTMLFormElement);
+    await esperar();
+    expect(JSON.parse(String(fetchMock.mock.calls.find(([u]) => String(u).endsWith("/superadmin/mfa/enrolar"))![1]!.body))).toEqual({ password: "clave-actual" });
     expect((rendered.container.querySelector("#mfa-secreto") as HTMLInputElement).value).toBe("JBSWY3DPEHPK3PXP");
 
     const form = rendered.container.querySelector("#mfa-codigo")!.closest("form") as HTMLFormElement;

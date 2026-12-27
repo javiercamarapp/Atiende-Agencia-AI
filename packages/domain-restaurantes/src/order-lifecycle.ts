@@ -211,6 +211,9 @@ export function assertValidRepartidorStatusTransition(from: OrderStatus, to: Ord
   assertValidOrderStatusTransition(from, to);
 }
 
+/** Misma ventana que «Deshacer» de la entrega (migracion 092). */
+const REABRIR_ENTREGA_MS = 60_000;
+
 /**
  * Wrapper de conveniencia para la ruta HTTP de repartidor — mismo patrón que
  * `changeOrderStatus` de arriba, pero acotado a la transición + al repositorio
@@ -236,6 +239,10 @@ export async function changeAssignedOrderStatus(
   db?: TenantDbSession,
 ): Promise<Order> {
   assertValidRepartidorStatusTransition(order.status, nextStatus);
+  // Una entrega ya cerrada la reabre el encargado: el repartidor solo la corrige dentro del mismo minuto en que puede deshacerla.
+  if (order.status === "entregado" && order.deliveredAt && Date.now() - Date.parse(order.deliveredAt) > REABRIR_ENTREGA_MS) {
+    throw new OrderStatusTransitionError("Esta entrega ya se cerró: si hubo un problema, avisa a tu encargado para que lo registre.");
+  }
   // QA-restaurantes-R1-features-05c: misma regla de canal que la ruta del gerente (un pedido para recoger no sale en_camino).
   await assertCanalAllowsStatus(repo, organizationId, order, nextStatus);
   if (nextStatus === "problema") {

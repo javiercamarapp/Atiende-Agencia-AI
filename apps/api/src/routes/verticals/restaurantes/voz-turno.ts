@@ -2,7 +2,8 @@
 // `apps/voice-worker/src/cerebro-voz-turno.ts`) manda lo que dijo el cliente y habla el `texto` que regresa. Mismo contrato que la Edge Function
 // `voz-turno` del repo suelto:
 //
-//   POST {call_id, telefono, texto, seq, aviso_dado?} + header x-voz-turno-secret
+//   POST {call_id, telefono, texto, seq, aviso_dado?, telefono_de_linea?} + header x-voz-turno-secret
+//   telefono_de_linea: true SOLO si el numero lo dio la linea (caller ID confiable); sin el, el numero cuenta como dictado y no abre la ficha de nadie
 //   apertura = seq 0 con texto vacio; turnos = seq 1..n; `[silencio]` cuando el cliente no habla
 //   200 {texto, pedido_id, fin, turno, seq_ultimo?}  (seq_ultimo solo en una apertura repetida)
 //   409 {error: "...en proceso..." | "...se adelantó..."} = reintentar el MISMO seq; otro 409 = bug del worker (no reintenta)

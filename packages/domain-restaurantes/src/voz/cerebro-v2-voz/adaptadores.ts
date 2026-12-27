@@ -26,7 +26,7 @@ export function gatewayDeVoz(base: LlmGateway, bloque: string = BLOQUE_CANAL_VOZ
 }
 
 /** Repositorio para el turno de voz de UNA llamada (ver cabecera). Todo lo demas pasa tal cual a la instancia real. */
-export function repoDeVoz(base: RestaurantesRepository, llamada: { readonly telefono: string; readonly callId: string }): RestaurantesRepository {
+export function repoDeVoz(base: RestaurantesRepository, llamada: { readonly telefono: string; readonly callId: string; readonly telefonoDictado?: boolean }): RestaurantesRepository {
   const llaveChat = `wa:${llamada.telefono}`;
   const llaveLlamada = `call:${llamada.callId}`;
   const llave = (k: string): string => (k === llaveChat ? llaveLlamada : k);
@@ -37,6 +37,16 @@ export function repoDeVoz(base: RestaurantesRepository, llamada: { readonly tele
     writeOrderFlow: (organizationId, flowKey, expectedVersion, next, ttlSeconds) => base.writeOrderFlow(organizationId, llave(flowKey), expectedVersion, next, ttlSeconds),
     // null = «no hay donde contar»: el handler usa la cuenta local del turno y no escribe en la conversacion de WhatsApp de ese numero.
     contadorAgenteWhatsApp: async () => null,
+    // Numero solo dictado: nada de lo guardado bajo ese numero se lee ni se marca (memoria, ultimo pedido, descuento, pago). Al agente le toca un cliente nuevo.
+    ...(llamada.telefonoDictado
+      ? {
+          getCustomerMemory: async () => null,
+          findLatestOrderByPhone: async () => null,
+          findCompensationCode: async () => null,
+          avisarPagoTransferencia: async () => null,
+          leerEstadoPagoTransferenciaReciente: async () => null,
+        }
+      : {}),
   };
   return new Proxy(base, {
     get(target, prop, receiver) {
@@ -49,13 +59,14 @@ export function repoDeVoz(base: RestaurantesRepository, llamada: { readonly tele
 
 /** El turno del agente de voz a partir del handler de WhatsApp de restaurantes (ya construido con `gatewayDeVoz` y `repoDeVoz`). */
 export function agenteDeVoz(handler: WhatsAppTurnHandler, repo: RestaurantesRepository, ctx: { readonly organizationId: string; readonly propertyId: string | null; readonly finTurnoMs?: number }): AgenteVoz {
-  return async ({ mensajes, telefono, callId, turno }) => {
+  return async ({ mensajes, telefono, telefonoDictado, callId, turno }) => {
     const historial: ConversationMessage[] = mensajes.flatMap((m) => (m.role === "user" || m.role === "assistant" ? [{ role: m.role, content: m.content }] : []));
     const r = await handler.handleInboundMessage({
       organizationId: ctx.organizationId,
       phone: telefono,
       messages: historial,
-      customer: await lookupCustomerConPedidoReciente(repo, ctx.organizationId, telefono),
+      customer: telefonoDictado ? { isNew: true } : await lookupCustomerConPedidoReciente(repo, ctx.organizationId, telefono),
+      ...(telefonoDictado ? { telefonoDictado: true } : {}),
       propertyId: ctx.propertyId,
       // Idempotencia de avisos al equipo ante reintentos del mismo turno.
       messageId: `voz:${callId}:${turno}`,

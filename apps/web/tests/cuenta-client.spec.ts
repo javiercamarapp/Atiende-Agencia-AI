@@ -94,8 +94,8 @@ describe("acciones", () => {
 
   it("vincular Google devuelve la URL del servidor", async () => {
     const f = vi.fn(async () => json({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" })) as unknown as typeof fetch;
-    expect(await iniciarVinculoGoogle(f, API, TOKEN, "demo")).toContain("accounts.google.com");
-    expect(JSON.parse((f as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0]![1].body as string)).toEqual({ orgSlug: "demo", vertical: "restaurantes" });
+    expect(await iniciarVinculoGoogle(f, API, TOKEN, "demo", PW_ACTUAL)).toContain("accounts.google.com");
+    expect(JSON.parse((f as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0]![1].body as string)).toEqual({ orgSlug: "demo", vertical: "restaurantes", password: PW_ACTUAL });
   });
 });
 
@@ -143,11 +143,11 @@ describe("compartido por las 6 verticales (PL-21)", () => {
     await solicitarRestablecerContrasena(f, API, "a@x.mx", v);
     const c = clienteCuenta(v);
     await c.enviarVerificacionCorreo(f, API, TOKEN);
-    await c.iniciarVinculoGoogle(f, API, TOKEN, "demo");
+    await c.iniciarVinculoGoogle(f, API, TOKEN, "demo", PW_ACTUAL);
     const bodies = (f as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls.map(([, init]) => JSON.parse(init.body as string));
     expect(bodies[0]).toEqual({ email: "a@x.mx", vertical: v });
     expect(bodies[1]).toEqual({ vertical: v });
-    expect(bodies[2]).toEqual({ orgSlug: "demo", vertical: v });
+    expect(bodies[2]).toEqual({ orgSlug: "demo", vertical: v, password: PW_ACTUAL });
   });
 
   it("solicitar el restablecimiento: un error del servidor (p. ej. demasiados intentos) SI llega, nunca se traga", async () => {

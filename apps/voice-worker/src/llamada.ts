@@ -11,6 +11,7 @@
 //   5. Escalera, puente de audio, controlador. Al terminar: se vacia la despedida, se cuelga, se registran turnos, costo por escalon y cierre.
 //
 // El worker nunca contesta a medias: sin contexto de la API (o sin token) dice el pregrabado de falla y cuelga, sin abrir sesion con el proveedor.
+import { createHmac } from "node:crypto";
 import { ControladorLlamada, afirmaPedidoRegistrado, canonicalizeMexicanPhone, consultasDeProductoDelMensaje, crearEjecutorTools, crearGuardiaPersonaVoz, evaluarPersonaVoz, transporteHttp, LIMITES_VOZ_PM } from "@atiende/domain-restaurantes";
 import type { AbrirSesionLlamada, EjecutorTools, MensajeId, SumideroLog, TransporteTools, VozResultado } from "@atiende/domain-restaurantes";
 import { MezcladorSalida, conAvisosDeHerramienta, esAfirmacion, costoTotalMicroUsd, eventoSinPII, eventosCostoLlamada, referenciaLlamada } from "@atiende/voice-core";
@@ -129,12 +130,15 @@ export const TOPE_VACIAR_SALIDA_MS = 20_000;
 
 const CALL_ID_INVALIDO = /[^A-Za-z0-9._:-]/g;
 const sanearCallId = (id: string): string => id.replace(CALL_ID_INVALIDO, "-").slice(0, 128) || "llamada";
+/** Id de la llamada hacia la API y los logs. El nombre de la sala lo arma LiveKit y puede llevar el telefono de quien llama: aqui solo sale su HMAC con la llave
+ * del worker (estable por sala, asi que los reintentos siguen siendo la misma llamada). */
+export const idDeLlamada = (sala: string, llave: string): string => sanearCallId(`voz-${createHmac("sha256", llave).update(sala).digest("hex").slice(0, 40)}`);
 
 /** Atiende la llamada hasta que termina. `senal` aborta (apagado del worker): se cuelga y la conversacion se cierra como `abandonado`. */
 export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion, senal?: AbortSignal): Promise<ResumenAtencion> {
   const ahora = deps.ahora ?? (() => Date.now());
   const programar = deps.programar ?? programarPorDefecto;
-  const callId = sanearCallId(tel.id);
+  const callId = deps.config.internalSecret ? idDeLlamada(tel.id, deps.config.internalSecret) : sanearCallId(tel.id);
   const ref = referenciaLlamada(callId);
   const log = (evento: string, campos: Record<string, unknown> = {}): void => eventoSinPII(deps.log, evento, { callRef: ref, ...campos });
   const iniciadaEn = ahora();
@@ -455,7 +459,8 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
     // Sin consentimiento claro la base no guarda turnos (migracion 030): no se intenta, para no marcarlos como enviados y perderlos.
     if (pideConsentimiento && consentimiento !== "otorgado") return;
     const turnos = controlador.transcripcion;
-    const limite = final ? turnos.length : Math.max(0, turnos.length - 1);
+    // Lo ultimo que dijo el cliente se guarda cuando ya no puede cambiar (un numero dictado en partes se redacta al completarse).
+    const limite = final ? turnos.length : Math.min(Math.max(0, turnos.length - 1), controlador.turnosEstables());
     while (enviados < limite) {
       const t = turnos[enviados]!;
       const esRespuesta = t.rol === "agente" && previoRol === "cliente";

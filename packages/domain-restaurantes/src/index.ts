@@ -102,6 +102,7 @@ export type { ReglasSucursalArgs, ReglasSucursalResultado } from "./reglas-pedid
 export { normalizePromotionCode, assertPromotionApplicable, computePromotionDiscount, applyPromotionToOrderTotal, applyPromotionToOrder, computeBogoDiscount, computeCortesiaDiscount, selectAutomaticPromotion, PROMOTION_CODE_PATTERN } from "./promotions.ts";
 
 export { normalizePhone, canonicalizeMexicanPhone, toWhatsAppRecipient, maskPhone } from "./phone.ts";
+export { ESTADOS_PEDIDO_TERMINADO, enmascararTelefonosEnTexto, telefonoAlternoDeNotas } from "./telefono-minimo.ts";
 export { prepararImportacionClientes, IMPORTACION_MAX_FILAS } from "./clientes-importacion.ts";
 export type { ErrorRenglonImportacion, PreparacionImportacion } from "./clientes-importacion.ts";
 
@@ -135,7 +136,7 @@ export { RestaurantesConfigUnavailableError } from "./repository.ts";
 export { InMemoryRestaurantesRepository } from "./in-memory-repository.ts";
 export { PostgresRestaurantesRepository } from "./postgres-repository.ts";
 
-export { lookupCustomer, lookupCustomerConPedidoReciente, getCustomerDetailById, vipNote } from "./customers.ts";
+export { lookupCustomer, lookupCustomerConPedidoReciente, getCustomerDetailById, listarCarteraMinima, vipNote } from "./customers.ts";
 export { buscarPedidoReciente, estadoParaCliente, VENTANA_PEDIDO_RECIENTE_MIN } from "./pedido-reciente.ts";
 export type { EstadoPedidoParaCliente, PedidoReciente } from "./pedido-reciente.ts";
 
@@ -491,6 +492,7 @@ export {
   listarCampanas,
   consintioMercadotecnia,
   registrarConsentimientoMarketing,
+  revocarAvisosPorTelefono,
   revocarMarketingPorTelefono,
 } from "./marketing/campanas.ts";
 export type {

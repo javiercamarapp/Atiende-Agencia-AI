@@ -3,6 +3,7 @@
 // así que la lógica porta casi literal; solo `Deno.env.get(...)` se reemplaza por
 // parámetros explícitos (ApiEnv, ya cargado por apps/api/src/env.ts) en vez de leer
 // variables de entorno globales dentro de esta lógica.
+import { isIP } from "node:net";
 import { Errors } from "./errors.ts";
 
 export function originAllowed(origin: string | null, allowed: readonly string[]): boolean {
@@ -81,11 +82,30 @@ export function internalOrCronSecretMatches(req: Request, expected: string): boo
  */
 const TRUSTED_PROXY_IP_HEADER = process.env.TRUSTED_PROXY_IP_HEADER?.trim().toLowerCase() || null;
 
+/** Una red IPv6 domestica o movil entrega un /64 entero al mismo cliente: el tope se cuenta por ese prefijo, no por cada una de sus direcciones. IPv4 (y la
+ *  IPv4 escrita como `::ffff:a.b.c.d`) se usa completa. */
+export function ipParaTope(ip: string): string {
+  const limpia = ip.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0]!;
+  const mapeada = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(limpia);
+  if (mapeada) return mapeada[1]!;
+  if (isIP(limpia) !== 6) return ip;
+  const [izquierda = "", derecha] = limpia.split("::");
+  const grupos = izquierda === "" ? [] : izquierda.split(":");
+  if (derecha !== undefined) {
+    // Una IPv4 embebida al final ocupa dos grupos.
+    const cola = derecha === "" ? [] : derecha.split(":");
+    const ancho = cola.length + (cola.at(-1)?.includes(".") ? 1 : 0);
+    while (grupos.length + ancho < 8) grupos.push("0");
+    grupos.push(...cola);
+  }
+  return `${grupos.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 export function requestActor(req: Request, secondary = ""): string {
   const trustedProxyIp = TRUSTED_PROXY_IP_HEADER ? req.headers.get(TRUSTED_PROXY_IP_HEADER)?.trim() : undefined;
   const forwarded = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   const realIp = req.headers.get("x-real-ip")?.trim();
-  return `${trustedProxyIp || forwarded || realIp || "unknown"}:${secondary.slice(0, 128)}`;
+  return `${ipParaTope(trustedProxyIp || forwarded || realIp || "unknown")}:${secondary.slice(0, 128)}`;
 }
 
 /** Lee el body crudo (texto) con un límite explícito de bytes — mismo candado que

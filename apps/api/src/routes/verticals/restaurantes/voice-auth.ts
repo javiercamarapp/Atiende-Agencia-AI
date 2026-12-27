@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { actorHash, consumeRateLimit } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository, VoiceToolAuditOutcome } from "@atiende/domain-restaurantes";
-import { constantTimeEqual } from "../../../http-security.ts";
+import { constantTimeEqual, requestActor } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { VOICE_CALL_TOKEN_HEADER, verifyVoiceCallToken, voiceCallTokenKey } from "../../../voice-call-token.ts";
 
@@ -75,6 +75,19 @@ export async function auditVoice(
   });
 }
 
+/** Rechazos que se anotan por origen (minuto) y por restaurante (hora). La bitacora no se puede borrar: pasado el tope el rechazo responde igual, sin otra fila. */
+const RECHAZOS_ANOTADOS_POR_ORIGEN = 10;
+const RECHAZOS_ANOTADOS_POR_RESTAURANTE = 120;
+
+/** Anota un rechazo de alguien SIN identificar, con tope: cualquiera en internet puede provocar uno. */
+async function auditarRechazo(c: Context, repo: RestaurantesRepository, org: { readonly id: string }, tool: string, detail: string): Promise<void> {
+  const porOrigen = await consumeRateLimit(repo, "voz-rechazo-origen", requestActor(c.req.raw), RECHAZOS_ANOTADOS_POR_ORIGEN, 60);
+  if (!porOrigen.allowed) return;
+  const porRestaurante = await consumeRateLimit(repo, "voz-rechazo-restaurante", org.id, RECHAZOS_ANOTADOS_POR_RESTAURANTE, 3_600);
+  if (!porRestaurante.allowed) return;
+  await auditVoice(repo, org, null, tool, "denied", detail);
+}
+
 function deny(c: Context, status: 401 | 403 | 429, code: string, message: string): Response {
   return c.json({ code, message }, status);
 }
@@ -100,25 +113,25 @@ export async function authenticateVoiceTool(
   if (token && !opts.secretOnly) {
     const verified = verifyVoiceCallToken(voiceCallTokenKey(deps.env.internalSecret), token);
     if (!verified.ok) {
-      await auditVoice(repo, org, null, opts.tool, "denied", `token_${verified.reason}`);
+      await auditarRechazo(c, repo, org, opts.tool, `token_${verified.reason}`);
       return { ok: false, response: deny(c, 401, "unauthorized", "Token de llamada inválido o expirado.") };
     }
     // Un token de OTRA organizacion nunca vale aqui (aislamiento entre restaurantes).
     if (verified.claims.org !== org.id) {
-      await auditVoice(repo, org, null, opts.tool, "denied", "token_otra_organizacion");
+      await auditarRechazo(c, repo, org, opts.tool, "token_otra_organizacion");
       return { ok: false, response: deny(c, 401, "unauthorized", "Token de llamada inválido o expirado.") };
     }
     return { ok: true, caller: { kind: "call_token", propertyId: verified.claims.prop, callId: verified.claims.call, phone: verified.claims.ph, phoneDeclared: verified.claims.decl === true } };
   }
 
   if (!secret) {
-    await auditVoice(repo, org, null, opts.tool, "denied", "sin_credencial");
+    await auditarRechazo(c, repo, org, opts.tool, "sin_credencial");
     return { ok: false, response: deny(c, 401, "unauthorized", "Credenciales inválidas o token ausente/expirado.") };
   }
 
   const secretsAllowed = opts.secretOnly === true || (opts.accept === "legacy_ok" && deps.env.voiceRequireCallToken !== true);
   if (!secretsAllowed) {
-    await auditVoice(repo, org, null, opts.tool, "denied", "se_requiere_token_de_llamada");
+    await auditarRechazo(c, repo, org, opts.tool, "se_requiere_token_de_llamada");
     return { ok: false, response: deny(c, 401, "unauthorized", "Esta herramienta requiere el token de la llamada.") };
   }
 
@@ -132,7 +145,7 @@ export async function authenticateVoiceTool(
     warnLegacyOnce();
     return { ok: true, caller: { kind: "legacy_secret", propertyId: null, callId: null, phone: null } };
   }
-  await auditVoice(repo, org, null, opts.tool, "denied", "secreto_invalido");
+  await auditarRechazo(c, repo, org, opts.tool, "secreto_invalido");
   return { ok: false, response: deny(c, 401, "unauthorized", "Credenciales inválidas o token ausente/expirado.") };
 }
 

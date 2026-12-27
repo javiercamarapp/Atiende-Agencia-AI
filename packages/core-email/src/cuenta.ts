@@ -110,7 +110,7 @@ export function correoYaTienesCuenta(c: { readonly para: string; readonly url: s
   });
 }
 
-export type CambioDeCuenta = "contrasena" | "dos_pasos_activada" | "dos_pasos_desactivada";
+export type CambioDeCuenta = "contrasena" | "dos_pasos_activada" | "dos_pasos_desactivada" | "google_vinculada";
 
 const CAMBIO: Readonly<Record<CambioDeCuenta, { readonly asunto: string; readonly texto: string; readonly siNo: string }>> = {
   contrasena: {
@@ -127,6 +127,11 @@ const CAMBIO: Readonly<Record<CambioDeCuenta, { readonly asunto: string; readonl
     asunto: "Desactivaste la verificación en dos pasos",
     texto: "Tu cuenta ya no pide el código de tu app de autenticación al entrar. Puedes volver a activarla en Seguridad de tu cuenta.",
     siNo: "Entra a tu cuenta, cambia tu contraseña y vuelve a activar la verificación en dos pasos en Seguridad.",
+  },
+  google_vinculada: {
+    asunto: "Vinculaste una cuenta de Google",
+    texto: "Desde ahora también puedes entrar a tu cuenta con Google. Puedes quitar el vínculo cuando quieras en Seguridad de tu cuenta.",
+    siNo: "Entra a tu cuenta, quita ese vínculo de Google en Seguridad y cambia tu contraseña.",
   },
 };
 

@@ -209,7 +209,10 @@ export async function pedidosRecientesDelCliente(panel: OperacionPanelRepository
 export type RenglonesRecientes = Awaited<ReturnType<OperacionPanelRepository["renglonesRecientes"]>>;
 
 /** Crea el pedido y registra la captura en la MISMA transaccion: o quedan las dos cosas o ninguna. */
-export async function crearCaptura(d: DepsCaptura, a: AlcanceCaptura, actorUserId: string, e: CrearPedidoOperadorEntrada, llave: string, recientes: RenglonesRecientes): Promise<CapturaCreada> {
+export async function crearCaptura(d: DepsCaptura, a: AlcanceCaptura, actorUserId: string, e: CrearPedidoOperadorEntrada, llave: string, recientes: RenglonesRecientes,
+  /** El cliente pidio BAJA: el pedido se guarda igual, sin permiso de avisos (la huella sigue siendo la de lo que se capturo). */
+  sinAvisos = false,
+): Promise<CapturaCreada> {
   if (!(await d.panel.capturaDisponible())) throw new OperacionNoDisponibleError("198");
   const p = await preparar(d, a, e);
   const q = await cotizar(d, a, e, p);
@@ -267,7 +270,7 @@ export async function crearCaptura(d: DepsCaptura, a: AlcanceCaptura, actorUserI
     indicaciones,
     pagaCon,
     telefono: `+52${p.telefono10}`,
-    consentimiento: e.consentimientoWhatsapp.otorgado,
+    consentimiento: e.consentimientoWhatsapp.otorgado && !sinAvisos,
     via: e.consentimientoWhatsapp.via,
   });
   return { order, cotizacion: await respuesta(d, a, e.canal, q), ...registro };

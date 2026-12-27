@@ -23,7 +23,10 @@ const retencionFila = {
   out_updated_at: null,
 };
 
+const membresia: NestedSavepointHandler = { match: /from core\.membership m/, rows: () => [] };
+
 const migrada: NestedSavepointHandler[] = [
+  membresia,
   { match: /org_list_retention_policies/, rows: () => [retencionFila] },
   { match: /org_list_arco_requests/, rows: () => [] },
   { match: /org_list_purge_holds/, rows: () => [] },
@@ -57,6 +60,7 @@ describe("GET /v1/privacidad/resumen con savepoints anidados", () => {
   it("base sin migrar en las listas del resumen: 200 con listas vacias, nunca 500", async () => {
     const faltante = (re: RegExp): NestedSavepointHandler => ({ match: re, rows: () => { throw Object.assign(new Error("function core.org_list_x(uuid) does not exist"), { code: "42883" }); } });
     const { res, session } = await pedirResumen([
+      membresia,
       { match: /org_list_retention_policies/, rows: () => [retencionFila] },
       faltante(/org_list_arco_requests/),
       faltante(/org_list_purge_holds/),

@@ -5,7 +5,7 @@
 // Los eventos se procesan en serie (una cola), asi una acción async (reconectar, escalar) nunca se mezcla con el
 // siguiente evento. Los logs salen por `eventoSinPII` y la transcripcion se redacta antes de guardarla.
 import type { VozResultadoBase } from "../types.ts";
-import { redactarTranscripcion } from "../transcripcion.ts";
+import { redactarFragmentos, redactarTranscripcion } from "../transcripcion.ts";
 import type { EjecutorTools } from "./ejecutor-tools.ts";
 import { evaluarInicioLlamada } from "./inicio.ts";
 import type { EntradaInicioLlamada } from "./inicio.ts";
@@ -116,6 +116,9 @@ function resumenCarrito(resultado: unknown): string | null {
 
 const MENSAJES_QUE_NO_CORTAN: ReadonlySet<MensajeId> = new Set<MensajeId>(["tool_timeout", "silencio_reprompt", "aviso_duracion"]);
 
+/** Fragmentos seguidos del cliente que se revisan juntos (una tarjeta dictada en grupos cabe de sobra). */
+const MAX_FRAGMENTOS_JUNTOS = 12;
+
 export class ControladorLlamada<R extends string = string> {
   readonly maquina: CallStateMachine<R>;
   readonly transcripcion: TurnoTranscrito[] = [];
@@ -154,9 +157,18 @@ export class ControladorLlamada<R extends string = string> {
       this.resolverFin({ resultado: "escalado", costoMicroUsd: 0 });
       return { iniciada: false };
     }
+    // El cliente pudo colgar antes de llegar aqui: no se abre (ni se paga) una sesion que ya nadie va a usar.
+    if (this.finalizado) return { iniciada: false };
     try {
-      this.sesion = await this.abrir(null);
+      const sesion = await this.abrir(null);
+      // ...o colgar MIENTRAS abria: `finalizar` ya corrio sin sesion que cerrar, asi que la cierra quien la abrio.
+      if (this.finalizado) {
+        await sesion.cerrar().catch(() => undefined);
+        return { iniciada: false };
+      }
+      this.sesion = sesion;
     } catch {
+      if (this.finalizado) return { iniciada: false };
       await this.encolar(() => this.eventoInterno({ tipo: "proveedor_cae" }));
       return { iniciada: this.maquina.estadoActual !== "cerrada" };
     }
@@ -171,7 +183,7 @@ export class ControladorLlamada<R extends string = string> {
   /** Habla del cliente ya transcrita (en modo texto, el guion). */
   usuarioDijo(texto: string, inteligible = true): Promise<void> {
     return this.encolar(async () => {
-      this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
+      this.anotarCliente(texto);
       // La guardia va ANTES del modelo: el texto del cliente con una senal de seguridad nunca se le manda para que decida el.
       if (inteligible && (await this.aplicarGuardia(texto))) return;
       if (inteligible) this.turnosCliente += 1;
@@ -218,6 +230,33 @@ export class ControladorLlamada<R extends string = string> {
     return siguiente;
   }
 
+  /** Agrega lo que dijo el cliente, ya redactado, y repasa junto lo que dijo seguido: un numero partido en varios fragmentos tambien se quita. */
+  private anotarCliente(texto: string): void {
+    this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
+    const indices = this.indicesDelTramoCliente();
+    if (indices.length < 2) return;
+    const limpios = redactarFragmentos(indices.map((i) => this.transcripcion[i]!.texto));
+    indices.forEach((i, k) => {
+      this.transcripcion[i] = { rol: "cliente", texto: limpios[k]! };
+    });
+  }
+
+  /** Posiciones de los ultimos turnos seguidos del cliente (una herramienta entre ellos no corta el tramo). */
+  private indicesDelTramoCliente(): number[] {
+    const out: number[] = [];
+    for (let i = this.transcripcion.length - 1; i >= 0 && out.length < MAX_FRAGMENTOS_JUNTOS; i -= 1) {
+      const rol = this.transcripcion[i]!.rol;
+      if (rol === "cliente") out.unshift(i);
+      else if (rol !== "herramienta") break;
+    }
+    return out;
+  }
+
+  /** Cuantos turnos del principio ya no van a cambiar: el tramo abierto del cliente todavia puede redactarse si el siguiente fragmento completa un numero. */
+  turnosEstables(): number {
+    return this.indicesDelTramoCliente()[0] ?? this.transcripcion.length;
+  }
+
   private log(evento: string, campos: Readonly<Record<string, unknown>> = {}): void {
     if (this.deps.log) eventoSinPII(this.deps.log, evento, { callRef: this.ref, propertyId: this.deps.propertyId, organizationId: this.deps.organizationId, ...campos });
   }
@@ -257,7 +296,7 @@ export class ControladorLlamada<R extends string = string> {
           await this.eventoInterno({ tipo: "agente_termina" });
         }),
         usuarioDijo: (texto) => void this.encolar(async () => {
-          this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
+          this.anotarCliente(texto);
           if (await this.aplicarGuardia(texto)) return;
           this.turnosCliente += 1;
           await this.eventoInterno({ tipo: "usuario_dijo", inteligible: true });

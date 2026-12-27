@@ -857,11 +857,16 @@ export async function responderTrasEspera(
         const apagado = arco ? null : await decisionAgenteApagado(repo, organizationId, phone, propertyId, handoffGate !== undefined);
         if (apagado === "callar") return { salida: { ok: true, retryable: false }, silencio: true };
         if (!arco && (await stickerSobraTrasPedidoCerrado(repo, organizationId, phone, textoPendiente))) return { salida: { ok: true, retryable: false }, silencio: true };
+        // Mismo tope por remitente que la ruta directa: cada pasada que llega al modelo cuenta como un turno.
+        const limite = arco || apagado ? null : await limiteDeRemitente(repo, organizationId, phone);
+        if (limite === "callar") return { salida: { ok: true, retryable: false }, silencio: true };
         const turn = arco
           ? { reply: arco.reply, orderId: null, propertyId: propertyId ?? null }
           : apagado
             ? { reply: AGENTE_APAGADO_TEXTO, orderId: null, propertyId: propertyId ?? null, escalacion: { motivo: MOTIVO_AGENTE_APAGADO } }
-            : await turnHandler.handleInboundMessage({
+            : limite === "avisar"
+              ? { reply: REMITENTE_EXCEDIDO_TEXTO, orderId: null, propertyId: propertyId ?? null }
+              : await turnHandler.handleInboundMessage({
                 organizationId,
                 phone,
                 messages: historial,
@@ -872,7 +877,7 @@ export async function responderTrasEspera(
                 ...(args.turnoAsincrono ? { turnoAsincrono: true as const } : {}),
               });
         // PM PR-2 (carrera): el personal pudo contestar desde la app mientras el modelo pensaba; se mira otra vez justo antes de guardar/enviar (ver la ruta directa).
-        if (!arco && !apagado && !turn.orderId && !turn.escalacion && !turn.accionMutante && handoffGate?.tomaPorEcoDeApp && (await handoffGate.tomaPorEcoDeApp(organizationId, phone).catch(() => false))) {
+        if (!arco && !apagado && limite === null && !turn.orderId && !turn.escalacion && !turn.accionMutante && handoffGate?.tomaPorEcoDeApp && (await handoffGate.tomaPorEcoDeApp(organizationId, phone).catch(() => false))) {
           if (handoffGate.avisarClienteConTomaDeApp) await handoffGate.avisarClienteConTomaDeApp(organizationId, phone).catch(() => undefined);
           return { salida: { ok: true, retryable: false }, silencio: true };
         }

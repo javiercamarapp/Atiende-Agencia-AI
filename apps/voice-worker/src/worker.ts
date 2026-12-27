@@ -8,7 +8,9 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { atenderLlamada } from "./llamada.ts";
 import type { DepsAtencion, ResumenAtencion } from "./llamada.ts";
+import { CUPOS_LLAMADAS_POR_OMISION, normalizarNumero } from "./config.ts";
 import type { ConfigWorker } from "./config.ts";
+import { numerosDeCabeceraDesvio } from "./telefono-llamante.ts";
 import type { LlamadaTelefonica, TelefoniaPort } from "./telefonia/puerto.ts";
 
 export interface EstadoSalud {
@@ -19,6 +21,8 @@ export interface EstadoSalud {
   readonly escuchando: boolean;
   readonly llamadasActivas: number;
   readonly llamadasAtendidas: number;
+  /** Llamadas colgadas por falta de cupo desde que arranco el proceso. */
+  readonly llamadasSinCupo: number;
   /** Milisegundos desde el ultimo sondeo exitoso de la telefonia; null si la telefonia no sondea o aun no hubo uno. */
   readonly latidoHaceMs: number | null;
   /** `true` = puede atender: configurado, escuchando y con latido vigente. Es lo que decide el 200/503 de /salud. */
@@ -27,6 +31,7 @@ export interface EstadoSalud {
 
 /** Tras cuanto tiempo sin sondeo exitoso de LiveKit /salud deja de ser sano (el sondeo es cada ~1 s). */
 export const LATIDO_MAX_MS = 60_000;
+const VENTANA_LLAMANTE_MS = 60 * 60_000;
 
 export interface OpcionesWorker {
   readonly config: ConfigWorker;
@@ -41,6 +46,10 @@ export class Worker {
   private readonly activas = new Set<Promise<unknown>>();
   private readonly abortos = new Set<AbortController>();
   private atendidas = 0;
+  private rechazadas = 0;
+  /** Llamadas en curso por numero puente e instantes (ms) de las recientes por telefono de origen. */
+  private readonly enCursoPorNumero = new Map<string, number>();
+  private readonly recientesPorLlamante = new Map<string, number[]>();
   /** Resumen de las ultimas llamadas atendidas (sin PII: resultado, costo, ids opacos y latencias); sirve a las pruebas y al diagnostico. */
   readonly resumenes: ResumenAtencion[] = [];
 
@@ -58,6 +67,7 @@ export class Worker {
       escuchando: this.escuchando,
       llamadasActivas: this.activas.size,
       llamadasAtendidas: this.atendidas,
+      llamadasSinCupo: this.rechazadas,
       latidoHaceMs,
       sano: this.o.config.estado === "configurado" && latidoVigente,
     };
@@ -85,9 +95,43 @@ export class Worker {
     return true;
   }
 
+  /** Motivo por el que esta llamada no se atiende, o `null` si hay lugar (y entonces cuenta para el tope por hora de su telefono). */
+  private sinCupo(linea: string, tel: Pick<LlamadaTelefonica, "sipFrom" | "desviadaDesde">, ahora: number = Date.now()): "worker_lleno" | "numero_lleno" | "llamante_repetido" | null {
+    const cupos = this.o.config.cupos ?? CUPOS_LLAMADAS_POR_OMISION;
+    if (this.activas.size >= cupos.simultaneas) return "worker_lleno";
+    if ((this.enCursoPorNumero.get(linea) ?? 0) >= cupos.simultaneasPorNumero) return "numero_lleno";
+    // Sin telefono de origen no hay a quien contar: esas llamadas solo tienen los topes de arriba.
+    const digitos = /[0-9]{7,}/.exec((tel.sipFrom ?? "").replace(/[\s().-]/g, ""))?.[0]?.slice(-10);
+    if (!digitos) return null;
+    // Con un desvio, el origen puede ser la linea de la propia sucursal: es de todos sus clientes, no de un llamante (ver telefono-llamante.ts).
+    if (this.o.config.dnis.has(digitos) || this.o.config.dnis.get(linea)?.numerosSucursal.includes(digitos) || numerosDeCabeceraDesvio(tel.desviadaDesde).includes(digitos)) return null;
+    const vigentes = (this.recientesPorLlamante.get(digitos) ?? []).filter((t) => ahora - t < VENTANA_LLAMANTE_MS);
+    if (vigentes.length >= cupos.porHoraYLlamante) return "llamante_repetido";
+    vigentes.push(ahora);
+    this.recientesPorLlamante.set(digitos, vigentes);
+    if (this.recientesPorLlamante.size > 5_000) {
+      for (const [k, ts] of this.recientesPorLlamante) if (ts.every((t) => ahora - t >= VENTANA_LLAMANTE_MS)) this.recientesPorLlamante.delete(k);
+    }
+    return null;
+  }
+
   private alLlegar(tel: LlamadaTelefonica): void {
     const deps = this.o.deps;
     if (!deps) return;
+    const linea = normalizarNumero(tel.dnis) ?? "sin-numero";
+    const motivo = this.sinCupo(linea, tel);
+    if (motivo !== null) {
+      this.rechazadas += 1;
+      this.o.log("llamada_sin_cupo", { motivo, activas: this.activas.size });
+      // Se cuelga sin contexto, sin conversacion y sin abrir proveedor: no cuesta. El aviso pregrabado es de mejor esfuerzo.
+      const aviso = deps.pregrabados.get("proveedor_caido");
+      void Promise.resolve(aviso ? tel.reproducir(aviso.muestras, aviso.hz) : undefined)
+        .catch(() => undefined)
+        .then(() => tel.colgar())
+        .catch(() => undefined);
+      return;
+    }
+    this.enCursoPorNumero.set(linea, (this.enCursoPorNumero.get(linea) ?? 0) + 1);
     const control = new AbortController();
     this.abortos.add(control);
     const p = atenderLlamada(tel, deps, control.signal)
@@ -104,6 +148,9 @@ export class Worker {
       .finally(() => {
         this.abortos.delete(control);
         this.activas.delete(p);
+        const quedan = (this.enCursoPorNumero.get(linea) ?? 1) - 1;
+        if (quedan > 0) this.enCursoPorNumero.set(linea, quedan);
+        else this.enCursoPorNumero.delete(linea);
       });
     this.activas.add(p);
   }

@@ -27,12 +27,38 @@ export function describirObjetivo(databaseUrl: string | undefined): SeedTarget {
   }
   if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") throw new SeedTargetError("SEED_DATABASE_URL debe empezar con postgresql://");
   const socketDir = url.searchParams.get("host");
-  const hostname = socketDir && socketDir.startsWith("/") ? "" : url.hostname || socketDir || "";
+  // `?host=` manda sobre el host de la URL en el driver: es a donde de verdad se conecta.
+  const hostname = socketDir?.startsWith("/") ? "" : socketDir || url.hostname;
   const isLocal = hostname === "" || LOCAL_HOSTS.has(hostname.toLowerCase());
   const host = hostname === "" ? "socket local" : hostname;
   const port = url.port || "5432";
   const database = decodeURIComponent(url.pathname.replace(/^\//, "")) || "(sin base)";
   return { host, port, database, isLocal, label: `${host}:${port}/${database}${isLocal ? " (local)" : " (REMOTA)"}` };
+}
+
+const SSLMODES_CIFRADOS = new Set(["require", "verify-ca", "verify-full"]);
+
+export interface OpcionesConexionSeed {
+  readonly connectionString: string;
+  readonly ssl?: { readonly ca?: string; readonly rejectUnauthorized: boolean };
+}
+
+/**
+ * Opciones de `pg.Client` para los scripts del seed. Una base remota SIEMPRE va cifrada (el driver, sin esto, se conecta en claro si
+ * la URL no trae `sslmode`); con el certificado del proveedor (`ca`, PEM) ademas se comprueba el servidor. Local: como venga la URL.
+ */
+export function opcionesConexionSeed(databaseUrl: string | undefined, ca?: string): OpcionesConexionSeed {
+  const target = describirObjetivo(databaseUrl);
+  const url = new URL(databaseUrl!.trim());
+  if (target.isLocal) return { connectionString: databaseUrl!.trim() };
+  const modo = url.searchParams.get("sslmode");
+  if (modo !== null && !SSLMODES_CIFRADOS.has(modo)) throw new SeedTargetError(`La base ${target.label} es remota y sslmode=${modo} no garantiza TLS: use verify-full o quite el parametro.`);
+  const pem = ca?.replace(/\\n/g, "\n").trim();
+  if (pem && !pem.includes("-----BEGIN CERTIFICATE-----")) throw new SeedTargetError("DATABASE_CA_CERT no es un certificado PEM.");
+  if (!pem && modo?.startsWith("verify-")) throw new SeedTargetError(`sslmode=${modo} necesita el certificado del proveedor en DATABASE_CA_CERT.`);
+  // Los parametros de TLS de la URL pisan la opcion `ssl` en el driver: se quitan para que mande esta.
+  for (const p of ["sslmode", "ssl", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) url.searchParams.delete(p);
+  return { connectionString: url.toString(), ssl: pem ? { ca: pem, rejectUnauthorized: true } : { rejectUnauthorized: false } };
 }
 
 export interface SeedFlags {

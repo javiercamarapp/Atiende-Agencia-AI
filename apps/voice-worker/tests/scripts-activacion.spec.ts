@@ -11,7 +11,7 @@ import { faltantes, hayError, imprimirPasos, leerBanderas, sinSecretos } from ".
 interface EstadoTwilio {
   numeros: { sid: string; phone_number: string; friendly_name?: string }[];
   disponibles: string[];
-  trunks: { sid: string; friendly_name: string }[];
+  trunks: { sid: string; friendly_name: string; secure?: boolean }[];
   origination: Map<string, { sip_url: string; enabled: boolean }[]>;
   enTrunk: Map<string, string[]>;
   escrituras: { url: string; cuerpo: Record<string, string> }[];
@@ -43,9 +43,15 @@ function twilioSimulado(parcial: Partial<EstadoTwilio> = {}) {
     if (url.host === "trunking.twilio.com") {
       if (ruta === "/v1/Trunks") {
         if (metodo === "GET") return json({ trunks: e.trunks, meta: { next_page_url: null } });
-        const t = { sid: `TK${++n}`, friendly_name: cuerpo.FriendlyName as string };
+        const t = { sid: `TK${++n}`, friendly_name: cuerpo.FriendlyName as string, secure: cuerpo.Secure === "true" };
         e.trunks.push(t);
         return json(t, 201);
+      }
+      const uno = /^\/v1\/Trunks\/(TK\d+)$/.exec(ruta);
+      if (uno && metodo === "POST") {
+        const t = e.trunks.find((x) => x.sid === uno[1])!;
+        t.secure = cuerpo.Secure === "true";
+        return json(t);
       }
       const m = /^\/v1\/Trunks\/(TK\d+)\/(OriginationUrls|PhoneNumbers)$/.exec(ruta);
       if (m) {
@@ -105,7 +111,7 @@ describe("configurar-twilio", () => {
     const compra = t.e.escrituras.find((w) => w.url.endsWith("IncomingPhoneNumbers.json"))!;
     expect(compra.cuerpo).toEqual({ PhoneNumber: "+529995550123", FriendlyName: NOMBRE_NUMERO, BundleSid: "BUbundle", AddressSid: "ADaddress" });
     const trunkSid = t.e.trunks[0]!.sid;
-    expect(t.e.origination.get(trunkSid)).toEqual([{ sip_url: "sip:abc123.sip.livekit.cloud;transport=tcp", enabled: true }]);
+    expect(t.e.origination.get(trunkSid)).toEqual([{ sip_url: "sip:abc123.sip.livekit.cloud;transport=tls", enabled: true }]);
     expect(t.e.enTrunk.get(trunkSid)).toEqual([t.e.numeros[0]!.sid]);
     expect(r.pasos.every((p) => p.estado === "hecho")).toBe(true);
   });
@@ -122,10 +128,17 @@ describe("configurar-twilio", () => {
   });
 
   it("si el numero deseado ya es propio, lo usa y no compra; si el origination ya existe, no lo duplica", async () => {
-    const t = twilioSimulado({ numeros: [{ sid: "PN1", phone_number: "+529991112222" }], trunks: [{ sid: "TK1", friendly_name: "atiende-voz" }], origination: new Map([["TK1", [{ sip_url: "sip:abc123.sip.livekit.cloud;transport=tcp", enabled: true }]]]) });
+    const t = twilioSimulado({ numeros: [{ sid: "PN1", phone_number: "+529991112222" }], trunks: [{ sid: "TK1", friendly_name: "atiende-voz", secure: true }], origination: new Map([["TK1", [{ sip_url: "sip:abc123.sip.livekit.cloud;transport=tls", enabled: true }]]]) });
     const r = await configurarTwilio({ ...BASE_TWILIO, numero: "+529991112222", comprar: true, fetchFn: t.fetchFn });
     expect(t.e.escrituras.map((w) => w.url)).toEqual(["/v1/Trunks/TK1/PhoneNumbers"]);
     expect(r.pasos.map((p) => p.estado)).toEqual(["ya_existia", "ya_existia", "ya_existia", "hecho"]);
+  });
+
+  it("un trunk que ya existe sin cifrado se corrige y un destino activo sin TLS queda señalado", async () => {
+    const t = twilioSimulado({ trunks: [{ sid: "TK1", friendly_name: "atiende-voz" }], origination: new Map([["TK1", [{ sip_url: "sip:abc123.sip.livekit.cloud;transport=tcp", enabled: true }]]]) });
+    const r = await configurarTwilio({ ...BASE_TWILIO, fetchFn: t.fetchFn });
+    expect(t.e.escrituras.find((w) => w.url === "/v1/Trunks/TK1")?.cuerpo).toEqual({ Secure: "true" });
+    expect(r.pasos.find((p) => p.paso === "origination_sin_cifrar")?.estado).toBe("bloqueado");
   });
 
   it("comprar en Mexico sin Regulatory Bundle o direccion queda BLOQUEADO (no compra nada)", async () => {
@@ -162,8 +175,8 @@ describe("configurar-twilio", () => {
     expect(llamadas).toBe(0);
   });
 
-  it("el origination usa el host de LiveKit en la forma sip:<host>;transport=tcp", () => {
-    expect(sipUriDeLivekit("abc123.sip.livekit.cloud")).toBe("sip:abc123.sip.livekit.cloud;transport=tcp");
+  it("el origination usa el host de LiveKit en la forma sip:<host>;transport=tls", () => {
+    expect(sipUriDeLivekit("abc123.sip.livekit.cloud")).toBe("sip:abc123.sip.livekit.cloud;transport=tls");
   });
 });
 
@@ -196,7 +209,7 @@ function sipSimulado(inicial: { trunks?: TrunkEntrada[]; reglas?: ReglaDespacho[
     },
     async crearTrunkEntrada(e) {
       escrituras.push("crearTrunk");
-      const t: TrunkEntrada = { id: `ST_${trunks.length + 1}`, nombre: e.nombre, numeros: e.numeros, direcciones: e.direcciones, cabecerasComoAtributos: true };
+      const t: TrunkEntrada = { id: `ST_${trunks.length + 1}`, nombre: e.nombre, numeros: e.numeros, direcciones: e.direcciones, cabecerasComoAtributos: true, exigeCifrado: true };
       trunks.push(t);
       return t;
     },
@@ -209,6 +222,16 @@ function sipSimulado(inicial: { trunks?: TrunkEntrada[]; reglas?: ReglaDespacho[
       escrituras.push("activarCabeceras");
       const i = trunks.findIndex((t) => t.id === id);
       trunks[i] = { ...trunks[i]!, cabecerasComoAtributos: true };
+    },
+    async fijarDireccionesTrunk(id, direcciones) {
+      escrituras.push("fijarDirecciones");
+      const i = trunks.findIndex((t) => t.id === id);
+      trunks[i] = { ...trunks[i]!, direcciones };
+    },
+    async exigirCifrado(id) {
+      escrituras.push("exigirCifrado");
+      const i = trunks.findIndex((t) => t.id === id);
+      trunks[i] = { ...trunks[i]!, exigeCifrado: true };
     },
     async listarReglas() {
       return reglas;
@@ -228,15 +251,33 @@ function sipSimulado(inicial: { trunks?: TrunkEntrada[]; reglas?: ReglaDespacho[
   return { api, trunks, reglas, escrituras };
 }
 
-const BASE_LK = { dryRun: false, numeros: ["+529991110001"], nombreTrunk: "atiende-voz-entrada", nombreRegla: "atiende-voz-llamadas", prefijoSala: "llamada-", direccionesPermitidas: [] as string[] };
+const BASE_LK = { dryRun: false, numeros: ["+529991110001"], nombreTrunk: "atiende-voz-entrada", nombreRegla: "atiende-voz-llamadas", prefijoSala: "llamada-", direccionesPermitidas: ["54.172.60.0/30"] as string[] };
 
 describe("configurar-livekit", () => {
-  it("ensayo: no escribe nada y lista lo que haria (y avisa que el trunk queda sin restriccion de IP)", async () => {
+  it("ensayo: no escribe nada y lista lo que haria ", async () => {
     const s = sipSimulado();
     const r = await configurarLivekit({ ...BASE_LK, dryRun: true, api: s.api });
     expect(s.escrituras).toEqual([]);
     expect(r.pasos.map((p) => [p.paso, p.estado])).toEqual([["trunk_entrada", "se_haria"], ["regla_despacho", "se_haria"]]);
+    expect(r.pasos[0]!.detalle).toContain("1 direcciones");
+  });
+
+  it("sin direcciones permitidas NO crea el trunk ni da por bueno uno abierto", async () => {
+    const vacio = sipSimulado();
+    const r = await configurarLivekit({ ...BASE_LK, direccionesPermitidas: [], api: vacio.api });
+    expect(vacio.trunks).toEqual([]);
+    expect(r.pasos[0]).toMatchObject({ paso: "trunk_direcciones", estado: "bloqueado" });
     expect(r.pasos[0]!.detalle).toContain("LIVEKIT_ALLOWED_ADDRESSES");
+    const abierto = sipSimulado({ trunks: [{ id: "ST_1", nombre: "atiende-voz-entrada", numeros: BASE_LK.numeros, direcciones: [], cabecerasComoAtributos: true, exigeCifrado: true }] });
+    expect(hayError((await configurarLivekit({ ...BASE_LK, direccionesPermitidas: [], api: abierto.api })).pasos)).toBe(true);
+  });
+
+  it("un trunk que ya existe recibe las direcciones y el cifrado que le faltan", async () => {
+    const s = sipSimulado({ trunks: [{ id: "ST_1", nombre: "atiende-voz-entrada", numeros: BASE_LK.numeros, direcciones: ["203.0.113.1"], cabecerasComoAtributos: true, exigeCifrado: false }] });
+    await configurarLivekit({ ...BASE_LK, dryRun: true, api: s.api });
+    expect(s.escrituras).toEqual([]);
+    await configurarLivekit({ ...BASE_LK, api: s.api });
+    expect(s.trunks[0]).toMatchObject({ direcciones: ["54.172.60.0/30"], exigeCifrado: true });
   });
 
   it("crea el trunk de entrada (solo los numeros puente) y la regla INDIVIDUAL con prefijo llamada- apuntando a ese trunk", async () => {
@@ -258,7 +299,7 @@ describe("configurar-livekit", () => {
 
   it("corrige un trunk con numeros distintos y sin encabezados como atributos (sin ellos no se ve la Diversion), y una regla que no apunta al trunk", async () => {
     const s = sipSimulado({
-      trunks: [{ id: "ST_9", nombre: "atiende-voz-entrada", numeros: ["+529990000000"], direcciones: [], cabecerasComoAtributos: false }],
+      trunks: [{ id: "ST_9", nombre: "atiende-voz-entrada", numeros: ["+529990000000"], direcciones: ["54.172.60.0/30"], cabecerasComoAtributos: false, exigeCifrado: true }],
       reglas: [{ id: "SDR_9", nombre: "atiende-voz-llamadas", trunkIds: [], tipo: "individual", prefijoSala: "llamada-" }],
     });
     await configurarLivekit({ ...BASE_LK, api: s.api });

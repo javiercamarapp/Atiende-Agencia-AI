@@ -408,7 +408,8 @@ export function RepartidorPedidosPage() {
       });
       if (!ok) return;
     }
-    await logout(fetch, apiBaseUrl, session.refreshToken);
+    // La guardada: el refresh token cambia en cada renovación y el del estado puede ser uno ya gastado.
+    await logout(fetch, apiBaseUrl, (readPersistedSession(window.localStorage) ?? session).refreshToken);
     clearSession(window.localStorage);
     purgarColas(almacen, null);
     setSession(null);
