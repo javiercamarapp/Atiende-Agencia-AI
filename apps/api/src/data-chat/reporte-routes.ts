@@ -68,6 +68,7 @@ export function sinCache(c: Context<CoreAuthHonoEnv>): void {
   c.header("x-content-type-options", "nosniff");
 }
 
+/** Nombre de la organización para el encabezado de un documento; «Atiende» si la base no lo da. */
 export async function nombreOrganizacion(db: TenantDbSession, organizationId: string): Promise<string> {
   return runWithSavepointFallback<string>({
     session: db,
