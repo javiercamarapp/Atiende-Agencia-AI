@@ -2,7 +2,7 @@
 // Vive como pestana de Conversaciones (R-21): NO es otra bandeja. Contrato: lib/conversaciones-client.ts.
 // Base sin la migracion 033: `gestionable: false` -> se ve el listado de siempre (abierto/resuelto) sin botones de estado.
 import { useEffect, useRef, useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { Phone } from "lucide-react";
 import { Button, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, Selector, StatusBadge, localeActivo, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { Clave, StatusTone } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
@@ -18,6 +18,7 @@ import {
 import type { CallbackAccion, CallbackEstado, CallbackResultado, CallbackWire, SlaCallbackEstado } from "../lib/conversaciones-client.ts";
 import { fetchOrgMembers } from "../lib/staff-client.ts";
 import type { OrgMember } from "../lib/staff-client.ts";
+import { enlaceTelefono } from "../lib/chofer-entregas.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const GESTORES: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -27,8 +28,8 @@ const ORIGEN_LABEL: Readonly<Record<string, Clave>> = {
   web: "restaurantes.conversaciones.cb.origen.web",
   admin: "restaurantes.conversaciones.cb.origen.admin",
 };
-const TONO_ESTADO: Readonly<Record<CallbackEstado, StatusTone>> = { nuevo: "danger", en_curso: "info", resuelto: "success" };
-const TONO_SLA: Readonly<Record<SlaCallbackEstado, StatusTone>> = { en_plazo: "success", por_vencer: "warning", vencido: "danger", cumplido: "success", incumplido: "warning", sin_dato: "neutral" };
+const TONO_ESTADO: Readonly<Record<CallbackEstado, StatusTone>> = { nuevo: "neutral", en_curso: "info", resuelto: "neutral" };
+const TONO_SLA: Readonly<Record<SlaCallbackEstado, StatusTone>> = { en_plazo: "neutral", por_vencer: "warning", vencido: "danger", cumplido: "neutral", incumplido: "warning", sin_dato: "neutral" };
 
 function hora(iso: string | null): string {
   if (!iso) return "";
@@ -52,6 +53,12 @@ const cantidad = (min: number): number => unidad(min)[0];
 export function duracion(min: number): string {
   const [n, u] = unidad(min);
   return traductorActivo(restaurantesConversaciones)(`restaurantes.conversaciones.duracion.${u}`, u === "min" ? { min: n } : { count: n });
+}
+
+/** Primero lo vencido (lo más atrasado arriba), luego lo que vence antes; lo ya resuelto o sin plazo, al final (puro: con test). */
+export function ordenarCallbacks(items: readonly CallbackWire[]): CallbackWire[] {
+  const resta = (c: CallbackWire) => (c.estado === "resuelto" || c.resuelto ? Infinity : (c.sla.minutosRestantes ?? Number.MAX_SAFE_INTEGER));
+  return [...items].sort((a, b) => (resta(a) === resta(b) ? 0 : resta(a) - resta(b)));
 }
 
 /** "Faltan 12 min" / "Vencido hace 5 min" mientras nadie lo ha contactado. */
@@ -104,7 +111,7 @@ export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {
         });
         if (cancelado) return;
         setDisponible(r.disponible);
-        setItems(r.items);
+        setItems(ordenarCallbacks(r.items));
         setError(null);
       } catch (err) {
         if (!cancelado) setError(mensaje(err, t("restaurantes.conversaciones.cb.error.cargar")));
@@ -174,7 +181,7 @@ export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {
 
   if (error) return <EstadoError mensaje={error} onReintentar={() => setVersion((n) => n + 1)} />;
   if (items === null) return <EstadoCargando lineas={3} />;
-  if (!disponible) return <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.cb.noDisponible.titulo")} mensaje={t("restaurantes.conversaciones.cb.noDisponible.mensaje")} />;
+  if (!disponible) return <EstadoVacio imagen="llamada" titulo={t("restaurantes.conversaciones.cb.noDisponible.titulo")} mensaje={t("restaurantes.conversaciones.cb.noDisponible.mensaje")} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -195,10 +202,11 @@ export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {
           {aviso}
         </p>
       )}
-      {items.length === 0 && <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.cb.vacio.titulo")} mensaje={t("restaurantes.conversaciones.cb.vacio.mensaje")} />}
+      {items.length === 0 && <EstadoVacio {...(filtro === "abiertos" ? { imagen: "llamada" as const } : { compacto: true })} titulo={t("restaurantes.conversaciones.cb.vacio.titulo")} mensaje={t("restaurantes.conversaciones.cb.vacio.mensaje")} />}
       {items.map((cb) => {
         const persona = asignando[cb.id] ?? "";
         const ocupado = ocupados.has(cb.id);
+        const enlace = enlaceTelefono(cb.telefono);
         return (
           <Card key={cb.id}>
             <CardContent className="flex flex-col gap-2 pt-4 text-sm">
@@ -231,7 +239,15 @@ export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {
                 </p>
               ))}
               {cb.estado !== "resuelto" && !cb.resuelto && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {enlace && (
+                    <Button asChild variant="outline" className="h-11">
+                      <a href={enlace} aria-label={t("restaurantes.conversaciones.cb.llamarA", { nombre: cb.nombre, telefono: cb.telefono })}>
+                        <Phone aria-hidden="true" />
+                        {t("restaurantes.conversaciones.cb.llamar")}
+                      </a>
+                    </Button>
+                  )}
                   {cb.gestionable && cb.estado === "nuevo" && (
                     <Button size="sm" disabled={ocupado} onClick={() => void cambiar(cb, "tomar")}>
                       {t("restaurantes.conversaciones.cb.tomar")}

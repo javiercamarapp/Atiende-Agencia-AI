@@ -5,6 +5,9 @@ import { ordenarCatalogo } from "../src/verticals/restaurantes/pages/Productos.t
 import type { Product } from "../src/verticals/restaurantes/lib/catalog-client.ts";
 import { agotadosPrimero, filasDeMatriz } from "../src/verticals/restaurantes/pages/DisponibilidadSucursales.tsx";
 import { puntosDeSucursales } from "../src/verticals/restaurantes/pages/Sucursales.tsx";
+import type { BandejaItemWire, CallbackWire } from "../src/verticals/restaurantes/lib/conversaciones-client.ts";
+import { ordenarCallbacks } from "../src/verticals/restaurantes/pages/CallbacksPanel.tsx";
+import { conservarOrden, ordenarBandeja } from "../src/verticals/restaurantes/pages/Conversaciones.tsx";
 import { filasDeSemana } from "../src/verticals/restaurantes/pages/Horarios.tsx";
 
 const producto = (id: string, isAvailable: boolean | null) => ({ id, branch: isAvailable === null ? null : { isAvailable } }) as unknown as Product;
@@ -44,5 +47,23 @@ describe("Sucursales y Horarios", () => {
     const filas = filasDeSemana([{ dias: [6], abre: "12:00", cierra: "00:00" }], 1, { cerrado: "Cerrado", nombre: String });
     expect(filas.find((f) => f.id === "6")!.tramos).toEqual([{ desde: 12, hasta: 24, tono: "suave" }]);
     expect(filas.find((f) => f.id === "0")!.tramos).toEqual([]);
+  });
+});
+
+describe("Conversaciones", () => {
+  const item = (conversationId: string, estado: string, solicitadaEn: string | null = null) => ({ canal: "whatsapp", conversationId, estado, solicitadaEn, actividadEn: "2026-12-27T10:00:00.000Z" }) as unknown as BandejaItemWire;
+  const bandeja = [item("a", "agente"), item("b", "tomada"), item("c", "pendiente", "2026-12-27T09:50:00.000Z"), item("d", "pendiente", "2026-12-27T09:10:00.000Z")];
+
+  it("arriba quien espera, primero quien lleva más; luego las tomadas y el resto", () => {
+    expect(ordenarBandeja(bandeja).map((i) => i.conversationId)).toEqual(["d", "c", "b", "a"]);
+  });
+
+  it("mientras se escribe se conserva el orden visto y lo nuevo queda al final", () => {
+    expect(conservarOrden([item("n", "pendiente"), ...bandeja], ["whatsapp:a", "whatsapp:b", "whatsapp:c", "whatsapp:d"]).map((i) => i.conversationId)).toEqual(["a", "b", "c", "d", "n"]);
+  });
+
+  it("llamadas: lo más vencido primero y lo resuelto al final", () => {
+    const cb = (id: string, minutosRestantes: number | null, estado = "nuevo") => ({ id, estado, resuelto: estado === "resuelto", sla: { minutosRestantes } }) as unknown as CallbackWire;
+    expect(ordenarCallbacks([cb("hecha", -90, "resuelto"), cb("luego", 20), cb("sinPlazo", null), cb("vencida", -5), cb("masVencida", -40)]).map((c) => c.id)).toEqual(["masVencida", "vencida", "luego", "sinPlazo", "hecha"]);
   });
 });
