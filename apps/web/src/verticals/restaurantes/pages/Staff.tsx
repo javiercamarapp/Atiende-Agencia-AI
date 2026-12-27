@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
 import { notify, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
-import { Smartphone, UserPlus, UserRoundCog } from "lucide-react";
+import { Copy, Smartphone, UserPlus, UserRoundCog } from "lucide-react";
 import {
   createStaffInvite,
   fetchOrgMembers,
@@ -60,6 +60,9 @@ const INVITE_STATUS_TONE: Readonly<Record<string, StatusTone>> = {
   revoked: "danger",
   expired: "neutral",
 };
+
+/** La pantalla de aceptar invitacion lee el codigo del enlace: quien lo recibe solo pone su nombre y su contraseña. */
+const enlaceInvitacion = (inviteToken: string): string => `${window.location.origin}/aceptar-invitacion?token=${encodeURIComponent(inviteToken)}`;
 
 function statusLabel(status: string): string {
   if (status === "pending" || status === "accepted" || status === "revoked" || status === "expired") return ESTADO_INVITACION[status];
@@ -201,6 +204,15 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     }
   }
 
+  async function copiarEnlace(inviteToken: string) {
+    try {
+      await navigator.clipboard.writeText(enlaceInvitacion(inviteToken));
+      notify.success(t("restaurantes.staff.enlaceCopiado"));
+    } catch {
+      notify.error(t("restaurantes.staff.enlaceNoCopiado"));
+    }
+  }
+
   function abrirInvitar() {
     setEmail("");
     setVerticalRole("staff");
@@ -277,18 +289,11 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
 
       {canManage && lastCreated && (
         <Callout tone="success" titulo={t("restaurantes.staff.invitacionCreada", { correo: lastCreated.email, rol: ROLE_LABELS[lastCreated.verticalRole] })}>
-          <p className="m-0 mb-1.5 text-xs text-muted-foreground">
-            {t("restaurantes.staff.compartirToken")}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono">
-              {
-                // i18n-ignorar: es la ruta de la pantalla, no texto.
-                "/aceptar-invitacion"
-              }
-            </code>
-
-            {t("restaurantes.staff.compartirTokenFin")}
-          </p>
-          <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 text-xs text-foreground">{lastCreated.inviteToken}</code>
+          <p className="m-0 mb-1.5 text-xs text-muted-foreground">{t("restaurantes.staff.compartirEnlace")}</p>
+          <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 text-xs text-foreground">{enlaceInvitacion(lastCreated.inviteToken)}</code>
+          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => void copiarEnlace(lastCreated.inviteToken)} iconLeft={<Copy aria-hidden="true" />}>
+            {t("restaurantes.staff.copiarEnlace")}
+          </Button>
         </Callout>
       )}
 
