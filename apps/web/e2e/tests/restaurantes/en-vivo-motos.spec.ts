@@ -15,7 +15,7 @@ async function preparar(page: Page): Promise<{ avisar: () => void }> {
       ? r.fulfill({ json: { tilejson: "3.0.0", tiles: ["https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf"], minzoom: 0, maxzoom: 14 } })
       : r.fulfill({ status: 200, contentType: "application/x-protobuf", body: "" }),
   );
-  await page.route("**/admin/mapas/en-vivo", async (r) => {
+  await page.route("**/admin/mapas/en-vivo*", async (r) => {
     const respuesta = await r.fetch();
     const d = (await respuesta.json()) as { pedidos: { repartidor: unknown }[]; repartidores: { ubicacion: object }[] };
     const chofer = d.repartidores[0]!;
@@ -26,11 +26,6 @@ async function preparar(page: Page): Promise<{ avisar: () => void }> {
   return { avisar: () => void (movido = true) };
 }
 
-const posicion = (page: Page) => page.locator('.at-moto[data-id="rep:usr-2"]').evaluate((e) => {
-  const m = new DOMMatrix((e as HTMLElement).style.transform);
-  return { x: m.e, y: m.f };
-});
-
 test("la moto recorre el tramo entre dos avisos y se detiene en el último", async ({ page, iniciarSesion }) => {
   test.setTimeout(90_000);
   const { avisar } = await preparar(page);
@@ -39,14 +34,30 @@ test("la moto recorre el tramo entre dos avisos y se detiene en el último", asy
   const moto = page.locator('.at-moto[data-id="rep:usr-2"]');
   await expect(moto).toBeAttached({ timeout: 25_000 });
   await expect(page.locator(".at-moto[data-vieja]")).toHaveCount(1);
-  const a = await posicion(page);
+  // Se anota cada posición dibujada dentro de la página: medir desde afuera depende de qué tan rápida sea la máquina.
+  await moto.evaluate((e) => {
+    const lugares: number[][] = [];
+    (window as unknown as { lugares: number[][] }).lugares = lugares;
+    const anotar = () => {
+      const m = new DOMMatrix((e as HTMLElement).style.transform);
+      lugares.push([m.e, m.f]);
+    };
+    anotar();
+    new MutationObserver(anotar).observe(e, { attributes: true, attributeFilter: ["style"] });
+  });
+  const lugares = () => page.evaluate(() => (window as unknown as { lugares: number[][] }).lugares);
   avisar();
-  // En pleno recorrido: ya no está donde empezó, y sigue cambiando.
-  await expect.poll(async () => Math.hypot((await posicion(page)).x - a.x, (await posicion(page)).y - a.y), { timeout: 30_000, intervals: [100] }).toBeGreaterThan(1);
-  const medio = await posicion(page);
-  await expect.poll(async () => { const p = await posicion(page); await page.waitForTimeout(700); const q = await posicion(page); return p.x === q.x && p.y === q.y; }, { timeout: 20_000 }).toBe(true);
-  const fin = await posicion(page);
-  expect(Math.hypot(fin.x - a.x, fin.y - a.y)).toBeGreaterThan(Math.hypot(medio.x - a.x, medio.y - a.y));
+  await expect.poll(async () => (await lugares()).length, { timeout: 30_000 }).toBeGreaterThan(5);
+  // Quieta: dos lecturas seguidas con el mismo número de cambios.
+  let antes = -1;
+  await expect.poll(async () => { const n = (await lugares()).length; const igual = n === antes; antes = n; return igual; }, { timeout: 30_000, intervals: [2_000] }).toBe(true);
+  const todos = await lugares();
+  const lejos = todos.map(([x, y]) => Math.hypot(x! - todos[0]![0]!, y! - todos[0]![1]!));
+  const fin = lejos.at(-1)!;
+  expect(fin).toBeGreaterThan(5);
+  // Pasó por en medio y nunca más allá del último aviso.
+  expect(lejos.filter((d) => d > fin * 0.1 && d < fin * 0.9).length).toBeGreaterThan(3);
+  expect(Math.max(...lejos)).toBeLessThanOrEqual(fin + 0.5);
 });
 
 test("la lista y el mapa van a la par; seguir, soltar con un gesto y retomar", async ({ page, iniciarSesion }, info) => {
