@@ -46,6 +46,7 @@ export const restaurantesConversacionesEn: Traduccion<typeof restaurantesConvers
   "restaurantes.conversaciones.tab.bandeja": "Inbox",
   "restaurantes.conversaciones.introWa": "This location's WhatsApp. If you take over a conversation, the agent stops replying.",
   "restaurantes.conversaciones.tab.callbacks": "Callbacks",
+  "restaurantes.conversaciones.tab.callbacksWa": "Customers to contact",
   "restaurantes.conversaciones.guardia.titulo": "On duty now",
   "restaurantes.conversaciones.guardia.nadie": "No one is on duty right now: requests escalate to management. Set up shifts in “Shifts”.",
   "restaurantes.conversaciones.guardia.sinNombre": "No name",

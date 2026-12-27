@@ -147,20 +147,19 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
     },
   });
 
-  // Sin agente de voz solo hay WhatsApp: ni pestaña de llamadas, ni filtro con una sola opcion, ni textos que las mencionen.
+  // Sin agente de voz solo hay WhatsApp: ni filtro con una sola opcion ni textos de llamadas. La lista de avisos se queda siempre: ahi deja el
+  // agente de WhatsApp las facturas, llegadas y clientes que esperan a una persona.
   const conVoz = ctx.capacidades?.voz !== false;
 
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.conversaciones.titulo")} descripcion={t(conVoz ? "restaurantes.conversaciones.intro" : "restaurantes.conversaciones.introWa")} />
 
-      <Tabs value={conVoz ? pestana : "bandeja"} onValueChange={setPestana}>
-        {conVoz && (
-          <TabsList>
-            <TabsTrigger value="bandeja">{t("restaurantes.conversaciones.tab.bandeja")}</TabsTrigger>
-            <TabsTrigger value="callbacks">{t("restaurantes.conversaciones.tab.callbacks")}</TabsTrigger>
-          </TabsList>
-        )}
+      <Tabs value={pestana} onValueChange={setPestana}>
+        <TabsList>
+          <TabsTrigger value="bandeja">{t("restaurantes.conversaciones.tab.bandeja")}</TabsTrigger>
+          <TabsTrigger value="callbacks">{t(conVoz ? "restaurantes.conversaciones.tab.callbacks" : "restaurantes.conversaciones.tab.callbacksWa")}</TabsTrigger>
+        </TabsList>
 
         <TabsContent value="bandeja" className="flex flex-col gap-4">
           {data && (

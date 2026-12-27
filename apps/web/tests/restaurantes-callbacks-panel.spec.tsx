@@ -135,8 +135,8 @@ describe("CallbacksPanel (restaurantes)", () => {
     fetchMock.mockResolvedValue(json({ disponible: false, items: [] }));
     rendered = renderComponent(<CallbacksPanel ctx={STAFF} />);
     await esperar();
-    expect(rendered.container.textContent).toContain("Llamadas por devolver no disponibles aún");
-    expect(rendered.container.textContent).not.toContain("Sin llamadas por devolver");
+    expect(rendered.container.textContent).toContain("Clientes por contactar no disponibles aún");
+    expect(rendered.container.textContent).not.toContain("Nadie por contactar");
   });
 
   it("el filtro Resueltos pide ?estado=resuelto; Pendientes pide soloAbiertos", async () => {
