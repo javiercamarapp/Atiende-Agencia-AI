@@ -66,6 +66,7 @@ const IGUALES_PERMITIDOS = new Set<string>([
   "WhatsApp",
   // Procedencia de clientes y origen del pedido (migracion 118): marcas de plataformas y canales.
   "WhatsApp {nombre}",
+  "Google",
   "Rappi",
   "Uber Eats",
   "Soft Restaurant",

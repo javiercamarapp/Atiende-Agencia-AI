@@ -6,7 +6,7 @@ export const restaurantesDosPasosEn: Traduccion<typeof restaurantesDosPasos> = {
   "restaurantes.dosPasos.activa": "On",
   "restaurantes.dosPasos.inactiva": "Off",
   "restaurantes.dosPasos.texto": "Link your account to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or another) that gives a new code every 30 seconds. It's optional.",
-  "restaurantes.dosPasos.alcance": "When you sign in, besides the link, Google or your password, we'll ask for the code.",
+  "restaurantes.dosPasos.alcance": "When you sign in, besides the link or your password, we'll ask for the code.",
   "restaurantes.dosPasos.noDisponible": "Not available yet.",
   "restaurantes.dosPasos.errorLeer": "Couldn't check whether it's on.",
   "restaurantes.dosPasos.sinContrasena": "You need a password before turning it on: it's required if you ever want to remove it.",

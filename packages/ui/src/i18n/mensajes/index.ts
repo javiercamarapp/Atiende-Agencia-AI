@@ -23,6 +23,8 @@ import type { rol } from "./rol.ts";
 import type { shell } from "./shell.ts";
 import type { waMeta } from "./waMeta.ts";
 import type { general } from "./general.ts";
+import type { graficas } from "./graficas.ts";
+import type { cuenta } from "./cuenta.ts";
 
 /**
  * Modulos que van en el bundle de arranque. Vacio a proposito: la entrada esta en su tope de bundle, asi que TODO modulo es
@@ -49,6 +51,8 @@ interface ModulosDeArea
   readonly waMeta: typeof waMeta;
   readonly resumen: typeof resumen;
   readonly general: typeof general;
+  readonly graficas: typeof graficas;
+  readonly cuenta: typeof cuenta;
 }
 
 type Modulos = typeof MODULOS & ModulosDeArea;

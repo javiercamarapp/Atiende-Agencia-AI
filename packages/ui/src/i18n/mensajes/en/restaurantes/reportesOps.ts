@@ -43,7 +43,7 @@ export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOp
   "restaurantes.reportesOps.metas.demora": "Maximum late deliveries (%)",
   "restaurantes.reportesOps.metas.guardar": "Save targets",
   "restaurantes.reportesOps.metas.guardadas": "Targets saved",
-  "restaurantes.reportesOps.metas.invalida": "Enter a number from 0 to 100.",
+  "restaurantes.reportesOps.metas.invalida": "Enter a number from 0 to 100, with one decimal at most.",
   "restaurantes.reportesOps.metas.error": "The targets could not be saved",
   "restaurantes.reportesOps.sol.titulo": "Requests",
   "restaurantes.reportesOps.sol.descripcion": "Imports, closings and exports: what was requested, by whom and when.",

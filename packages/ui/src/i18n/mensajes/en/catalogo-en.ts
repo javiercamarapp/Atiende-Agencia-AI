@@ -7,6 +7,8 @@ import { comunEn } from "./comun.ts";
 import { consolaEn } from "./consola.ts";
 import { datosEn } from "./datos.ts";
 import { generalEn } from "./general.ts";
+import { graficasEn } from "./graficas.ts";
+import { cuentaEn } from "./cuenta.ts";
 import { navEn } from "./nav.ts";
 import { notifEn } from "./notif.ts";
 import { MODULOS_EN_RESTAURANTES } from "./restaurantes/index.ts";
@@ -29,4 +31,6 @@ export const MODULOS_EN = {
   ...MODULOS_EN_SUPERADMIN,
   resumen: resumenEn,
   general: generalEn,
+  graficas: graficasEn,
+  cuenta: cuentaEn,
 } as const satisfies ModulosTraducidos;

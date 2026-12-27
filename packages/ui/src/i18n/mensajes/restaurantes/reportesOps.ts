@@ -43,7 +43,7 @@ export const restaurantesReportesOps = {
   "restaurantes.reportesOps.metas.demora": "Entregas tarde máximas (%)",
   "restaurantes.reportesOps.metas.guardar": "Guardar metas",
   "restaurantes.reportesOps.metas.guardadas": "Metas guardadas",
-  "restaurantes.reportesOps.metas.invalida": "Escribe un número de 0 a 100.",
+  "restaurantes.reportesOps.metas.invalida": "Escribe un número de 0 a 100, con un decimal como máximo.",
   "restaurantes.reportesOps.metas.error": "No se pudieron guardar las metas",
   "restaurantes.reportesOps.sol.titulo": "Solicitudes",
   "restaurantes.reportesOps.sol.descripcion": "Importaciones, cierres y exportaciones: qué se pidió, quién y cuándo.",
