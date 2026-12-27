@@ -14,7 +14,8 @@ export interface StatCardDelta {
 }
 
 export interface StatCardProps {
-  icon: IconType;
+  /** Opcional: la regla de la casa es sin ícono junto a la etiqueta de una cifra. */
+  icon?: IconType;
   label: string;
   value: string;
   /** Linea de pie libre. Si empieza con "+" se pinta en verde y con "-" en rojo (compatibilidad); en cualquier otro caso, en gris tenue. */
@@ -68,7 +69,7 @@ export function StatCard({ icon: Icon, label, value, nota, delta, deltaNota: del
   return (
     <div data-testid="stat-card" className={cn("kpi h-full", tono === "dark" && "dark", tono === "acc" && "acc", className)} aria-busy={cargando || undefined}>
       <span className="kpi-l">
-        <Icon className="size-[15px] shrink-0 opacity-80" strokeWidth={1.8} aria-hidden="true" />
+        {Icon ? <Icon className="size-[15px] shrink-0 opacity-80" strokeWidth={1.8} aria-hidden="true" /> : null}
         <span className="line-clamp-2 min-w-0">{label}</span>
       </span>
       <Valor
@@ -125,7 +126,8 @@ function pieDe({
 }
 
 export interface TrendStatCardProps {
-  icon: IconType;
+  /** Opcional: la regla de la casa es sin ícono junto a la etiqueta de una cifra. */
+  icon?: IconType;
   label: string;
   value: string;
   /** Variacion porcentual contra el periodo anterior; subir se pinta como bueno. Omitido = sin pie de tendencia. */
