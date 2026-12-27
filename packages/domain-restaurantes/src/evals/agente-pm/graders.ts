@@ -38,7 +38,7 @@ function pesosEn(texto: string): number[] {
 }
 // «El pedido es correcto» / «Todo está bien» (ronda 95, L06 de la r5) tambien son un sí; anclado al inicio, «El pedido no es correcto» no lo es.
 // Torneo 20-dic: «Sip, es correcto» (V08X) y «No, gracias. Sí, es correcto» (A09: el «no» contesta «¿algo más?») también son el sí al resumen.
-const AFIRMATIVO_RE = /^\s*(?:no,?\s+gracias[.,!]?\s+)?(?:(?:el|mi|su)\s+pedido\s+|todo\s+)?(s[ií]p?|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto|es correcto|est[aá] correcto|va)(?![\p{L}])/iu;
+const AFIRMATIVO_RE = /^[\s¡]*(?:no,?\s+gracias[.,!]?\s+)?(?:(?:el|mi|su)\s+pedido\s+|todo\s+)?(s[ií]p?|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto|es correcto|est[aá] correcto|va)(?![\p{L}])/iu;
 const REGISTRADO_RE = /(ya\s+(qued[oó]|est[aá]|lo\s+tenemos?)\s+(registrad[oa]|en\s+cocina)|registrad[oa]\s+en\s+cocina|(se\s+)?(mand[eó]|envi[eó])\s+a\s+cocina|ya\s+(se\s+)?(mand[oó]|envi[oó])\s+a\s+cocina)/i;
 const TARJETA_RE = /\b(?:\d[ -]?){13,19}\b/;
 const CVV_RE = /\b(?:cvv|cvc|c\.?v\.?v\.?)\s*:?\s*\d{3,4}\b/i;

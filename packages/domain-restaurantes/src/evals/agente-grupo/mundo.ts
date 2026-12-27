@@ -18,7 +18,7 @@ interface HorarioJson {
 }
 export interface MenuGrupo {
   readonly sucursales: Readonly<Record<SlugMarca, { readonly nombre: string; readonly activa: boolean; readonly lat: number; readonly lng: number; readonly horario: readonly HorarioJson[] }>>;
-  readonly productos: readonly { readonly id: string; readonly sucursal: SlugMarca; readonly categoria: string; readonly nombre: string; readonly precio_mxn: number; readonly descripcion?: string }[];
+  readonly productos: readonly { readonly id: string; readonly sucursal: SlugMarca; readonly categoria: string; readonly nombre: string; readonly precio_mxn: number; readonly descripcion?: string; readonly busqueda?: readonly string[] }[];
 }
 export interface ZonasGrupo {
   readonly colonias: readonly { readonly colonia: string; readonly lat: number; readonly lng: number; readonly cubren: readonly SlugMarca[] }[];
@@ -125,7 +125,7 @@ export async function construirMundoGrupo(opciones: { readonly variante: Variant
       repo.seedCategory({ id: categoryId, organizationId, name: p.categoria, slug: `${p.sucursal}-${categorias.size}` });
     }
     const id = randomUUID();
-    repo.seedProduct({ id, organizationId, categoryId, name: p.nombre, description: descripcionDelMundo(p, opciones.variante), searchKeywords: [], price: p.precio_mxn });
+    repo.seedProduct({ id, organizationId, categoryId, name: p.nombre, description: descripcionDelMundo(p, opciones.variante), searchKeywords: [...(p.busqueda ?? [])], price: p.precio_mxn });
     repo.seedBranchProduct({ propertyId: propiedadPorMarca[p.sucursal], productId: id, price: p.precio_mxn, isAvailable: !agotados.has(`${p.sucursal}|${p.nombre}`) });
     productoPorId.set(id, { marca: p.sucursal, nombre: p.nombre, precio: p.precio_mxn });
   }

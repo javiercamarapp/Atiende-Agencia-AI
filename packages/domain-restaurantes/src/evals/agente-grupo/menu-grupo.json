@@ -167,7 +167,11 @@
    "sucursal": "dirty-chicken",
    "categoria": "Salsas y Complementos Extra",
    "nombre": "Salsa extra Sriracha",
-   "precio_mxn": 40
+   "precio_mxn": 40,
+   "busqueda": [
+    "siracha",
+    "sirracha"
+   ]
   },
   {
    "id": "g014",
@@ -188,7 +192,10 @@
    "sucursal": "dirty-chicken",
    "categoria": "Salsas y Complementos Extra",
    "nombre": "Salsa gourmet extra Búfalo",
-   "precio_mxn": 55
+   "precio_mxn": 55,
+   "busqueda": [
+    "buffalo"
+   ]
   },
   {
    "id": "g017",
@@ -209,7 +216,10 @@
    "sucursal": "dirty-chicken",
    "categoria": "Salsas y Complementos Extra",
    "nombre": "Complemento extra Mac & Cheese",
-   "precio_mxn": 55
+   "precio_mxn": 55,
+   "busqueda": [
+    "mac and cheese"
+   ]
   },
   {
    "id": "g020",
@@ -232,7 +242,10 @@
    "categoria": "Hamburguesas",
    "nombre": "Hamburguesa Búfalo",
    "precio_mxn": 155,
-   "descripcion": "Pan tipo bollo, lechuga, tomate, salsa burger, queso suizo, pepinillo, pollo empanizado y salsa búfalo."
+   "descripcion": "Pan tipo bollo, lechuga, tomate, salsa burger, queso suizo, pepinillo, pollo empanizado y salsa búfalo.",
+   "busqueda": [
+    "buffalo"
+   ]
   },
   {
    "id": "g023",
@@ -240,7 +253,11 @@
    "categoria": "Hamburguesas",
    "nombre": "Hamburguesa Sriracha",
    "precio_mxn": 160,
-   "descripcion": "Pan tipo bollo, pepinillo, pollo apanado, coleslaw y aderezo miel sriracha."
+   "descripcion": "Pan tipo bollo, pepinillo, pollo apanado, coleslaw y aderezo miel sriracha.",
+   "busqueda": [
+    "siracha",
+    "sirracha"
+   ]
   },
   {
    "id": "g024",
@@ -256,7 +273,10 @@
    "categoria": "Hamburguesas + Papas",
    "nombre": "Hamburguesa Búfalo + Papas",
    "precio_mxn": 180,
-   "descripcion": "Incluye papas."
+   "descripcion": "Incluye papas.",
+   "busqueda": [
+    "buffalo"
+   ]
   },
   {
    "id": "g026",
@@ -264,28 +284,44 @@
    "categoria": "Hamburguesas + Papas",
    "nombre": "Hamburguesa Sriracha + Papas",
    "precio_mxn": 205,
-   "descripcion": "Incluye papas."
+   "descripcion": "Incluye papas.",
+   "busqueda": [
+    "siracha",
+    "sirracha"
+   ]
   },
   {
    "id": "g027",
    "sucursal": "dirty-chicken",
    "categoria": "Orden de Papas",
    "nombre": "Papas Clásicas (1/2 orden)",
-   "precio_mxn": 45
+   "precio_mxn": 45,
+   "busqueda": [
+    "papas fritas",
+    "papas a la francesa"
+   ]
   },
   {
    "id": "g028",
    "sucursal": "dirty-chicken",
    "categoria": "Orden de Papas",
    "nombre": "Papas Clásicas (1 orden)",
-   "precio_mxn": 80
+   "precio_mxn": 80,
+   "busqueda": [
+    "papas fritas",
+    "papas a la francesa"
+   ]
   },
   {
    "id": "g029",
    "sucursal": "dirty-chicken",
    "categoria": "Orden de Papas",
    "nombre": "Papas Clásicas (2 órdenes)",
-   "precio_mxn": 160
+   "precio_mxn": 160,
+   "busqueda": [
+    "papas fritas",
+    "papas a la francesa"
+   ]
   },
   {
    "id": "g030",
@@ -343,7 +379,11 @@
    "categoria": "Elotes y Macarrones",
    "nombre": "Macarrones con Queso",
    "precio_mxn": 55,
-   "descripcion": "Macarrones en salsa cheddar."
+   "descripcion": "Macarrones en salsa cheddar.",
+   "busqueda": [
+    "mac and cheese",
+    "mac & cheese"
+   ]
   },
   {
    "id": "g038",
@@ -381,7 +421,11 @@
    "categoria": "Postres",
    "nombre": "Brownie de Chocolate",
    "precio_mxn": 65,
-   "descripcion": "1 pieza."
+   "descripcion": "1 pieza.",
+   "busqueda": [
+    "brownie individual",
+    "una pieza"
+   ]
   },
   {
    "id": "g043",
@@ -403,7 +447,11 @@
    "sucursal": "dirty-chicken",
    "categoria": "Bebidas",
    "nombre": "Coca-Cola Sin Azúcar",
-   "precio_mxn": 35
+   "precio_mxn": 35,
+   "busqueda": [
+    "coca zero",
+    "coca cola zero"
+   ]
   },
   {
    "id": "g046",
@@ -417,7 +465,11 @@
    "sucursal": "dirty-chicken",
    "categoria": "Bebidas",
    "nombre": "Mundet",
-   "precio_mxn": 35
+   "precio_mxn": 35,
+   "busqueda": [
+    "sidral",
+    "sidral mundet"
+   ]
   },
   {
    "id": "g048",
@@ -425,7 +477,17 @@
    "categoria": "Bebidas",
    "nombre": "Jugo Reca 500 ml",
    "precio_mxn": 35,
-   "descripcion": "Sabores: tamarindo, limón, jamaica o naranja."
+   "descripcion": "Sabores: tamarindo, limón, jamaica o naranja.",
+   "busqueda": [
+    "avia",
+    "agua de sabor",
+    "agua de tamarindo",
+    "agua de limon",
+    "agua de jamaica",
+    "agua de naranja",
+    "limonada",
+    "naranjada"
+   ]
   },
   {
    "id": "g049",
@@ -446,7 +508,11 @@
    "sucursal": "salamanca-express",
    "categoria": "Burritos",
    "nombre": "Picaña & Chorizo Burrito",
-   "precio_mxn": 260
+   "precio_mxn": 260,
+   "busqueda": [
+    "picanha",
+    "burro de picaña"
+   ]
   },
   {
    "id": "g054",
@@ -460,21 +526,30 @@
    "sucursal": "salamanca-express",
    "categoria": "Entradas",
    "nombre": "Queso con Chistorra",
-   "precio_mxn": 175
+   "precio_mxn": 175,
+   "busqueda": [
+    "queso fundido"
+   ]
   },
   {
    "id": "g056",
    "sucursal": "salamanca-express",
    "categoria": "Entradas",
    "nombre": "Queso Natural",
-   "precio_mxn": 135
+   "precio_mxn": 135,
+   "busqueda": [
+    "queso fundido"
+   ]
   },
   {
    "id": "g057",
    "sucursal": "salamanca-express",
    "categoria": "Entradas",
    "nombre": "Papas a la Francesa",
-   "precio_mxn": 90
+   "precio_mxn": 90,
+   "busqueda": [
+    "papas fritas"
+   ]
   },
   {
    "id": "g058",
@@ -519,7 +594,10 @@
    "categoria": "Platillos (250 g)",
    "nombre": "Platillo de Picaña",
    "precio_mxn": 385,
-   "descripcion": "250 g, con dos guarniciones a elegir: cebolla asada, arroz o puré de papa."
+   "descripcion": "250 g, con dos guarniciones a elegir: cebolla asada, arroz o puré de papa.",
+   "busqueda": [
+    "picanha"
+   ]
   },
   {
    "id": "g064",
@@ -527,7 +605,10 @@
    "categoria": "Platillos (250 g)",
    "nombre": "Platillo de Sirloin",
    "precio_mxn": 330,
-   "descripcion": "250 g, con dos guarniciones a elegir: cebolla asada, arroz o puré de papa."
+   "descripcion": "250 g, con dos guarniciones a elegir: cebolla asada, arroz o puré de papa.",
+   "busqueda": [
+    "sirlon"
+   ]
   },
   {
    "id": "g065",
@@ -535,14 +616,24 @@
    "categoria": "Platillos (250 g)",
    "nombre": "Platillo de Pollo",
    "precio_mxn": 125,
-   "descripcion": "250 g, con dos guarniciones a elegir: cebolla asada, arroz o puré de papa."
+   "descripcion": "250 g, con dos guarniciones a elegir: cebolla asada, arroz o puré de papa.",
+   "busqueda": [
+    "pechuga de pollo",
+    "platillo de pechuga"
+   ]
   },
   {
    "id": "g066",
    "sucursal": "salamanca-express",
    "categoria": "Hamburguesas",
    "nombre": "Hamburguesa Jr.",
-   "precio_mxn": 140
+   "precio_mxn": 140,
+   "busqueda": [
+    "hamburguesa junior",
+    "junior",
+    "chica",
+    "salamanca hawaiana mexicana"
+   ]
   },
   {
    "id": "g067",
@@ -578,35 +669,50 @@
    "sucursal": "salamanca-express",
    "categoria": "Pepitos",
    "nombre": "Pepito de Picaña",
-   "precio_mxn": 260
+   "precio_mxn": 260,
+   "busqueda": [
+    "picanha"
+   ]
   },
   {
    "id": "g072",
    "sucursal": "salamanca-express",
    "categoria": "Burros",
    "nombre": "Burro de Poc Chuc (200 g)",
-   "precio_mxn": 150
+   "precio_mxn": 150,
+   "busqueda": [
+    "burrito de poc chuc"
+   ]
   },
   {
    "id": "g073",
    "sucursal": "salamanca-express",
    "categoria": "Burros",
    "nombre": "Burro de Arrachera (200 g)",
-   "precio_mxn": 250
+   "precio_mxn": 250,
+   "busqueda": [
+    "burrito de arrachera"
+   ]
   },
   {
    "id": "g074",
    "sucursal": "salamanca-express",
    "categoria": "Burros",
    "nombre": "La Patrona XL de Arrachera",
-   "precio_mxn": 240
+   "precio_mxn": 240,
+   "busqueda": [
+    "burrito de arrachera"
+   ]
   },
   {
    "id": "g075",
    "sucursal": "salamanca-express",
    "categoria": "Burros",
    "nombre": "La Patrona XL de Brisket",
-   "precio_mxn": 170
+   "precio_mxn": 170,
+   "busqueda": [
+    "burrito de brisket"
+   ]
   },
   {
    "id": "g076",
@@ -630,7 +736,10 @@
    "categoria": "Carnes por kilo",
    "nombre": "Picaña 1/2 kilo",
    "precio_mxn": 500,
-   "descripcion": "Incluye una guarnición a elegir."
+   "descripcion": "Incluye una guarnición a elegir.",
+   "busqueda": [
+    "picanha"
+   ]
   },
   {
    "id": "g079",
@@ -638,7 +747,10 @@
    "categoria": "Carnes por kilo",
    "nombre": "Picaña 1 kilo",
    "precio_mxn": 950,
-   "descripcion": "Incluye dos guarniciones a elegir."
+   "descripcion": "Incluye dos guarniciones a elegir.",
+   "busqueda": [
+    "picanha"
+   ]
   },
   {
    "id": "g080",
@@ -646,7 +758,10 @@
    "categoria": "Carnes por kilo",
    "nombre": "Sirloin 1/2 kilo",
    "precio_mxn": 420,
-   "descripcion": "Incluye una guarnición a elegir."
+   "descripcion": "Incluye una guarnición a elegir.",
+   "busqueda": [
+    "sirlon"
+   ]
   },
   {
    "id": "g081",
@@ -654,7 +769,10 @@
    "categoria": "Carnes por kilo",
    "nombre": "Sirloin 1 kilo",
    "precio_mxn": 790,
-   "descripcion": "Incluye dos guarniciones a elegir."
+   "descripcion": "Incluye dos guarniciones a elegir.",
+   "busqueda": [
+    "sirlon"
+   ]
   },
   {
    "id": "g082",
@@ -705,7 +823,11 @@
    "sucursal": "salamanca-express",
    "categoria": "Guarniciones",
    "nombre": "Mac & Cheese",
-   "precio_mxn": 65
+   "precio_mxn": 65,
+   "busqueda": [
+    "mac and cheese",
+    "macarrones con queso"
+   ]
   },
   {
    "id": "g089",
@@ -720,7 +842,10 @@
    "sucursal": "salamanca-express",
    "categoria": "Guarniciones",
    "nombre": "Extra de 1/4 de Salsa de Tomate Tatemado",
-   "precio_mxn": 35
+   "precio_mxn": 35,
+   "busqueda": [
+    "salsa tatemada"
+   ]
   },
   {
    "id": "g091",
@@ -735,7 +860,10 @@
    "categoria": "Signature Sandwiches",
    "nombre": "Havana Classic (Cubano)",
    "precio_mxn": 175,
-   "descripcion": "Jalapeños incluidos."
+   "descripcion": "Jalapeños incluidos.",
+   "busqueda": [
+    "baguette"
+   ]
   },
   {
    "id": "g093",
@@ -743,7 +871,10 @@
    "categoria": "Signature Sandwiches",
    "nombre": "Prime Roast Melt",
    "precio_mxn": 215,
-   "descripcion": "Jalapeños incluidos."
+   "descripcion": "Jalapeños incluidos.",
+   "busqueda": [
+    "roast beef"
+   ]
   },
   {
    "id": "g094",
@@ -751,7 +882,11 @@
    "categoria": "Signature Sandwiches",
    "nombre": "French Dip Deluxe",
    "precio_mxn": 255,
-   "descripcion": "Jalapeños incluidos."
+   "descripcion": "Jalapeños incluidos.",
+   "busqueda": [
+    "baguette",
+    "frech dip"
+   ]
   },
   {
    "id": "g095",
@@ -759,7 +894,10 @@
    "categoria": "Signature Sandwiches",
    "nombre": "Turkey Melt",
    "precio_mxn": 160,
-   "descripcion": "Jalapeños incluidos."
+   "descripcion": "Jalapeños incluidos.",
+   "busqueda": [
+    "pavo"
+   ]
   },
   {
    "id": "g096",
@@ -767,7 +905,10 @@
    "categoria": "Signature Sandwiches",
    "nombre": "Picaña House Special",
    "precio_mxn": 260,
-   "descripcion": "Jalapeños incluidos."
+   "descripcion": "Jalapeños incluidos.",
+   "busqueda": [
+    "picanha"
+   ]
   },
   {
    "id": "g097",
@@ -775,7 +916,13 @@
    "categoria": "Signature Sandwiches",
    "nombre": "Philly Melt",
    "precio_mxn": 190,
-   "descripcion": "Jalapeños incluidos."
+   "descripcion": "Jalapeños incluidos.",
+   "busqueda": [
+    "phily",
+    "filly",
+    "fily",
+    "baguette"
+   ]
   },
   {
    "id": "g098",
@@ -783,7 +930,11 @@
    "categoria": "Signature Sandwiches",
    "nombre": "Sriracha Honey Chicken Crunch",
    "precio_mxn": 160,
-   "descripcion": "Jalapeños incluidos."
+   "descripcion": "Jalapeños incluidos.",
+   "busqueda": [
+    "siracha",
+    "sirracha"
+   ]
   },
   {
    "id": "g099",
@@ -815,7 +966,11 @@
    "categoria": "Sándwich + Classic Fries",
    "nombre": "Havana Classic (Cubano) + Fries",
    "precio_mxn": 210,
-   "descripcion": "Incluye papas clásicas. Jalapeños incluidos."
+   "descripcion": "Incluye papas clásicas. Jalapeños incluidos.",
+   "busqueda": [
+    "baguette",
+    "combo cubano"
+   ]
   },
   {
    "id": "g103",
@@ -831,7 +986,11 @@
    "categoria": "Sándwich + Classic Fries",
    "nombre": "French Dip Deluxe + Fries",
    "precio_mxn": 295,
-   "descripcion": "Incluye papas clásicas. Jalapeños incluidos."
+   "descripcion": "Incluye papas clásicas. Jalapeños incluidos.",
+   "busqueda": [
+    "baguette",
+    "frech dip"
+   ]
   },
   {
    "id": "g105",
@@ -847,7 +1006,10 @@
    "categoria": "Sándwich + Classic Fries",
    "nombre": "Picaña House Special + Fries",
    "precio_mxn": 295,
-   "descripcion": "Incluye papas clásicas. Jalapeños incluidos."
+   "descripcion": "Incluye papas clásicas. Jalapeños incluidos.",
+   "busqueda": [
+    "picanha"
+   ]
   },
   {
    "id": "g107",
@@ -855,7 +1017,15 @@
    "categoria": "Sándwich + Classic Fries",
    "nombre": "Philly Melt + Fries",
    "precio_mxn": 225,
-   "descripcion": "Incluye papas clásicas. Jalapeños incluidos."
+   "descripcion": "Incluye papas clásicas. Jalapeños incluidos.",
+   "busqueda": [
+    "phily",
+    "filly",
+    "fily",
+    "combo philly",
+    "philly con papas",
+    "baguette"
+   ]
   },
   {
    "id": "g108",
@@ -863,7 +1033,12 @@
    "categoria": "Sándwich + Classic Fries",
    "nombre": "Sriracha Honey Chicken Crunch + Fries",
    "precio_mxn": 195,
-   "descripcion": "Incluye papas clásicas. Jalapeños incluidos."
+   "descripcion": "Incluye papas clásicas. Jalapeños incluidos.",
+   "busqueda": [
+    "siracha",
+    "sirracha",
+    "combo sriracha"
+   ]
   },
   {
    "id": "g109",
@@ -908,7 +1083,11 @@
    "sucursal": "sandritos",
    "categoria": "Burritos",
    "nombre": "Picaña & Chorizo Burrito",
-   "precio_mxn": 260
+   "precio_mxn": 260,
+   "busqueda": [
+    "picanha",
+    "burro de picaña"
+   ]
   },
   {
    "id": "g115",
@@ -922,7 +1101,10 @@
    "sucursal": "sandritos",
    "categoria": "Burritos",
    "nombre": "French Dip Burrito",
-   "precio_mxn": 230
+   "precio_mxn": 230,
+   "busqueda": [
+    "frech dip"
+   ]
   },
   {
    "id": "g117",
@@ -962,7 +1144,11 @@
    "categoria": "Burrito + Classic Fries",
    "nombre": "Picaña & Chorizo Burrito + Fries",
    "precio_mxn": 265,
-   "descripcion": "Incluye papas clásicas."
+   "descripcion": "Incluye papas clásicas.",
+   "busqueda": [
+    "picanha",
+    "burro de picaña"
+   ]
   },
   {
    "id": "g122",
@@ -1006,14 +1192,22 @@
    "sucursal": "sandritos",
    "categoria": "Salsas y Sides",
    "nombre": "Chipotle Cream",
-   "precio_mxn": 15
+   "precio_mxn": 15,
+   "busqueda": [
+    "aderezo de chipotle",
+    "crema de chipotle"
+   ]
   },
   {
    "id": "g128",
    "sucursal": "sandritos",
    "categoria": "Salsas y Sides",
    "nombre": "Cilantro Sauce",
-   "precio_mxn": 15
+   "precio_mxn": 15,
+   "busqueda": [
+    "aderezo de cilantro",
+    "salsa de cilantro"
+   ]
   },
   {
    "id": "g129",
@@ -1027,14 +1221,25 @@
    "sucursal": "sandritos",
    "categoria": "Salsas y Sides",
    "nombre": "Classic Fries (360 g)",
-   "precio_mxn": 75
+   "precio_mxn": 75,
+   "busqueda": [
+    "papas",
+    "papas fritas",
+    "papas a la francesa",
+    "papas clasicas"
+   ]
   },
   {
    "id": "g131",
    "sucursal": "sandritos",
    "categoria": "Salsas y Sides",
    "nombre": "Truffle Fries (360 g)",
-   "precio_mxn": 145
+   "precio_mxn": 145,
+   "busqueda": [
+    "papas trufadas",
+    "papas con trufa",
+    "trufadas"
+   ]
   },
   {
    "id": "g132",
@@ -1062,7 +1267,10 @@
    "sucursal": "sandritos",
    "categoria": "Pasta",
    "nombre": "Pasta Alfredo con Pollo Búfalo",
-   "precio_mxn": 200
+   "precio_mxn": 200,
+   "busqueda": [
+    "buffalo"
+   ]
   },
   {
    "id": "g136",
@@ -1070,7 +1278,11 @@
    "categoria": "Value Lunch",
    "nombre": "Poc Chuc + Reca",
    "precio_mxn": 85,
-   "descripcion": "Torta de poc chuc con agua de sabor."
+   "descripcion": "Torta de poc chuc con agua de sabor.",
+   "busqueda": [
+    "promo de poc chuc",
+    "torta"
+   ]
   },
   {
    "id": "g137",
@@ -1078,7 +1290,11 @@
    "categoria": "Value Lunch",
    "nombre": "Combo Poc Chuc Doble + Reca",
    "precio_mxn": 119,
-   "descripcion": "Dos tortas de poc chuc con agua de sabor."
+   "descripcion": "Dos tortas de poc chuc con agua de sabor.",
+   "busqueda": [
+    "promo de poc chuc",
+    "dos tortas"
+   ]
   },
   {
    "id": "g139",
@@ -1108,7 +1324,11 @@
    "sucursal": "sandritos",
    "categoria": "Postres",
    "nombre": "Brownie de Chocolate",
-   "precio_mxn": 65
+   "precio_mxn": 65,
+   "busqueda": [
+    "brownie individual",
+    "una pieza"
+   ]
   },
   {
    "id": "g143",
@@ -1122,7 +1342,14 @@
    "sucursal": "sandritos",
    "categoria": "Bebidas",
    "nombre": "Refresco 600 ml",
-   "precio_mxn": 35
+   "precio_mxn": 35,
+   "busqueda": [
+    "coca",
+    "coca cola",
+    "coca zero",
+    "coca sin azucar",
+    "sprite"
+   ]
   },
   {
    "id": "g145",
@@ -1130,7 +1357,17 @@
    "categoria": "Bebidas",
    "nombre": "Jugo Reca 500 ml",
    "precio_mxn": 35,
-   "descripcion": "Sabores: tamarindo, limón, jamaica o naranja."
+   "descripcion": "Sabores: tamarindo, limón, jamaica o naranja.",
+   "busqueda": [
+    "avia",
+    "agua de sabor",
+    "agua de tamarindo",
+    "agua de limon",
+    "agua de jamaica",
+    "agua de naranja",
+    "limonada",
+    "naranjada"
+   ]
   },
   {
    "id": "g146",

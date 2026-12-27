@@ -146,14 +146,14 @@
       "tipo": "politica",
       "prioridad": 72,
       "sucursal": null,
-      "texto": "Cada sándwich lleva un bote de salsa de cortesía a elegir entre las salsas de la casa de Sandrito's (búsquelas con buscar_producto en sandritos); una salsa adicional se cobra. Pregunte cuál y repítala en el resumen: la salsa olvidada es la queja más repetida de la cocina de Plaza Paraíso."
+      "texto": "Cada sándwich lleva UNA salsa de cortesía, sin costo: chimichurri, honey mustard, BBQ, chipotle o cilantro. Pregunte cuál una sola vez y anótela en notes; no la busque ni la agregue como producto, porque se cobraría. Solo una salsa ADICIONAL a la de cortesía se cobra y es producto del menú. En el Value Lunch no la ofrezca; si la piden, anótela. Repítala en el resumen: la salsa olvidada es la queja más repetida."
     },
     {
       "titulo": "Salamanca: hamburguesas",
       "tipo": "faq",
       "prioridad": 72,
       "sucursal": null,
-      "texto": "La hamburguesa de Salamanca lleva tocino y queso americano, con papas a la francesa o gajo a elegir, y viene en tres estilos: Salamanca (con vegetales), hawaiana (con piña) y mexicana (con guacamole); también hay doble carne y junior. Pregunte estilo, término y tipo de papas y anótelos en notes."
+      "texto": "La hamburguesa de Salamanca lleva tocino y queso americano, con papas a la francesa o gajo a elegir, y viene en tres estilos: Salamanca (con vegetales), hawaiana (con piña) y mexicana (con guacamole); también hay doble carne («Hamburguesa Doble») y chica («Hamburguesa Jr.»). Pregunte estilo, término y tipo de papas y anótelos en notes."
     },
     {
       "titulo": "Dónde están",
