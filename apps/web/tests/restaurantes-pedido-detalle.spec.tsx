@@ -88,7 +88,7 @@ describe("PedidoDetalle", () => {
     const t = rendered!.container.textContent!;
     expect(t).toContain("Venta 1001");
     expect(t).toContain("Entregado");
-    expect(t).toContain("8 oct 2026, 14:58");
+    expect(t).toContain("8 oct 2026, 2:58 p.m.");
     expect(t).toContain("Sucursal Centro");
     expect(t).toContain("Marisol Pech");
     expect(t).toContain("+529995550101");
@@ -99,7 +99,7 @@ describe("PedidoDetalle", () => {
     expect(t).toContain("Domicilio");
     expect(t).toContain("Sin cebolla");
     expect(t).toContain("Instrucciones especiales");
-    expect(t).toContain("Entregado el 8 oct 2026, 15:40");
+    expect(t).toContain("Entregado el 8 oct 2026, 3:40 p.m.");
   });
 
   it("tabla de productos con cantidad, precio unitario, subtotal y total (formato es-MX)", async () => {

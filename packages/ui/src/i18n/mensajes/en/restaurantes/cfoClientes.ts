@@ -65,7 +65,6 @@ export const restaurantesCfoClientesEn: Traduccion<typeof restaurantesCfoCliente
   "restaurantes.cfoClientes.pedidosDe": "{segmento} orders by day and hour",
   "restaurantes.cfoClientes.col.dia": "Day",
   "restaurantes.cfoClientes.col.hora": "Hour",
-  "restaurantes.cfoClientes.hora": "{hora}:00",
   "restaurantes.cfoClientes.porSucursal": "Customers by branch",
   "restaurantes.cfoClientes.porSucursalSub": "Each customer counts at every branch where they bought",
   "restaurantes.cfoClientes.sinSucursales": "No branches in this selection.",

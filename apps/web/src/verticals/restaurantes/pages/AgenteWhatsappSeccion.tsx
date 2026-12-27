@@ -5,7 +5,7 @@
 // textos en blanco. Contrato: lib/agente-whatsapp-client.ts.
 import { useEffect, useMemo, useState } from "react";
 import { Bot } from "lucide-react";
-import { Button, Callout, Checkbox, EstadoCargando, EstadoError, FormField, Input, NativeSelect, Plegado, StatusBadge, Textarea, localeActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Checkbox, EstadoCargando, EstadoError, FormField, Input, NativeSelect, Plegado, StatusBadge, Textarea, useConfirm, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesAgenteWhatsapp } from "@atiende/ui/i18n/restaurantes/agenteWhatsapp";
 import {
@@ -23,6 +23,7 @@ import {
   restablecerAgente,
   vistaPreviaAgente,
 } from "../lib/agente-whatsapp-client.ts";
+import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { WidgetWhatsApp } from "../preview/WidgetWhatsApp.tsx";
 import { ConocimientoNegocio } from "../components/ConocimientoNegocio.tsx";
 import { fetchOrgMembers } from "../lib/staff-client.ts";
@@ -38,7 +39,7 @@ interface Props {
 
 function fecha(iso: string): string {
   try {
-    return new Date(iso).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+    return fechaHoraEsMx(iso);
   } catch {
     return iso;
   }

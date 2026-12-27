@@ -202,7 +202,7 @@ describe("Detalle del pedido: quien lo metio", () => {
     montar();
     await esperar();
     const texto = q("[data-testid='pedido-origen']")!.textContent!;
-    expect(texto).toMatch(/^Lupita \(equipo\) · por llamada · \d{2}:\d{2}$/);
+    expect(texto).toMatch(/^Lupita \(equipo\) · por llamada · 2:58 p\.m\.$/);
   });
 
   it("plataforma de reparto (Rappi)", async () => {

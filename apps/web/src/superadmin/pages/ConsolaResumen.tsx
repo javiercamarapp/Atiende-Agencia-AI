@@ -36,6 +36,7 @@ import {
   statusTone,
   traductorActivo,
   useT,
+  conPct,
 } from "@atiende/ui";
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
@@ -185,7 +186,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
           const x = d.resueltasSinHumano.valor;
           if (!x) return nulo(d.resueltasSinHumano.razon, t("superadmin.consola.kpi.sinMetrica"));
           if (x.total === 0 || x.porcentaje === null) return { sinDato: t("superadmin.consola.kpi.sinConversacionesHoy") };
-          return { value: `${x.porcentaje} %`, nota: t("superadmin.consola.kpi.deTotal", { a: entero(x.resueltas), b: entero(x.total) }) };
+          return { value: conPct(x.porcentaje), nota: t("superadmin.consola.kpi.deTotal", { a: entero(x.resueltas), b: entero(x.total) }) };
         }),
       )}
     </div>
@@ -267,7 +268,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
         />
       </div>
       <div className="grid g2">
-        <ChartCard titulo={t("superadmin.consola.grafica.operaciones")} subtitulo={etiquetaRango} tamano="S">
+        <ChartCard titulo={t("superadmin.consola.grafica.operaciones")} subtitulo={etiquetaRango.charAt(0).toUpperCase() + etiquetaRango.slice(1)} tamano="S">
           {resumen.estado === "cargando" && <p className="min-h-[200px] text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoOperaciones")}</p>}
           {resumen.estado === "error" && <EstadoError compacto mensaje={resumen.mensaje} onReintentar={recargarResumen} />}
           {resumen.estado === "ok" &&

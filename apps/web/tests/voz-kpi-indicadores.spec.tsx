@@ -159,7 +159,7 @@ describe("<PestanaIndicadores />", () => {
     const avisos = rendered!.container.querySelector('[data-testid="alertas-hoy"]')!.textContent!;
     expect(avisos).toContain("$100.00");
     expect(avisos).toContain("$80.00");
-    expect(rendered!.container.querySelector('[data-testid="alertas-recientes"]')!.textContent).toContain("50%");
+    expect(rendered!.container.querySelector('[data-testid="alertas-recientes"]')!.textContent).toContain("50 %");
     // Solo avisos internos: ninguna llamada fuera de los endpoints de voz de la API.
     expect(f.mock.calls.every(([u]) => String(u).startsWith(BASE))).toBe(true);
   });
@@ -221,7 +221,7 @@ describe("<PestanaIndicadores /> llamadas no contestadas por el personal (desbor
     expect(t).toContain("Llamadas no contestadas");
     expect(t).toContain("5");
     expect(t).toContain("3");
-    expect(t).toContain("60% de esas llamadas");
+    expect(t).toContain("60 % de esas llamadas");
     expect(t).toContain("$650.50");
     expect(t).toContain("1.1 s");
     expect(t).toContain("Dentro del objetivo de 1.5 s");

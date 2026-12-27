@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "./ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { cn } from "../lib/utils";
+import { conPct } from "../lib/formato-preset";
 
 export type ChatDatosColumnKind = "text" | "integer" | "mxn" | "percent" | "decimal";
 export type ChatDatosCell = string | number | null;
@@ -87,7 +88,7 @@ export function formatChatCell(kind: ChatDatosColumnKind, value: ChatDatosCell):
     case "integer":
       return int.format(value);
     case "percent":
-      return `${dec.format(value)}%`;
+      return conPct(dec.format(value));
     case "decimal":
       return dec.format(value);
     default:

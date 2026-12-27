@@ -4,7 +4,7 @@
 // servidor). Sin horario cargado se dice tal cual.
 import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
-import { Button, CargandoLogo, EstadoError, EstadoVacio, FilasEje, PageContainer, PageHeader, Rejilla, Tarjeta, useT, type FilaEje } from "@atiende/ui";
+import { Button, CargandoLogo, EstadoError, EstadoVacio, FilasEje, PageContainer, PageHeader, Rejilla, Tarjeta, useT, type FilaEje, horaReloj } from "@atiende/ui";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -37,7 +37,7 @@ export function filasDeSemana(horario: readonly TurnoHorario[], hoy: number, tex
     return {
       id: String(dia),
       etiqueta: textos.nombre(dia),
-      texto: turnos.length === 0 ? textos.cerrado : turnos.map((h) => `${h.abre}–${h.cierra}${cruza(h) ? " +1" : ""}`).join(", "),
+      texto: turnos.length === 0 ? textos.cerrado : turnos.map((h) => `${horaReloj(h.abre)} – ${horaReloj(h.cierra)}${cruza(h) ? " +1" : ""}`).join(", "),
       resaltada: dia === hoy,
       tramos: [
         ...deAyer.map((h) => ({ desde: 0, hasta: enHoras(h.cierra), tono: "suave" as const })),
@@ -46,7 +46,7 @@ export function filasDeSemana(horario: readonly TurnoHorario[], hoy: number, tex
     };
   });
 }
-const CORTES = [0, 6, 12, 18, 24].map((h) => ({ valor: h, texto: `${h} h` }));
+const CORTES = [0, 6, 12, 18, 24];
 
 /** Puentes de la sucursal que aun no terminan, por fecha (puro: con test). `hoy` = AAAA-MM-DD. */
 export function puentesProximos(puentes: readonly Puente[], branchId: string, hoy: string): readonly Puente[] {
@@ -120,7 +120,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                     aria={t("restaurantes.sucursales.horarios.eje")}
                     min={0}
                     max={24}
-                    cortes={CORTES}
+                    cortes={CORTES.map((h) => ({ valor: h, texto: horaReloj(h) }))}
                     filas={filasDeSemana(estado.horario, hoyDia, {
                       cerrado: t("restaurantes.enVivo.horarios.cerrado"),
                       nombre: (d) => (d === hoyDia ? t("restaurantes.sucursales.horarios.diaHoy", { dia: NOMBRES_DIAS[d]! }) : NOMBRES_DIAS[d]!),
@@ -141,7 +141,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                           {p.fechaDesde === p.fechaHasta ? fechaPuente(p.fechaDesde) : t("restaurantes.enVivo.horarios.rango", { desde: fechaPuente(p.fechaDesde), hasta: fechaPuente(p.fechaHasta) })}
                         </span>
                         <span className="text-muted-foreground">
-                          {[p.horario.length === 0 ? t("restaurantes.enVivo.horarios.puenteCerrado") : p.horario.map((h) => `${h.abre}–${h.cierra}`).join(", "), p.motivo].filter(Boolean).join(" · ")}
+                          {[p.horario.length === 0 ? t("restaurantes.enVivo.horarios.puenteCerrado") : p.horario.map((h) => `${horaReloj(h.abre)} – ${horaReloj(h.cierra)}`).join(", "), p.motivo].filter(Boolean).join(" · ")}
                         </span>
                       </li>
                     ))}

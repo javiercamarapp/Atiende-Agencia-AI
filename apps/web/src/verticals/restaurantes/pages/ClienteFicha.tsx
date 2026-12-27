@@ -39,6 +39,7 @@ import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesClienteFicha } from "@atiende/ui/i18n/restaurantes/clienteFicha";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { ArrowLeft, User } from "lucide-react";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import {
   ETIQUETA_TIPO_GUSTO,
@@ -335,7 +336,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
             </span>
             <span className="min-w-0">
               <span className="block text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid={ritmo === null ? undefined : "compras-frecuencia"}>{ritmo ?? t("restaurantes.clienteFicha.pedidosNum", { n: customer.orderCount })}</span>
-              <span className="block text-ui text-muted-foreground">{customer.phone}</span>
+              <span className="block text-ui text-muted-foreground">{telefonoLegible(customer.phone)}</span>
             </span>
           </div>
           <Ritmo pedidos={ficha.orders} />

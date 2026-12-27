@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { ColoniaApi, PatronesVista } from "@atiende/domain-restaurantes/cfo";
-import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, Plegado, StatusBadge, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
+import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, Plegado, StatusBadge, TablaDatosGrafica, Tarjeta, useT, horaReloj } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { restaurantesCfoPatrones } from "@atiende/ui/i18n/restaurantes/cfoPatrones";
 import type { CeldaHeatmapUi } from "@atiende/ui";
@@ -199,7 +199,7 @@ function CanalPorHora({ d }: { readonly d: PatronesVista }) {
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoPatrones.canalHoraTabla")}
         encabezados={[t("restaurantes.cfoPatrones.col.canal"), t("restaurantes.cfoPatrones.col.hora"), t("restaurantes.cfoPatrones.col.pedidos"), t("restaurantes.cfoPatrones.col.neta")]}
-        filas={[...d.canalPorHora].sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : a.hora - b.hora)).map((c) => [etiquetaSource(c.source), t("restaurantes.cfoPatrones.hora", { hora: c.hora }), entero(c.pedidos), pesosExactos(c.netaCentavos)])}
+        filas={[...d.canalPorHora].sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : a.hora - b.hora)).map((c) => [etiquetaSource(c.source), horaReloj(c.hora), entero(c.pedidos), pesosExactos(c.netaCentavos)])}
       />
       </Plegado>
     </Tarjeta>

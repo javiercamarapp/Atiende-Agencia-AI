@@ -48,7 +48,7 @@ describe("<Heatmap />", () => {
     const label = el.querySelector("svg")!.getAttribute("aria-label")!;
     expect(label).toContain("$125000");
     expect(label).toContain("Vie");
-    expect(label).toContain("20 h");
+    expect(label).toContain("8 p.m.");
   });
 
   it("una celda con 0 explícito se pinta (tono mínimo) y NO cuenta como vacía", () => {

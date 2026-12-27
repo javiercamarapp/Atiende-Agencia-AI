@@ -1,6 +1,6 @@
 // Bitacora en palabras: la API guarda codigos de accion, nombres de campo y valores como «price=90 isAvailable=true (sucursal <id>)» o el JSON de las
 // reglas de una sucursal. Aqui se traducen para la persona (en el idioma activo). Lo que no se reconoce se muestra tal cual: nunca se oculta un cambio.
-import { formatMoney, traductorActivo } from "@atiende/ui";
+import { formatMoney, horaReloj, traductorActivo } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAuditoria } from "@atiende/ui/i18n/restaurantes/auditoria";
 
@@ -10,7 +10,8 @@ const texto = (clave: string): string | null => (clave in restaurantesAuditoria 
 /** «producto.precio_actualizado» -> «Precio actualizado»; un codigo desconocido se lee sin guiones. */
 export function textoAccion(action: string): string {
   const partes = action.split(".");
-  return texto(`restaurantes.auditoria.accion.${action}`) ?? (partes.length > 1 ? partes.slice(1) : partes).join(" ").replace(/_/g, " ");
+  const crudo = (partes.length > 1 ? partes.slice(1) : partes).join(" ").replace(/_/g, " ");
+  return texto(`restaurantes.auditoria.accion.${action}`) ?? crudo.charAt(0).toUpperCase() + crudo.slice(1);
 }
 
 const nombreCampo = (campo: string): string => texto(`restaurantes.auditoria.campo.${campo}`) ?? campo.replace(/_/g, " ");
@@ -35,19 +36,19 @@ function escalar(clave: string, v: unknown): string {
   if (v === true || v === "true") return tr("restaurantes.auditoria.valor.si");
   if (v === false || v === "false") return tr("restaurantes.auditoria.valor.no");
   if (DINERO.has(clave) && Number.isFinite(Number(v))) return `$${formatMoney(Number(v))}`;
-  if (clave === "verticalRole") return texto(`restaurantes.auditoria.valor.rol.${String(v)}`) ?? String(v);
+  if (clave === "verticalRole" || clave === "rol") return texto(`restaurantes.auditoria.valor.rol.${String(v)}`) ?? String(v);
   if (clave === "propinaPolitica") return texto(`restaurantes.auditoria.valor.propina.${String(v)}`) ?? String(v);
   if (Array.isArray(v)) return v.map((x) => (typeof x === "object" && x !== null ? turno(x as Record<string, unknown>) : String(x))).join("; ");
   if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${nombreCampo(k)}: ${escalar(k, x)}`).join(", ");
   return String(v);
 }
 
-/** Un turno del horario se lee «12:00 a 23:00»; cualquier otro objeto, campo por campo. */
+/** Un turno del horario se lee «12 p.m. – 11 p.m.»; cualquier otro objeto, campo por campo. */
 function turno(o: Record<string, unknown>): string {
   const de = o["abre"] ?? o["inicia"];
   const a = o["cierra"] ?? o["termina"];
   if (typeof de !== "string" || typeof a !== "string") return escalar("", o);
-  return `${typeof o["nombre"] === "string" ? `${o["nombre"]} ` : ""}${de}–${a}`;
+  return `${typeof o["nombre"] === "string" ? `${o["nombre"]} ` : ""}${horaReloj(de)} – ${horaReloj(a)}`;
 }
 
 function objeto(v: string | null): Record<string, unknown> | null {

@@ -9,6 +9,7 @@ import { Button, Callout, DataTable, RegionCargando, RielPedido, StatusBadge, cn
 import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
+import { telefonoLegible } from "./formato.ts";
 import { fechaHoraEsMx, fechaCortaHoraEsMx, horaEsMx } from "../../../../lib/formato-fecha.ts";
 import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, marcarEnvioRevisado, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
 import type { OrderItem, OrderSummary, OrigenPedidoWire } from "../../lib/orders-client.ts";
@@ -219,7 +220,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 {detalle.customerName}
               </Dato>
               <Dato icono={<Phone className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.telefono")}>
-                {detalle.customerPhone}
+                {telefonoLegible(detalle.customerPhone)}
               </Dato>
               <Dato icono={<IconoFuente source={detalle.source} className="h-4 w-4" />} etiqueta={t("restaurantes.pedidos.detalle.canal")}>
                 {ETIQUETA_FUENTE[detalle.source] ? t(ETIQUETA_FUENTE[detalle.source]) : detalle.source}

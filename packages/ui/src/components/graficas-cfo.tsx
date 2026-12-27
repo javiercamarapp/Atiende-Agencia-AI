@@ -8,6 +8,7 @@
 //  - Los números llegan ya formateados por la página (`formato`); estas piezas no calculan ni redondean dinero.
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
+import { horaReloj } from "../lib/formato-preset";
 import { useT } from "../i18n/proveedor";
 import { etiquetasTraducidas } from "../i18n/traductor-activo.ts";
 import { graficas } from "../i18n/mensajes/graficas.ts";
@@ -146,14 +147,14 @@ export function Heatmap({ celdas, etiquetasFilas: etiquetasFilasProp, filas = 7,
   const ancho = IZQ + columnas * (LADO + GAP);
   const alto = TOP + filas * (ALTO + GAP);
   const pico = conDato.reduce((m, c) => (c.valor > m.valor ? c : m), conDato[0]!);
-  const etiqueta = ariaLabel ?? t("graficas.calor.aria", { metrica, maximo: formato(pico.valor), dia: etiquetasFilas[pico.fila] ?? t("graficas.calor.dia"), hora: String(pico.columna) });
+  const etiqueta = ariaLabel ?? t("graficas.calor.aria", { metrica, maximo: formato(pico.valor), dia: etiquetasFilas[pico.fila] ?? t("graficas.calor.dia"), hora: horaReloj(pico.columna) });
   return (
     <div data-testid="heatmap" className="overflow-x-auto" role="group" aria-label={metrica} tabIndex={0}>
       <svg viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} className="block h-auto min-w-[56rem] w-full">
         {Array.from({ length: columnas }, (_, c) =>
           c % 3 === 0 ? (
             <text key={`h${c}`} x={IZQ + c * (LADO + GAP) + LADO / 2} y={12} textAnchor="middle" fontSize={12} fill={TENUE}>
-              {c}
+              {horaReloj(c)}
             </text>
           ) : null,
         )}
@@ -169,14 +170,14 @@ export function Heatmap({ celdas, etiquetasFilas: etiquetasFilasProp, filas = 7,
               if (v === undefined) {
                 return (
                   <rect key={c} data-testid="heatmap-celda-vacia" x={x} y={y} width={LADO} height={ALTO} rx={4} fill="var(--track, #edf2fd)">
-                    <title>{t("graficas.calor.celdaVacia", { fila: etiquetasFilas[f] ?? String(f + 1), hora: String(c) })}</title>
+                    <title>{t("graficas.calor.celdaVacia", { fila: etiquetasFilas[f] ?? String(f + 1), hora: horaReloj(c) })}</title>
                   </rect>
                 );
               }
               const intensidad = max > 0 ? 0.12 + 0.88 * (v / max) : 0.12;
               return (
                 <rect key={c} data-testid="heatmap-celda" data-valor={v} x={x} y={y} width={LADO} height={ALTO} rx={4} fill={TRAZO} fillOpacity={intensidad}>
-                  <title>{`${etiquetasFilas[f] ?? f + 1}, ${c} h: ${formato(v)}`}</title>
+                  <title>{`${etiquetasFilas[f] ?? f + 1}, ${horaReloj(c)}: ${formato(v)}`}</title>
                 </rect>
               );
             })}

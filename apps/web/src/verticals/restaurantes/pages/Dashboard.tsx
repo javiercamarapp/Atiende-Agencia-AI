@@ -38,6 +38,7 @@ import {
   TableRow,
   Tarjeta,
   useI18n,
+  conPct,
 } from "@atiende/ui";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
@@ -380,7 +381,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                 {delta ? (
                   <span className="delta">
                     {delta.pct > 0 ? "↑ " : delta.pct < 0 ? "↓ " : ""}
-                    {Math.abs(delta.pct)}%{" · "}
+                    {conPct(Math.abs(delta.pct))}{" · "}
                   </span>
                 ) : null}
                 {sales.periodLabel}
@@ -452,7 +453,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
               <p className="mb-1" data-testid="agentes-tomaron">
                 <b className="block">{t("restaurantes.resumen.agentes.tomaron", { count: channels.totalOrders, n: formatInt(pedidosIa), total: formatInt(channels.totalOrders) })}</b>
                 <span className="muted sm">
-                  {channels.aiAdoptionPct === null ? "" : `${channels.aiAdoptionPct.toFixed(0)}% · `}
+                  {channels.aiAdoptionPct === null ? "" : `${conPct(channels.aiAdoptionPct.toFixed(0))} · `}
                   {t("restaurantes.resumen.agentes.detalle", { monto: formatMoney(channels.voice.revenue + channels.whatsapp.revenue), periodo: channels.periodo.etiqueta })}
                   {metaPedidos === null ? "" : t("restaurantes.resumen.kpi.tuMeta", { meta: metaPedidos })}
                 </span>

@@ -1,6 +1,6 @@
 // Una cifra de la consola: etiqueta sin ícono, cifra y una línea de apoyo. Sin dato: «—» y por qué; nunca un 0 inventado.
 import type { ReactNode } from "react";
-import { CifraTexto, Progreso, cn, useT } from "@atiende/ui";
+import { CifraTexto, Progreso, cn, useT, conPct } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 
 export interface CifraConsolaProps {
@@ -34,7 +34,7 @@ export function CifraConsola({ etiqueta, valor, nota, sinDato, delta, avance, os
             {delta ? (
               <span className={cn("delta", delta.pct !== 0 && (delta.bueno ? "up" : "down"))}>
                 {delta.pct > 0 ? "↑ " : delta.pct < 0 ? "↓ " : ""}
-                {Math.abs(delta.pct)}%{" "}
+                {conPct(Math.abs(delta.pct))}{" "}
               </span>
             ) : delta === null ? (
               `${t("superadmin.comun.sinComparable")}${nota ? " · " : ""}`

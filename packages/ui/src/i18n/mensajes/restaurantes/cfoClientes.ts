@@ -65,7 +65,6 @@ export const restaurantesCfoClientes = {
   "restaurantes.cfoClientes.pedidosDe": "Pedidos de {segmento} por día y hora",
   "restaurantes.cfoClientes.col.dia": "Día",
   "restaurantes.cfoClientes.col.hora": "Hora",
-  "restaurantes.cfoClientes.hora": "{hora} h",
   "restaurantes.cfoClientes.porSucursal": "Clientes por sucursal",
   "restaurantes.cfoClientes.porSucursalSub": "Cada cliente cuenta en cada sucursal donde compró",
   "restaurantes.cfoClientes.sinSucursales": "Sin sucursales en esta selección.",

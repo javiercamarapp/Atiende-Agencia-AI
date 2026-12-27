@@ -27,7 +27,7 @@ export const datos = {
   "datos.kpi.sinCambio": "sin cambio vs periodo anterior",
   "datos.kpi.sinComparable": "sin periodo comparable",
   "datos.meta.avance": "Avance hacia la meta",
-  "datos.meta.porcentaje": "{avance}% de la meta",
+  "datos.meta.porcentaje": "{avance} % de la meta",
   "datos.rango.etiqueta": "Rango de fechas",
   "datos.rango.todo": "Todo",
   "datos.agente.verFicha": "ver ficha",

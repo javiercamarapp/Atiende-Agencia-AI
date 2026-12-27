@@ -31,6 +31,7 @@ import {
 } from "@atiende/ui";
 import { restaurantesClientes } from "@atiende/ui/i18n/restaurantes/clientes";
 import { Search, SlidersHorizontal, Upload, Users } from "lucide-react";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
 import { etiquetaProcedencia, fetchCarteraKpis, fetchCustomers, fetchDistribucionTier, fetchProcedencias } from "../lib/customers-client.ts";
@@ -398,7 +399,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate li-t">{c.name ?? c.phone}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{c.phone}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{telefonoLegible(c.phone)}</span>
                         <span className="block truncate text-xs text-muted-foreground sm:hidden">{resumenPedidos}</span>
                         {((c.procedencia?.length ?? 0) > 0 || (c.totalGastado ?? 0) > 0 || (c.marcas?.length ?? 0) > 0) && (
                           <span className="mt-1 flex flex-wrap items-center gap-1" data-testid="cliente-procedencia">

@@ -1,7 +1,7 @@
 // Modelo de presentacion del tablero «Turno de hoy» (PLAN-PANEL-OPERADOR §2.5 y boceto D). Funcion pura: recibe lo que mando el servidor y devuelve
 // las tarjetas con su valor o, si falta el dato, el MOTIVO por el que no se muestra. Regla de la casa: nunca un 0 inventado; un 0 solo sale cuando
 // el servidor lo midio (p. ej. 0 cancelados).
-import { etiquetasTraducidas, formatMoney, traductorActivo } from "@atiende/ui";
+import { etiquetasTraducidas, formatMoney, traductorActivo, conPct } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import { fechaHoraEsMx, horaEsMx } from "../../../lib/formato-fecha.ts";
 import type { OperacionHoy } from "@atiende/domain-restaurantes/operacion";
@@ -61,7 +61,7 @@ export function tarjetasTurno(h: OperacionHoy): readonly TarjetaTurno[] {
     ...(h.ventas === undefined ? [] : [{ clave: "ventas", label: tr("restaurantes.operacion.turno.ventas"), value: dinero(h.ventas), nota: tr("restaurantes.operacion.turno.sinCancelados"), ...(sinPedidos ? { sinDato: tr("restaurantes.operacion.turno.sinPedidosPunto") } : {}) } satisfies TarjetaTurno]),
     ...(h.ticketPromedio === undefined ? [] : [{ clave: "ticket", label: tr("restaurantes.operacion.turno.ticket"), value: dinero(h.ticketPromedio), ...(sinPedidos ? { sinDato: tr("restaurantes.operacion.turno.sinPedidosPunto") } : {}) } satisfies TarjetaTurno]),
     {
-      clave: "puntuales", label: tr("restaurantes.operacion.turno.aTiempo"), value: pct === null ? "—" : `${Math.round(pct)}%`,
+      clave: "puntuales", label: tr("restaurantes.operacion.turno.aTiempo"), value: pct === null ? "—" : conPct(Math.round(pct)),
       nota: `${tr("restaurantes.operacion.turno.entregasEvaluadas", { count: evaluados })} · ${umbralMin.domicilio}/${umbralMin.recoger} min`,
       ...(pct === null || evaluados === 0 ? { sinDato: tr("restaurantes.operacion.turno.sinEntregasEvaluar") } : {}),
     },

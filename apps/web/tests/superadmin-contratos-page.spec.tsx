@@ -102,7 +102,7 @@ describe("SuperAdminContratosPage -- lectura", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("ana@atiende.ai");
     expect(t).toContain("beto@atiende.ai");
-    expect(t).toContain("16/10/2026");
+    expect(t).toContain("16 oct 2026");
     expect(t).toContain("sin fin");
     expect(t).toContain("10 %");
     expect(t).toContain("− $50.00 fijo");

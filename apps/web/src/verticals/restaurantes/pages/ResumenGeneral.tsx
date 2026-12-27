@@ -172,7 +172,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
             {cifra(d.titular.etiqueta, totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", "dark")}
             {d.titular.origen === "softrestaurant"
               ? cifra(t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente"), dinero(k("ventas_netas")), "ventas_netas")
-              : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : `${k("cancelacion_pct")} %`, "cancelacion_pct")}
+              : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : conPct(k("cancelacion_pct")!), "cancelacion_pct")}
             {cifra(t("general.kpi.pedidos"), k("pedidos") === null ? null : f.numero(k("pedidos") as number), "pedidos")}
             {cifra(t("general.kpi.ticket"), dinero(k("ticket")), "ticket")}
           </FilaKpi>
@@ -192,7 +192,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
                 fila.participacion === null ? "" : f.porcentaje(fila.participacion, 1),
                 fila.pedidos === null ? "" : t("general.fila.pedidos", { n: f.numero(fila.pedidos) }),
                 fila.ticket === null ? "" : `${t("general.col.ticket")} ${dinero(fila.ticket)}`,
-                fila.variacion ? `${fila.variacion.pct > 0 ? "↑ " : fila.variacion.pct < 0 ? "↓ " : ""}${Math.abs(fila.variacion.pct)} %` : "",
+                fila.variacion ? `${fila.variacion.pct > 0 ? "↑ " : fila.variacion.pct < 0 ? "↓ " : ""}${conPct(Math.abs(fila.variacion.pct))}` : "",
               ].filter(Boolean).join(" · "),
               valor: fila.participacion,
               texto: dinero(ventaDe(fila)) ?? "—",
@@ -278,7 +278,7 @@ function Delta({ v }: { readonly v: FilaComparativo["variacion"] }) {
   return (
     <span className={cn("delta", tono === "bueno" ? "text-success" : tono === "malo" ? "text-destructive" : "text-muted-foreground")} data-tono={tono}>
       {v.pct > 0 ? "↑ " : v.pct < 0 ? "↓ " : ""}
-      {Math.abs(v.pct)}%
+      {conPct(Math.abs(v.pct))}
     </span>
   );
 }

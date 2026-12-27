@@ -35,6 +35,8 @@ export function RadioSegmentado<T extends string = string>({ name, label, opcion
             className={cn(
               "inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-full px-[11px] text-xs font-semibold transition-colors duration-base ease-brand [@media(pointer:coarse)]:h-9",
               disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+              // Con siete opciones la última se quedaba sola en otro renglón en el teléfono.
+              opciones.length > 6 && "max-sm:px-2",
               activa ? "bg-primary text-white" : "text-foreground-2 hover:text-foreground",
             )}
           >

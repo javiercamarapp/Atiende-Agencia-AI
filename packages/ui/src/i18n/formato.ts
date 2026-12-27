@@ -54,7 +54,7 @@ export interface Formatos {
   readonly locale: string;
   numero(valor: number, opciones?: Intl.NumberFormatOptions): string;
   moneda(valor: number, opciones?: OpcionesMoneda): string;
-  /** `valor` es una fraccion: 0.125 -> «12.5%». */
+  /** `valor` es una fraccion: 0.125 -> «12.5 %» («12.5%» en inglés). */
   porcentaje(valor: number, decimales?: number): string;
   fecha(valor: Date | string | number, estilo?: EstiloFecha, zonaHoraria?: string): string;
   hora(valor: Date | string | number, zonaHoraria?: string): string;
@@ -97,7 +97,9 @@ export function crearFormatos(idioma: Idioma): Formatos {
     },
     porcentaje: (valor, decimales = 0) => {
       const o: Intl.NumberFormatOptions = { style: "percent", minimumFractionDigits: 0, maximumFractionDigits: decimales };
-      return enCache("num", locale, o, () => new Intl.NumberFormat(locale, o)).format(valor);
+      const texto = enCache("num", locale, o, () => new Intl.NumberFormat(locale, o)).format(valor);
+      // Intl lo pega en es-MX; el panel lo escribe separado en español («12.5 %»).
+      return idioma === "es" ? texto.replace(/\s*%/, " %") : texto;
     },
     fecha: (valor, estilo = "media", zonaHoraria) => {
       const o: Intl.DateTimeFormatOptions = { ...OPCIONES_FECHA[estilo], ...(zonaHoraria ? { timeZone: zonaHoraria } : {}) };

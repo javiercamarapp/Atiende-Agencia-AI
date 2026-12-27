@@ -18,10 +18,11 @@
 // que cambia es que los formularios ya no viven siempre abiertos en la página.
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, FotoPlatillo, Input, Label, PageContainer, PageHeader, Progreso, Selector, StatusBadge, cn, formatMoney, localeActivo, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, FotoPlatillo, Input, Label, PageContainer, PageHeader, Progreso, Selector, StatusBadge, cn, formatMoney, useT, horaReloj } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesPromociones } from "@atiende/ui/i18n/restaurantes/promociones";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
+import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { NOMBRES_DIAS } from "../lib/modelo-pm-client.ts";
 import { CalendarRange, Plus } from "lucide-react";
 import {
@@ -46,7 +47,7 @@ function GrupoCampos({ titulo }: { readonly titulo: string }) {
 
 /** Vigencia en palabras: «del 1/12 al 31/12», «hasta el 31/12» o «sin fechas límite». */
 function textoVigencia(t: Traductor, inicio: string | null, fin: string | null): string {
-  const f = (iso: string): string => new Date(iso).toLocaleDateString(localeActivo());
+  const f = (iso: string): string => fechaCortaEsMx(new Date(iso));
   if (inicio && fin) return t("restaurantes.promociones.vig.entre", { desde: f(inicio), hasta: f(fin) });
   if (inicio) return t("restaurantes.promociones.vig.desde", { desde: f(inicio) });
   return fin ? t("restaurantes.promociones.vig.hasta", { hasta: f(fin) }) : t("restaurantes.promociones.vig.siempre");
@@ -169,11 +170,11 @@ function Cupon({ p, products, cambiando, onFechas, onActivar }: { readonly p: Pr
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ui text-foreground">
             {dias.length > 0 && dias.length < 7 ? <Semana dias={dias} /> : <span>{t("restaurantes.promociones.todosLosDias")}</span>}
-            {p.startTime && p.endTime ? <span className="tabular-nums">{`${p.startTime}-${p.endTime}`}</span> : null}
+            {p.startTime && p.endTime ? <span className="tabular-nums">{`${horaReloj(p.startTime)} – ${horaReloj(p.endTime)}`}</span> : null}
           </div>
           <p className="text-xs text-muted-foreground">
             {etapa === "vencida"
-              ? t("restaurantes.promociones.vencio", { fecha: new Date(p.endsAt!).toLocaleDateString(localeActivo()) })
+              ? t("restaurantes.promociones.vencio", { fecha: fechaCortaEsMx(new Date(p.endsAt!)) })
               : t(etapa === "futura" ? "restaurantes.promociones.vigenciaFutura" : "restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
           </p>
         </div>

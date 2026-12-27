@@ -32,7 +32,7 @@ export const superadminOperacion = {
   "superadmin.operacion.alerta.cronFallos": "{n} fallos seguidos: {tarea}",
   "superadmin.operacion.alerta.colaMuertos": "{canal}: {n} mensajes sin entregar",
   "superadmin.operacion.alerta.colaVieja": "{canal}: hay un mensaje esperando desde hace {horas} h",
-  "superadmin.operacion.alerta.gasto": "El gasto de IA va en {pct}% del tope de este mes",
+  "superadmin.operacion.alerta.gasto": "El gasto de IA va en {pct} % del tope de este mes",
   "superadmin.operacion.alerta.crons": "No se pudo revisar las tareas automáticas",
   "superadmin.operacion.alerta.colas": "No se pudo revisar los mensajes",
   "superadmin.operacion.alerta.gastoLectura": "No se pudo revisar el gasto de IA",

@@ -2,7 +2,7 @@
 // con datos reales: pedidos por canal (kpis/channels, ultimos 30 dias) y telemetria de llamadas (voz/kpi, mes en curso). Lo que no existe
 // se dice como «no disponible aun: requiere X»; nunca una cifra inventada. Las metas son referencias fijas de producto, no datos.
 import { useCallback, useEffect, useState } from "react";
-import { Button, EstadoCargando, EstadoError, StatCard, localeActivo, useT } from "@atiende/ui";
+import { Button, EstadoCargando, EstadoError, StatCard, localeActivo, useT, conPct } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
 import { fetchChannelKpis } from "../dashboard-client.ts";
 import type { ChannelKpis } from "../dashboard-client.ts";
@@ -28,7 +28,7 @@ const ROLES_TELEMETRIA: ReadonlySet<string> = new Set(["owner", "admin"]);
 
 /** Un decimal en todas las tarjetas (locale de la consola), para que 90.0 % y 8.0 % se lean igual. */
 function formatoPct1(pct: number | null): string {
-  return pct === null || !Number.isFinite(pct) ? "—" : `${new Intl.NumberFormat(localeActivo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(pct)}%`;
+  return pct === null || !Number.isFinite(pct) ? "—" : conPct(new Intl.NumberFormat(localeActivo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(pct));
 }
 
 function pct(parte: number, total: number): number | null {

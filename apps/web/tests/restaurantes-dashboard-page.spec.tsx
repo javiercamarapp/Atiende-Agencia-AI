@@ -171,7 +171,7 @@ describe("Inicio de restaurantes", () => {
     // Una sola gráfica: las columnas de ventas. Las cifras del periodo van con ellas, en la tarjeta oscura.
     expect(rendered!.container.querySelectorAll(".chart, .donut")).toHaveLength(1);
     expect(rendered!.container.querySelector(".card.dark")!.textContent).toMatch(/Pedidos312Valor promedio\$145\.00/);
-    expect(texto()).toContain("63%");
+    expect(texto()).toContain("63 %");
     expect(enlace("Total de productos48") ?? enlace("Total de productos")).toBe("/restaurantes/demo/productos");
     expect(enlace("Clientes registrados")).toBe("/restaurantes/demo/clientes");
   });
@@ -224,7 +224,7 @@ describe("Inicio de restaurantes", () => {
     rendered!.unmount();
     stubFetch({ sales: { ...SALES_30, revenueChangePct: 12.5 } });
     await montar();
-    expect(rendered!.container.querySelector(".card.dark .delta")!.textContent).toContain("↑ 12.5%");
+    expect(rendered!.container.querySelector(".card.dark .delta")!.textContent).toContain("↑ 12.5 %");
     await act(async () => {
       rendered!.container.querySelector<HTMLInputElement>('input[type="radio"][value="historico"]')!.click();
       await flushMicrotasks();

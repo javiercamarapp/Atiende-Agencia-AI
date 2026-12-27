@@ -63,8 +63,8 @@ describe("descuento porcentual en puntos base", () => {
 
 describe("fechas", () => {
   it("YYYY-MM-DD a dd/mm/yyyy sin corrimiento por zona horaria; null = sin fin", () => {
-    expect(fechaIsoATexto("2026-10-01")).toBe("01/10/2026");
-    expect(fechaIsoATexto("2026-12-31")).toBe("31/12/2026");
+    expect(fechaIsoATexto("2026-10-01")).toBe("1 oct 2026");
+    expect(fechaIsoATexto("2026-12-31")).toBe("31 dic 2026");
     expect(fechaIsoATexto(null)).toBe("sin fin");
   });
 

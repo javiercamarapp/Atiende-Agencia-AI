@@ -3,7 +3,7 @@
 import type { AlcanceVista, FiltroPedidosDetalle } from "@atiende/domain-restaurantes/cfo";
 import type { ContextoCfo } from "./cfo-client.ts";
 import type { FiltrosCfo } from "./filtros-url.ts";
-import { traductorActivo } from "@atiende/ui";
+import { traductorActivo, horaReloj } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 
@@ -99,7 +99,7 @@ export function describirFiltro(f: FiltroPedidosDetalle): string[] {
     const dia = DIAS[f.dow_negocio - 1];
     out.push(tr("restaurantes.cfo.drill.dia", { dia: dia ? tr(dia) : f.dow_negocio }));
   }
-  if (f.hora_local !== undefined) out.push(tr("restaurantes.cfo.drill.hora", { hora: f.hora_local }));
+  if (f.hora_local !== undefined) out.push(tr("restaurantes.cfo.drill.hora", { hora: horaReloj(f.hora_local) }));
   return out;
 }
 

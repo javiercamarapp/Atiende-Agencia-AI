@@ -4,9 +4,10 @@
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
-import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, notify, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, notify, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import {
   CANAL_LABEL,
   ESTADO_LABEL,
@@ -20,6 +21,7 @@ import {
   textoEscalacion,
   tomarConversacion,
 } from "../lib/conversaciones-client.ts";
+import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import type { BandejaWire, BandejaItemWire, ConversacionCanal, DetalleWire, HandoffEstado, RetomarWire } from "../lib/conversaciones-client.ts";
 import { HANDOFF_ESTADO_TONES } from "../lib/status-tones.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
@@ -40,7 +42,7 @@ function etiquetaAutor(m: { readonly rol: string; readonly autor?: string | null
 function hora(iso: string | null): string {
   if (!iso) return "";
   try {
-    return new Date(iso).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+    return fechaHoraEsMx(iso);
   } catch {
     return iso;
   }
@@ -364,7 +366,7 @@ function FilaConversacion({ item, activa, nueva, onElegir }: { item: BandejaItem
         <span className="ico" aria-hidden="true">{item.canal === "voz" ? <Phone /> : <MessageSquare />}</span>
         <span className="min-w-0 flex-1">
           <span className="li-t block truncate">
-            {CANAL_LABEL[item.canal]} {item.telefono ? `· ${item.telefono}` : ""}
+            {CANAL_LABEL[item.canal]} {item.telefono ? `· ${telefonoLegible(item.telefono)}` : ""}
           </span>
           <span className={cn("block truncate text-ui", nueva ? "font-semibold text-foreground" : "text-foreground/80")}>{item.vistaPrevia || t("restaurantes.conversaciones.sinMensajes")}</span>
           <span className="li-s mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" title={hora(item.actividadEn)}>

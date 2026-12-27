@@ -114,10 +114,10 @@ describe("formato — honestidad de null (nunca $0/0%/0 fingido)", () => {
   });
 
   it("formatSignedPct antepone el signo y formatPct usa 'Sin datos' para null", () => {
-    expect(formatSignedPct(12.34)).toBe("+12.3%");
-    expect(formatSignedPct(-5)).toBe("-5.0%");
+    expect(formatSignedPct(12.34)).toBe("+12.3 %");
+    expect(formatSignedPct(-5)).toBe("-5.0 %");
     expect(formatSignedPct(null)).toBe("—");
-    expect(formatPct(50)).toBe("50%");
+    expect(formatPct(50)).toBe("50 %");
     expect(formatPct(null)).toBe("Sin datos");
   });
 });

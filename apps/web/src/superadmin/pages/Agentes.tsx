@@ -119,7 +119,7 @@ async function llamar<T>(apiBaseUrl: string, token: string, path: string, init?:
   return res.json() as Promise<T>;
 }
 
-const fecha = (iso: string): string => new Date(iso).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+const fecha = (iso: string): string => new Date(iso).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
 const usd = (v: number): string => `US$${v.toLocaleString(localeActivo(), { minimumFractionDigits: 2, maximumFractionDigits: v > 0 && v < 0.01 ? 4 : 2 })}`;
 function duracion(ms: number): string {
   if (ms < 1000) return `${ms} ms`;

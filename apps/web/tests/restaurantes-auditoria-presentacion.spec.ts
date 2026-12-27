@@ -8,7 +8,7 @@ const SUCURSALES = new Map([[CENTRO, "Sucursal Centro"]]);
 describe("bitacora en palabras", () => {
   it("accion y campo conocidos se traducen; lo desconocido se muestra legible, nunca se oculta", () => {
     expect(textoAccion("configuracion.politica_sucursal_actualizada")).toBe("Reglas de la sucursal actualizadas");
-    expect(textoAccion("algo.nuevo_sin_nombre")).toBe("nuevo sin nombre");
+    expect(textoAccion("algo.nuevo_sin_nombre")).toBe("Nuevo sin nombre");
     expect(textoCampo("price,isAvailable")).toBe("Precio, Disponible");
     expect(textoCampo("formato=csv")).toBe("Formato: csv");
     expect(textoCampo(null)).toBeNull();
@@ -28,7 +28,7 @@ describe("bitacora en palabras", () => {
       { campo: "politica", antes: JSON.stringify({ ...base, horario: [{ dias: [0], abre: "12:00", cierra: "01:00" }] }), despues: JSON.stringify({ ...base, horario: [{ dias: [0], abre: "12:00", cierra: "23:00" }] }) },
       SUCURSALES,
     );
-    expect(r).toEqual({ antes: "Horario: 12:00–01:00", despues: "Horario: 12:00–23:00" });
+    expect(r).toEqual({ antes: "Horario: 12 p.m. – 1 a.m.", despues: "Horario: 12 p.m. – 11 p.m." });
   });
 
   it("la propina y el rol de una invitación salen con nombre, no con código", () => {

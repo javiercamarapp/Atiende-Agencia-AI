@@ -90,7 +90,7 @@ export const restaurantesAuditoriaEn: Traduccion<typeof restaurantesAuditoria> =
   "restaurantes.auditoria.accion.configuracion.puente_creado": "Special date added",
   "restaurantes.auditoria.accion.configuracion.puente_eliminado": "Special date removed",
   "restaurantes.auditoria.accion.configuracion.resumen_actualizada": "Hours and goals updated",
-  "restaurantes.auditoria.accion.configuracion.secreto_voz_rotado": "Voice key renewed",
+  "restaurantes.auditoria.accion.configuracion.secreto_voz_rotado": "Call service secret renewed",
   "restaurantes.auditoria.accion.configuracion.tarifa_envio_actualizada": "Delivery fee updated",
   "restaurantes.auditoria.accion.configuracion.turnos_actualizados": "Shifts updated",
   "restaurantes.auditoria.accion.configuracion.voz_actualizada": "Voice agent updated",

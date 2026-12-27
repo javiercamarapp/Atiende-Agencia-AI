@@ -313,7 +313,7 @@ describe("indicador de uso", () => {
     const barra = porEtiqueta(montado.container, "Análisis con IA · hoy");
     expect(barra.getAttribute("role")).toBe("progressbar");
     expect(barra.getAttribute("aria-valuenow")).toBe("82");
-    expect(montado.container.textContent).toContain("82%");
+    expect(montado.container.textContent).toContain("82 %");
   });
 
   it("lejos del tope (menos de 70 %) no distrae con el uso", () => {

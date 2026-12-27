@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { Settings2 } from "lucide-react";
 import type { ClientesColumna, ClientesVista, CohorteApi } from "@atiende/domain-restaurantes/cfo";
-import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, CifraKpi, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, etiquetasTraducidas, useT } from "@atiende/ui";
+import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, CifraKpi, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, etiquetasTraducidas, useT, horaReloj } from "@atiende/ui";
 import { restaurantesCfoClientes } from "@atiende/ui/i18n/restaurantes/cfoClientes";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { AjustesCfoDialogo } from "./AjustesCfoDialogo.tsx";
@@ -259,7 +259,7 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
         <TablaDatosGrafica
           titulo={t("restaurantes.cfoClientes.pedidosDe", { segmento: ETIQUETA_SEGMENTO[elegido].toLowerCase() })}
           encabezados={[t("restaurantes.cfoClientes.col.dia"), t("restaurantes.cfoClientes.col.hora"), t("restaurantes.cfoClientes.col.pedidos")]}
-          filas={[...celdas].filter((c) => c.valor !== null).sort((a, b) => a.fila - b.fila || a.columna - b.columna).map((c) => [DIAS_CORTOS[c.fila] ?? String(c.fila + 1), t("restaurantes.cfoClientes.hora", { hora: c.columna }), entero(c.valor)])}
+          filas={[...celdas].filter((c) => c.valor !== null).sort((a, b) => a.fila - b.fila || a.columna - b.columna).map((c) => [DIAS_CORTOS[c.fila] ?? String(c.fila + 1), horaReloj(c.columna), entero(c.valor)])}
         />
       </Plegado>
     </Tarjeta>

@@ -8,7 +8,7 @@ import { restaurantesAutopiloto } from "@atiende/ui/i18n/restaurantes/autopiloto
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import { montoFila } from "../components/pedidos/formato.ts";
-import { fechaCortaHoraEsMx, hora24EsMx } from "../../../lib/formato-fecha.ts";
+import { fechaCortaHoraEsMx, horaEsMx } from "../../../lib/formato-fecha.ts";
 import { faltaPara } from "../lib/sondeo-pedidos.ts";
 import { idCortoPedido, ORDER_STATUS_LABELS } from "../lib/orders-client.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
@@ -105,7 +105,7 @@ export function ProgramadosPanel({
                           {fechaCortaHoraEsMx(o.programadoPara)}
                         </span>
                         <span className="block text-xs text-muted-foreground">{faltaPara(o.programadoPara, ahoraMs)}</span>
-                        <span className="block text-xs text-muted-foreground">{t("restaurantes.autopiloto.prog.entraCocina", { hora: hora24EsMx(new Date(Date.parse(o.programadoPara) - ANTICIPACION_PROMOCION_MIN * 60_000)) })}</span>
+                        <span className="block text-xs text-muted-foreground">{t("restaurantes.autopiloto.prog.entraCocina", { hora: horaEsMx(new Date(Date.parse(o.programadoPara) - ANTICIPACION_PROMOCION_MIN * 60_000)) })}</span>
                       </>
                     )}
                   </span>

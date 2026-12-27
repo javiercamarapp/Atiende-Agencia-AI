@@ -16,6 +16,7 @@ import {
   Tarjeta,
   traductorActivo,
   useT,
+  horaReloj,
 } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { restaurantesCfoVentas } from "@atiende/ui/i18n/restaurantes/cfoVentas";
@@ -115,15 +116,15 @@ function MapaCalor({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
   return (
     <ChartCard
       titulo={t("restaurantes.cfoVentas.diaHora")}
-      subtitulo={[pico ? t("restaurantes.cfoVentas.pico", { dia: t(CLAVE_DIA[pico.dow - 1]!), hora: pico.hora, monto: pesos(pico.netaCentavos) }) : "", t("restaurantes.cfoVentas.diaHoraSub")].filter(Boolean).join(" ")}
+      subtitulo={[pico ? t("restaurantes.cfoVentas.pico", { dia: t(CLAVE_DIA[pico.dow - 1]!), hora: horaReloj(pico.hora), monto: pesos(pico.netaCentavos) }) : "", t("restaurantes.cfoVentas.diaHoraSub")].filter(Boolean).join(" ")}
       tamano="M"
-      accion={pico ? <BotonPedidos etiqueta={t("restaurantes.cfoVentas.verHoraPico")} ariaLabel={t("restaurantes.cfoVentas.verHoraPicoAria", { dia: String(DIAS_CORTOS[pico.dow - 1]), hora: pico.hora })} onClick={() => abrir({ es_venta: true, dow_negocio: pico.dow, hora_local: pico.hora })} /> : undefined}
+      accion={pico ? <BotonPedidos etiqueta={t("restaurantes.cfoVentas.verHoraPico")} ariaLabel={t("restaurantes.cfoVentas.verHoraPicoAria", { dia: String(DIAS_CORTOS[pico.dow - 1]), hora: horaReloj(pico.hora) })} onClick={() => abrir({ es_venta: true, dow_negocio: pico.dow, hora_local: pico.hora })} /> : undefined}
     >
       <Heatmap celdas={celdas} formato={pesos} metrica="ventas" sinDatos={t("restaurantes.cfoVentas.sinVentasHora")} />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoVentas.diaHora")}
         encabezados={[t("restaurantes.cfoVentas.col.dia"), t("restaurantes.cfoVentas.col.hora"), t("restaurantes.cfoVentas.col.pedidos"), t("restaurantes.cfoVentas.col.neta")]}
-        filas={[...d.heatmap].sort((a, b) => a.dow - b.dow || a.hora - b.hora).map((c) => [DIAS_CORTOS[c.dow - 1] ?? String(c.dow), t("restaurantes.cfoVentas.hora", { hora: c.hora }), entero(c.pedidos), pesosExactos(c.netaCentavos)])}
+        filas={[...d.heatmap].sort((a, b) => a.dow - b.dow || a.hora - b.hora).map((c) => [DIAS_CORTOS[c.dow - 1] ?? String(c.dow), horaReloj(c.hora), entero(c.pedidos), pesosExactos(c.netaCentavos)])}
       />
     </ChartCard>
   );

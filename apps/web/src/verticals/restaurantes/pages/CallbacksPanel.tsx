@@ -3,9 +3,10 @@
 // Base sin la migracion 033: `gestionable: false` -> se ve el listado de siempre (abierto/resuelto) sin botones de estado.
 import { useEffect, useRef, useState } from "react";
 import { Phone } from "lucide-react";
-import { Button, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, Selector, StatusBadge, localeActivo, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, Selector, StatusBadge, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { Clave, StatusTone } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import {
   CALLBACK_ESTADO_LABEL,
   CALLBACK_RESULTADO_LABEL,
@@ -15,6 +16,7 @@ import {
   registrarIntento,
   textoMotivoCallback,
 } from "../lib/conversaciones-client.ts";
+import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import type { CallbackAccion, CallbackEstado, CallbackResultado, CallbackWire, SlaCallbackEstado } from "../lib/conversaciones-client.ts";
 import { fetchOrgMembers } from "../lib/staff-client.ts";
 import type { OrgMember } from "../lib/staff-client.ts";
@@ -34,7 +36,7 @@ const TONO_SLA: Readonly<Record<SlaCallbackEstado, StatusTone>> = { en_plazo: "n
 function hora(iso: string | null): string {
   if (!iso) return "";
   try {
-    return new Date(iso).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+    return fechaHoraEsMx(iso);
   } catch {
     return iso;
   }
@@ -212,7 +214,7 @@ export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {
             <CardContent className="flex flex-col gap-2 pt-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong>
-                  {cb.nombre} · {cb.telefono}
+                  {cb.nombre} · {telefonoLegible(cb.telefono)}
                 </strong>
                 <span className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge tone={TONO_SLA[cb.sla.estado]}>{textoSla(cb)}</StatusBadge>

@@ -3,7 +3,7 @@
 // Quien cubre cada turno sale del staff de la organizacion (`fetchOrgMembers`, owner/admin) con acceso a esta sucursal.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
-import { BarraGuardar, Button, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, StatusBadge, Tarjeta, traductorActivo, useT, type DataTableColumna } from "@atiende/ui";
+import { BarraGuardar, Button, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, StatusBadge, Tarjeta, traductorActivo, useT, type DataTableColumna, horaReloj } from "@atiende/ui";
 import { restaurantesTurnos } from "@atiende/ui/i18n/restaurantes/turnos";
 import { fetchOrgMembers } from "../lib/staff-client.ts";
 import type { OrgMember } from "../lib/staff-client.ts";
@@ -160,7 +160,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
         <span className="block">
           <span className="block font-semibold text-foreground">{tu.nombre || t("restaurantes.turnos.sinNombre")}</span>
           <span className="block text-xs tabular-nums text-muted-foreground">
-            {tu.inicia}–{tu.termina}
+            {horaReloj(tu.inicia)} – {horaReloj(tu.termina)}
             {tu.termina !== "" && tu.termina < tu.inicia ? " +1" : ""}
           </span>
           {/* En el teléfono la semana se lee en dos renglones, no en siete. */}

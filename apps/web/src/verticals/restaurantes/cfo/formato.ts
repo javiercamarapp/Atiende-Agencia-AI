@@ -1,8 +1,8 @@
 // CFO-07 · formato de cifras del CFO. Una cifra `null` es «sin dato»: se escribe «—», NUNCA «0». Todo sale de los formateadores del dominio
-// (`formatoPesos`, `formatoCentavos`, `formatoPct`, ...): sin `toLocale*` (guard de formato único).
-import { formatoCentavos, formatoEntero, formatoMinutos, formatoPct, formatoPesos } from "@atiende/domain-restaurantes/cfo";
+// (`formatoPesos`, `formatoCentavos`, ...): sin `toLocale*` (guard de formato único).
+import { formatoCentavos, formatoEntero, formatoMinutos, formatoPesos } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, Confianza, TipoValorKpi, VariacionKpi } from "@atiende/domain-restaurantes/cfo";
-import { etiquetasTraducidas, idiomaActivo, traductorActivo } from "@atiende/ui";
+import { conPct, etiquetasTraducidas, idiomaActivo, traductorActivo } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 
 const tr = traductorActivo(restaurantesCfo);
@@ -17,7 +17,7 @@ export const pesos = (c: number | null | undefined): string => (finito(c) ? form
 /** Centavos -> «$1,234.56». */
 export const pesosExactos = (c: number | null | undefined): string => (finito(c) ? formatoCentavos(c) : SIN_DATO);
 export const entero = (n: number | null | undefined): string => (finito(n) ? formatoEntero(n) : SIN_DATO);
-export const porcentaje = (n: number | null | undefined): string => (finito(n) ? formatoPct(n) : SIN_DATO);
+export const porcentaje = (n: number | null | undefined): string => (finito(n) ? conPct(formatoPuntos(n)) : SIN_DATO);
 export const minutos = (n: number | null | undefined): string => (finito(n) ? formatoMinutos(n) : SIN_DATO);
 
 export function textoValor(tipo: TipoValorKpi, valor: number | null | undefined): string {
@@ -37,7 +37,7 @@ export function textoVariacion(v: VariacionKpi): string {
   const signo = v.valor > 0 ? "+" : v.valor < 0 ? "−" : "";
   const abs = Math.abs(v.valor);
   switch (v.tipo) {
-    case "pct": return `${signo}${formatoPct(abs)}`;
+    case "pct": return `${signo}${conPct(formatoPuntos(abs))}`;
     case "pp": return `${signo}${formatoPuntos(abs)} ${tr("restaurantes.cfo.puntos")}`;
     case "minutos": return `${signo}${formatoMinutos(abs)}`;
   }

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Bike, ClipboardCopy } from "lucide-react";
 import { Button, EstadoError, EstadoVacio, Input, Label, RegionCargando, Selector, notify, useT } from "@atiende/ui";
 import { restaurantesReparto } from "@atiende/ui/i18n/restaurantes/reparto";
-import { hora24EsMx } from "../../../../lib/formato-fecha.ts";
+import { horaEsMx } from "../../../../lib/formato-fecha.ts";
 import {
   asignarRepartidorExterno,
   fetchRepartidoresExternos,
@@ -131,7 +131,7 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
           <div className="min-w-0">
             <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reparto.asignado", { nombre: asignacion.nombre })}</p>
             <p className="m-0 text-xs text-muted-foreground">
-              {t("restaurantes.reparto.telefono", { telefono: asignacion.telefono })} · {enVentana ? t("restaurantes.reparto.ventana", { hora: hora24EsMx(asignacion.desempateHasta) }) : t("restaurantes.reparto.bloqueado")}
+              {t("restaurantes.reparto.telefono", { telefono: asignacion.telefono })} · {enVentana ? t("restaurantes.reparto.ventana", { hora: horaEsMx(asignacion.desempateHasta) }) : t("restaurantes.reparto.bloqueado")}
             </p>
           </div>
           <Button type="button" size="sm" variant="outline" disabled={enviando} onClick={() => void liberar()} data-testid="reparto-liberar">

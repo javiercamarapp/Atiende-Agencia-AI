@@ -167,7 +167,7 @@ describe("PromocionesPage (restaurantes)", () => {
   });
 
   it("según sus fechas dice Vigente, Vencida o Por empezar, aunque siga activa", async () => {
-    for (const [hoy, espera] of [["2026-08-15T18:00:00Z", "Por empezar"], ["2026-10-15T18:00:00Z", "Venció el 30/9/2026"]] as const) {
+    for (const [hoy, espera] of [["2026-08-15T18:00:00Z", "Por empezar"], ["2026-10-15T18:00:00Z", "Venció el 30 sep 2026"]] as const) {
       vi.useFakeTimers({ toFake: ["Date"], now: new Date(hoy) });
       try {
         stubFetch({});
@@ -191,17 +191,17 @@ describe("PromocionesPage (restaurantes)", () => {
     const text = rendered.container.textContent!;
     expect(text).toContain("BIENVENIDA10");
     expect(text).toContain("Bienvenida 10%");
-    expect(text).toContain("10% de descuento");
+    expect(text).toContain("10 % de descuento");
     expect(text).toContain("pedido mín. $200.00");
     expect(text).toContain("37 de 100 usos");
     expect(rendered.container.querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("37");
     expect(text).toContain("Lun, Mar, Mié");
     // L M M J V S D: lunes primero aunque el dato use 0 = domingo.
     expect([...rendered.container.querySelectorAll("[data-corre]")].map((d) => `${d.textContent}${d.getAttribute("data-corre")}`).join("")).toBe("L1M1M1J0V0S0D0");
-    expect(text).toContain("12:00-18:00");
+    expect(text).toContain("12 p.m. – 6 p.m.");
     // Fechas reales, no solo la etiqueta -- `new Date(...).toLocaleDateString("es-MX")`
     // sobre startsAt/endsAt en TZ America/Mexico_City (fijada arriba).
-    expect(text).toContain("Vigente: del 1/9/2026 al 30/9/2026");
+    expect(text).toContain("Vigente: del 1 sep 2026 al 30 sep 2026");
     vi.useRealTimers();
   });
 

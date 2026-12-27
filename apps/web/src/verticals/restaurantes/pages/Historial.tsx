@@ -40,7 +40,7 @@ import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarHistorial } from "../lib/exportar-client.ts";
 import { fetchAdminBranches } from "../lib/branches-client.ts";
 import type { BranchDetail } from "../lib/branches-client.ts";
-import { hora24EsMx, hoyFechaSolo, medianocheLocalUTC, sumarDiasFechaSolo } from "../../../lib/formato-fecha.ts";
+import { horaEsMx, hoyFechaSolo, medianocheLocalUTC, sumarDiasFechaSolo } from "../../../lib/formato-fecha.ts";
 import { PedidoDetalle } from "../components/pedidos/PedidoDetalle.tsx";
 import { HistorialPedidoDialogo } from "../components/HistorialPedidoDialogo.tsx";
 import { useTelefono } from "../components/operacion/useEscritorio.ts";
@@ -237,7 +237,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     </span>
   );
   const columnas: readonly DataTableColumna<OrderSummary>[] = [
-    { id: "fecha", encabezado: t("restaurantes.historial.col.hora"), className: "w-[88px] whitespace-nowrap tabular-nums text-muted-foreground", celda: (o) => hora24EsMx(o.createdAt) },
+    { id: "fecha", encabezado: t("restaurantes.historial.col.hora"), className: "w-[88px] whitespace-nowrap tabular-nums text-muted-foreground", celda: (o) => horaEsMx(o.createdAt) },
     {
       id: "cliente",
       encabezado: t("restaurantes.historial.col.cliente"),
@@ -388,7 +388,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                         <span className="shrink-0 font-semibold tabular-nums text-foreground">{montoFila(o.total)}</span>
                       </span>
                       <span className="mt-1 flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), hora24EsMx(o.createdAt), o.customerPhone ? telefonoLegible(o.customerPhone) : null].filter(Boolean).join(" · ")}</span>
+                        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), horaEsMx(o.createdAt), o.customerPhone ? telefonoLegible(o.customerPhone) : null].filter(Boolean).join(" · ")}</span>
                         <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge>
                       </span>
                     </button>

@@ -3,6 +3,7 @@
 // globo con el dato exacto. Quien llama nunca pasa una serie vacía: pinta `EstadoVacio`.
 import * as React from "react";
 import { cn } from "../lib/utils";
+import { conPct } from "../lib/formato-preset";
 
 const f1 = (n: number) => n.toFixed(1);
 const entero = (v: number) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(v);
@@ -235,7 +236,7 @@ export function Anillo({ partes, centro, centroNota, lado = 124, aria, formato =
             const visible = partes.length === 1 ? 100 : Math.max(largo - 0.8, 0.2);
             return (
               <circle key={x.etiqueta} className={cn("arc", ARCO[i % 6])} style={x.color ? { stroke: x.color } : undefined} cx={lado / 2} cy={lado / 2} r={r} pathLength={100} strokeDasharray={`${visible.toFixed(2)} ${(100 - visible).toFixed(2)}`} strokeDashoffset={(-desde).toFixed(2)}>
-                <title>{`${x.etiqueta}: ${formato(x.valor)} (${Math.round(largo)}%)`}</title>
+                <title>{`${x.etiqueta}: ${formato(x.valor)} (${conPct(Math.round(largo))})`}</title>
               </circle>
             );
           })}

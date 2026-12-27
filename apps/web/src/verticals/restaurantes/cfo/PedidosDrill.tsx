@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { History } from "lucide-react";
 import type { FiltroPedidosDetalle, FilaPedidoDetalle } from "@atiende/domain-restaurantes/cfo";
-import { Button, DataTable, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EstadoError, StatusBadge, statusTone, useT } from "@atiende/ui";
+import { Button, DataTable, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EstadoError, StatusBadge, statusTone, useT, horaReloj } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { HistorialPedidoDialogo } from "../components/HistorialPedidoDialogo.tsx";
@@ -104,7 +104,7 @@ export function PedidosDrill({ abierto, onCerrar, api, base, filtros, filtroPedi
                 atributosFila={(p) => ({ "data-pedido": p.orderId })}
                 columnas={[
                   { id: "numero", encabezado: t("restaurantes.cfo.pedidos.col.pedido"), principal: true, celda: (p) => `#${p.orderNumber}` },
-                  { id: "dia", encabezado: t("restaurantes.cfo.pedidos.col.dia"), className: "whitespace-nowrap", celda: (p) => `${diaCorto(p.diaNegocio)} · ${p.horaLocal} h` },
+                  { id: "dia", encabezado: t("restaurantes.cfo.pedidos.col.dia"), className: "whitespace-nowrap", celda: (p) => `${diaCorto(p.diaNegocio)} · ${horaReloj(p.horaLocal)}` },
                   { id: "canal", encabezado: t("restaurantes.cfo.pedidos.col.canal"), className: "whitespace-nowrap", celda: (p) => `${etiquetaCanal(p.canal)} · ${etiquetaSource(p.source)}` },
                   { id: "estado", encabezado: t("restaurantes.cfo.pedidos.col.estado"), celda: (p) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.status)}>{ORDER_STATUS_LABELS[p.status as OrderStatus] ?? p.status}</StatusBadge> },
                   { id: "pago", encabezado: t("restaurantes.cfo.pedidos.col.pago"), celda: (p) => (p.paymentMethod ? etiquetaFormaPago(p.paymentMethod) : SIN_DATO) },

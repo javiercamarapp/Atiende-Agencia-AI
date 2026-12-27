@@ -86,7 +86,7 @@ export const restaurantesCfoEn: Traduccion<typeof restaurantesCfo> = {
   "restaurantes.cfo.drill.conDescuento": "With discount",
   "restaurantes.cfo.drill.entregaTarde": "Late delivery",
   "restaurantes.cfo.drill.dia": "Day: {dia}",
-  "restaurantes.cfo.drill.hora": "Hour: {hora}:00",
+  "restaurantes.cfo.drill.hora": "Hour: {hora}",
   "restaurantes.cfo.dia.1": "Monday",
   "restaurantes.cfo.dia.2": "Tuesday",
   "restaurantes.cfo.dia.3": "Wednesday",

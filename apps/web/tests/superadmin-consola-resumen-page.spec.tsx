@@ -257,7 +257,7 @@ describe("cifras reales, nulos honestos", () => {
   it("delta 7d vs 7d: sube el costo = rojo; sin base de comparacion dice 'sin periodo comparable', nunca 0 %", async () => {
     stubApi();
     rendered = await montar();
-    expect(tarjeta("Gasto de IA").textContent).toContain("↑ 16.7%");
+    expect(tarjeta("Gasto de IA").textContent).toContain("↑ 16.7 %");
     expect(tarjeta("Gasto de IA").textContent).toContain("vs. 7 días previos");
     rendered.unmount();
 

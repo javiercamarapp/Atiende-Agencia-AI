@@ -151,7 +151,7 @@ describe("ConversacionesPage (restaurantes)", () => {
     await esperar();
     const lineas = Array.from(rendered.container.querySelectorAll("section[aria-label='Mensajes'] .msg")).map((p) => p.textContent ?? "");
     expect(lineas).toHaveLength(6);
-    const horaEsperada = (iso: string) => new Date(iso).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
+    const horaEsperada = (iso: string) => new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
     expect(lineas[0]).toBe(`Quiero cambiar mi pedidoCliente · ${horaEsperada("2026-10-30T18:00:00.000Z")}`);
     expect(lineas[1]).toMatch(/^Claro, le paso con una personaAgente/);
     expect(lineas[2]).toBe(`Soy Ana, le ayudoPersona (Ana Pérez) · ${horaEsperada("2026-10-30T18:05:00.000Z")}`);

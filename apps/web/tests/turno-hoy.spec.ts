@@ -26,7 +26,7 @@ describe("tarjetasTurno", () => {
     const h = hoy();
     expect(t(h, "pedidos")).toMatchObject({ value: "23", nota: "10 en curso" });
     expect(t(h, "ventas").value).toBe("$16,300.00");
-    expect(t(h, "puntuales")).toMatchObject({ value: "91%", nota: "20 entregas evaluadas · 65/35 min" });
+    expect(t(h, "puntuales")).toMatchObject({ value: "91 %", nota: "20 entregas evaluadas · 65/35 min" });
     expect(t(h, "entrega").value).toBe("31 min");
     expect(t(h, "cancelados").value).toBe("1");
   });

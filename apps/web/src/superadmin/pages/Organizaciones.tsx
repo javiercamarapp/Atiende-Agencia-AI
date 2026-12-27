@@ -27,6 +27,7 @@ import {
   TabsTrigger,
   statusTone,
   useT,
+  conPct,
 } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
@@ -167,7 +168,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
             encabezado: t("superadmin.organizaciones.col.margen"),
             alinear: "right" as const,
             valorOrden: (f: FilaOrganizacion) => margenDe(f.id)?.valor?.mxn ?? null,
-            celda: (f: FilaOrganizacion) => <CeldaCampo campo={margenDe(f.id)} formato={(m) => `${mxn(m.mxn)} · ${Math.round(m.pct)} %`} />,
+            celda: (f: FilaOrganizacion) => <CeldaCampo campo={margenDe(f.id)} formato={(m) => `${mxn(m.mxn)} · ${conPct(Math.round(m.pct))}`} />,
           },
         ]
       : []),

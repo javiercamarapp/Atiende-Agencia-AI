@@ -2,7 +2,7 @@
 // escalaciones por hora y costo del agente (IA de texto «No asignado», voz, telefonía y Meta «no medido»). Cifras `null` = «—».
 import type { CostoAgenteApi, EmbudoAgenteApi, EntregasSucursalApi, OperacionVista } from "@atiende/domain-restaurantes/cfo";
 import type { FilaRepartidor } from "@atiende/domain-restaurantes/cfo";
-import { ChartCard, CifraTexto, DataTable, EstadoVacio, FilasEje, Heatmap, PageContainer, Plegado, Rejilla, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
+import { ChartCard, CifraTexto, DataTable, EstadoVacio, FilasEje, Heatmap, PageContainer, Plegado, Rejilla, TablaDatosGrafica, Tarjeta, useT, horaReloj } from "@atiende/ui";
 import { restaurantesCfoOperacion } from "@atiende/ui/i18n/restaurantes/cfoOperacion";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { fetchOperacion } from "./cfo-client.ts";
@@ -62,12 +62,12 @@ function PorHora({ d }: { readonly d: OperacionVista }) {
   const t = useT(restaurantesCfoOperacion);
   const peor = filas.reduce<(typeof filas)[number] | null>((m, h) => (h.tardePct !== null && h.tardePct > (m?.tardePct ?? 0) ? h : m), null);
   return (
-    <ChartCard titulo={t("restaurantes.cfoOperacion.porHora")} subtitulo={peor ? t("restaurantes.cfoOperacion.peorHora", { hora: peor.hora, pct: porcentaje(peor.tardePct) }) : t("restaurantes.cfoOperacion.porHoraSub")} tamano="M">
-      <BarrasCfo hi={filas.reduce((m, h, i) => ((h.tardePct ?? 0) > (filas[m]?.tardePct ?? 0) ? i : m), 0)} datos={filas.map((h) => ({ etiqueta: t("restaurantes.cfoOperacion.hora", { hora: h.hora }), valor: h.tardePct }))} formato={porcentaje} sinDatos={t("restaurantes.cfoOperacion.sinEntregasPeriodo")} />
+    <ChartCard titulo={t("restaurantes.cfoOperacion.porHora")} subtitulo={peor ? t("restaurantes.cfoOperacion.peorHora", { hora: horaReloj(peor.hora), pct: porcentaje(peor.tardePct) }) : t("restaurantes.cfoOperacion.porHoraSub")} tamano="M">
+      <BarrasCfo hi={filas.reduce((m, h, i) => ((h.tardePct ?? 0) > (filas[m]?.tardePct ?? 0) ? i : m), 0)} datos={filas.map((h) => ({ etiqueta: horaReloj(h.hora), valor: h.tardePct }))} formato={porcentaje} sinDatos={t("restaurantes.cfoOperacion.sinEntregasPeriodo")} />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoOperacion.entregasHora")}
         encabezados={[t("restaurantes.cfoOperacion.col.hora"), t("restaurantes.cfoOperacion.col.entregas"), t("restaurantes.cfoOperacion.col.promedio"), t("restaurantes.cfoOperacion.col.sobrePromesa")]}
-        filas={filas.map((h) => [t("restaurantes.cfoOperacion.hora", { hora: h.hora }), entero(h.entregados), minutos(h.promedioMin), porcentaje(h.tardePct)])}
+        filas={filas.map((h) => [horaReloj(h.hora), entero(h.entregados), minutos(h.promedioMin), porcentaje(h.tardePct)])}
       />
     </ChartCard>
   );
@@ -152,7 +152,7 @@ function Escalaciones({ d }: { readonly d: OperacionVista }) {
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoOperacion.escalaciones")}
         encabezados={[t("restaurantes.cfoOperacion.col.hora"), t("restaurantes.cfoOperacion.col.conversaciones"), t("restaurantes.cfoOperacion.escalacionesFila"), t("restaurantes.cfoOperacion.col.pctEscalado")]}
-        filas={d.escalacionesPorHora.map((h) => [t("restaurantes.cfoOperacion.hora", { hora: h.hora }), entero(h.conversaciones), entero(h.handoffs), porcentaje(h.handoffPct)])}
+        filas={d.escalacionesPorHora.map((h) => [horaReloj(h.hora), entero(h.conversaciones), entero(h.handoffs), porcentaje(h.handoffPct)])}
       />
     </Plegado>
   );

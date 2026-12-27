@@ -47,14 +47,14 @@ describe("ResumenKpisVoz", () => {
   it("calcula completados, participacion y cancelacion con los pedidos reales y muestra llamadas y escalacion", async () => {
     await montar({ canales: () => res(200, CANALES({ orders: 20, completed: 18, cancelled: 1 }, 80)) });
     const t = texto();
-    expect(t).toContain("90.0%");
+    expect(t).toContain("90.0 %");
     expect(t).toContain("18 de 20");
-    expect(t).toContain("25.0%");
+    expect(t).toContain("25.0 %");
     expect(t).toContain("20 de 80 pedidos");
-    expect(t).toContain("5.0%");
+    expect(t).toContain("5.0 %");
     expect(t).toContain("Llamadas del mes");
     expect(t).toContain("6 terminadas");
-    expect(t).toContain("17.0%");
+    expect(t).toContain("17.0 %");
   });
 
   it("sin pedidos por voz muestra «—» y lo explica, sin 0% inventado", async () => {
@@ -63,7 +63,7 @@ describe("ResumenKpisVoz", () => {
     expect(t).toContain("Aún no hay pedidos por voz");
     expect(t).toContain("—");
     expect(t).not.toContain("NaN");
-    expect(t).not.toContain("Pedidos completados0.0%");
+    expect(t).not.toContain("Pedidos completados0.0 %");
   });
 
   it("sin telemetria de llamadas dice que aún no se mide y la concurrencia siempre lo dice", async () => {
@@ -124,7 +124,7 @@ describe("ResumenKpisVoz", () => {
     await act(async () => {
       for (let i = 0; i < 10; i++) await flushMicrotasks();
     });
-    expect(texto()).toContain("100.0%");
+    expect(texto()).toContain("100.0 %");
     expect((f as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBeGreaterThan(2);
   });
 });

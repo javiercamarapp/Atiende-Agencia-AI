@@ -90,7 +90,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.accion.configuracion.puente_creado": "Fecha especial agregada",
   "restaurantes.auditoria.accion.configuracion.puente_eliminado": "Fecha especial quitada",
   "restaurantes.auditoria.accion.configuracion.resumen_actualizada": "Horas y metas actualizadas",
-  "restaurantes.auditoria.accion.configuracion.secreto_voz_rotado": "Llave de voz renovada",
+  "restaurantes.auditoria.accion.configuracion.secreto_voz_rotado": "Secreto de las llamadas renovado",
   "restaurantes.auditoria.accion.configuracion.tarifa_envio_actualizada": "Tarifa de envío actualizada",
   "restaurantes.auditoria.accion.configuracion.turnos_actualizados": "Turnos actualizados",
   "restaurantes.auditoria.accion.configuracion.voz_actualizada": "Agente de voz actualizado",

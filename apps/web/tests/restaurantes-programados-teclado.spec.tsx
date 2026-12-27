@@ -64,7 +64,7 @@ describe("ProgramadosPanel: abrir el pedido con teclado", () => {
     // Foco visible: no apaga el anillo global de :focus-visible de @atiende/ui.
     expect(abrir.className).not.toMatch(/\boutline-none\b/);
     // El contenido de la fila (hora, total, insignias) esta dentro del boton: el area de clic es la misma que antes.
-    expect(abrir.querySelector('[data-testid="programado-para-ord-p1"]')?.textContent).toBe("8 oct, 17:00");
+    expect(abrir.querySelector('[data-testid="programado-para-ord-p1"]')?.textContent).toBe("8 oct, 5:00 p.m.");
   });
 
   it("la fila ya no es un contenedor con clic: ni el <div> ni ningun otro elemento no interactivo abre el pedido", () => {

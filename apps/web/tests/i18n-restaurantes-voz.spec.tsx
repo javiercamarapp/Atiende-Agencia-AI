@@ -282,7 +282,7 @@ describe("Ajustes del agente ES/EN", () => {
       "Estimated cost: ≈ US$0.80 per 1,000 messages",
       "Recommended restaurant voice",
       "Normal pace, Warm style and variety 0.4.",
-      "«Taqueria kitchen» ambience at 7 % and typing at 12 %.",
+      "«Taqueria kitchen» ambience at 7% and typing at 12%.",
       "Voice (calls)",
       "On calls the maximum is 0.4: the 0.6 you chose is used as 0.4",
       "Restaurant background sound",
@@ -307,7 +307,7 @@ describe("etiquetas de lib/ del agente de voz", () => {
     expect(VOCES_TELEFONO[0]!.estilo).toBe("Femenina mexicana, de centro de atención (recomendada)");
     expect(etiquetaResultado("escalado")).toBe("Escalada a una persona");
     expect(etiquetaResultado(null)).toBe("Sin clasificar");
-    expect(etiquetaAlerta("tasa_error", 40, 20)).toBe("Las fallas del servicio (40%) llegaron a tu límite de 20%.");
+    expect(etiquetaAlerta("tasa_error", 40, 20)).toBe("Las fallas del servicio (40 %) llegaron a tu límite de 20 %.");
     expect(formatoDia("2026-03-10")).toBe("10 mar");
     expect(new VozNoDisponibleError(404).message).toBe("El servicio de voz todavía no está activo en tu cuenta.");
     expect(costoPorMil(800, "minutos")).toBe("≈ US$0.80 por 1,000 minutos");

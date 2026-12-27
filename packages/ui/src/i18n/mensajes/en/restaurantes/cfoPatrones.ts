@@ -35,7 +35,6 @@ export const restaurantesCfoPatronesEn: Traduccion<typeof restaurantesCfoPatrone
   "restaurantes.cfoPatrones.canalHoraTabla": "Orders by channel and hour",
   "restaurantes.cfoPatrones.col.canal": "Channel",
   "restaurantes.cfoPatrones.col.hora": "Hour",
-  "restaurantes.cfoPatrones.hora": "{hora}:00",
   "restaurantes.cfoPatrones.cargando": "Loading patterns…",
   "restaurantes.cfoPatrones.sinPatrones": "No orders in this period",
   "restaurantes.cfoPatrones.sinPatronesMensaje": "Once there are some you will see which days, hours and neighborhoods weigh more.",
