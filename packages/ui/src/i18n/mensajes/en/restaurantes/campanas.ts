@@ -21,6 +21,7 @@ export const restaurantesCampanasEn: Traduccion<typeof restaurantesCampanas> = {
   "restaurantes.campanas.error.decision": "Couldn't record the decision.",
   "restaurantes.campanas.titulo": "Campaigns",
   "restaurantes.campanas.subtitulo": "Win back customers who haven't ordered in a while. Nothing is sent until you approve.",
+  "restaurantes.campanas.sinAcceso": "Owners and admins only",
   "restaurantes.campanas.soloDueno": "Only the owner or an administrator with access to all locations can see campaigns.",
   "restaurantes.campanas.cargando": "Loading campaigns…",
   "restaurantes.campanas.noDisponibleTitulo": "Campaigns aren't available yet",

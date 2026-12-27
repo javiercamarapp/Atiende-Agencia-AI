@@ -4,10 +4,9 @@
 // servidor). Sin horario cargado se dice tal cual.
 import { useEffect, useState } from "react";
 import { Button, CargandoLogo, EstadoError, FilasEje, PageContainer, PageHeader, Rejilla, Tarjeta, useT, type FilaEje, horaReloj } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
-import { Link } from "react-router-dom";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { NOMBRES_DIAS, fetchPoliticaSucursal, fetchPuentes, type Puente, type TurnoHorario } from "../lib/modelo-pm-client.ts";
 import { etiquetaFecha as fechaPuente } from "../cfo/filtros-url.ts";
@@ -90,7 +89,7 @@ function hoyLocal(): string {
 
 type Estado = { readonly fase: "cargando" } | { readonly fase: "error"; readonly mensaje: string } | { readonly fase: "ok"; readonly horario: readonly TurnoHorario[] | null; readonly puentes: readonly Puente[] };
 
-export function HorariosPage({ apiBaseUrl, token, propertyId, role, orgSlug, nombreSucursal }: RestaurantesShellContext) {
+export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucursal }: RestaurantesShellContext) {
   const t = useT(restaurantesEnVivo, restaurantesSucursales);
   const gestion = GESTION.has(role);
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
@@ -143,14 +142,9 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, orgSlug, nom
         }
       />
       {!gestion ? (
-        <SinAcceso
+        <SinPermiso
           titulo={t("restaurantes.enVivo.horarios.sinAcceso")}
           mensaje={t("restaurantes.enVivo.horarios.soloGestion")}
-          accion={
-            <Button asChild variant="outline" className="max-md:h-11">
-              <Link to={`/restaurantes/${orgSlug}`}>{t("restaurantes.sucursales.horarios.irInicio")}</Link>
-            </Button>
-          }
         />
       ) : null}
       {gestion && estado.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.enVivo.horarios.titulo")} /> : null}

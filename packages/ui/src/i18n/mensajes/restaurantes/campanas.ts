@@ -21,6 +21,7 @@ export const restaurantesCampanas = {
   "restaurantes.campanas.error.decision": "No se pudo registrar la decisión.",
   "restaurantes.campanas.titulo": "Campañas",
   "restaurantes.campanas.subtitulo": "Reactiva a clientes que llevan tiempo sin pedir. Nada se envía hasta que apruebes.",
+  "restaurantes.campanas.sinAcceso": "Solo para dueño o administrador",
   "restaurantes.campanas.soloDueno": "Solo el dueño o un administrador con acceso a todas las sucursales ve las campañas.",
   "restaurantes.campanas.cargando": "Cargando campañas…",
   "restaurantes.campanas.noDisponibleTitulo": "Campañas no disponibles todavía",

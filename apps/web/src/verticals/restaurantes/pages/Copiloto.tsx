@@ -3,8 +3,8 @@
 // (organizacion, sucursales, rol) lo decide el servidor a partir del token; aqui solo viaja la sucursal activa en la URL.
 import { useMemo } from "react";
 import { PageContainer, useI18n } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { general } from "@atiende/ui/i18n/general";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { apiBaseUrlFromRequestUrl, withAuthRefresh } from "../../../lib/authed-fetch.ts";
 import { textoSinAccesoEn } from "../../../lib/copiloto/config/idioma.ts";
 import { COPILOTO_RESTAURANTES } from "../../../lib/copiloto/config/restaurantes.ts";
@@ -23,7 +23,7 @@ export function RestaurantesCopilotoPage(props: RestaurantesShellContext) {
   if (puedeEn(props.role, "ventas.ver")) return <CopilotoConAcceso {...props} />;
   return (
     <PageContainer>
-      <SinAcceso titulo={t("general.sinAcceso.titulo")} mensaje={textoSinAccesoEn(COPILOTO_RESTAURANTES, idioma)} nivel={1} />
+      <SinPermiso titulo={t("general.sinAcceso.titulo")} mensaje={textoSinAccesoEn(COPILOTO_RESTAURANTES, idioma)} nivel={1} />
     </PageContainer>
   );
 }

@@ -19,8 +19,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button, EstadoCargando, EstadoError, EstadoVacio, Label, ListaPorDia, Selector, PageContainer, PageHeader, Tarjeta, localeActivo, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesAuditoria } from "@atiende/ui/i18n/restaurantes/auditoria";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { AUDIT_LOG_ENTITY_TYPE_LABELS, AUDIT_LOG_ENTITY_TYPES, fetchAuditoria } from "../lib/auditoria-client.ts";
 import type { AuditLogEntityType, AuditLogEntry } from "../lib/auditoria-client.ts";
 import { fetchBranches } from "../dashboard-client.ts";
@@ -162,7 +162,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
       <PageHeader titulo={t("restaurantes.auditoria.titulo")} descripcion={t("restaurantes.auditoria.descripcion")} />
 
       {!puedeLeer ? (
-        <SinAcceso titulo={t("restaurantes.auditoria.sinAcceso")} mensaje={t("restaurantes.auditoria.soloRoles.inicio")} />
+        <SinPermiso titulo={t("restaurantes.auditoria.sinAcceso")} mensaje={t("restaurantes.auditoria.soloRoles.inicio")} />
       ) : (
         <>
           <div role="group" aria-label={t("restaurantes.auditoria.filtros")} className="flex flex-wrap items-end gap-3">

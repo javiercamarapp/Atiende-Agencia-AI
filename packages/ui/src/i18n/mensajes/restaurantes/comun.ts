@@ -48,4 +48,5 @@ export const restaurantesComun = {
   "restaurantes.riel.recogido": "Recogido",
   "restaurantes.riel.recoge": "Recoge",
   "restaurantes.riel.despues": "{tiempo} después",
+  "restaurantes.comun.irInicio": "Ir al Inicio",
 } as const satisfies ModuloEs;

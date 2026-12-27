@@ -2,10 +2,10 @@
 // cierres (incluidos los automaticos) y exportaciones de toda la cuenta, con tipo, estado, quien y cuando. API: GET admin/solicitudes (migracion 116).
 import { useEffect, useMemo, useState } from "react";
 import { DataTable, EstadoVacio, FormField, PageContainer, PageHeader, Selector, StatusBadge, useT, type DataTableColumna, type StatusTone, type Traductor } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { useFormatos, type Formatos } from "@atiende/ui/i18n/formato";
 import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { TIPOS_SOLICITUD, fetchSolicitudes, type ListaSolicitudes, type Solicitud, type TipoSolicitud } from "../lib/reportes-ops-client.ts";
 
@@ -137,7 +137,7 @@ export function SolicitudesPage({ apiBaseUrl, token, propertyId, role, fetchImpl
   return (
     <PageContainer padding="none" className="gap-3">
       <PageHeader titulo={t("restaurantes.reportesOps.sol.titulo")} descripcion={t("restaurantes.reportesOps.sol.descripcion")} />
-      {!gestion ? <SinAcceso titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.sol.soloGestion")} /> : null}
+      {!gestion ? <SinPermiso titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.sol.soloGestion")} /> : null}
       {gestion ? (
         <div className="max-w-xs">
           <FormField label={t("restaurantes.reportesOps.sol.tipo")}>

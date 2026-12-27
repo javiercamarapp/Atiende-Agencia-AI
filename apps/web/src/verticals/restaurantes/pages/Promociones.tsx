@@ -24,6 +24,7 @@ import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { Cupon as DibujoCupon } from "@atiende/ui/plan/Cupon";
 import { restaurantesPromociones } from "@atiende/ui/i18n/restaurantes/promociones";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { NOMBRES_DIAS } from "../lib/modelo-pm-client.ts";
 import { CalendarRange, Plus } from "lucide-react";
@@ -299,7 +300,7 @@ export function PromocionesPage(ctx: RestaurantesShellContext) {
     return (
       <PageContainer padding="none">
         <PageHeader titulo={t("restaurantes.promociones.titulo")} />
-        <Callout tone="info">{t("restaurantes.promociones.soloDueno")}</Callout>
+        <SinPermiso titulo={t("restaurantes.promociones.sinAcceso")} mensaje={t("restaurantes.promociones.soloDueno")} />
       </PageContainer>
     );
   }

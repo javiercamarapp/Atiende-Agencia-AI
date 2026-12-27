@@ -4,10 +4,11 @@
 // Un cierre generado no se recalcula: se rotula con su hora de generación. Sin dato = "—" con su razón (nunca 0 inventado).
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Banknote, Check, Lock } from "lucide-react";
+import { Banknote, Check } from "lucide-react";
 import { AvisoFila, BarChartSimple, Button, ChartCard, CifraTexto, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Rejilla, Tarjeta, cn, formatMoney, notify, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesCierres } from "@atiende/ui/i18n/restaurantes/cierres";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fetchCierres, generarCierre } from "../lib/cierres-client.ts";
 import type { CierreFila, CierreTipo, CierresLista } from "../lib/cierres-client.ts";
 import { fetchOperacionHoy } from "../lib/hoy-client.ts";
@@ -130,7 +131,7 @@ export function CierresPage({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
       ) : null}
 
       {!puedeVer ? (
-        <EstadoVacio icon={Lock} titulo={t("restaurantes.cierres.sinAcceso")} mensaje={t("restaurantes.cierres.soloRoles.inicio")} />
+        <SinPermiso titulo={t("restaurantes.cierres.sinAcceso")} mensaje={t("restaurantes.cierres.soloRoles.inicio")} />
       ) : datos.estado === "cargando" ? (
         <EstadoCargando etiqueta={t("restaurantes.cierres.cargando")} />
       ) : datos.estado === "no_disponible" ? (

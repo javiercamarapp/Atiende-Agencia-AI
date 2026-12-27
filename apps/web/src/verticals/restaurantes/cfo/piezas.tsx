@@ -5,9 +5,9 @@ import { PlugZap } from "lucide-react";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, Confianza, VistaCfoBase } from "@atiende/domain-restaurantes/cfo";
 import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, Popover, PopoverContent, PopoverTrigger, StatusBadge, useI18n, useT } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import type { StatusTone } from "@atiende/ui";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { ETIQUETA_CONFIANZA } from "./formato.ts";
 import type { CargaCfo } from "./use-carga-cfo.ts";
 
@@ -92,7 +92,7 @@ export function AvisoNoSustitucion({ texto }: { readonly texto?: string }) {
 /** `pantallaCompleta`: sustituye a toda la pagina CFO (sin su encabezado), asi que su titulo es el nivel 1 de la pantalla. */
 export function SinAccesoCfo({ pantallaCompleta = false }: { readonly pantallaCompleta?: boolean }) {
   const t = useT(restaurantesCfo);
-  return <SinAcceso titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} nivel={pantallaCompleta ? 1 : 2} />;
+  return <SinPermiso titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} nivel={pantallaCompleta ? 1 : 2} />;
 }
 
 export function NoDisponibleCfo() {

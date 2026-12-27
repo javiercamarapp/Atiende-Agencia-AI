@@ -83,5 +83,4 @@ export const restaurantesSucursalesEn: Traduccion<typeof restaurantesSucursales>
   "restaurantes.sucursales.horarios.todoElDia": "All day",
   "restaurantes.sucursales.horarios.ultimoDomicilio": "Last delivery order",
   "restaurantes.sucursales.horarios.ultimoRecoger": "Last pickup order",
-  "restaurantes.sucursales.horarios.irInicio": "Go to Home",
 };

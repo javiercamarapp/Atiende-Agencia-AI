@@ -23,13 +23,13 @@ import {
   notify,
   useT,
 } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { BarraPartes, partesCuadran, type ParteBarra } from "@atiende/ui/plan/BarraPartes";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { CuadreDia, type FilaCuadre } from "@atiende/ui/plan/CuadreDia";
 import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesCobros } from "@atiende/ui/i18n/restaurantes/cobros";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { CAMPOS_MAPEO, NOMBRE_PLATAFORMA, PLATAFORMAS_COBRO, fetchCobros, fetchLotes, importarLiquidacion, vistaPreviaLiquidacion } from "../lib/cobros-client.ts";
 import type { CobrosVista, CuerpoLiquidacion, LoteLiquidacion, MapeoLiquidacion, Plataforma, VistaPreviaLiquidacion } from "../lib/cobros-client.ts";
@@ -106,7 +106,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
         }
       />
       {!puedeVer ? (
-        <SinAcceso titulo={t("restaurantes.cobros.sinAcceso")} mensaje={t("restaurantes.cobros.soloGestion")} />
+        <SinPermiso titulo={t("restaurantes.cobros.sinAcceso")} mensaje={t("restaurantes.cobros.soloGestion")} />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2" data-testid="cobros-filtros">

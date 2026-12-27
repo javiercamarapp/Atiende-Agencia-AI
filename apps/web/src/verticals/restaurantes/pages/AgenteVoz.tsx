@@ -13,8 +13,8 @@ import type { KeyboardEvent } from "react";
 import { BookOpen, CheckCircle2, Circle, PlayCircle } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, cn, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { VozNoDisponibleError, crearSesionPreviewVoz, ejecutarHerramientaPreviewVoz, fetchConversacionesVoz, fetchConversacionVoz, fetchSaludVoz, fetchVozConfig, updateVozConfig } from "../lib/voz-client.ts";
 import { pedidoSimuladoDe } from "../lib/voz-client.ts";
 import type { ConversacionVoz, PedidoSimulado, VozConfig, VozConfigInput } from "../lib/voz-client.ts";
@@ -84,7 +84,7 @@ export function AgenteVozPage(props: AgenteVozPageProps) {
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.agenteVoz.titulo")} />
-      <SinAcceso titulo={t("restaurantes.agenteVoz.sinAcceso")} mensaje={t("restaurantes.agenteVoz.soloGestion")} />
+      <SinPermiso titulo={t("restaurantes.agenteVoz.sinAcceso")} mensaje={t("restaurantes.agenteVoz.soloGestion")} />
     </PageContainer>
   );
 }

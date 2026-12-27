@@ -83,5 +83,4 @@ export const restaurantesSucursales = {
   "restaurantes.sucursales.horarios.todoElDia": "Todo el día",
   "restaurantes.sucursales.horarios.ultimoDomicilio": "Último a domicilio",
   "restaurantes.sucursales.horarios.ultimoRecoger": "Último para recoger",
-  "restaurantes.sucursales.horarios.irInicio": "Ir al Inicio",
 } as const satisfies ModuloEs;

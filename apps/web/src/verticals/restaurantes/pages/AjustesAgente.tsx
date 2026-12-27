@@ -8,8 +8,8 @@
 // La voz, el saludo por sucursal y el conocimiento automatico viven aqui mismo como secciones propias.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarraGuardar, Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Selector, PageContainer, PageHeader, Pila, Plegado, RadioSegmentado, Switch, useT } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesAjustesAgente } from "@atiende/ui/i18n/restaurantes/ajustesAgente";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { fetchAjustesAgente, guardarAjustesAgente } from "../lib/ajustes-agente-client.ts";
 import type { AjustesAgente, AjustesAgenteVista, ModeloAgenteVista } from "../lib/ajustes-agente-client.ts";
@@ -63,7 +63,7 @@ export function AjustesAgentePage(props: AjustesAgentePageProps) {
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.ajustesAgente.titulo")} />
-      <SinAcceso titulo={t("restaurantes.ajustesAgente.sinAcceso")} mensaje={t("restaurantes.ajustesAgente.soloGestion")} />
+      <SinPermiso titulo={t("restaurantes.ajustesAgente.sinAcceso")} mensaje={t("restaurantes.ajustesAgente.soloGestion")} />
     </PageContainer>
   );
 }

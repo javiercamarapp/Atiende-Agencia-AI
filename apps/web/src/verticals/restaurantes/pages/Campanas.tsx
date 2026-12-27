@@ -8,6 +8,7 @@ import { Button, Callout, Checkbox, DataTable, EstadoCargando, EstadoError, Esta
 import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { PublicoCampana } from "@atiende/ui/plan/PublicoCampana";
 import { restaurantesCampanas } from "@atiende/ui/i18n/restaurantes/campanas";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaCortaEsMx, fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { decidirCampana, ETIQUETA_SEGMENTO, fetchMarketing, guardarConfigMarketing, recompraIncremental } from "../lib/marketing-client.ts";
 import type { CampanaMarketing, ConfigMarketing, EstadoCampana, PanelMarketing } from "../lib/marketing-client.ts";
@@ -104,9 +105,7 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
       <PageHeader titulo={t("restaurantes.campanas.titulo")} descripcion={t("restaurantes.campanas.subtitulo")} />
 
       {!puedeVer ? (
-        <Callout tone="info">
-          {t("restaurantes.campanas.soloDueno")}
-        </Callout>
+        <SinPermiso titulo={t("restaurantes.campanas.sinAcceso")} mensaje={t("restaurantes.campanas.soloDueno")} />
       ) : datos.estado === "cargando" ? (
         <EstadoCargando etiqueta={t("restaurantes.campanas.cargando")} />
       ) : datos.estado === "no_disponible" ? (

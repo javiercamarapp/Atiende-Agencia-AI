@@ -7,6 +7,7 @@ export const restaurantesPromociones = {
   "restaurantes.promociones.valor.cortesia": "Combo de cortesía",
   "restaurantes.promociones.valor.porcentaje": "{valor} % de descuento",
   "restaurantes.promociones.valor.fijo": "${valor} de descuento",
+  "restaurantes.promociones.sinAcceso": "Solo para dueño o administrador",
   "restaurantes.promociones.soloDueno": "Solo el dueño o un administrador puede ver y gestionar las promociones.",
   "restaurantes.promociones.error.catalogo": "No se pudo cargar el catálogo.",
   "restaurantes.promociones.error.cargar": "No se pudieron cargar las promociones.",

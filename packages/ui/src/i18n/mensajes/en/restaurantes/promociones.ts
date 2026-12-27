@@ -7,6 +7,7 @@ export const restaurantesPromocionesEn: Traduccion<typeof restaurantesPromocione
   "restaurantes.promociones.valor.cortesia": "Free combo",
   "restaurantes.promociones.valor.porcentaje": "{valor}% off",
   "restaurantes.promociones.valor.fijo": "${valor} off",
+  "restaurantes.promociones.sinAcceso": "Owners and admins only",
   "restaurantes.promociones.soloDueno": "Only the owner or an admin can view and manage promotions.",
   "restaurantes.promociones.error.catalogo": "Couldn't load the catalog.",
   "restaurantes.promociones.error.cargar": "Couldn't load promotions.",

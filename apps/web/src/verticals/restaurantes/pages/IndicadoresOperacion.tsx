@@ -4,10 +4,10 @@
 import { useEffect, useState } from "react";
 import { Target, TriangleAlert } from "lucide-react";
 import { Button, CargandoLogo, Chips, EstadoError, EstadoVacio, FormDialog, FormField, Input, PageContainer, PageHeader, Rejilla, Tarjeta, notify, useT } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { AvanceMeta } from "@atiende/ui/plan/AvanceMeta";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { RenglonesCfo } from "../cfo/piezas-b.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import {
@@ -68,7 +68,7 @@ export function IndicadoresOperacionPage({ apiBaseUrl, token, propertyId, role, 
           ) : null
         }
       />
-      {!gestion ? <SinAcceso titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.ind.soloGestion")} /> : null}
+      {!gestion ? <SinPermiso titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.ind.soloGestion")} /> : null}
       {gestion ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Chips<string>

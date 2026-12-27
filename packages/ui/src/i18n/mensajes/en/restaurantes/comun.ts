@@ -48,4 +48,5 @@ export const restaurantesComunEn: Traduccion<typeof restaurantesComun> = {
   "restaurantes.riel.recogido": "Picked up",
   "restaurantes.riel.recoge": "Pickup",
   "restaurantes.riel.despues": "{tiempo} later",
+  "restaurantes.comun.irInicio": "Go to Home",
 };

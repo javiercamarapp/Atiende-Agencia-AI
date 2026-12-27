@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
-import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { actualizarEstadoSolicitudArco, fetchConfiguracionPrivacidad, fetchSolicitudesArco, guardarConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
 import type { ConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
@@ -234,7 +234,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
     <PageContainer padding="none" className="min-w-0 *:min-w-0">
       <PageHeader titulo={t("restaurantes.privacidad.titulo")} descripcion={t("restaurantes.privacidad.descripcion")} />
       {!puedeLeer ? (
-        <SinAcceso titulo={t("restaurantes.privacidad.sinAcceso")} mensaje={t("restaurantes.privacidad.soloRoles.inicio")} />
+        <SinPermiso titulo={t("restaurantes.privacidad.sinAcceso")} mensaje={t("restaurantes.privacidad.soloRoles.inicio")} />
       ) : (
         <>
           <div role="group" aria-label={t("restaurantes.privacidad.filtros")} className="flex flex-wrap items-end gap-3">
