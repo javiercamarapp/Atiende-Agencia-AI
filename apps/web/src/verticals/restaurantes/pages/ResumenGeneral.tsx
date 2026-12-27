@@ -181,7 +181,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
 
         <Tarjeta variante="flush" titulo={t("general.comparativo.titulo")}>
           <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("general.comparativo.descripcion")}</p>
-          <div className="max-md:px-[18px] max-md:pb-2">
+          <div className="max-lg:px-[18px] max-lg:pb-2">
           <TablaODosLineas
             barra
             aria={t("general.comparativo.titulo")}

@@ -342,7 +342,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                   {pedidos.slice(0, FILAS_EN_CURSO).map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="strong">
-                        <Link to={`${base}/en-vivo?pedido=${encodeURIComponent(p.id)}`} className="hover:underline">
+                        <Link to={`${base}/en-vivo?pedido=${encodeURIComponent(p.id)}`} className="toque hover:underline">
                           #{p.numero}
                         </Link>
                       </TableCell>
