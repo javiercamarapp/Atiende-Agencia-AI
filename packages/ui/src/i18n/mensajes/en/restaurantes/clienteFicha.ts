@@ -147,4 +147,9 @@ export const restaurantesClienteFichaEn: Traduccion<typeof restaurantesClienteFi
   "restaurantes.clienteFicha.procedencia": "Source",
   "restaurantes.clienteFicha.sinProcedencia": "No source recorded",
   "restaurantes.clienteFicha.procedenciaNoDisponible": "not available yet",
+  "restaurantes.clienteFicha.editarDatos": "Edit details and notes",
+  "restaurantes.clienteFicha.ritmo": "Order rhythm",
+  "restaurantes.clienteFicha.ritmoPedidos": "Last {n} orders",
+  "restaurantes.clienteFicha.ritmoHueco": "Hollow dot: cancelled or not picked up.",
+  "restaurantes.clienteFicha.pedidosNum": "Orders: {n}",
 };
