@@ -54,7 +54,7 @@ export function SegundoFactorPantalla({ apiBaseUrl, reto, fetchImpl, onSesion, o
     );
 
   return (
-    <MarcoPublico titulo={t("restaurantes.dosPasos.titulo")} descripcion={t(recuperacion ? "restaurantes.dosPasos.entrada.textoRecuperacion" : "restaurantes.dosPasos.entrada.texto")}>
+    <MarcoPublico imagen="seguridad" titulo={t("restaurantes.dosPasos.titulo")} descripcion={t(recuperacion ? "restaurantes.dosPasos.entrada.textoRecuperacion" : "restaurantes.dosPasos.entrada.texto")}>
       <form
         noValidate
         className="flex flex-col gap-4"

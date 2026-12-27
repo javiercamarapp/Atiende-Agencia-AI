@@ -25,6 +25,8 @@ export const restaurantesDosPasosEn: Traduccion<typeof restaurantesDosPasos> = {
   "restaurantes.dosPasos.verificar.confirmar": "Continue",
   "restaurantes.dosPasos.alta.titulo": "Turn on two-step verification",
   "restaurantes.dosPasos.alta.subtitulo": "Scan the code with your app and type the number it gives you.",
+  "restaurantes.dosPasos.alta.subtituloTelefono": "Open your authenticator app and type here the number it gives you.",
+  "restaurantes.dosPasos.alta.otroDispositivo": "Use another device",
   "restaurantes.dosPasos.alta.qr": "QR code for your authenticator app",
   "restaurantes.dosPasos.alta.clave": "Can't scan it? Type this key in the app",
   "restaurantes.dosPasos.alta.copiarClave": "Copy key",

@@ -5,8 +5,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Copy, Download, KeyRound, ShieldCheck } from "lucide-react";
-import { Button, Card, Checkbox, EstadoCargando, EstadoError, FormDialogElegante, FormField, ImagenPase, Input, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, Card, Checkbox, EstadoCargando, EstadoError, FormDialogElegante, FormField, ImagenPase, Input, Plegado, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesDosPasos } from "@atiende/ui/i18n/restaurantes/dosPasos";
+import { useMediaQuery } from "../../lib/use-media-query.ts";
 import { leerSegundoFactor } from "../../lib/segundo-factor.ts";
 import { trazoQr } from "../../lib/qr.ts";
 import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
@@ -136,7 +137,7 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
           <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.dosPasos.texto")}</p>
           <div className="mt-2.5 flex flex-col gap-2.5">{cuerpo}</div>
         </div>
-        {estado !== null && estado !== "error" && estado.available && !estado.enabled ? <ImagenPase nombre="seguridad" tamano={96} className="max-[480px]:hidden" /> : null}
+        {estado !== null && estado !== "error" && estado.available ? <ImagenPase nombre={estado.enabled ? "seguridad" : "candado-abierto"} tamano={96} className="max-[480px]:hidden" /> : null}
       </div>
 
       {dialogo?.tipo === "verificar" && <DialogoVerificar ocupado={ocupado} error={error} onCerrar={cerrar} onConfirmar={alVerificar} />}
@@ -180,6 +181,9 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
   );
 }
 
+/** Un solo campo ancho y con aire entre cifras: acepta pegar el código con espacios. */
+const CAMPO_CODIGO = "h-12 text-center text-lg tracking-[0.3em]";
+
 interface PropsDialogo {
   readonly ocupado: boolean;
   readonly error: string | null;
@@ -222,6 +226,13 @@ function DialogoAlta({ secret, otpauthUrl, ocupado, error, onCerrar, onConfirmar
   // En grupos de 4 se teclea sin perderse; las apps ignoran los espacios.
   const clave = secret.match(/.{1,4}/gu)?.join(" ") ?? secret;
 
+  const enTelefono = useMediaQuery("(max-width: 767px)");
+  const dibujoQr = (
+    <svg role="img" aria-label={t("restaurantes.dosPasos.alta.qr")} viewBox={`0 0 ${qr.lado} ${qr.lado}`} shapeRendering="crispEdges" className="mx-auto size-44 rounded-lg bg-white">
+      <path d={qr.d} fill="#000" />
+    </svg>
+  );
+
   async function copiar() {
     try {
       await navigator.clipboard.writeText(secret);
@@ -237,7 +248,7 @@ function DialogoAlta({ secret, otpauthUrl, ocupado, error, onCerrar, onConfirmar
       onOpenChange={onCerrar}
       icono={ShieldCheck}
       titulo={t("restaurantes.dosPasos.alta.titulo")}
-      subtitulo={t("restaurantes.dosPasos.alta.subtitulo")}
+      subtitulo={t(enTelefono ? "restaurantes.dosPasos.alta.subtituloTelefono" : "restaurantes.dosPasos.alta.subtitulo")}
       bloquearCierre={ocupado}
       guardando={ocupado}
       textoBotonGuardar={t("restaurantes.dosPasos.alta.confirmar")}
@@ -249,12 +260,17 @@ function DialogoAlta({ secret, otpauthUrl, ocupado, error, onCerrar, onConfirmar
         else onConfirmar(limpio);
       }}
     >
-      <svg role="img" aria-label={t("restaurantes.dosPasos.alta.qr")} viewBox={`0 0 ${qr.lado} ${qr.lado}`} shapeRendering="crispEdges" className="mx-auto size-44 rounded-lg bg-white">
-        <path d={qr.d} fill="#000" />
-      </svg>
-      <a href={otpauthUrl} className="toque mx-auto text-ui text-primary underline md:hidden">
-        {t("restaurantes.dosPasos.alta.abrir")}
-      </a>
+      {/* En el teléfono nadie escanea su propia pantalla: se abre la app y el QR queda para otro dispositivo. */}
+      {enTelefono ? (
+        <>
+          <Button asChild className="h-11 w-full">
+            <a href={otpauthUrl}>{t("restaurantes.dosPasos.alta.abrir")}</a>
+          </Button>
+          <Plegado titulo={t("restaurantes.dosPasos.alta.otroDispositivo")}>{dibujoQr}</Plegado>
+        </>
+      ) : (
+        dibujoQr
+      )}
       <div>
         <p className="mb-1 text-xs text-muted-foreground">{t("restaurantes.dosPasos.alta.clave")}</p>
         <div className="flex items-center gap-2">
@@ -265,7 +281,7 @@ function DialogoAlta({ secret, otpauthUrl, ocupado, error, onCerrar, onConfirmar
         </div>
       </div>
       <FormField label={t("restaurantes.dosPasos.codigo")} id="dos-pasos-codigo" error={invalido ? t("restaurantes.dosPasos.codigoError") : (error ?? undefined)}>
-        <Input inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="123456" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+        <Input inputMode="numeric" autoComplete="one-time-code" maxLength={14} placeholder="123456" value={codigo} onChange={(e) => setCodigo(e.target.value)} className={CAMPO_CODIGO} />
       </FormField>
     </FormDialogElegante>
   );
