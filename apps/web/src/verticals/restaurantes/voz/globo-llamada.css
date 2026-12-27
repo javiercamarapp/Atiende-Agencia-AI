@@ -40,8 +40,11 @@
   box-shadow: 0 0 18px -4px var(--globo-c1);
   animation: globo-respira 4.2s ease-in-out infinite;
 }
-@media (max-width: 860px) {
-  .globo-llamada { right: 1rem; bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
+/* Tableta y teléfono: en su lugar, dentro del margen que la página ya deja abajo; no se monta sobre ninguna tarjeta. */
+.globo-llamada--en-sitio {
+  position: static;
+  margin: -5rem 0 1rem auto;
+  box-shadow: var(--shadow-s);
 }
 @keyframes globo-entra { from { opacity: 0; transform: translateY(10px) scale(0.85); } to { opacity: 1; transform: none; } }
 @keyframes globo-respira { 0%, 100% { transform: scale(0.96); } 50% { transform: scale(1); } }
