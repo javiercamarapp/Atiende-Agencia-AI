@@ -1,10 +1,11 @@
 // Voz y saludo de ESTA sucursal dentro de la pantalla de ajustes: el catalogo de 30 voces de Gemini con muestra y la frase de saludo. Usa la configuracion de voz
 // por sucursal que ya existe (lib/voz-client.ts): el PUT reemplaza la config completa, asi que se guarda sobre lo vigente (habilitado y comportamiento no se tocan).
 import { useCallback, useEffect, useState } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Textarea, useT } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, Plegado, Textarea, useT } from "@atiende/ui";
 import { restaurantesAjustesAgente } from "@atiende/ui/i18n/restaurantes/ajustesAgente";
 import { VozNoDisponibleError, fetchVozConfig, updateVozConfig } from "../lib/voz-client.ts";
 import type { VozConfig } from "../lib/voz-client.ts";
+import { buscarVoz } from "../lib/voz-catalogo.ts";
 import { SelectorVoz } from "../voz/SelectorVoz.tsx";
 import type { MuestraAudio } from "../voz/SelectorVoz.tsx";
 
@@ -58,6 +59,7 @@ export function VozYSaludo({ apiBaseUrl, token, propertyId, crearAudio }: VozYSa
 
   const reintentar = useCallback(() => setRecarga((v) => v + 1), []);
   const vigente = estado.fase === "listo" ? estado.config : null;
+  const voz = buscarVoz(vigente?.vozId ?? null);
   const sucio = estado.fase === "listo" && (vozId !== (vigente?.vozId ?? null) || saludo !== (vigente?.mensajeInicial ?? ""));
 
   async function guardar() {
@@ -83,12 +85,18 @@ export function VozYSaludo({ apiBaseUrl, token, propertyId, crearAudio }: VozYSa
   }
 
   return (
-    <Card data-testid="seccion-voz-saludo">
-      <CardHeader>
-        <CardTitle>{t("restaurantes.ajustesAgente.saludo.titulo")}</CardTitle>
-        <CardDescription>{t("restaurantes.ajustesAgente.saludo.descripcion")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <div className="card px-[18px] py-1" data-testid="seccion-voz-saludo">
+      <Plegado
+        titulo={t("restaurantes.ajustesAgente.saludo.titulo")}
+        abierto={estado.fase === "error"}
+        {...(estado.fase === "error"
+          ? { falta: t("restaurantes.ajustesAgente.saludo.noSeCargo") }
+          : estado.fase === "listo" && !voz
+            ? { falta: t("restaurantes.ajustesAgente.saludo.sinVoz") }
+            : { valor: voz ? `${voz.nombre}, ${voz.tono.toLowerCase()}` : "" })}
+      >
+        <div className="space-y-3 pb-2">
+        <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.ajustesAgente.saludo.descripcion")}</p>
         {estado.fase === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.ajustesAgente.saludo.cargando")} /> : null}
         {estado.fase === "error" ? <EstadoError mensaje={estado.mensaje} onReintentar={reintentar} /> : null}
         {estado.fase === "no_disponible" ? (
@@ -129,7 +137,8 @@ export function VozYSaludo({ apiBaseUrl, token, propertyId, crearAudio }: VozYSa
             </div>
           </>
         ) : null}
-      </CardContent>
-    </Card>
+        </div>
+      </Plegado>
+    </div>
   );
 }

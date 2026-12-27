@@ -29,7 +29,7 @@ test.describe("restaurantes: Resumen @recorrido", () => {
       await route.fulfill({ response: res, json: { ...json, aiAdoptionPct: null } });
     });
     await ir(page, "");
-    await expect(main(page).getByText("Pedidos por canal")).toBeVisible();
+    await expect(main(page).getByText("Tus agentes")).toBeVisible();
     await expect(main(page).getByText("0%", { exact: true })).toHaveCount(0);
     vigilante.verificar();
   });
@@ -38,9 +38,9 @@ test.describe("restaurantes: Resumen @recorrido", () => {
     await iniciarSesion("restaurantes", "staff");
     await mock.limpiarRegistro();
     await ir(page, "");
-    await expect(main(page).getByText("Pedidos atrasados")).toBeVisible();
-    for (const [nombre, ruta] of [["Nuevo pedido", "/operacion/nuevo"], ["Cola", "/operacion"], ["Viajes", "/operacion/viajes"], ["Turno", "/operacion/turno"]] as const) {
-      await expect(main(page).getByRole("list", { name: "Accesos" }).getByRole("link", { name: new RegExp(`^${nombre}`) })).toHaveAttribute("href", `${BASE}${ruta}`);
+    await expect(main(page).getByRole("list", { name: "Toca ahora" })).toBeVisible();
+    for (const [nombre, ruta] of [["Nuevo pedido", "/operacion/nuevo"], ["Abrir la cola", "/operacion"]] as const) {
+      await expect(main(page).getByRole("link", { name: nombre })).toHaveAttribute("href", `${BASE}${ruta}`);
     }
     await expect(page.locator('a[href$="/copiloto"]')).toHaveCount(0);
     expect(await mock.buscar({ ruta: /\/(kpis|chat-datos|resumen\/config|customers\/kpis)/ })).toEqual([]);

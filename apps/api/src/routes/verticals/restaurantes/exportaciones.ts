@@ -27,6 +27,7 @@ import type { Customer, FilaHistorial, Order, OrderStatus } from "@atiende/domai
 import { Errors } from "../../../errors.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { nombreOrganizacion } from "../../../data-chat/reporte-routes.ts";
 import { resolveEffectivePropertyIds, parseBranchId } from "./admin-scope.ts";
 import { parseFrecuencia, parseInactivoDias, parseNivel, parseOrden, parseProcedencia, parseSegmento } from "./admin-customers.ts";
 import { parseBusqueda, parseIncidencias } from "./admin-orders.ts";
@@ -126,6 +127,7 @@ export function restaurantesExportacionesRoutes(deps: AppDeps): Hono<CoreAuthHon
       ].join(" · ");
       cuerpo = await tablaAPdf({
         titulo: "Historial de pedidos",
+        organizacion: await nombreOrganizacion(c.get("db"), organizationId),
         contexto: [`${filas.length} ${filas.length === 1 ? "pedido" : "pedidos"} · ${filtros}`],
         columnas: [
           { titulo: "Pedido", ancho: 0.9 },
@@ -200,6 +202,7 @@ export function restaurantesExportacionesRoutes(deps: AppDeps): Hono<CoreAuthHon
     else {
       cuerpo = await tablaAPdf({
         titulo: "Clientes",
+        organizacion: await nombreOrganizacion(c.get("db"), organizationId),
         contexto: [`${lista.length} ${lista.length === 1 ? "cliente" : "clientes"} · ${search || hayFiltros ? `Con ${[search ? "búsqueda" : null, hayFiltros ? "filtros" : null].filter(Boolean).join(" y ")}` : "Sin filtros: todos los clientes de la organización"}`],
         columnas: [
           { titulo: "Nombre", ancho: 3 },

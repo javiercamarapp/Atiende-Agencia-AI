@@ -15,6 +15,7 @@ export const AGENTES_CRON: Readonly<Record<string, CronAgente>> = {
   "/internal/restaurantes/repartidor-licencias": { vertical: "restaurantes", nombre: "Aviso de licencias de repartidor por vencer" },
   "/internal/restaurantes/privacidad-retencion": { vertical: "restaurantes", nombre: "Retención de privacidad de restaurantes" },
   "/internal/whatsapp/dispatch": { vertical: "plataforma", nombre: "Despacho de WhatsApp" },
+  "/internal/whatsapp/plantillas": { vertical: "plataforma", nombre: "Aprobación de mensajes en Meta" },
   "/internal/superadmin/resumen-diario": { vertical: "plataforma", nombre: "Parte diario" },
   "/internal/superadmin/mantenimiento": { vertical: "plataforma", nombre: "Mantenimiento de plataforma" },
   "/internal/superadmin/alertas-cfo": { vertical: "plataforma", nombre: "Alertas CFO" },

@@ -3,7 +3,7 @@
 // no hay teléfonos ni transcripciones aquí. "Día" = día local de la sucursal. Solo avisos en el panel (y bitácora en el
 // servidor): ninguna acción de esta pantalla envía WhatsApp ni correo. Sin dato = "—" (nunca 0 inventado).
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Clock, DollarSign, Headset, PhoneCall, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Activity, TriangleAlert } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, StatCard, DataTable, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
 import { evaluarVozAlertas, fetchVozAlertas, fetchVozKpi, fetchVozKpiDesborde, updateVozUmbrales } from "../lib/voz-kpi-client.ts";
@@ -80,14 +80,14 @@ export function PestanaIndicadores({ apiBaseUrl, token, propertyId, fetchImpl }:
       <section aria-label={t("restaurantes.indicadoresVoz.hoy")} className="space-y-2">
         <h3 className="text-sm font-medium text-foreground">{t("restaurantes.indicadoresVoz.hoy")}</h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <StatCard icon={PhoneCall} label={t("restaurantes.indicadoresVoz.llamadas")} value={String(hoy.llamadas)} nota={t("restaurantes.indicadoresVoz.cerradas", { n: String(hoy.llamadasCerradas) })} />
-          <StatCard icon={Clock} label={t("restaurantes.indicadoresVoz.duracionPromedio")} value={formatoDuracion(hoy.duracionPromedioS)} {...(hoy.duracionPromedioS === null ? { sinDato: t("restaurantes.indicadoresVoz.sinCerradasHoy") } : {})} />
-          <StatCard icon={ShoppingBag} label={t("restaurantes.indicadoresVoz.pedidosVoz")} value={String(hoy.pedidosVoz)} nota={t("restaurantes.indicadoresVoz.resolucionNota", { pct: formatoPct(hoy.tasaResolucionPct) })} />
-          <StatCard icon={Headset} label={t("restaurantes.indicadoresVoz.aPersona")} value={String(hoy.escaladas)} nota={t("restaurantes.indicadoresVoz.handoffNota", { pct: formatoPct(hoy.tasaHandoffPct) })} />
-          <StatCard icon={TriangleAlert} label={t("restaurantes.indicadoresVoz.erroresProveedor")} value={String(hoy.erroresProveedor)} nota={t("restaurantes.indicadoresVoz.erroresNota", { twilio: String(hoy.erroresTwilio), otros: String(hoy.erroresOtros) })} />
-          <StatCard icon={Activity} label={t("restaurantes.indicadoresVoz.p95")} value={formatoMs(hoy.toolP95PeorDiaMs)} {...(hoy.toolP95PeorDiaMs === null ? { sinDato: t("restaurantes.indicadoresVoz.sinHerramientasHoy") } : {})} />
-          <StatCard icon={DollarSign} label={t("restaurantes.indicadoresVoz.costoDia")} value={formatoMxn(hoy.costoCentavosMxn)} {...(hoy.costoCentavosMxn === null ? { sinDato: t("restaurantes.indicadoresVoz.sinTipoCambio") } : { nota: t("restaurantes.indicadoresVoz.porLlamada", { costo: formatoMxn(hoy.costoPorLlamadaCentavosMxn) }) })} />
-          <StatCard icon={DollarSign} label={t("restaurantes.indicadoresVoz.costoMes")} value={formatoMxn(mes.costoCentavosMxn)} {...(mes.costoCentavosMxn === null ? { sinDato: t("restaurantes.indicadoresVoz.sinTipoCambio") } : { nota: notaCosto(mes) ?? t("restaurantes.indicadoresVoz.costoMesNota", { n: mes.llamadas }) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.llamadas")} value={String(hoy.llamadas)} nota={t("restaurantes.indicadoresVoz.cerradas", { n: String(hoy.llamadasCerradas) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.duracionPromedio")} value={formatoDuracion(hoy.duracionPromedioS)} {...(hoy.duracionPromedioS === null ? { sinDato: t("restaurantes.indicadoresVoz.sinCerradasHoy") } : {})} />
+          <StatCard label={t("restaurantes.indicadoresVoz.pedidosVoz")} value={String(hoy.pedidosVoz)} nota={t("restaurantes.indicadoresVoz.resolucionNota", { pct: formatoPct(hoy.tasaResolucionPct) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.aPersona")} value={String(hoy.escaladas)} nota={t("restaurantes.indicadoresVoz.handoffNota", { pct: formatoPct(hoy.tasaHandoffPct) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.erroresProveedor")} value={String(hoy.erroresProveedor)} nota={t("restaurantes.indicadoresVoz.erroresNota", { twilio: String(hoy.erroresTwilio), otros: String(hoy.erroresOtros) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.p95")} value={formatoMs(hoy.toolP95PeorDiaMs)} {...(hoy.toolP95PeorDiaMs === null ? { sinDato: t("restaurantes.indicadoresVoz.sinHerramientasHoy") } : {})} />
+          <StatCard label={t("restaurantes.indicadoresVoz.costoDia")} value={formatoMxn(hoy.costoCentavosMxn)} {...(hoy.costoCentavosMxn === null ? { sinDato: t("restaurantes.indicadoresVoz.sinTipoCambio") } : { nota: t("restaurantes.indicadoresVoz.porLlamada", { costo: formatoMxn(hoy.costoPorLlamadaCentavosMxn) }) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.costoMes")} value={formatoMxn(mes.costoCentavosMxn)} {...(mes.costoCentavosMxn === null ? { sinDato: t("restaurantes.indicadoresVoz.sinTipoCambio") } : { nota: notaCosto(mes) ?? t("restaurantes.indicadoresVoz.costoMesNota", { n: mes.llamadas }) })} />
         </div>
         {mes.costoLlmOrgCentavosMxn !== null ? (
           <p className="text-xs text-muted-foreground" data-testid="costo-llm-org">
@@ -99,10 +99,10 @@ export function PestanaIndicadores({ apiBaseUrl, token, propertyId, fetchImpl }:
       <section aria-label={t("restaurantes.indicadoresVoz.delMes")} className="space-y-2">
         <h3 className="text-sm font-medium text-foreground">{t("restaurantes.indicadoresVoz.mesEnCurso")}</h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <StatCard icon={PhoneCall} label={t("restaurantes.indicadoresVoz.llamadas")} value={String(mes.llamadas)} />
-          <StatCard icon={ShoppingBag} label={t("restaurantes.indicadoresVoz.resolucionPedido")} value={formatoPct(mes.tasaResolucionPct)} {...(mes.tasaResolucionPct === null ? { sinDato: t("restaurantes.indicadoresVoz.sinCerradas") } : { nota: t("restaurantes.indicadoresVoz.pedidosN", { n: mes.pedidosVoz }) })} />
-          <StatCard icon={Headset} label={t("restaurantes.indicadoresVoz.handoffPersona")} value={formatoPct(mes.tasaHandoffPct)} {...(mes.tasaHandoffPct === null ? { sinDato: t("restaurantes.indicadoresVoz.sinCerradas") } : { nota: t("restaurantes.indicadoresVoz.llamadasN", { n: mes.escaladas }) })} />
-          <StatCard icon={TriangleAlert} label={t("restaurantes.indicadoresVoz.tasaError")} value={formatoPct(mes.tasaErrorPct)} {...(mes.tasaErrorPct === null ? { sinDato: t("restaurantes.indicadoresVoz.sinLlamadas") } : { nota: t("restaurantes.indicadoresVoz.erroresN", { n: mes.erroresProveedor }) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.llamadas")} value={String(mes.llamadas)} />
+          <StatCard label={t("restaurantes.indicadoresVoz.resolucionPedido")} value={formatoPct(mes.tasaResolucionPct)} {...(mes.tasaResolucionPct === null ? { sinDato: t("restaurantes.indicadoresVoz.sinCerradas") } : { nota: t("restaurantes.indicadoresVoz.pedidosN", { n: mes.pedidosVoz }) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.handoffPersona")} value={formatoPct(mes.tasaHandoffPct)} {...(mes.tasaHandoffPct === null ? { sinDato: t("restaurantes.indicadoresVoz.sinCerradas") } : { nota: t("restaurantes.indicadoresVoz.llamadasN", { n: mes.escaladas }) })} />
+          <StatCard label={t("restaurantes.indicadoresVoz.tasaError")} value={formatoPct(mes.tasaErrorPct)} {...(mes.tasaErrorPct === null ? { sinDato: t("restaurantes.indicadoresVoz.sinLlamadas") } : { nota: t("restaurantes.indicadoresVoz.erroresN", { n: mes.erroresProveedor }) })} />
         </div>
       </section>
 
@@ -198,11 +198,10 @@ function ContenidoDesborde({ kpi }: { readonly kpi: VozKpiDesborde }) {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <StatCard icon={PhoneCall} label={t("restaurantes.indicadoresVoz.desborde.noContestadas")} value={String(tot.llamadasDesborde)} nota={t("restaurantes.indicadoresVoz.desborde.rango", { desde: formatoDia(kpi.desde), hasta: formatoDia(kpi.hasta) })} />
-        <StatCard icon={ShoppingBag} label={t("restaurantes.indicadoresVoz.desborde.pedido")} value={String(tot.pedidosDesborde)} nota={tot.llamadasDesborde > 0 ? t("restaurantes.indicadoresVoz.desborde.pctLlamadas", { pct: String(Math.round((tot.pedidosDesborde / tot.llamadasDesborde) * 100)) }) : undefined} {...(tot.llamadasDesborde === 0 ? { sinDato: t("restaurantes.indicadoresVoz.desborde.sinLlamadas") } : {})} />
-        <StatCard icon={DollarSign} label={t("restaurantes.indicadoresVoz.desborde.ventas")} value={formatoMxn(Math.round(tot.ventasRecuperadas * 100))} nota={t("restaurantes.indicadoresVoz.desborde.ventasNota")} />
+        <StatCard label={t("restaurantes.indicadoresVoz.desborde.noContestadas")} value={String(tot.llamadasDesborde)} nota={t("restaurantes.indicadoresVoz.desborde.rango", { desde: formatoDia(kpi.desde), hasta: formatoDia(kpi.hasta) })} />
+        <StatCard label={t("restaurantes.indicadoresVoz.desborde.pedido")} value={String(tot.pedidosDesborde)} nota={tot.llamadasDesborde > 0 ? t("restaurantes.indicadoresVoz.desborde.pctLlamadas", { pct: String(Math.round((tot.pedidosDesborde / tot.llamadasDesborde) * 100)) }) : undefined} {...(tot.llamadasDesborde === 0 ? { sinDato: t("restaurantes.indicadoresVoz.desborde.sinLlamadas") } : {})} />
+        <StatCard label={t("restaurantes.indicadoresVoz.desborde.ventas")} value={formatoMxn(Math.round(tot.ventasRecuperadas * 100))} nota={t("restaurantes.indicadoresVoz.desborde.ventasNota")} />
         <StatCard
-          icon={Activity}
           label={t("restaurantes.indicadoresVoz.desborde.latencia")}
           value={formatoMs(lat?.p95Ms ?? null)}
           {...(lat === null || lat.p95Ms === null ? { sinDato: t("restaurantes.indicadoresVoz.desborde.sinLatencia") } : { nota: t(cumple ? "restaurantes.indicadoresVoz.desborde.cumple" : "restaurantes.indicadoresVoz.desborde.noCumple", { objetivo: formatoMs(kpi.objetivoLatenciaP95Ms), p50: formatoMs(lat.p50Ms), dia: formatoDia(lat.fecha) }) })}

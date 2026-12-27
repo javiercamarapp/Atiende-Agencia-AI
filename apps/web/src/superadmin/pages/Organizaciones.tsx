@@ -1,13 +1,13 @@
 // Cuentas: las cuentas de restaurantes con la composicion de "Flotas / Clientes" de Likida y los colores de Atiende.
 //   * DataTable: Organizacion, Usuarios, Estado, Plan, Pedidos y Costo de IA a 30 dias, Margen del mes (solo si alguna cuenta lo tiene), "Entrar" y "Ficha";
-//   * HBars "Mayor costo de IA" (30 dias);
+//   * el costo de IA lleva su barra en la celda y ordena la lista: la que mas gasta, primero;
 //   * pestana "Gestion": el GestionOrganizaciones de siempre (alta, suspender, reactivar, plan; doble control y step-up intactos);
 //   * pestana "Entradas como la cuenta": las sesiones de impersonacion de solo lectura y su bitacora (Impersonacion.tsx).
 // Cada cifra sale de un endpoint real (GET /superadmin/organizaciones/resumen y /margen; apps/api/src/routes/superadmin-organizaciones-ficha.ts).
 // Un dato que no se pudo medir se pinta "—" con su razon, nunca 0. El margen es de la zona CFO (step-up y bitacora): se pide APARTE y, si se
 // rechaza, solo esa columna queda en blanco. Base sin la migracion 0052: aviso honesto y las columnas nuevas en "—".
 // Un solo <h1> (PageHeader). La barra de pagina (icono + nombre) la pone el shell.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { DoorOpen, FileText } from "lucide-react";
 import {
@@ -17,8 +17,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataTable,
-  HBars,
+  CeldaConBarra,
   PageContainer,
   PageHeader,
   StatusBadge,
@@ -35,6 +34,7 @@ import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminOrganizaciones } from "@atiende/ui/i18n/superadmin/organizaciones";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { fetchJson } from "../lib/fetch-json.ts";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
 import { mensajeDeCarga } from "../lib/use-carga.ts";
@@ -103,14 +103,25 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
   // Sin margen en ninguna cuenta la columna seria una fila de «—»: se omite y el aviso de arriba dice por que.
   const hayMargen = filas.some((f) => margenDe(f.id)?.valor != null);
 
-  const topCosto = useMemo(
-    () =>
-      filas
-        .filter((f) => f.costoIa30dUsd.valor !== null && f.costoIa30dUsd.valor > 0)
-        .sort((a, b) => (b.costoIa30dUsd.valor ?? 0) - (a.costoIa30dUsd.valor ?? 0))
-        .slice(0, 6)
-        .map((f) => ({ etiqueta: f.nombre, valor: f.costoIa30dUsd.valor ?? 0 })),
-    [filas],
+  // Primero la que mas gasta en IA; sin dato, al final. La barra de la celda compara contra la mayor.
+  const ordenadas = [...filas].sort((a, b) => (b.costoIa30dUsd.valor ?? -1) - (a.costoIa30dUsd.valor ?? -1));
+  const costoMayor = Math.max(0, ...filas.map((f) => f.costoIa30dUsd.valor ?? 0));
+  const estado = (f: FilaOrganizacion) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, f.estado)}>{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</StatusBadge>;
+  const acciones = (f: FilaOrganizacion) => (
+    <span className="inline-flex items-center justify-end gap-1.5">
+      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => entrar({ id: f.id, nombre: f.nombre })}>
+        <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+        {t("superadmin.comun.entrar")}
+        <span className="sr-only"> {t("superadmin.comun.srA", { nombre: f.nombre })}</span>
+      </Button>
+      <Button asChild variant="outline" size="sm" className="gap-1.5">
+        <Link to={`/superadmin/organizaciones/${f.id}`}>
+          <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          {t("superadmin.organizaciones.ficha")}
+          <span className="sr-only"> {t("superadmin.organizaciones.srDe", { nombre: f.nombre })}</span>
+        </Link>
+      </Button>
+    </span>
   );
 
   const columnas: readonly DataTableColumna<FilaOrganizacion>[] = [
@@ -132,7 +143,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       id: "estado",
       encabezado: t("superadmin.comun.col.estado"),
       valorOrden: (f) => f.estado,
-      celda: (f) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, f.estado)}>{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</StatusBadge>,
+      celda: estado,
     },
     { id: "plan", className: "max-xl:hidden", encabezado: t("superadmin.comun.col.plan"), valorOrden: (f) => f.plan.valor?.nombre ?? null, celda: (f) => <span className="block md:max-w-[180px] md:truncate" title={f.plan.valor?.nombre}><CeldaCampo campo={f.plan} formato={(p) => p.nombre} /></span> },
     {
@@ -147,7 +158,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       encabezado: t("superadmin.organizaciones.col.costoIa"),
       alinear: "right",
       valorOrden: (f) => f.costoIa30dUsd.valor,
-      celda: (f) => <CeldaCampo campo={f.costoIa30dUsd} formato={usd} />,
+      celda: (f) => (f.costoIa30dUsd.valor === null ? <CeldaCampo campo={f.costoIa30dUsd} formato={usd} /> : <CeldaConBarra valor={f.costoIa30dUsd.valor} max={costoMayor} texto={usd(f.costoIa30dUsd.valor)} />),
     },
     ...(hayMargen
       ? [
@@ -167,22 +178,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       className: "col-fija-der",
       alinear: "right",
       ocultarEnTarjeta: false,
-      celda: (f) => (
-        <span className="inline-flex items-center justify-end gap-1.5">
-          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => entrar({ id: f.id, nombre: f.nombre })}>
-            <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-            {t("superadmin.comun.entrar")}
-            <span className="sr-only"> {t("superadmin.comun.srA", { nombre: f.nombre })}</span>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="gap-1.5">
-            <Link to={`/superadmin/organizaciones/${f.id}`}>
-              <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {t("superadmin.organizaciones.ficha")}
-              <span className="sr-only"> {t("superadmin.organizaciones.srDe", { nombre: f.nombre })}</span>
-            </Link>
-          </Button>
-        </span>
-      ),
+      celda: acciones,
     },
   ];
 
@@ -202,7 +198,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
           <TabsTrigger value="entradas">{t("superadmin.paginas.cuentas.tab.entradas")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="clientes" className="mt-0 grid gap-4">
+        <TabsContent value="clientes" className="mt-0 grid gap-4 data-[state=inactive]:hidden">
           {noDisponible && (
             <Callout tone="warning" role="status">
               {resumen.data.mensaje ?? t("superadmin.organizaciones.metricasNoDisponibles")} {t("superadmin.organizaciones.listaCompleta")}
@@ -219,46 +215,33 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
             </Callout>
           )}
 
-          {/* El ranking va a un lado solo desde 2xl: a 1440 px, con 320 px fuera, la tabla se desplazaba y «Entrar»/«Ficha» quedaban cortados. */}
-          <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
-            <Card className="min-w-0">
-              <CardHeader>
-                <CardTitle>
-                  {t("superadmin.organizaciones.todas")}
-                  {total !== null && <span className="font-normal text-muted-foreground"> · {total}</span>}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <DataTable
-                  etiqueta={t("superadmin.comun.organizaciones")}
-                  columnas={columnas}
-                  filas={filas}
-                  obtenerId={(f) => f.id}
-                  estado={resumen.estado === "cargando" ? "loading" : resumen.estado === "error" ? "error" : filas.length === 0 ? "empty" : "ok"}
-                  vacio={{ mensaje: t("superadmin.organizaciones.vacio") }}
-                  error={{ mensaje: resumen.estado === "error" ? resumen.mensaje : undefined, onReintentar: () => void cargar() }}
-                  atributosFila={(f) => ({ "data-org-id": f.id })}
-                  paginacion={filas.length > 10 ? { tamano: 10 } : false}
-                />
-              </CardContent>
-            </Card>
-
-            <Card className="min-w-0 self-start">
-              <CardHeader>
-                <CardTitle>{t("superadmin.organizaciones.top")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {resumen.estado === "cargando" ? (
-                  <p className="text-ui text-muted-foreground">{t("comun.cargando")}</p>
-                ) : resumen.estado === "error" ? (
-                  <p className="text-ui text-muted-foreground">{resumen.mensaje}</p>
-                ) : (
-                  <HBars datos={topCosto} formato="usd" sinDatos={noDisponible ? t("superadmin.organizaciones.top.sinMetricas") : t("superadmin.organizaciones.top.sinCosto")} />
-                )}
-                <p className="mt-3 text-xs text-faint">{t("superadmin.organizaciones.top.nota")}</p>
-              </CardContent>
-            </Card>
-          </div>
+          <Card className="min-w-0">
+            <CardHeader>
+              <CardTitle>
+                {t("superadmin.organizaciones.todas")}
+                {total !== null && <span className="font-normal text-muted-foreground"> · {total}</span>}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TablaConsola
+                telefono={(f) => ({
+                  titulo: f.nombre,
+                  marca: f.estado === "active" ? null : estado(f),
+                  sub: `${f.operaciones30d.valor === null ? "—" : t("superadmin.organizaciones.nPedidos", { n: entero(f.operaciones30d.valor) })} · ${f.costoIa30dUsd.valor === null ? "—" : usd(f.costoIa30dUsd.valor)} · ${t("superadmin.organizaciones.dias30")}`,
+                  fin: acciones(f),
+                })}
+                etiqueta={t("superadmin.comun.organizaciones")}
+                columnas={columnas}
+                filas={ordenadas}
+                obtenerId={(f) => f.id}
+                estado={resumen.estado === "cargando" ? "loading" : resumen.estado === "error" ? "error" : filas.length === 0 ? "empty" : "ok"}
+                vacio={{ mensaje: t("superadmin.organizaciones.vacio") }}
+                error={{ mensaje: resumen.estado === "error" ? resumen.mensaje : undefined, onReintentar: () => void cargar() }}
+                atributosFila={(f) => ({ "data-org-id": f.id })}
+                paginacion={filas.length > 10 ? { tamano: 10 } : false}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="gestion" className="mt-0">

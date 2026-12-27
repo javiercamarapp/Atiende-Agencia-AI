@@ -41,4 +41,6 @@ export const restaurantesPrivacidad = {
   "restaurantes.privacidad.region.aria": "Solicitudes ARCO",
   "restaurantes.privacidad.conteo": "{n} de {total}",
   "restaurantes.privacidad.cargarMas": "Cargar más",
+  "restaurantes.privacidad.vacio.titulo": "Sin solicitudes",
+  "restaurantes.privacidad.vacio.mensaje": "Cuando un cliente pida ver, corregir o borrar sus datos, aparecerá aquí con los días que quedan para responder.",
 } as const satisfies ModuloEs;

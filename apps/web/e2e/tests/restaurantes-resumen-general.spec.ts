@@ -25,7 +25,6 @@ test.describe("restaurantes resumen general @humo", () => {
     await expect(page.getByTestId("resumen-general-datos")).toContainText("SoftRestaurant");
     await expect(page.getByTestId("resumen-general-aviso")).toHaveCount(3);
     for (const nombre of SUCURSALES) await expect(page.locator(`[data-sucursal="${nombre}"]`).first()).toBeAttached();
-    await expect(page.getByTestId("resumen-general-total")).toContainText("$238,186");
     await afirmarSinScrollHorizontal(page);
     vigilante.verificar();
   });
@@ -44,7 +43,8 @@ test.describe("restaurantes resumen general @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(URL_GENERAL);
     const caja = page.getByTestId("resumen-general-preguntar");
-    await caja.getByRole("button", { name: "Compara las ventas de mis sucursales esta semana" }).click();
+    await caja.getByRole("textbox").fill("Compara las ventas de mis sucursales esta semana");
+    await caja.getByRole("button", { name: "Preguntar" }).click();
     await expect(page).toHaveURL(new RegExp(`${BASE}/copiloto`));
     // La pregunta se envía una sola vez y sale de la URL (recargar no la repite).
     await expect(page.getByText("Compara las ventas de mis sucursales esta semana").first()).toBeVisible();

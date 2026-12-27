@@ -18,17 +18,26 @@ describe("<CfoPatrones />", () => {
   it("trae estacionalidad semanal y mensual, colonias, canal por hora y días entre pedidos, cada gráfica con su tabla", async () => {
     await b.pintar(CfoPatrones, crearApiCfo());
     await listo();
-    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toEqual(["Venta por día de la semana", "Venta por mes", "Colonias", "Por dónde piden a cada hora"]);
+    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toEqual(["Venta por día de la semana", "Colonias"]);
+    expect(b.q("[data-testid=dia-fuerte]")!.textContent).toBe("Sábado es tu día más fuerte: $43,212");
+    expect(b.q("[data-testid=plegado] button")!.textContent).toBe("Por dónde piden a cada hora");
     expect(b.q("[data-testid=patrones-frecuencia]")!.textContent).toMatch(/\d+ días/);
     expect(b.texto()).not.toMatch(/histograma|servicio del CFO/);
-    expect(b.qa("details[data-testid=tabla-datos-grafica]").length).toBeGreaterThanOrEqual(3);
+    expect(b.qa("details[data-testid=tabla-datos-grafica]").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("con dos meses o más sí se compara la venta por mes", async () => {
+    const base = await respuestaBase<PatronesVista>("/patrones");
+    const m = base.estacionalidadMensual[0]!;
+    await b.pintar(CfoPatrones, crearApiCfo({ "GET /patrones": { status: 200, cuerpo: { ...base, estacionalidadMensual: [{ ...m, mes: "2026-08-01" }, m] } } }));
+    await listo();
+    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toContain("Venta por mes");
   });
 
   it("colonias: «(otras)» visible, nota de privacidad con k = 5 y ninguna colonia chica suelta", async () => {
     await b.pintar(CfoPatrones, crearApiCfo());
     await listo();
     expect(b.q("[data-testid=colonias-privacidad]")!.textContent).toMatch(/menos de 5 pedidos o 5 clientes se agrupan en «\(otras\)»/);
-    expect(b.qa("[data-testid=ranking-fila]").map((f) => f.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("(otras)")]));
     expect(b.q("[data-testid=colonias-otras]")!.textContent).toMatch(/«\(otras\)» junta [\d,]+ pedidos/);
     const tabla = b.q("table[aria-label='Colonias con pedidos a domicilio']")!;
     const col = [...tabla.querySelectorAll("thead th")].findIndex((t) => t.textContent?.trim() === "Pedidos");

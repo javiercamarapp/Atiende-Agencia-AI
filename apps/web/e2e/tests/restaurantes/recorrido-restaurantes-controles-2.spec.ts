@@ -41,14 +41,15 @@ test.describe("restaurantes: controles, segunda tanda @recorrido", () => {
 
   test("Turnos: Agregar turno y Quitar turno cambian la lista antes de guardar", async ({ page, mock, vigilante }) => {
     await ir(page, "/turnos");
-    await expect(page.getByLabel("Nombre del turno 1")).toBeVisible();
+    await expect(main(page).getByRole("button", { name: "Editar Comida" })).toBeVisible();
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Agregar turno" }).click();
     await expect(page.getByLabel("Nombre del turno 2")).toBeVisible();
     await page.getByLabel("Nombre del turno 2").fill("Cena");
     expect(await mock.escrituras(), "agregar un turno no escribe hasta Guardar").toEqual([]);
-    await main(page).getByRole("button", { name: "Quitar turno" }).first().click();
-    await expect(page.getByLabel("Nombre del turno 2")).toHaveCount(0);
+    await main(page).getByRole("button", { name: "Editar Comida" }).click();
+    await main(page).getByRole("button", { name: "Quitar turno" }).click();
+    await main(page).getByRole("button", { name: "Editar Cena" }).click();
     await expect(page.getByLabel("Nombre del turno 1")).toHaveValue("Cena");
     await main(page).getByRole("button", { name: "Guardar turnos" }).click();
     const [put] = await esperarEscrituras(mock, { metodo: "PUT", ruta: "/turnos" });

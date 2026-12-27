@@ -69,6 +69,7 @@ import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "../components/
 import { CobroEntrega, ComoLlegar } from "../components/chofer/CobroEntrega.tsx";
 import { SONDEO_BASE_MS } from "../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
+import { FilaEntrega, useEntregaAbierta } from "../components/chofer/FilaEntrega.tsx";
 import { PanelChofer } from "../components/chofer/PanelChofer.tsx";
 import { CompartirUbicacion, UBICACION_AUTORIZADA } from "../components/chofer/CompartirUbicacion.tsx";
 import { SESSION_EXPIRED_EVENT } from "../../../lib/authed-fetch.ts";
@@ -182,8 +183,10 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
     }
   }
 
-  const activos = orders?.filter((o) => o.status === "preparando" || o.status === "en_camino") ?? [];
-  const resto = orders?.filter((o) => o.status !== "preparando" && o.status !== "en_camino") ?? [];
+  // Primero lo que ya va en camino. Lo entregado no se repite aquí: está en «Historial del día».
+  const ORDEN: readonly RepartidorOrderStatus[] = ["en_camino", "preparando", "pending", "problema", "cancelado"];
+  const visibles = ORDEN.flatMap((s) => orders?.filter((o) => o.status === s) ?? []);
+  const [abiertaId, abrirEntrega] = useEntregaAbierta(visibles.filter((o) => POR_ENTREGAR.has(o.status)).map((o) => o.id));
 
   return (
     <main id="contenido-principal" tabIndex={-1} className="min-h-screen bg-background focus:outline-none">
@@ -211,14 +214,35 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
       ) : null}
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
       {!orders && !error && <EstadoCargando etiqueta={t("restaurantes.chofer.cargandoEntregas")} />}
-      {orders && orders.length === 0 && <EstadoVacio mensaje={t("restaurantes.chofer.legado.sinPedidos")} />}
+      {orders && visibles.length === 0 && <EstadoVacio imagen="moto" titulo={t("restaurantes.chofer.vacioTitulo")} mensaje={t("restaurantes.chofer.legado.sinPedidos")} />}
 
-      {[...activos, ...resto].map((o) => {
+      {visibles.map((o) => {
+        if (o.id !== abiertaId && POR_ENTREGAR.has(o.status)) {
+          return (
+            <FilaEntrega
+              key={o.id}
+              numero={o.orderNumber != null ? String(o.orderNumber) : o.customerName}
+              lugar={o.customerAddress}
+              total={o.total}
+              forma={o.paymentMethod}
+              porConfirmar={o.paymentMethod === "transferencia" && o.pagoTransferenciaEstado !== "verificado"}
+              estado={o.status === "en_camino" ? undefined : t(STATUS_CLAVE[o.status])}
+              nuevo={aviso.nuevos.has(o.id)}
+              onAbrir={() => abrirEntrega(o.id)}
+            />
+          );
+        }
         const nextClave = NEXT_STATUS_CLAVE[o.status];
         const nextLabel = nextClave ? t(nextClave) : "";
         return (
           <Card key={o.id}>
             <CardContent>
+              {o.customerAddress && (
+                <p className="mb-2 flex items-start gap-1.5 text-lg font-semibold leading-snug text-foreground">
+                  <MapPin className="mt-1 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="[overflow-wrap:anywhere]">{o.customerAddress}</span>
+                </p>
+              )}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="m-0 font-semibold text-foreground">
@@ -236,12 +260,6 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
                 </div>
               </div>
 
-              {o.customerAddress && (
-                <p className="mt-2 flex items-start gap-1.5 text-sm text-foreground">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-                  {o.customerAddress}
-                </p>
-              )}
               {POR_ENTREGAR.has(o.status) && (
                 <div className="mt-2 flex flex-col gap-2">
                   {o.indicacionesEntrega && <ComoLlegar texto={o.indicacionesEntrega} />}
@@ -279,12 +297,11 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
                 {(o.status === "pending" || o.status === "preparando" || o.status === "en_camino") && (
                   <Button
                     type="button"
-                    variant="danger-outline"
-                    className="col-span-2"
+                    variant="ghost"
+                    className="col-span-2 h-11 text-destructive"
                     onClick={() => void handleReportarIncidencia(o)}
                     disabled={changingId === o.id}
                   >
-                    <AlertTriangle />
                     {t("restaurantes.chofer.legado.reportarIncidencia")}
                   </Button>
                 )}

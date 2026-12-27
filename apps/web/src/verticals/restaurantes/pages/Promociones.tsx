@@ -18,7 +18,7 @@
 // que cambia es que los formularios ya no viven siempre abiertos en la página.
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Label, Selector, PageContainer, PageHeader, StatusBadge, formatMoney, localeActivo, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, FotoPlatillo, Input, Label, PageContainer, PageHeader, Progreso, Selector, StatusBadge, cn, formatMoney, localeActivo, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesPromociones } from "@atiende/ui/i18n/restaurantes/promociones";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
@@ -92,6 +92,114 @@ function dateInputToIso(value: string, endOfDay: boolean): string | null {
 
 /** `YYYY-MM-DD` de los dos campos; con uno vacio no hay orden que revisar. */
 const fechasAlReves = (desde: string, hasta: string): boolean => desde !== "" && hasta !== "" && hasta < desde;
+
+const GRUPOS = ["vigentes", "programadas", "desactivadas", "terminadas"] as const;
+type Grupo = (typeof GRUPOS)[number];
+
+/** Terminada manda sobre todo; una desactivada no corre aunque sus fechas digan que si. */
+function grupoDe(p: Promotion): Grupo {
+  const etapa = etapaDe(p);
+  if (etapa === "vencida") return "terminadas";
+  if (!p.isActive) return "desactivadas";
+  return etapa === "futura" ? "programadas" : "vigentes";
+}
+
+/** De lunes a domingo; el dato usa 0 = domingo (mismo indice que NOMBRES_DIAS). */
+const SEMANA = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/** La semana en letras: en tinta los dias en que corre. El lector oye sus nombres completos. */
+function Semana({ dias }: { readonly dias: readonly number[] }) {
+  return (
+    <span className="inline-flex gap-1" data-testid="promocion-semana">
+      <span className="sr-only">{SEMANA.filter((d) => dias.includes(d)).map((d) => DAY_LABELS[d]).join(", ")}</span>
+      {SEMANA.map((d) => (
+        <span key={d} aria-hidden="true" data-corre={dias.includes(d) ? "1" : "0"} className={cn("inline-flex size-7 items-center justify-center rounded-full text-xs", dias.includes(d) ? "bg-primary/10 font-bold text-foreground" : "text-muted-foreground line-through decoration-1")}>
+          {DAY_LABELS[d]?.charAt(0)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Un cupon: que descuenta, cuando corre, cuanto se ha usado y sus dos acciones. */
+function Cupon({ p, products, cambiando, onFechas, onActivar }: { readonly p: Promotion; readonly products: readonly Product[] | null; readonly cambiando: boolean; readonly onFechas: () => void; readonly onActivar: () => void }) {
+  const t = useT(restaurantesPromociones);
+  const etapa = etapaDe(p);
+  // Foto real del catalogo, solo donde la promocion es de un producto (2x1 y cortesia).
+  const deProductos = p.type === "bogo" || p.type === "cortesia" ? (products ?? []).filter((x) => p.productIds?.includes(x.id)) : [];
+  const conFoto = deProductos.filter((x) => x.imageUrl).slice(0, 3);
+  const dias = p.daysOfWeek ?? [];
+  return (
+    <Card data-testid="cupon" data-grupo={grupoDe(p)}>
+      <CardContent className="flex h-full flex-col gap-3 p-[18px]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <code className="rounded-lg bg-secondary px-2 py-0.5 font-sans text-[15px] font-semibold tracking-wide text-primary">{p.code}</code>
+            <h3 className="mt-2 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground">{formatValue(t, p.type, p.value)}</h3>
+            <p className="text-ui text-muted-foreground">
+              {p.name}
+              {p.minOrderTotal !== null ? t("restaurantes.promociones.pedidoMin", { monto: formatMoney(p.minOrderTotal) }) : ""}
+            </p>
+          </div>
+          {conFoto.length > 0 && (
+            <span className="flex shrink-0 gap-1.5">
+              {conFoto.map((x) => (
+                <FotoPlatillo key={x.id} src={x.imageUrl} tamano={56} />
+              ))}
+            </span>
+          )}
+        </div>
+        {deProductos.length > 0 && <p className="text-xs text-muted-foreground">{deProductos.map((x) => x.name).join(", ")}</p>}
+        {(p.autoApply || (p.channels && p.channels.length === 1) || !p.isActive || etapa !== "vigente") && (
+          <div className="flex flex-wrap gap-1.5">
+            {etapa !== "vigente" && (
+              <StatusBadge tone={etapa === "vencida" ? "neutral" : "info"} dot={false}>
+                {t(etapa === "vencida" ? "restaurantes.promociones.vencida" : "restaurantes.promociones.porEmpezar")}
+              </StatusBadge>
+            )}
+            {!p.isActive && (
+              <StatusBadge tone="neutral" dot={false} className="text-muted-foreground">
+                {t("restaurantes.promociones.inactiva")}
+              </StatusBadge>
+            )}
+            {p.autoApply && <StatusBadge tone="neutral" dot={false}>{t("restaurantes.promociones.automatica")}</StatusBadge>}
+            {p.channels && p.channels.length === 1 && <StatusBadge tone="neutral" dot={false}>{p.channels.map((c) => t(c === "recoger" ? "restaurantes.promociones.soloRecoger" : "restaurantes.promociones.soloDomicilio")).join(" / ")}</StatusBadge>}
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ui text-foreground">
+            {dias.length > 0 && dias.length < 7 ? <Semana dias={dias} /> : <span>{t("restaurantes.promociones.todosLosDias")}</span>}
+            {p.startTime && p.endTime ? <span className="tabular-nums">{`${p.startTime}-${p.endTime}`}</span> : null}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {etapa === "vencida"
+              ? t("restaurantes.promociones.vencio", { fecha: new Date(p.endsAt!).toLocaleDateString(localeActivo()) })
+              : t(etapa === "futura" ? "restaurantes.promociones.vigenciaFutura" : "restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
+          </p>
+        </div>
+        <div className="mt-auto space-y-3">
+          {p.maxUses !== null ? (
+            <div className="space-y-1" data-testid="promocion-usos">
+              <p className="text-xs tabular-nums text-foreground">{t("restaurantes.promociones.usosDe", { usos: p.timesUsed, max: p.maxUses })}</p>
+              <Progreso valor={p.maxUses > 0 ? (p.timesUsed / p.maxUses) * 100 : 0} etiqueta={t("restaurantes.promociones.usosDe", { usos: p.timesUsed, max: p.maxUses })} />
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground" data-testid="promocion-usos">{t("restaurantes.promociones.usos", { count: p.timesUsed })}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onFechas}>
+              <CalendarRange />
+              {t("restaurantes.promociones.editarVigencia")}
+            </Button>
+            <Button type="button" variant={p.isActive ? "ghost" : "outline"} size="sm" onClick={onActivar} loading={cambiando}>
+              {t(p.isActive ? "restaurantes.promociones.desactivar" : "restaurantes.promociones.activar")}
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 interface FormState {
   readonly code: string;
@@ -329,66 +437,26 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
 
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="sec-t">{t("restaurantes.promociones.existentes")}</h2>
-        {!promotions && !error && <EstadoCargando etiqueta={t("restaurantes.promociones.cargando")} />}
-        {promotions && promotions.length === 0 && <EstadoVacio mensaje={t("restaurantes.promociones.vacio")} />}
-        {promotions && promotions.length > 0 && (
-          <div className="grid g3 items-stretch">
-            {promotions.map((p) => (
-              <Card key={p.id} className={p.isActive ? undefined : "opacity-60"}>
-                <CardContent className="flex h-full flex-col items-start justify-between gap-3 p-[18px]">
-                  <div>
-                    <div className="m-0 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground">
-                      <code className="rounded-lg bg-secondary px-2 py-0.5 font-sans text-[15px] font-semibold tracking-wide text-primary">{p.code}</code>
-                      <span>{p.name}</span>
-                      {p.autoApply && <StatusBadge tone="neutral" dot={false}>{t("restaurantes.promociones.automatica")}</StatusBadge>}
-                      {p.channels && p.channels.length === 1 && <StatusBadge tone="neutral" dot={false}>{p.channels.map((c) => t(c === "recoger" ? "restaurantes.promociones.soloRecoger" : "restaurantes.promociones.soloDomicilio")).join(" / ")}</StatusBadge>}
-                      {etapaDe(p) !== "vigente" && (
-                        <StatusBadge tone={etapaDe(p) === "vencida" ? "warning" : "info"} dot={false}>
-                          {t(etapaDe(p) === "vencida" ? "restaurantes.promociones.vencida" : "restaurantes.promociones.porEmpezar")}
-                        </StatusBadge>
-                      )}
-                      {!p.isActive && (
-                        <StatusBadge tone="neutral" dot={false} className="text-muted-foreground">
-                          {t("restaurantes.promociones.inactiva")}
-                        </StatusBadge>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {formatValue(t, p.type, p.value)}
-                      {p.minOrderTotal !== null ? t("restaurantes.promociones.pedidoMin", { monto: formatMoney(p.minOrderTotal) }) : ""}
-                      {p.maxUses !== null ? t("restaurantes.promociones.usadoDe", { usos: p.timesUsed, max: p.maxUses }) : t("restaurantes.promociones.usadoVeces", { usos: p.timesUsed })}
-                      {p.daysOfWeek && p.daysOfWeek.length > 0 ? ` · ${p.daysOfWeek.map((d) => DAY_LABELS[d]).join("/")}` : ""}
-                      {p.startTime && p.endTime ? ` · ${p.startTime}-${p.endTime}` : ""}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {etapaDe(p) === "vencida"
-                        ? t("restaurantes.promociones.vencio", { fecha: new Date(p.endsAt!).toLocaleDateString(localeActivo()) })
-                        : t(etapaDe(p) === "futura" ? "restaurantes.promociones.vigenciaFutura" : "restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => startEdit(p)}>
-                      <CalendarRange />
-                      {t("restaurantes.promociones.editarVigencia")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={p.isActive ? "danger" : "outline"}
-                      size="sm"
-                      onClick={() => void handleToggleActive(p)}
-                      loading={togglingId === p.id}
-                    >
-                      {t(p.isActive ? "restaurantes.promociones.desactivar" : "restaurantes.promociones.activar")}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-      </section>
+      {!promotions && !error && <EstadoCargando etiqueta={t("restaurantes.promociones.cargando")} />}
+      {promotions && promotions.length === 0 && <EstadoVacio imagen="promocion" titulo={t("restaurantes.promociones.sinPromociones")} mensaje={t("restaurantes.promociones.vacio")} />}
+      {promotions &&
+        GRUPOS.map((g) => {
+          const delGrupo = promotions.filter((p) => grupoDe(p) === g);
+          if (delGrupo.length === 0) return null;
+          return (
+            <section key={g} aria-labelledby={`promociones-${g}`} className="flex flex-col gap-2" data-testid={`promociones-${g}`}>
+              <h2 id={`promociones-${g}`} className="sec-t">
+                {t(`restaurantes.promociones.grupo.${g}`)} <span className="font-normal text-muted-foreground">({delGrupo.length})</span>
+              </h2>
+              {/* Una sola promocion no se queda en un tercio de la pantalla. */}
+              <div className={promotions.length === 1 ? "grid g21" : "grid g3"}>
+                {delGrupo.map((p) => (
+                  <Cupon key={p.id} p={p} products={products} cambiando={togglingId === p.id} onFechas={() => startEdit(p)} onActivar={() => void handleToggleActive(p)} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
 
       <FormDialog
         open={modalCrearAbierto}

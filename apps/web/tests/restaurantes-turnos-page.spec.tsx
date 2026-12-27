@@ -3,7 +3,7 @@
 // R-21: pantalla de Turnos. Todo el personal ve quien esta de guardia; solo owner/admin edita (el servidor re-valida).
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TurnosPage } from "../src/verticals/restaurantes/pages/Turnos.tsx";
+import { TurnosPage, diasSinCubrir } from "../src/verticals/restaurantes/pages/Turnos.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -25,6 +25,9 @@ async function esperar(): Promise<void> {
     await flushMicrotasks();
   });
 }
+/** El editor se abre al tocar el turno (o su lápiz) y la barra de guardar sale solo con cambios. */
+const abrir = (turno: string) => click(rendered!.container.querySelector(`button[aria-label="Editar ${turno}"]`)!);
+const nombre1 = () => rendered!.container.querySelector("input[aria-label='Nombre del turno 1']") as HTMLInputElement;
 const botones = () => Array.from(rendered!.container.querySelectorAll("button")).map((b) => b.textContent);
 
 beforeEach(() => {
@@ -41,20 +44,25 @@ describe("TurnosPage (restaurantes)", () => {
   it("el staff de piso ve quien esta de guardia pero NO tiene botones de edicion", async () => {
     rendered = renderComponent(<TurnosPage {...CTX} role="staff" />);
     await esperar();
-    expect(rendered.container.textContent).toContain("Ana — Turno 1 (principal)");
+    expect(rendered.container.textContent).toContain("Contesta ahora");
+    expect(rendered.container.textContent).toContain("Ana · Turno 1");
     expect(botones()).not.toContain("Guardar turnos");
-    expect(rendered.container.querySelector("input[aria-label='Nombre del turno 1']")?.hasAttribute("disabled")).toBe(true);
+    expect(rendered.container.querySelector("button[aria-label^='Editar']")).toBeNull();
+    expect(nombre1()).toBeNull();
     expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("/staff/miembros"))).toBe(false);
   });
 
   it("owner guarda: PUT con los turnos y los miembros por userId/orden", async () => {
     rendered = renderComponent(<TurnosPage {...CTX} />);
     await esperar();
+    expect(botones()).not.toContain("Guardar turnos");
+    abrir("Turno 1");
+    changeValue(nombre1(), "Comida");
     click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Guardar turnos")!);
     await esperar();
     const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PUT");
     expect(String(put?.[0])).toBe("https://api.test/v1/restaurantes/prop-1/admin/turnos");
-    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ turnos: [{ nombre: "Turno 1", dias: [0, 1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "18:00", miembros: [{ userId: "u1", orden: 1 }] }] });
+    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ turnos: [{ nombre: "Comida", dias: [0, 1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "18:00", miembros: [{ userId: "u1", orden: 1 }] }] });
     expect(rendered.container.textContent).toContain("Turnos guardados.");
   });
 
@@ -70,6 +78,7 @@ describe("TurnosPage (restaurantes)", () => {
     rendered = renderComponent(<TurnosPage {...CTX} />);
     await esperar();
     const input = (label: string) => rendered!.container.querySelector(`input[aria-label='${label}']`) as HTMLInputElement;
+    abrir("Turno 1");
     changeValue(input("Nombre del turno 1"), "   ");
     await esperar();
     const guardar = () => Array.from(rendered!.container.querySelectorAll("button")).find((b) => b.textContent === "Guardar turnos")!;
@@ -94,11 +103,12 @@ describe("TurnosPage (restaurantes)", () => {
     rendered = renderComponent(<TurnosPage {...CTX} />);
     await esperar();
     const agregar = () => click(Array.from(rendered!.container.querySelectorAll("button")).find((b) => b.textContent === "Agregar turno")!);
-    const nombres = () => Array.from(rendered!.container.querySelectorAll("input[aria-label^='Nombre del turno']")).map((i) => (i as HTMLInputElement).value);
+    const nombres = () => Array.from(rendered!.container.querySelectorAll("button[aria-label^='Editar ']")).map((b) => b.getAttribute("aria-label")!.slice("Editar ".length));
     agregar();
     agregar();
     expect(nombres()).toEqual(["Turno 1", "Turno 2", "Turno 3"]);
-    click(Array.from(rendered.container.querySelectorAll("button")).filter((b) => b.textContent === "Quitar turno")[1]!);
+    abrir("Turno 2");
+    click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Quitar turno")!);
     agregar();
     const final = nombres();
     expect(final).toHaveLength(3);
@@ -111,9 +121,27 @@ describe("TurnosPage (restaurantes)", () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
       init?.method === "PUT" ? ({ ok: false, status: 503, json: async () => ({ message: "Servicio no disponible" }) } as unknown as Response) : String(url).endsWith("/staff/miembros") ? json({ miembros: [] }) : json(TURNOS),
     );
+    abrir("Turno 1");
+    changeValue(nombre1(), "Comida");
     click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Guardar turnos")!);
     await esperar();
     expect(rendered.container.querySelector('[role="alert"]')?.textContent).toContain("Servicio no disponible");
     expect(rendered.container.querySelector('[role="status"]')).toBeNull();
+    expect(nombre1().value).toBe("Comida"); // lo escrito no se pierde
+  });
+
+  it("«Descartar» devuelve lo guardado y quita la barra", async () => {
+    rendered = renderComponent(<TurnosPage {...CTX} />);
+    await esperar();
+    abrir("Turno 1");
+    changeValue(nombre1(), "Otro");
+    click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Descartar")!);
+    expect(rendered.container.textContent).toContain("Turno 1");
+    expect(botones()).not.toContain("Guardar turnos");
+  });
+
+  it("un día se marca sin cubrir solo si ningún turno con gente lo incluye", () => {
+    const base = { nombre: "x", inicia: "12:00", termina: "18:00" };
+    expect(diasSinCubrir([{ ...base, dias: [1, 2, 3, 4, 5, 6], miembros: [{ userId: "u1", orden: 1 }] }, { ...base, dias: [0], miembros: [] }])).toEqual([0]);
   });
 });

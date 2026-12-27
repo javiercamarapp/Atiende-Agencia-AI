@@ -2,7 +2,7 @@
 // Backend: GET/PUT .../admin/whatsapp/aviso-en-camino (lo cambia owner/admin de todas las sucursales; el servidor re-valida y deja bitácora).
 import { useEffect, useState } from "react";
 import { Truck } from "lucide-react";
-import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Switch, useT } from "@atiende/ui";
+import { Callout, EstadoCargando, EstadoError, Plegado, Switch, useT } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { fetchAvisoEnCamino, guardarAvisoEnCamino } from "../lib/config-client.ts";
 import type { AvisoEnCamino } from "../lib/config-client.ts";
@@ -43,15 +43,16 @@ export function AvisoEnCaminoTarjeta({ apiBaseUrl, token, propertyId, puedeEdita
   }
 
   return (
-    <Card data-testid="aviso-en-camino">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Truck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          {t("restaurantes.configuracion.enCamino.titulo")}
-        </CardTitle>
-        <CardDescription>{t("restaurantes.configuracion.enCamino.descripcion")}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <Plegado
+      titulo={t("restaurantes.configuracion.enCamino.titulo")}
+      icono={Truck}
+      abierto={errorCarga !== null}
+      {...(errorCarga
+        ? { falta: t("restaurantes.configuracion.noSeCargo") }
+        : { valor: !datos ? "" : !datos.disponible ? t("restaurantes.configuracion.noActivo") : t(datos.activo ? "restaurantes.configuracion.enCamino.on" : "restaurantes.configuracion.enCamino.off") })}
+    >
+      <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.enCamino.descripcion")}</p>
+      <div className="flex flex-col gap-3" data-testid="aviso-en-camino">
         {errorCarga && <EstadoError mensaje={errorCarga} onReintentar={() => setVersion((n) => n + 1)} compacto />}
         {!datos && !errorCarga && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
         {datos && !datos.disponible && <Callout tone="info">{t("restaurantes.configuracion.enCamino.noDisponible")}</Callout>}
@@ -69,7 +70,7 @@ export function AvisoEnCaminoTarjeta({ apiBaseUrl, token, propertyId, puedeEdita
             {aviso.texto}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Plegado>
   );
 }

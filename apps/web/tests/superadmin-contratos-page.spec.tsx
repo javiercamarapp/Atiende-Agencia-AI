@@ -127,7 +127,8 @@ describe("SuperAdminContratosPage -- lectura", () => {
     changeValue(rendered.container.querySelector("select") as HTMLSelectElement, "o2");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Sin contrato en este mes");
+    expect(rendered.container.querySelector('[data-testid="imagen-pase"]')).not.toBeNull();
+    expect(rendered.container.querySelector('[data-testid="contrato-vigente"]')).toBeNull();
     expect(t).toContain("todavía no tiene contrato");
   });
 

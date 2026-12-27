@@ -307,12 +307,18 @@ describe("acciones de la respuesta", () => {
 });
 
 describe("indicador de uso", () => {
-  it("muestra la etiqueta y el porcentaje que manda el servidor como progressbar accesible", async () => {
+  it("cerca del tope muestra la etiqueta y el porcentaje que manda el servidor como progressbar accesible", async () => {
     const { t } = transporteFalso();
-    montado = montar(<ChatDatosShell {...propsBase(t, { uso: { pct: 42.4, etiqueta: "Análisis con IA · hoy" } })} />);
+    montado = montar(<ChatDatosShell {...propsBase(t, { uso: { pct: 82.4, etiqueta: "Análisis con IA · hoy" } })} />);
     const barra = porEtiqueta(montado.container, "Análisis con IA · hoy");
     expect(barra.getAttribute("role")).toBe("progressbar");
-    expect(barra.getAttribute("aria-valuenow")).toBe("42");
-    expect(montado.container.textContent).toContain("42%");
+    expect(barra.getAttribute("aria-valuenow")).toBe("82");
+    expect(montado.container.textContent).toContain("82%");
+  });
+
+  it("lejos del tope (menos de 70 %) no distrae con el uso", () => {
+    const { t } = transporteFalso();
+    montado = montar(<ChatDatosShell {...propsBase(t, { uso: { pct: 42.4, etiqueta: "Análisis con IA · hoy" } })} />);
+    expect(montado.container.querySelector('[role="progressbar"]')).toBeNull();
   });
 });

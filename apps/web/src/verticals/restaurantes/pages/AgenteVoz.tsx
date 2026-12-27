@@ -11,8 +11,8 @@
 // sin credencial en el servidor dice "no disponible: falta GEMINI_API_KEY" en vez de simular.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { BookOpen, CheckCircle2, Circle, Lock, PlayCircle, Wrench } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, StatusBadge, useT } from "@atiende/ui";
+import { BookOpen, CheckCircle2, Circle, Lock, PlayCircle } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
 import { VozNoDisponibleError, crearSesionPreviewVoz, ejecutarHerramientaPreviewVoz, fetchConversacionesVoz, fetchConversacionVoz, fetchSaludVoz, fetchVozConfig, updateVozConfig } from "../lib/voz-client.ts";
@@ -197,7 +197,7 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
 
   return (
     <div className="relative min-h-[620px] h-full">
-      <PageContainer padding="none">
+      <PageContainer padding="none" className="pb-24">
         {/* «Vista previa» arriba a la derecha de la página, como en el original (píldora compacta con PlayCircle); en escritorio vive en la barra. */}
         <PageHeader
           titulo={t("restaurantes.agenteVoz.titulo")}
@@ -205,7 +205,7 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
           acciones={botonVistaPrevia}
         />
 
-        <div role="tablist" aria-label={t("restaurantes.agenteVoz.secciones")} onKeyDown={alTeclearPestanas} className="tabs mb-0">
+        <div role="tablist" aria-label={t("restaurantes.agenteVoz.secciones")} onKeyDown={alTeclearPestanas} className="tabs tabs-linea">
           {PESTANAS.map((p) => (
             <button
               key={p.id}
@@ -216,7 +216,8 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
               aria-controls={`panel-${p.id}`}
               tabIndex={pestana === p.id ? 0 : -1}
               onClick={() => setPestana(p.id)}
-              className={pestana === p.id ? "tab on" : "tab"}
+              data-state={pestana === p.id ? "active" : "inactive"}
+              className="tab shrink-0"
             >
               {t(p.clave)}
             </button>
@@ -233,7 +234,7 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
         <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`}>
           {config.estado === "cargando" && PESTANAS_EDITABLES.has(pestana) ? <EstadoCargando etiqueta={t("restaurantes.agenteVoz.cargandoConfig")} /> : null}
 
-          {pestana === "resumen" ? <Resumen config={config} borrador={guardado} conversaciones={conversaciones} onVistaPrevia={() => setVistaPrevia(true)} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} /> : null}
+          {pestana === "resumen" ? <Resumen onIr={setPestana} config={config} borrador={guardado} conversaciones={conversaciones} onVistaPrevia={() => setVistaPrevia(true)} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} /> : null}
 
           {pestana === "voz" && config.estado !== "cargando" ? (
             <div className="card space-y-3 p-[18px]">
@@ -345,30 +346,25 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
           {pestana === "herramientas" ? (
             <div className="space-y-3">
               <p className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.herramientas.nota")}</p>
-              <ul className="grid g2">
+              <ul className="card filas">
                 {HERRAMIENTAS_AGENTE.map((h) => (
-                  <li key={h.nombre} data-herramienta={h.nombre} className="card p-[18px] flex items-start justify-between gap-3">
+                  <li key={h.nombre} data-herramienta={h.nombre} className="fila">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                        <Wrench className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        {h.titulo}
-                      </p>
+                      <p className="text-sm font-medium text-foreground">{h.titulo}</p>
                       <p className="text-xs text-muted-foreground">{h.descripcion}</p>
                     </div>
+                    {ejecuciones.disponible ? (
                     <span data-testid={`ejecuciones-${h.nombre}`} className="shrink-0 text-xs text-muted-foreground text-right">
-                      {ejecuciones.disponible ? (
-                        (ejecuciones.cuentas[h.nombre] ?? 0) > 0 ? (
+                        {(ejecuciones.cuentas[h.nombre] ?? 0) > 0 ? (
                           <>
                             {t("restaurantes.agenteVoz.herramientas.ejecuciones", { count: ejecuciones.cuentas[h.nombre] ?? 0 })}
                             <span className="block text-xs">{t("restaurantes.agenteVoz.herramientas.enUltimas", { n: ejecuciones.llamadas })}</span>
                           </>
                         ) : (
                           <>{t("restaurantes.agenteVoz.herramientas.sinEjecuciones", { n: ejecuciones.llamadas })}</>
-                        )
-                      ) : (
-                        <>{t("restaurantes.agenteVoz.herramientas.sinDatos")}</>
-                      )}
+                        )}
                     </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -416,80 +412,98 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
   );
 }
 
-function Resumen({ config, borrador, conversaciones, onVistaPrevia, apiBaseUrl, token, propertyId, role }: { config: Carga<VozConfig | null>; borrador: VozConfigInput; conversaciones: Carga<readonly ConversacionVoz[]>; onVistaPrevia: () => void; apiBaseUrl: string; token: string; propertyId: string; role: string }) {
+function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBaseUrl, token, propertyId, role }: { onIr: (p: PestanaId) => void; config: Carga<VozConfig | null>; borrador: VozConfigInput; conversaciones: Carga<readonly ConversacionVoz[]>; onVistaPrevia: () => void; apiBaseUrl: string; token: string; propertyId: string; role: string }) {
   const t = useT(restaurantesAgenteVoz);
   const voz = buscarVoz(borrador.vozId);
   const tieneMensaje = borrador.mensajeInicial.trim() !== "";
-  const pasos: readonly { readonly ok: boolean; readonly texto: string }[] = [
-    { ok: voz !== undefined, texto: t("restaurantes.agenteVoz.paso.voz") },
-    { ok: borrador.promptSistema.trim() !== "", texto: t("restaurantes.agenteVoz.paso.comportamiento") },
-    { ok: tieneMensaje && mencionaAsistenteVirtual(borrador.mensajeInicial), texto: t("restaurantes.agenteVoz.paso.mensaje") },
+  const pasos: readonly { readonly ok: boolean; readonly texto: string; readonly accion: string; readonly pestana: PestanaId }[] = [
+    { ok: voz !== undefined, texto: t("restaurantes.agenteVoz.paso.voz"), accion: t("restaurantes.agenteVoz.paso.voz.accion"), pestana: "voz" },
+    { ok: borrador.promptSistema.trim() !== "", texto: t("restaurantes.agenteVoz.paso.comportamiento"), accion: t("restaurantes.agenteVoz.paso.comportamiento.accion"), pestana: "comportamiento" },
+    { ok: tieneMensaje && mencionaAsistenteVirtual(borrador.mensajeInicial), texto: t("restaurantes.agenteVoz.paso.mensaje"), accion: t("restaurantes.agenteVoz.paso.mensaje.accion"), pestana: "mensaje" },
   ];
+  // Lo que falta, arriba y con el único botón lleno en el paso que sigue.
+  const ordenados = [...pasos].sort((a, b) => Number(a.ok) - Number(b.ok));
+  const siguiente = ordenados.find((p) => !p.ok);
+  const nombreVoz = voz ? `${voz.nombre}, ${voz.tono.toLowerCase()}` : t("restaurantes.agenteVoz.sinElegir");
 
   return (
-    <div className="space-y-3">
-      <ResumenKpisVoz apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} />
-      <div className="grid g2 items-start">
-      <div className="stack min-w-0">
-      <div className="grid g2">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("restaurantes.agenteVoz.servicio")}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            {config.estado === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.agenteVoz.consultando")} /> : null}
-            {config.estado === "listo" ? <StatusBadge tone="success" dot={false}>{t("restaurantes.agenteVoz.disponible")}</StatusBadge> : null}
-            {config.estado === "no_disponible" ? <p className="text-muted-foreground">{t("restaurantes.agenteVoz.servicio.noDisponible")}</p> : null}
-            {config.estado === "error" ? <p className="text-destructive">{t("restaurantes.agenteVoz.servicio.error", { mensaje: config.mensaje })}</p> : null}
-            {config.estado === "listo" && config.datos === null ? <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.agenteVoz.servicio.sinConfig")}</p> : null}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("restaurantes.agenteVoz.vozElegida")}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">{voz ? `${voz.nombre} · ${voz.tono}` : <span className="text-muted-foreground">{t("restaurantes.agenteVoz.sinElegir")}</span>}</CardContent>
-        </Card>
-      </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("restaurantes.agenteVoz.llamadas")}</CardTitle>
-            <CardDescription>{t("restaurantes.agenteVoz.llamadas.nota")}</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm" data-testid="resumen-llamadas">
-            {conversaciones.estado === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.agenteVoz.cargandoHistorial")} /> : null}
-            {conversaciones.estado === "no_disponible" ? <EstadoVacio titulo={t("restaurantes.agenteVoz.sinHistorial")} mensaje={t("restaurantes.agenteVoz.sinHistorial.mensaje")} /> : null}
-            {conversaciones.estado === "error" ? <p className="text-destructive">{t("restaurantes.agenteVoz.errorHistorial", { mensaje: conversaciones.mensaje })}</p> : null}
-            {conversaciones.estado === "listo" && conversaciones.datos.length === 0 ? <EstadoVacio titulo={t("restaurantes.agenteVoz.sinLlamadas")} mensaje={t("restaurantes.agenteVoz.sinLlamadas.mensaje")} /> : null}
-            {conversaciones.estado === "listo" && conversaciones.datos.length > 0 ? <ResumenLlamadas lista={conversaciones.datos} /> : null}
-          </CardContent>
-        </Card>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("restaurantes.agenteVoz.antesDeSalir")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-1.5 text-sm">
-            {pasos.map((p) => (
-              <li key={p.texto} data-ok={p.ok ? "true" : "false"} className="flex items-center gap-2">
-                {p.ok ? (
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-success" strokeWidth={1.75} />
-                ) : (
-                  <Circle aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-                )}
-                <span className={p.ok ? "text-foreground" : "text-muted-foreground"}>{p.texto}</span>
-              </li>
-            ))}
-          </ul>
-          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onVistaPrevia}>
+    <div className="stack">
+      {config.estado === "cargando" ? (
+        <EstadoCargando etiqueta={t("restaurantes.agenteVoz.consultando")} />
+      ) : config.estado === "listo" && !siguiente ? (
+        <div className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-[18px]" data-testid="voz-lista">
+          <CheckCircle2 aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+          <p className="m-0 min-w-0 flex-1 text-base font-semibold text-foreground">
+            {t(borrador.habilitado ? "restaurantes.agenteVoz.lista" : "restaurantes.agenteVoz.listaApagada")} · {nombreVoz}
+          </p>
+          <Button type="button" variant="outline" onClick={onVistaPrevia}>
             {t("restaurantes.agenteVoz.abrirPrueba")}
           </Button>
+          {borrador.habilitado ? null : (
+            <Button type="button" onClick={() => onIr("voz")}>
+              {t("restaurantes.agenteVoz.encender")}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("restaurantes.agenteVoz.antesDeSalir")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {config.estado === "no_disponible" ? <p className="m-0 mb-2 text-sm text-muted-foreground">{t("restaurantes.agenteVoz.servicio")}: {t("restaurantes.agenteVoz.servicio.noDisponible")}</p> : null}
+            {config.estado === "error" ? <p className="m-0 mb-2 text-sm text-destructive">{t("restaurantes.agenteVoz.servicio.error", { mensaje: config.mensaje })}</p> : null}
+            {config.estado === "listo" && config.datos === null ? <p className="m-0 mb-2 text-sm text-muted-foreground">{t("restaurantes.agenteVoz.servicio.sinConfig")}</p> : null}
+            <ul className="filas text-sm">
+              {ordenados.map((p) => (
+                <li key={p.texto} data-ok={p.ok ? "true" : "false"} className="flex min-h-11 flex-wrap items-center gap-2 py-1.5">
+                  {p.ok ? (
+                    <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                  ) : (
+                    <Circle aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                  )}
+                  <span className={p.ok ? "min-w-0 flex-1 text-muted-foreground" : "min-w-0 flex-1 font-semibold text-foreground"}>
+                    {p.texto}
+                    {p.pestana === "voz" && voz ? ` · ${nombreVoz}` : ""}
+                  </span>
+                  {p.ok || config.estado !== "listo" ? null : (
+                    <Button type="button" size="sm" variant={p === siguiente ? "default" : "outline"} onClick={() => onIr(p.pestana)}>
+                      {p.accion}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onVistaPrevia}>
+              {t("restaurantes.agenteVoz.abrirPrueba")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      <ResumenKpisVoz apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} />
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("restaurantes.agenteVoz.llamadas")}</CardTitle>
+          <CardDescription>{t("restaurantes.agenteVoz.llamadas.nota")}</CardDescription>
+        </CardHeader>
+        <CardContent className="text-sm" data-testid="resumen-llamadas">
+          {conversaciones.estado === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.agenteVoz.cargandoHistorial")} /> : null}
+          {conversaciones.estado === "no_disponible" ? <Linea1 titulo={t("restaurantes.agenteVoz.sinHistorial")} mensaje={t("restaurantes.agenteVoz.sinHistorial.mensaje")} /> : null}
+          {conversaciones.estado === "error" ? <p className="text-destructive">{t("restaurantes.agenteVoz.errorHistorial", { mensaje: conversaciones.mensaje })}</p> : null}
+          {conversaciones.estado === "listo" && conversaciones.datos.length === 0 ? <Linea1 titulo={t("restaurantes.agenteVoz.sinLlamadas")} mensaje={t("restaurantes.agenteVoz.sinLlamadas.mensaje")} /> : null}
+          {conversaciones.estado === "listo" && conversaciones.datos.length > 0 ? <ResumenLlamadas lista={conversaciones.datos} /> : null}
         </CardContent>
       </Card>
-      </div>
     </div>
+  );
+}
+
+/** Vacío dentro de una tarjeta: una línea, sin caja. */
+function Linea1({ titulo, mensaje }: { readonly titulo: string; readonly mensaje: string }) {
+  return (
+    <p role="status" className="m-0 text-muted-foreground">
+      <b className="font-semibold text-foreground">{titulo}.</b> {mensaje}
+    </p>
   );
 }
 

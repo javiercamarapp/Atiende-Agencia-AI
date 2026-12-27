@@ -39,9 +39,6 @@ export const restaurantesRepartoEn: Traduccion<typeof restaurantesReparto> = {
   "restaurantes.reparto.metricas.titulo": "Delivery times, last {dias} days",
   "restaurantes.reparto.metricas.asignacion": "Average to assign a driver",
   "restaurantes.reparto.metricas.salida": "Average to leave",
-  "restaurantes.reparto.metricas.columnaAsignacion": "Assigned in",
-  "restaurantes.reparto.metricas.columnaSalida": "Left in",
-  "restaurantes.reparto.metricas.pedido": "Order",
   "restaurantes.reparto.metricas.min": "{n} min",
   "restaurantes.reparto.metricas.sinDato": "No data",
   "restaurantes.reparto.metricas.vacio": "No orders with an external driver in this period yet.",
@@ -72,4 +69,8 @@ export const restaurantesRepartoEn: Traduccion<typeof restaurantesReparto> = {
   "restaurantes.reparto.externos.error": "Could not load the driver list.",
   "restaurantes.reparto.config.vacioMin": "Empty: no limit",
   "restaurantes.reparto.config.vacioIntentos": "Empty: 2",
+  "restaurantes.reparto.metricas.lentos": "Orders that took the longest to assign and leave",
+  "restaurantes.reparto.metricas.sinFolio": "No number",
+  "restaurantes.reparto.metricas.verTodos": "See all ({n})",
+  "restaurantes.reparto.metricas.verMenos": "See only the slowest",
 };

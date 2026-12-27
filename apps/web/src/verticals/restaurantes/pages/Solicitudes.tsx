@@ -9,7 +9,7 @@ import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { TIPOS_SOLICITUD, fetchSolicitudes, type ListaSolicitudes, type Solicitud, type TipoSolicitud } from "../lib/reportes-ops-client.ts";
 
 const GESTION = new Set(["owner", "admin"]);
-const TONO: Record<Solicitud["estado"], StatusTone> = { completada: "success", aplicada: "success", con_rechazos: "warning", reemplazada: "neutral" };
+const TONO: Record<Solicitud["estado"], StatusTone> = { completada: "neutral", aplicada: "neutral", con_rechazos: "warning", reemplazada: "neutral" };
 
 /** Claves `clave=valor` que la bitacora escribe en el detalle (clientes.importados, cfo.sr_importado y las exportaciones) y su etiqueta. */
 const CLAVES_DETALLE = ["creados", "actualizados", "sin_cambios", "rechazados", "renglones", "aceptados", "dias", "formato"] as const;
@@ -115,7 +115,7 @@ export function SolicitudesPage({ apiBaseUrl, token, propertyId, role, fetchImpl
         </div>
       ) : null}
       {gestion && estado.fase === "ok" && !estado.datos.disponible ? <EstadoVacio titulo={t("restaurantes.reportesOps.noDisponible")} mensaje={estado.datos.motivo} /> : null}
-      {gestion && !(estado.fase === "ok" && !estado.datos.disponible) ? (
+      {gestion && estado.fase === "ok" && estado.datos.disponible && tipo === null && filas.length === 0 ? <EstadoVacio imagen="archivo" titulo={t("restaurantes.reportesOps.sol.ninguna")} mensaje={t("restaurantes.reportesOps.sol.ningunaMensaje")} /> : gestion && !(estado.fase === "ok" && !estado.datos.disponible) ? (
         <DataTable
           etiqueta={t("restaurantes.reportesOps.sol.tabla")}
           columnas={columnas}

@@ -59,6 +59,8 @@ const q = <T extends Element = HTMLElement>(sel: string): T => rendered!.contain
 const dialogo = (): HTMLElement | null => document.body.querySelector('[role="alertdialog"]');
 const llamadas = (metodo: string) => fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === metodo);
 
+const decision = (texto: string) => [...q('[data-testid="tarjeta-decision"]').querySelectorAll("button")].find((b) => b.textContent?.trim() === texto)!;
+
 async function pulsarEnDialogo(texto: string): Promise<void> {
   const boton = [...dialogo()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === texto)!;
   await act(async () => {
@@ -74,14 +76,16 @@ describe("CampanasPage (restaurantes)", () => {
     expect(rendered.container.textContent).toContain("Cargando campañas");
     await esperar();
     const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("Clientes con permiso");
+    expect(q('[data-testid="campanas-contexto"]').textContent).toContain("40 clientes con permiso");
     expect(texto).toContain("30 a 59 días sin pedir");
     expect(texto).toContain("Vuelve con 10 por ciento (VUELVE10)");
     expect(texto).toContain("$18.40"); // costo estimado visible ANTES de aprobar
-    expect(texto).toContain("Por aprobar");
+    expect(q('[data-testid="tarjeta-decision"]').textContent).toContain("$18.40");
     // 4 de 21 recompraron con mensaje, 0 de 2 sin mensaje: +19 puntos incrementales (4/21 - 0/2).
+    expect(q('[data-testid="resultado-camp-2"]').textContent).toContain("19 % con mensaje, 0 % sin mensaje");
     expect(q('[data-testid="resultado-camp-2"]').textContent).toContain("Efecto: +19 puntos");
-    expect(rendered.container.querySelectorAll('[data-requisito="ok"]')).toHaveLength(5);
+    // Con todo cumplido no se enlista nada.
+    expect(rendered.container.querySelector('[data-testid="campanas-faltan"]')).toBeNull();
     expect(texto).not.toMatch(/\+52|@/);
   });
 
@@ -126,7 +130,7 @@ describe("CampanasPage (restaurantes)", () => {
     stubFetch({});
     rendered = renderComponent(<CampanasPage {...CTX} />);
     await esperar();
-    click(q('button[aria-label="Aprobar la campaña de 30 a 59 días sin pedir"]'));
+    click(decision("Aprobar"));
     await esperar();
     expect(dialogo()!.textContent).toContain("$18.40");
     expect(dialogo()!.textContent).toContain("23 clientes");
@@ -134,7 +138,7 @@ describe("CampanasPage (restaurantes)", () => {
     await pulsarEnDialogo("Volver");
     expect(llamadas("POST")).toHaveLength(0);
 
-    click(q('button[aria-label="Aprobar la campaña de 30 a 59 días sin pedir"]'));
+    click(decision("Aprobar"));
     await esperar();
     await pulsarEnDialogo("Aprobar y enviar");
     const post = llamadas("POST");
@@ -149,7 +153,7 @@ describe("CampanasPage (restaurantes)", () => {
     stubFetch({ decidir: () => respuesta({ estado: "rechazada", encolados: 0, control: 0 }) });
     rendered = renderComponent(<CampanasPage {...CTX} />);
     await esperar();
-    click(q('button[aria-label="Rechazar la campaña de 30 a 59 días sin pedir"]'));
+    click(decision("Rechazar"));
     await esperar();
     expect(llamadas("POST")).toHaveLength(0);
     await pulsarEnDialogo("Rechazar");
@@ -162,11 +166,11 @@ describe("CampanasPage (restaurantes)", () => {
     stubFetch({ decidir: () => respuesta({ code: "conflict", message: "Falta un mensaje aprobado por Meta antes de enviar." }, 409) });
     rendered = renderComponent(<CampanasPage {...CTX} />);
     await esperar();
-    click(q('button[aria-label="Aprobar la campaña de 30 a 59 días sin pedir"]'));
+    click(decision("Aprobar"));
     await esperar();
     await pulsarEnDialogo("Aprobar y enviar");
     expect(llamadas("POST")).toHaveLength(1);
-    expect(rendered.container.textContent).toContain("Por aprobar");
+    expect(q('[data-testid="tarjeta-decision"]').textContent).toContain("30 a 59 días sin pedir");
   });
 
   it("guardar la configuracion manda centavos enteros (tarifa y tope) y valida antes de llamar", async () => {

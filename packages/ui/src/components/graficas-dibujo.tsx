@@ -78,7 +78,7 @@ interface PropsSerie {
   readonly textos?: readonly string[];
 }
 
-/** Ancho real del contenedor: el dibujo va 1:1 y los rótulos siempre miden 11 px. */
+/** Ancho real del contenedor: el dibujo va 1:1 y los rótulos siempre miden 12 px. */
 function useAncho(inicial: number): [React.RefObject<HTMLDivElement>, number] {
   const ref = React.useRef<HTMLDivElement>(null);
   const [w, setW] = React.useState(inicial);
@@ -100,7 +100,7 @@ function useAncho(inicial: number): [React.RefObject<HTMLDivElement>, number] {
 
 /** Cada cuántos puntos cabe un rótulo sin encimarse, contando desde el último (que siempre lo lleva). */
 function pasoRotulos(etiquetas: readonly string[], n: number, ancho: number): number {
-  const px = Math.max(0, ...etiquetas.map((e) => e.length)) * 6.2 + 12;
+  const px = Math.max(0, ...etiquetas.map((e) => e.length)) * 6.8 + 12;
   return Math.max(1, Math.ceil((n * px) / Math.max(ancho, 1)));
 }
 
@@ -139,25 +139,48 @@ export function Barras({ valores, etiquetas = [], alto = 160, aria, formato = en
   );
 }
 
-/** Línea con área que se traza al entrar; `comparativa` va punteada a la misma escala. */
-export function Linea({ valores, etiquetas = [], alto = 170, aria, formato = entero, textos, comparativa }: PropsSerie & { readonly comparativa?: readonly number[] }) {
+/** Un punto de la línea con su dato escrito (el más alto, un corte). */
+export interface RotuloLinea {
+  readonly indice: number;
+  readonly texto: string;
+}
+
+/** Línea con área; `comparativa` va punteada a la misma escala y `rotulos` escribe el dato sobre el dibujo (máximo 2). */
+export function Linea({ valores, etiquetas = [], alto = 170, aria, formato = entero, textos, comparativa, rotulos = [] }: PropsSerie & { readonly comparativa?: readonly number[]; readonly rotulos?: readonly RotuloLinea[] }) {
   const [ref, ancho] = useAncho(520);
   const p = 18;
   const base = alto - 22;
+  const techo = rotulos.length > 0 ? 34 : 16;
   const mx = Math.max(...valores, ...(comparativa ?? []), 1);
   const mn = Math.min(...valores, 0);
-  const punto = (v: number, i: number, n: number) => [p + (i * (ancho - 2 * p)) / Math.max(n - 1, 1), base - ((v - mn) / (mx - mn || 1)) * (base - 16)] as const;
+  const punto = (v: number, i: number, n: number) => [p + (i * (ancho - 2 * p)) / Math.max(n - 1, 1), base - ((v - mn) / (mx - mn || 1)) * (base - techo)] as const;
   const trazo = (pts: readonly (readonly [number, number])[]) => pts.map((q, i) => `${i ? "L" : "M"}${f1(q[0])} ${f1(q[1])}`).join("");
   const pts = valores.map((v, i) => punto(v, i, valores.length));
   const d = trazo(pts);
   const paso = pasoRotulos(etiquetas, pts.length, ancho - 2 * p);
   const ultimo = pts[pts.length - 1];
+  const escritos = rotulos
+    .filter((r) => pts[r.indice] !== undefined)
+    .slice(0, 2)
+    .map((r) => {
+      const [x, y] = pts[r.indice]!;
+      const medio = r.texto.length * 3.5;
+      const ancla = x - medio < 0 ? ("start" as const) : x + medio > ancho ? ("end" as const) : ("middle" as const);
+      const ini = ancla === "start" ? x : ancla === "end" ? x - medio * 2 : x - medio;
+      return { ...r, x, y, ancla, ini, fin: ini + medio * 2, ty: y - 10 };
+    });
+  const [ra, rb] = escritos;
+  // Dos rótulos que se tocan: el del punto más bajo baja un renglón.
+  if (ra && rb && ra.ini < rb.fin + 6 && rb.ini < ra.fin + 6 && Math.abs(ra.ty - rb.ty) < 16) {
+    const [alta, baja] = ra.y <= rb.y ? [ra, rb] : [rb, ra];
+    baja.ty = Math.min(Math.max(baja.y, alta.y) + 20, base - 4);
+  }
   return (
     <div ref={ref} className="min-w-0">
       <Globo forma="linea">
         <svg className="chart" style={{ height: alto, maxHeight: "none" }} viewBox={`0 0 ${ancho} ${alto}`} role={aria ? "img" : undefined} aria-label={aria} aria-hidden={aria ? undefined : true}>
           <line className="grid" x1={p} x2={ancho - p} y1={base} y2={base} />
-          <line className="grid" x1={p} x2={ancho - p} y1={f1((base + 16) / 2)} y2={f1((base + 16) / 2)} strokeDasharray="3 5" />
+          <line className="grid" x1={p} x2={ancho - p} y1={f1((base + techo) / 2)} y2={f1((base + techo) / 2)} strokeDasharray="3 5" />
           {ultimo ? <path d={`${d} L${f1(ultimo[0])} ${base} L${f1(pts[0]![0])} ${base}Z`} className="area" /> : null}
           {comparativa && comparativa.length > 1 ? <path d={trazo(comparativa.map((v, i) => punto(v, i, comparativa.length)))} className="ln2" /> : null}
           <path d={d} className="ln" pathLength={1} />
@@ -173,6 +196,14 @@ export function Linea({ valores, etiquetas = [], alto = 170, aria, formato = ent
               </text>
             ) : null,
           )}
+          {escritos.map((r) => (
+            <g key={r.indice} data-testid="linea-rotulo">
+              <circle className="dot" cx={f1(r.x)} cy={f1(r.y)} r={4} />
+              <text className="rotulo" x={f1(r.x)} y={f1(r.ty)} textAnchor={r.ancla}>
+                {r.texto}
+              </text>
+            </g>
+          ))}
         </svg>
       </Globo>
     </div>

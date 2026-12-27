@@ -107,4 +107,8 @@ export const restaurantesCapturaEn: Traduccion<typeof restaurantesCaptura> = {
   "restaurantes.captura.consentimiento.no": "No",
   "restaurantes.captura.consentimiento.falta": "The customer's answer is needed before saving.",
   "restaurantes.captura.consentimiento.sinWhatsapp": "No WhatsApp will be sent. Call the customer when the order goes out.",
+  "restaurantes.captura.comanda": "Order",
+  "restaurantes.captura.comandaVacia": "What you add to the order shows up here.",
+  "restaurantes.captura.totalPendiente": "The total appears once phone, name, delivery and items are filled in.",
+  "restaurantes.captura.faltan": { one: "{n} missing", other: "{n} missing" },
 };

@@ -108,7 +108,7 @@ describe("Clientes y Staff ES/EN", () => {
       </IdiomaProvider>,
     );
     const texto = c.textContent ?? "";
-    for (const en of ["Invite someone", "Active people", "Active drivers", "Remove", "Branch staff"]) expect(texto, en).toContain(en);
+    for (const en of ["Invite someone", "Active people", "Active drivers", "Branch staff"]) expect(texto, en).toContain(en);
     for (const es of ["Invitar a alguien", "Personas activas", "Repartidores activos", "Dar de baja"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Beto Ruiz");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);

@@ -97,4 +97,8 @@ export const restaurantesConocimientoEn: Traduccion<typeof restaurantesConocimie
   "restaurantes.conocimiento.auto.caracteres": "See content ({n} characters)",
   "restaurantes.conocimiento.auto.tope": "It uses {usados} of {tope} characters. What doesn’t fit, the agent looks up during the call.",
   "restaurantes.conocimiento.auto.noSeGeneran": "What it doesn’t use",
+  "restaurantes.conocimiento.noSeCargo": "Couldn't load",
+  "restaurantes.conocimiento.cuenta": { one: "{count} entry", other: "{count} entries" },
+  "restaurantes.conocimiento.porAprobar": { one: "{count} to approve", other: "{count} to approve" },
+  "restaurantes.conocimiento.vacioCorto": "Empty",
 };

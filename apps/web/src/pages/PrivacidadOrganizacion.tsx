@@ -150,9 +150,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     return (
       <PageContainer>
         {encabezado}
-        <Callout tone="warning" titulo="Todavía no disponible">
-          Esta sección todavía no está activa en tu cuenta. No se perdió ni se borró ningún dato.
-        </Callout>
+        <EstadoVacio imagen="archivo" titulo="Todavía no disponible" mensaje="Esta sección todavía no está activa en tu cuenta. No se perdió ni se borró ningún dato." />
       </PageContainer>
     );
   }

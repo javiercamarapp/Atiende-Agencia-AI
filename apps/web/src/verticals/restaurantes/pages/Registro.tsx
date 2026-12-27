@@ -6,7 +6,8 @@ import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Button, Callout, Card, CardContent, GoogleIcon, Input, Label } from "@atiende/ui";
+import { Button, Callout, GoogleIcon, ImagenPase, Input, Label, useT } from "@atiende/ui";
+import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { correoConForma, ERRORES_REGISTRO, fetchRegistroEstado, iniciarRegistro, RegistroError } from "../lib/registro-client.ts";
 import type { RegistroEstado } from "../lib/registro-client.ts";
 
@@ -29,6 +30,7 @@ function zonaDelNavegador(): string | null {
 }
 
 export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = (url) => window.location.assign(url) }: RestaurantesRegistroPageProps) {
+  const t = useT(restaurantesPublicas);
   const [searchParams] = useSearchParams();
   const errorGoogle = searchParams.get("registro_error");
   const montadoEn = useRef(Date.now());
@@ -56,11 +58,11 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
   async function enviar(metodo: "correo" | "google") {
     setError(null);
     if (nombreNegocio.trim().length < 2 || nombreSucursal.trim().length < 2 || nombreCompleto.trim().length < 2) {
-      setError("Escribe el nombre del restaurante, de tu primera sucursal y el tuyo (mínimo 2 letras).");
+      setError(t("restaurantes.publicas.reg.vNombres"));
       return;
     }
     if (metodo === "correo" && !correoConForma(correo.trim())) {
-      setError("Escribe un correo válido.");
+      setError(t("restaurantes.publicas.reg.vCorreo"));
       return;
     }
     setEnviando(metodo);
@@ -81,7 +83,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
       }
       setEnviadoA(correo.trim());
     } catch (err) {
-      setError(err instanceof RegistroError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo.");
+      setError(err instanceof RegistroError ? err.message : t("restaurantes.publicas.errorInesperado"));
     } finally {
       setEnviando(null);
     }
@@ -94,31 +96,39 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
 
   if (enviadoA) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-6">
-        <Card className="w-[min(480px,92vw)]">
-          <CardContent className="flex flex-col gap-3 p-5">
-            <h1 className="m-0 font-display text-xl font-semibold text-foreground">Revisa tu correo</h1>
-            <p className="m-0 text-sm text-foreground">
-              Te mandamos un enlace a <strong>{enviadoA}</strong>. Ábrelo en los próximos 30 minutos para crear tu restaurante. Si no llega, revisa la carpeta de spam.
-            </p>
-            <Button type="button" variant="outline" onClick={() => setEnviadoA(null)}>
-              Corregir mis datos
-            </Button>
-          </CardContent>
-        </Card>
-      </main>
+      <MarcoPublico titulo={t("restaurantes.publicas.reg.revisa")} descripcion={t("restaurantes.publicas.reg.revisaNota", { correo: enviadoA })}>
+        <Button type="button" variant="outline" onClick={() => setEnviadoA(null)}>
+          {t("restaurantes.publicas.reg.corregir")}
+        </Button>
+      </MarcoPublico>
     );
   }
+
+  const lateral = (
+    <>
+      <ImagenPase nombre="fachada" tamano={320} />
+      <h2 className="sec-t mt-6">{t("restaurantes.publicas.reg.pasosTitulo")}</h2>
+      <ol className="mt-3 grid gap-3">
+        {([1, 2, 3] as const).map((n) => (
+          <li key={n} className="flex gap-3 text-ui text-muted-foreground">
+            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">
+              {n}
+            </span>
+            {t(`restaurantes.publicas.reg.paso${n}`)}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
 
   const noDisponible = estadoError || (estado !== null && !estado.disponible);
 
   return (
-    <MarcoPublico ancho="lista" titulo="Crea tu restaurante en atiende" descripcion="14 días de prueba. Tu agente de WhatsApp queda listo cuando cargues tu menú, horario y zonas.">
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" aria-label="Registro de restaurante">
-
+    <MarcoPublico ancho="lista" titulo={t("restaurantes.publicas.reg.titulo")} descripcion={t("restaurantes.publicas.reg.descripcion")} lateral={lateral}>
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" aria-label={t("restaurantes.publicas.reg.formulario")}>
         {noDisponible ? (
-          <Callout tone="warning" titulo="No disponible aún">
-            El registro de restaurantes todavía no está habilitado. Escríbenos para darte de alta.
+          <Callout tone="warning" titulo={t("restaurantes.publicas.reg.noDisponible")}>
+            {t("restaurantes.publicas.reg.noDisponibleNota")}
           </Callout>
         ) : null}
         {error ? (
@@ -128,17 +138,17 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
         ) : null}
 
         <fieldset className="flex flex-col gap-2.5" disabled={noDisponible || enviando !== null}>
-          <legend className="sec-t mb-2">Tu restaurante</legend>
+          <legend className="sec-t mb-2">{t("restaurantes.publicas.reg.tuRestaurante")}</legend>
           <Label className={LABEL_CLASES} htmlFor="registro-negocio">
-            Nombre del restaurante
+            {t("restaurantes.publicas.reg.negocio")}
             <Input id="registro-negocio" value={nombreNegocio} onChange={(e) => setNombreNegocio(e.target.value)} maxLength={120} autoComplete="organization" required />
           </Label>
           <Label className={LABEL_CLASES} htmlFor="registro-sucursal">
-            Nombre de tu primera sucursal
-            <Input id="registro-sucursal" value={nombreSucursal} onChange={(e) => setNombreSucursal(e.target.value)} maxLength={120} placeholder="Ej. Centro, Altabrisa" required />
+            {t("restaurantes.publicas.reg.sucursal")}
+            <Input id="registro-sucursal" value={nombreSucursal} onChange={(e) => setNombreSucursal(e.target.value)} maxLength={120} placeholder={t("restaurantes.publicas.reg.sucursalEj")} required />
           </Label>
           <Label className={LABEL_CLASES} htmlFor="registro-nombre">
-            Tu nombre
+            {t("restaurantes.publicas.reg.nombre")}
             <Input id="registro-nombre" value={nombreCompleto} onChange={(e) => setNombreCompleto(e.target.value)} maxLength={120} autoComplete="name" required />
           </Label>
           {/* Trampa de bots: invisible y fuera del orden de tabulacion; una persona nunca la llena. */}
@@ -149,30 +159,30 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
         </fieldset>
 
         <fieldset className="flex flex-col gap-2.5" disabled={noDisponible || enviando !== null}>
-          <legend className="sec-t mb-2">Cómo vas a entrar</legend>
+          <legend className="sec-t mb-2">{t("restaurantes.publicas.reg.comoEntras")}</legend>
           {estado?.google ? (
             <>
               <Button type="button" variant="outline" className="w-full" onClick={() => void enviar("google")}>
                 <GoogleIcon className="mr-2 h-4 w-4" />
-                {enviando === "google" ? "Abriendo Google…" : "Continuar con Google"}
+                {t(enviando === "google" ? "restaurantes.publicas.reg.googleAbriendo" : "restaurantes.publicas.reg.google")}
               </Button>
-              <p className="m-0 text-center text-xs text-muted-foreground">o con tu correo</p>
+              <p className="m-0 text-center text-xs text-muted-foreground">{t("restaurantes.publicas.reg.oCorreo")}</p>
             </>
           ) : null}
           <Label className={LABEL_CLASES} htmlFor="registro-correo">
-            Correo
+            {t("restaurantes.publicas.reg.correo")}
             <Input id="registro-correo" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} maxLength={254} autoComplete="email" />
           </Label>
           <Button type="submit" className="w-full">
-            {enviando === "correo" ? "Enviando enlace…" : "Recibir enlace para crear mi restaurante"}
+            {t(enviando === "correo" ? "restaurantes.publicas.reg.enviando" : "restaurantes.publicas.reg.enviar")}
           </Button>
-          <p className="m-0 text-xs text-muted-foreground">Sin contraseñas: entras con un enlace a tu correo.</p>
+          <p className="m-0 text-xs text-muted-foreground">{t(estado?.google ? "restaurantes.publicas.reg.sinPass" : "restaurantes.publicas.reg.sinPassCorreo")}</p>
         </fieldset>
 
         <p className="m-0 text-center text-sm text-muted-foreground">
-          ¿Ya tienes cuenta?{" "}
+          {t("restaurantes.publicas.reg.yaTienes")}{" "}
           <Link to="/restaurantes/login" className="font-medium text-primary">
-            Inicia sesión
+            {t("restaurantes.publicas.reg.inicia")}
           </Link>
         </p>
       </form>

@@ -137,4 +137,5 @@ export const superadminSeguridadEn: Traduccion<typeof superadminSeguridad> = {
   "superadmin.seguridad.sup.origen.superadmin": "This console",
   "superadmin.seguridad.sup.origen.resend": "Email service",
   "superadmin.seguridad.sup.dialogoNota": "They will stop getting promotions and notices from every account.",
+  "superadmin.seguridad.deneg.intentos": "{n} attempts in a row",
 };

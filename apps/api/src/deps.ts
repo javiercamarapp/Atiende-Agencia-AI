@@ -43,6 +43,7 @@ import type { DespachadorAlertas } from "./alertas/tipos.ts";
 import type { LlmRouteConfig } from "./production/llm-models.ts";
 import type { SaludMetaDeps } from "./salud/salud-meta.ts";
 import type { WhatsAppMetaDeps } from "./whatsapp-credenciales/index.ts";
+import type { PuertoPlantillasMeta } from "./mensajeria/alta-plantillas.ts";
 
 /** Todo lo que las rutas necesitan, inyectado — nunca construido dentro de una ruta.
  * En tests, `coreRepo`/`restaurantesRepo` son los
@@ -322,6 +323,8 @@ export interface AppDeps {
   /** Credenciales de Meta por organizacion (varias apps a la vez, migracion 0090): cifrador y resolutor por numero. `undefined` sin
    *  WHATSAPP_CREDENTIALS_KEY: envio, firma del webhook y verify token siguen solo con las variables de plataforma (comportamiento anterior). */
   readonly whatsappMeta?: WhatsAppMetaDeps;
+  /** Alta y lectura de plantillas en Meta (`mensajeria/alta-plantillas.ts`). Ausente (pruebas) = nunca se llama a Meta y las altas quedan pendientes. */
+  readonly plantillasMeta?: PuertoPlantillasMeta;
   /** Suscripción SaaS propia de Atiende a sus organizaciones clientes (auditoría
    * de 22 rubros, hallazgo P1 #6) -- `@atiende/billing::StripeClient` real
    * (Checkout Sessions per-seat, ver `production/saas-billing-stripe-port.ts`
@@ -404,7 +407,7 @@ export interface AppDeps {
   readonly registroAutoservicioRepo?: (db: TenantDbSession) => RegistroAutoservicioRepository;
   /** Login del repartidor por celular + codigo de WhatsApp (docs/LOGIN-CHOFER-WHATSAPP.md, migracion 0059). Fabrica por sesion: el login y la
    *  verificacion usan `withAppSession({ userId: null })`; el registro del telefono, la sesion del encargado/admin. OPCIONAL: ausente o migracion
-   *  sin aplicar -> "no disponible aun" (503), nunca un 500. Ademas exige `env.loginChoferWhatsapp` (apagado por omision). */
+   *  sin aplicar -> "no disponible aun" (503), nunca un 500. Ademas exige `env.loginChoferWhatsapp` (encendido salvo `LOGIN_CHOFER_WHATSAPP=false`) y la plantilla `codigo_acceso` aprobada. */
   readonly loginChoferRepo?: (db: TenantDbSession) => LoginChoferRepository;
   /** Fichas de agente y Model Ops de la consola (SA-L-09/SA-L-10; ver packages/db/migrations/0049_superadmin_fichas_agente.sql y
    *  routes/superadmin-agentes-fichas.ts). Fabrica por sesion del caller; cada fuente corre bajo su propio SAVEPOINT. OPCIONAL:

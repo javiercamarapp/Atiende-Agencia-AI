@@ -9,7 +9,7 @@ export const superadminResumen = {
   "superadmin.resumen.generar": "Generar ahora",
   "superadmin.resumen.generando": "Generando…",
   "superadmin.resumen.noDisponible": "El parte diario todavía no está disponible: falta actualizar la base de datos.",
-  "superadmin.resumen.vacio": "Aún no hay partes. El primero sale solo cada mañana, o ahora con «Generar ahora».",
+  "superadmin.resumen.vacio": "El primero sale solo cada mañana, o ahora con «Generar ahora».",
   "superadmin.resumen.error.historial": "No se pudo cargar el historial de partes.",
   "superadmin.resumen.error.generar": "No se pudo generar el parte ahora.",
   "superadmin.resumen.delta.sinCambio": "igual que ayer",
@@ -43,4 +43,8 @@ export const superadminResumen = {
   "superadmin.resumen.enviado": "Enviado",
   "superadmin.resumen.noEnviado": "No enviado",
   "superadmin.resumen.volver": "Resumen",
+  "superadmin.resumen.sinAlertas": "Sin alertas",
+  "superadmin.resumen.nAlertas": { one: "1 alerta", other: "{n} alertas" },
+  "superadmin.resumen.cifras": "Cifras del día",
+  "superadmin.resumen.vacioTitulo": "Aún no hay partes",
 } as const satisfies ModuloEs;

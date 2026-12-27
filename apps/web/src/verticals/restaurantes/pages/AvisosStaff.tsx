@@ -4,7 +4,7 @@
 // bitacora (apps/api/.../restaurantes/admin-avisos.ts); el servidor y la base re-validan quien puede editar a quien.
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, notify, PageContainer, PageHeader, StatusBadge, Switch, traductorActivo, useT } from "@atiende/ui";
+import { Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, notify, PageContainer, PageHeader, Pila, StatusBadge, Switch, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
 import { fetchAvisos, guardarPreferenciaAviso, guardarUmbralEntrega } from "../lib/avisos-client.ts";
@@ -127,6 +127,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
       {!error && datos && datos.disponible && (
         <>
           <div className={esAdmin && datos.umbrales ? "grid g2 items-start" : "stack"}>
+          <Pila>
           <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.mios")}>
             <h2 className="sec-t">{t("restaurantes.avisos.mios")}</h2>
             <Card>
@@ -156,8 +157,12 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
               </CardContent>
             </Card>
           </section>
+          {esAdmin && <AvisosPorCorreo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} />}
+          </Pila>
 
-          {esAdmin && datos.umbrales && (
+          {esAdmin && (
+          <Pila>
+          {datos.umbrales && (
             <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.tardia")}>
               <h2 className="sec-t">{t("restaurantes.avisos.tardia")}</h2>
               <p className="m-0 text-xs text-muted-foreground">
@@ -204,14 +209,10 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
               )}
             </section>
           )}
-          </div>
-
-          {esAdmin && (
-            <div className="grid g2 items-start">
-              <AvisosPorCorreo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} />
-              <SilencioWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
-            </div>
+          <SilencioWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
+          </Pila>
           )}
+          </div>
 
           {esAdmin && datos.equipo && (
             <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.equipo")}>

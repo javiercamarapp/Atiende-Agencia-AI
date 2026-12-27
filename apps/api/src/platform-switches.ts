@@ -43,6 +43,7 @@ export const SWITCHABLE_CRONS: readonly string[] = [
   "/internal/superadmin/mantenimiento",
   "/internal/superadmin/resumen-diario",
   "/internal/whatsapp/dispatch",
+  "/internal/whatsapp/plantillas",
 ];
 
 const GLOBAL_TARGETS: readonly string[] = ["llm", "crons"];

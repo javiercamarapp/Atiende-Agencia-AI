@@ -15,10 +15,6 @@ export const restaurantesCfoSucursalesEn: Traduccion<typeof restaurantesCfoSucur
   "restaurantes.cfoSucursales.fueraDeLoNormal": "Branches out of the ordinary",
   "restaurantes.cfoSucursales.outlier": "{nombre}: {metrica} {valor}; the usual for your branches is {mediana}",
   "restaurantes.cfoSucursales.ranking": "Who sells the most",
-  "restaurantes.cfoSucursales.rankingSub": "Net sales and share of the total",
-  "restaurantes.cfoSucursales.sinVentas": "No sales this period",
-  "restaurantes.cfoSucursales.rankingTabla": "Branch ranking",
-  "restaurantes.cfoSucursales.col.posicion": "Rank",
   "restaurantes.cfoSucursales.col.sucursal": "Branch",
   "restaurantes.cfoSucursales.col.neta": "Net sales",
   "restaurantes.cfoSucursales.mostrar": "Show in the table",
@@ -37,4 +33,6 @@ export const restaurantesCfoSucursalesEn: Traduccion<typeof restaurantesCfoSucur
   "restaurantes.cfoSucursales.tendenciaAria": "{nombre} sales trend: {n} points",
   "restaurantes.cfoSucursales.totalSuma": "“—” = no data, not zero.",
   "restaurantes.cfoSucursales.ocultas": " The total also includes hidden branches.",
+  "restaurantes.cfoSucursales.visibles": "Visible branches",
+  "restaurantes.cfoSucursales.visiblesDe": "Visible branches: {n} of {total}",
 };

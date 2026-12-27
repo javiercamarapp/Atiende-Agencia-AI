@@ -77,7 +77,6 @@ test.describe("superadmin @humo", () => {
       const tabla = page.getByRole("table", { name: "Cuentas" });
       for (const col of ["Cuenta", "Plan", "Pedidos 30 d", "Costo IA 30 d", "Margen"]) await expect(tabla.getByRole("columnheader", { name: new RegExp(col) })).toBeVisible();
     }
-    await expect(page.getByTestId("hbars")).toBeVisible();
 
     // "Entrar" abre el dialogo con motivo; Cancelar y Escape NO escriben; con un motivo corto el boton queda bloqueado.
     const entrar = page.getByRole("button", { name: /^Entrar a Taqueria El Faro/ }).first();
@@ -94,7 +93,7 @@ test.describe("superadmin @humo", () => {
     await expect(page).toHaveURL(/\/superadmin\/organizaciones\/[^/]+$/);
     await afirmarPantallaSana(page, "ficha de organizacion");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Taqueria El Faro/);
-    for (const titulo of ["Uso · últimos 30 días", "Costo"]) await expect(page.getByRole("heading", { level: 2, name: titulo, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Uso · últimos 30 días", exact: true })).toBeVisible();
     for (const titulo of ["Accesos por rol", "Errores recientes", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
     // 1df7f3a14: la ficha ya no pinta el checklist de onboarding (ni la tabla su columna).
     await expect(page.getByText(/^Onboarding · \d+\/\d+$/)).toHaveCount(0);

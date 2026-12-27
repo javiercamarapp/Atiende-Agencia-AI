@@ -41,8 +41,8 @@ test.describe("restaurantes CFO análisis de clientes @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/analisis-clientes?${RANGO}`);
     const bloque = page.getByTestId("bloque-reactivacion");
-    await expect(bloque.getByText("Con permiso").first()).toBeVisible();
-    await expect(bloque.getByText("Pidió no recibir").first()).toBeVisible();
+    await expect(bloque.getByText("Con permiso").filter({ visible: true }).first()).toBeVisible();
+    await expect(bloque.getByText("Pidió no recibir").filter({ visible: true }).first()).toBeVisible();
     const texto = await bloque.innerText();
     expect(texto).not.toMatch(/@|\+?\d{10}/);
     expect(await page.getByTestId("cfo-analisis-clientes").getByRole("button", { name: /preparar campaña|enviar/i }).count()).toBe(0);

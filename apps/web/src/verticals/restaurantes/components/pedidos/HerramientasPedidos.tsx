@@ -1,12 +1,14 @@
 // Herramientas del tablero de Pedidos que el repo suelto no tiene (sondeo, sonido, auto-impresion, reglas del autopiloto y tiempo prometido),
 // compactadas en un solo boton con menu para que la barra superior quede como la del original («N en total» + las 3 pildoras).
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
-import { Button, Checkbox, Popover, PopoverContent, PopoverTrigger, StatusBadge, useT } from "@atiende/ui";
+import { Button, Checkbox, Popover, PopoverContent, PopoverTrigger, StatusBadge, cn, useT } from "@atiende/ui";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 
 export interface HerramientasPedidosProps {
   /** Texto del indicador: «Actualizado hace 5 s · cada 20 s», «En pausa (pestaña oculta)»… */
   readonly estadoActualizacion: string;
+  /** En pausa o sin conexión: eso se ve también en el teléfono. */
+  readonly atencion: boolean;
   readonly consultando: boolean;
   readonly onActualizar: () => void;
   readonly nuevos: number;
@@ -25,7 +27,7 @@ export function HerramientasPedidos(p: HerramientasPedidosProps) {
   const t = useT(restaurantesPedidos);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span role="status" aria-live="polite" data-testid="indicador-actualizacion" className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+      <span role="status" aria-live="polite" data-testid="indicador-actualizacion" className={cn("inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground", !p.atencion && "max-[700px]:sr-only")}>
         <RefreshCw className={`h-3 w-3 ${p.consultando ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden="true" />
         {p.estadoActualizacion}
       </span>
@@ -46,6 +48,9 @@ export function HerramientasPedidos(p: HerramientasPedidosProps) {
             <RefreshCw aria-hidden="true" />
             {t("restaurantes.pedidos.herramientas.actualizar")}
           </Button>
+          <p className="m-0 text-xs text-muted-foreground min-[701px]:hidden" aria-hidden="true">
+            {p.estadoActualizacion}
+          </p>
           <Checkbox
             id="sonido-pedidos"
             checked={p.sonido && p.sonidoPermitido}

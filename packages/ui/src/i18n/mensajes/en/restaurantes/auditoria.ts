@@ -214,4 +214,7 @@ export const restaurantesAuditoriaEn: Traduccion<typeof restaurantesAuditoria> =
   "restaurantes.auditoria.valor.rol.staff": "Staff",
   "restaurantes.auditoria.valor.rol.repartidor": "Courier",
   "restaurantes.auditoria.error.fechas": "The end date must be the same as or after the start date.",
+  "restaurantes.auditoria.hoy": "Today, {fecha}",
+  "restaurantes.auditoria.quitarFiltros": "Clear filters",
+  "restaurantes.auditoria.sinResultados": "No changes match these filters.",
 };

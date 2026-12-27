@@ -64,7 +64,9 @@ export function SelectorVoz({ vozId, onElegir, baseUrl, crearAudio = audioPorDef
   const [errorMuestra, setErrorMuestra] = useState<string | null>(null);
   const audioRef = useRef<MuestraAudio | null>(null);
 
-  const filtradas = filtrarVoces(CATALOGO_VOCES, busqueda);
+  // La voz con la que se abrió va primero; al elegir otra la lista no se mueve bajo el puntero.
+  const [primera] = useState(vozId);
+  const filtradas = [...filtrarVoces(CATALOGO_VOCES, busqueda)].sort((a, b) => Number(b.id === primera) - Number(a.id === primera));
 
   function detener() {
     const a = audioRef.current;
@@ -152,12 +154,12 @@ export function SelectorVoz({ vozId, onElegir, baseUrl, crearAudio = audioPorDef
           {errorMuestra}
         </p>
       ) : null}
-      <ul className="rounded-xl border border-border divide-y divide-border max-h-72 overflow-auto" aria-label={t("restaurantes.agenteVoz.selector.lista")}>
+      <ul className="grid max-h-80 gap-2 overflow-auto p-0.5 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("restaurantes.agenteVoz.selector.lista")}>
         {filtradas.map((v) => {
           const elegida = vozId === v.id;
           const sonando = voceandoId === v.id;
           return (
-            <li key={v.id} data-voz={v.id} aria-selected={elegida} className={`flex items-center gap-2.5 px-3 py-2 transition-colors ${elegida ? "bg-primary/10" : "hover:bg-muted"}`}>
+            <li key={v.id} data-voz={v.id} aria-selected={elegida} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${elegida ? "border-primary bg-primary/10" : "border-border hover:bg-muted"}`}>
               <button
                 type="button"
                 onClick={() => alternarMuestra(v)}

@@ -53,7 +53,7 @@ export const restaurantesCfoAnalisisEn: Traduccion<typeof restaurantesCfoAnalisi
   "restaurantes.cfoAnalisis.primeros": "Top {n}%",
   "restaurantes.cfoAnalisis.b.reactivacion": "Customers to win back",
   "restaurantes.cfoAnalisis.b.reactivacionSub": "Already taking longer than usual to come back",
-  "restaurantes.cfoAnalisis.resumenReactivacion": "{elegibles} customers · {venta} of sales at stake · {dormidos} have already stopped coming. Permission for messages: {otorgado} yes, {revocado} no, {sinRegistro} no record.",
+  "restaurantes.cfoAnalisis.resumenReactivacion": "{dormidos} have already stopped coming. Permission for messages: {otorgado} yes, {revocado} no, {sinRegistro} no record.",
   "restaurantes.cfoAnalisis.porMostrar": "Customers to show",
   "restaurantes.cfoAnalisis.nClientes": "{n} customers",
   "restaurantes.cfoAnalisis.nadie": "Nobody to win back",
@@ -115,4 +115,9 @@ export const restaurantesCfoAnalisisEn: Traduccion<typeof restaurantesCfoAnalisi
   "restaurantes.cfoAnalisis.col.p75": "3 in 4 within",
   "restaurantes.cfoAnalisis.col.p90": "9 in 10 within",
   "restaurantes.cfoAnalisis.col.lift": "Times expected",
+  "restaurantes.cfoAnalisis.titularReactivacion": "{n} customers, {venta} at stake; {otorgado} accept messages",
+  "restaurantes.cfoAnalisis.titularUno": "1 customer, {venta} at stake; {otorgado} accepts messages",
+  "restaurantes.cfoAnalisis.puntoCurva": "{clientes} of customers: {venta} of sales",
+  "restaurantes.cfoAnalisis.ejeClientes": "Customers, from highest to lowest spend",
+  "restaurantes.cfoAnalisis.sinPedirDesde": "{dias} without ordering, since {fecha}",
 };

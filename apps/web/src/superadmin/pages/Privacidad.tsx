@@ -4,7 +4,7 @@
 // apps/api/src/routes/superadmin-privacidad.ts (ver docs/PRIVACIDAD-PLATAFORMA.md). Referencia operativa,
 // no asesoria legal. Las solicitudes no traen telefono, correo ni nombre del titular.
 import { useCallback, useEffect, useState } from "react";
-import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
@@ -20,6 +20,7 @@ import {
   llamarJson,
   textoPlazo,
 } from "../../lib/privacidad-plataforma.ts";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { idCorto, paginacionSi } from "../lib/nombres-plataforma.ts";
 import type { PlazosReferencia, PurgaRegistro, SolicitudArcoPlataforma } from "../../lib/privacidad-plataforma.ts";
 
@@ -103,7 +104,9 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
   }
 
   const organizaciones = datos.resumen.organizaciones;
-  const solicitudes = datos.arco.solicitudes.filter((r) => !soloVencidas || r.plazo.estado === "vencida");
+  const solicitudes = datos.arco.solicitudes
+    .filter((r) => !soloVencidas || r.plazo.estado === "vencida")
+    .sort((a, b) => (a.plazo.diasRestantes ?? Number.POSITIVE_INFINITY) - (b.plazo.diasRestantes ?? Number.POSITIVE_INFINITY));
   const vencidasTotal = organizaciones.reduce((a, o) => a + o.arcoVencidas, 0);
   const plazos = datos.arco.plazos;
 
@@ -119,19 +122,21 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
     { id: "bloqueos", encabezado: t("superadmin.seguridad.priv.col.bloqueos"), celda: (o) => (o.bloqueosActivos > 0 ? <StatusBadge tone="warning">{o.bloqueosActivos} activo{o.bloqueosActivos === 1 ? "" : "s"}</StatusBadge> : "—") },
     { id: "ultimo", encabezado: t("superadmin.seguridad.priv.col.ultimo"), celda: (o) => (o.ultimaPurgaEnMs === null ? "—" : `${fechaMs(o.ultimaPurgaEnMs)} · ${PURGA_ETIQUETA[o.ultimaPurgaEstado ?? ""] ?? o.ultimaPurgaEstado ?? ""}`) },
   ];
+  // El plazo manda: va en la primera columna y ordena la lista; con tiempo de sobra va en gris.
+  const plazo = (r: SolicitudArcoPlataforma) => <StatusBadge tone={PLAZO_TONO[r.plazo.estado] === "success" ? "neutral" : PLAZO_TONO[r.plazo.estado]}>{r.plazo.diasRestantes === null ? PLAZO_ETIQUETA[r.plazo.estado] : textoPlazo(r.plazo)}</StatusBadge>;
   const colsArco: readonly DataTableColumna<SolicitudArcoPlataforma>[] = [
+    { id: "plazo", encabezado: t("superadmin.seguridad.priv.col.plazo"), celda: plazo },
     { id: "cuenta", encabezado: t("superadmin.seguridad.priv.col.cuenta"), principal: true, celda: (r) => <span className="font-medium text-foreground">{r.organizacion ?? idCorto(r.organizacionId ?? "—")}</span> },
     { id: "folio", encabezado: t("superadmin.seguridad.priv.col.folio"), celda: (r) => r.referencia },
     { id: "derecho", encabezado: t("superadmin.seguridad.priv.col.derecho"), celda: (r) => DERECHO_ETIQUETA[r.derecho] ?? r.derecho },
     { id: "estado", encabezado: t("superadmin.seguridad.priv.col.estado"), celda: (r) => ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado },
     { id: "recibida", encabezado: t("superadmin.seguridad.priv.col.recibida"), celda: (r) => fechaMs(r.abiertaEnMs) },
-    { id: "plazo", encabezado: t("superadmin.seguridad.priv.col.plazo"), celda: (r) => <StatusBadge tone={PLAZO_TONO[r.plazo.estado]}>{r.plazo.diasRestantes === null ? PLAZO_ETIQUETA[r.plazo.estado] : textoPlazo(r.plazo)}</StatusBadge> },
   ];
   const colsPurgas: readonly DataTableColumna<PurgaRegistro>[] = [
     { id: "fecha", encabezado: t("superadmin.seguridad.priv.col.fecha"), principal: true, className: "whitespace-nowrap", celda: (p) => fechaMs(p.ocurrioEnMs) },
     { id: "cuenta", encabezado: t("superadmin.seguridad.priv.col.cuenta"), celda: (p) => p.organizacion ?? (p.organizacionId ? idCorto(p.organizacionId) : "—") },
     { id: "clase", encabezado: t("superadmin.seguridad.priv.col.clase"), celda: (p) => etiquetaClase(p.claseDato) },
-    { id: "estado", encabezado: t("superadmin.seguridad.priv.col.estado"), celda: (p) => <StatusBadge tone={PURGA_TONO[p.estado] ?? "neutral"}>{PURGA_ETIQUETA[p.estado] ?? p.estado}</StatusBadge> },
+    { id: "estado", encabezado: t("superadmin.seguridad.priv.col.estado"), celda: (p) => <StatusBadge tone={PURGA_TONO[p.estado] === "success" ? "neutral" : (PURGA_TONO[p.estado] ?? "neutral")}>{PURGA_ETIQUETA[p.estado] ?? p.estado}</StatusBadge> },
     { id: "retencion", encabezado: t("superadmin.seguridad.priv.col.retencion"), alinear: "right", celda: (p) => (p.retencionDias === null ? "—" : `${p.retencionDias} días`) },
     { id: "borrados", encabezado: t("superadmin.seguridad.priv.col.borrados"), alinear: "right", celda: (p) => p.filasAfectadas },
     { id: "anonimos", encabezado: t("superadmin.seguridad.priv.col.anonimos"), alinear: "right", celda: (p) => p.filasAnonimizadas },
@@ -153,7 +158,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
             <CardTitle>{t("superadmin.seguridad.priv.cuentas")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <DataTable etiqueta={t("superadmin.seguridad.priv.cuentas")} columnas={colsCuentas} filas={organizaciones} obtenerId={(o) => o.organizacionId} paginacion={paginacionSi(organizaciones, 20)} vacio={{ mensaje: t("superadmin.seguridad.priv.cuentasVacio") }} />
+            <TablaConsola telefono={(o) => ({ titulo: o.organizacion, marca: o.arcoVencidas > 0 ? <StatusBadge tone="danger">{`${t("superadmin.seguridad.priv.col.vencidas")}: ${o.arcoVencidas}`}</StatusBadge> : o.avisoVersion === null ? <StatusBadge tone="warning">{t("superadmin.seguridad.priv.sinAviso")}</StatusBadge> : null, sub: `${t("superadmin.seguridad.priv.col.abiertas")}: ${o.arcoAbiertas} · ${t("superadmin.seguridad.priv.col.bloqueos")}: ${o.bloqueosActivos}` })} etiqueta={t("superadmin.seguridad.priv.cuentas")} columnas={colsCuentas} filas={organizaciones} obtenerId={(o) => o.organizacionId} paginacion={paginacionSi(organizaciones, 20)} vacio={{ mensaje: t("superadmin.seguridad.priv.cuentasVacio") }} />
             {parcial(organizaciones.length, datos.resumen.total)}
           </CardContent>
         </Card>
@@ -174,14 +179,19 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
             )}
           </CardHeader>
           <CardContent>
-            <DataTable
-              etiqueta={t("superadmin.seguridad.priv.arco")}
-              columnas={colsArco}
-              filas={solicitudes}
-              obtenerId={(r) => `${r.vertical}:${r.id}`}
-              paginacion={paginacionSi(solicitudes, 20)}
-              vacio={{ titulo: t("superadmin.seguridad.priv.arcoVacioTitulo"), mensaje: t(soloVencidas ? "superadmin.seguridad.priv.arcoVacioVencidas" : "superadmin.seguridad.priv.arcoVacio") }}
-            />
+            {datos.arco.solicitudes.length === 0 ? (
+              <EstadoVacio imagen="archivo" titulo={t("superadmin.seguridad.priv.arcoVacioTitulo")} mensaje={t("superadmin.seguridad.priv.arcoVacio")} />
+            ) : (
+              <TablaConsola
+                telefono={(r) => ({ titulo: r.organizacion ?? idCorto(r.organizacionId ?? "—"), marca: plazo(r), sub: `${r.referencia} · ${DERECHO_ETIQUETA[r.derecho] ?? r.derecho} · ${ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado} · ${fechaMs(r.abiertaEnMs)}` })}
+                etiqueta={t("superadmin.seguridad.priv.arco")}
+                columnas={colsArco}
+                filas={solicitudes}
+                obtenerId={(r) => `${r.vertical}:${r.id}`}
+                paginacion={paginacionSi(solicitudes, 20)}
+                vacio={{ titulo: t("superadmin.seguridad.priv.arcoVacioTitulo"), mensaje: t("superadmin.seguridad.priv.arcoVacioVencidas") }}
+              />
+            )}
             {parcial(datos.arco.solicitudes.length, datos.arco.total)}
           </CardContent>
         </Card>
@@ -194,7 +204,8 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
             <CardDescription>{t("superadmin.seguridad.priv.purgasNota")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <DataTable
+            <TablaConsola
+              telefono={(p) => ({ titulo: etiquetaClase(p.claseDato), sub: `${p.organizacion ?? (p.organizacionId ? idCorto(p.organizacionId) : "—")} · ${fechaMs(p.ocurrioEnMs)} · ${PURGA_ETIQUETA[p.estado] ?? p.estado}`, fin: p.filasAfectadas })}
               etiqueta={t("superadmin.seguridad.priv.purgas")}
               columnas={colsPurgas}
               filas={datos.purgas.purgas}

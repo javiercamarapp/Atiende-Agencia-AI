@@ -229,13 +229,15 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
           <EstadoVacio icon={Hourglass} titulo={tr("restaurantes.agregados.titulo")} mensaje={tr("restaurantes.agregados.noDisponible")} />
         ) : (
           <>
-            {pendientes.length > 0 && (
+            {/* La cuenta ya está en la pestaña: la banda solo sale cuando trae algo más, silenciar el aviso. */}
+            {pendientes.length > 0 && !sonido ? <p role="alert" className="sr-only">{textoPendientes(pendientes.length)}</p> : null}
+            {pendientes.length > 0 && sonido && (
               <AvisoFila
                 role="alert"
                 data-testid="banner-agregados"
                 icono={ListChecks}
                 accion={
-                  sonido && silenciadaHasta <= ahoraMs ? (
+                  silenciadaHasta <= ahoraMs ? (
                     <Button
                       type="button"
                       size="sm"
@@ -247,9 +249,9 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
                     >
                       {tr("restaurantes.agregados.silenciar")}
                     </Button>
-                  ) : sonido ? (
+                  ) : (
                     <span className="muted sm">{tr("restaurantes.agregados.silenciado")}</span>
-                  ) : null
+                  )
                 }
               >
                 {textoPendientes(pendientes.length)}
@@ -269,7 +271,7 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
             </Tabs>
 
             {tarjetas.length === 0 ? (
-              <EstadoVacio icon={ListChecks} titulo={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidar" : "restaurantes.agregados.sinRecientes")} mensaje={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidarTexto" : "restaurantes.agregados.sinRecientesTexto")} />
+              <EstadoVacio icon={ListChecks} imagen={pestana === "pendientes" ? "campana" : undefined} titulo={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidar" : "restaurantes.agregados.sinRecientes")} mensaje={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidarTexto" : "restaurantes.agregados.sinRecientesTexto")} />
             ) : (
               <ul className="grid g3 items-start" aria-label={tr(pestana === "pendientes" ? "restaurantes.agregados.titulo" : "restaurantes.agregados.listaRecientes")}>
                 {tarjetas.map((t) => (

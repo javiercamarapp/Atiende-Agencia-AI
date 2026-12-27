@@ -152,13 +152,14 @@ test.describe("restaurantes R2 botones: Promociones y Turnos @recorrido", () => 
 
   test("R1-botones-05/08 (verifican cierre): Turnos valida en el cliente y no repite el nombre tras Quitar", async ({ page, mock, vigilante }) => {
     await ir(page, "/turnos");
-    await expect(main(page).getByLabel("Nombre del turno 1")).toBeVisible();
     await main(page).getByRole("button", { name: "Agregar turno" }).click();
     await main(page).getByRole("button", { name: "Agregar turno" }).click();
-    await main(page).getByRole("button", { name: "Quitar turno" }).nth(1).click();
+    await main(page).getByRole("button", { name: "Editar Turno 2" }).click();
+    await main(page).getByRole("button", { name: "Quitar turno" }).click();
     await main(page).getByRole("button", { name: "Agregar turno" }).click();
-    const nombres = await main(page).getByLabel(/^Nombre del turno \d$/).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value.trim().toLowerCase()));
+    const nombres = await main(page).getByRole("button", { name: /^Editar / }).evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? "").toLowerCase()));
     expect(new Set(nombres).size, `nombres repetidos: ${nombres.join(", ")}`).toBe(nombres.length);
+    await main(page).getByRole("button", { name: "Editar Comida" }).click();
     await main(page).getByLabel("Nombre del turno 1").fill("");
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Guardar turnos" }).click();

@@ -5,7 +5,7 @@
 // documento llegan como BORRADOR y no entran al agente hasta que una persona las aprueba una por una. Contrato: lib/conocimiento-client.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Selector, StatusBadge, Textarea, resolverFormato, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Plegado, Selector, StatusBadge, Textarea, resolverFormato, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { restaurantesConocimiento } from "@atiende/ui/i18n/restaurantes/conocimiento";
 import { fetchAdminBranches } from "../lib/branches-client.ts";
 import type { BranchDetail } from "../lib/branches-client.ts";
@@ -18,6 +18,8 @@ interface Props {
   readonly propertyId: string;
   /** Solo cambia el texto de apoyo: el contenido es el mismo para voz y WhatsApp. */
   readonly canal: "voz" | "whatsapp";
+  /** Como renglón de Configuración: cerrado, con su cuenta a la vista. */
+  readonly plegado?: boolean;
 }
 
 interface Formulario {
@@ -64,7 +66,7 @@ function vigenciaTexto(e: EntradaConocimiento): string | null {
   return e.vigenteDesde ? tr("restaurantes.conocimiento.desdeEl", { fecha: e.vigenteDesde }) : tr("restaurantes.conocimiento.hastaEl", { fecha: e.vigenteHasta ?? "" });
 }
 
-export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Props) {
+export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal, plegado = false }: Props) {
   const t = useT(restaurantesConocimiento);
   const { confirmar, dialogo } = useConfirm();
   const [lista, setLista] = useState<ListaConocimiento | null>(null);
@@ -190,12 +192,12 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
   }
 
   const fila = (e: EntradaConocimiento) => (
-    <li key={e.id} data-entrada={e.id} className="flex flex-wrap items-start justify-between gap-2 card p-2.5 text-sm">
+    <li key={e.id} data-entrada={e.id} className="flex flex-wrap items-start justify-between gap-2 border-t border-border py-2.5 text-sm first:border-t-0">
       <div className="min-w-0 flex-1">
         <p className="m-0 flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
           {e.titulo}
           <StatusBadge tone="info">{TIPO_CONOCIMIENTO_LABEL[e.tipo]}</StatusBadge>
-          {e.estado === "borrador" ? <StatusBadge tone="warning">{t("restaurantes.conocimiento.borradorPorAprobar")}</StatusBadge> : e.activo ? <StatusBadge tone="success">{t("restaurantes.conocimiento.activa")}</StatusBadge> : <StatusBadge tone="neutral">{t("restaurantes.conocimiento.apagada")}</StatusBadge>}
+          {e.estado === "borrador" ? <StatusBadge tone="warning">{t("restaurantes.conocimiento.borradorPorAprobar")}</StatusBadge> : e.activo ? <StatusBadge tone="neutral">{t("restaurantes.conocimiento.activa")}</StatusBadge> : <StatusBadge tone="neutral">{t("restaurantes.conocimiento.apagada")}</StatusBadge>}
         </p>
         <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-muted-foreground">{e.texto}</p>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -227,18 +229,9 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
   const editandoSucursal = form !== null && (form.id ? form.sucursalId !== "" : form.sucursalId !== "");
   const candidatasReemplazo = generales.filter((g) => g.id !== form?.id);
 
-  return (
-    <Card data-testid="conocimiento-negocio">
-      <CardHeader className="p-4">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-          {t("restaurantes.conocimiento.titulo")}
-        </CardTitle>
-        <CardDescription>
-          {t("restaurantes.conocimiento.descripcion", { canal: t(canal === "voz" ? "restaurantes.conocimiento.canalVoz" : "restaurantes.conocimiento.canalWhatsapp") })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+  const descripcion = t("restaurantes.conocimiento.descripcion", { canal: t(canal === "voz" ? "restaurantes.conocimiento.canalVoz" : "restaurantes.conocimiento.canalWhatsapp") });
+  const cuerpo = (
+      <>
         {error && <EstadoError mensaje={error} onReintentar={() => setRecarga((n) => n + 1)} />}
         {!lista && !error && <EstadoCargando etiqueta={t("restaurantes.conocimiento.cargando")} />}
         {lista && !lista.disponible && (
@@ -275,7 +268,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
                 </span>
               </div>
               {publicadas.length === 0 ? (
-                <EstadoVacio compacto titulo={t("restaurantes.conocimiento.sinConocimiento")} mensaje={t("restaurantes.conocimiento.sinConocimientoTexto")} />
+                <EstadoVacio imagen="archivo" titulo={t("restaurantes.conocimiento.sinConocimiento")} mensaje={t("restaurantes.conocimiento.sinConocimientoTexto")} />
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">{publicadas.map(fila)}</ul>
               )}
@@ -362,7 +355,35 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
           </>
         )}
         {dialogo}
-      </CardContent>
+      </>
+  );
+
+  if (plegado) {
+    return (
+      <Plegado
+        titulo={t("restaurantes.conocimiento.titulo")}
+        icono={BookOpen}
+        abierto={error !== null}
+        {...(error
+          ? { falta: t("restaurantes.conocimiento.noSeCargo") }
+          : borradores.length > 0
+            ? { falta: t("restaurantes.conocimiento.porAprobar", { count: borradores.length }) }
+            : { valor: !lista?.disponible ? "" : publicadas.length === 0 ? t("restaurantes.conocimiento.vacioCorto") : t("restaurantes.conocimiento.cuenta", { count: publicadas.length }) })}
+      >
+        <div data-testid="conocimiento-negocio" className="flex flex-col gap-3">
+          <p className="m-0 text-xs text-muted-foreground">{descripcion}</p>
+          {cuerpo}
+        </div>
+      </Plegado>
+    );
+  }
+  return (
+    <Card data-testid="conocimiento-negocio">
+      <CardHeader className="p-4">
+        <CardTitle className="text-base">{t("restaurantes.conocimiento.titulo")}</CardTitle>
+        <CardDescription>{descripcion}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">{cuerpo}</CardContent>
     </Card>
   );
 }

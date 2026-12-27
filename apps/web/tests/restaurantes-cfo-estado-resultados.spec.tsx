@@ -150,7 +150,7 @@ describe("<CfoEstadoResultados /> · permisos y alcance", () => {
   it("columnas: con todas las sucursales hay «No asignado» y «Total»; el API no manda «No asignado» a un alcance acotado y no se inventa", async () => {
     await pintar(crearApiCfo(), { filtros: { vista: "sucursal" } });
     await listo();
-    const cab = qa("[data-testid=cfo-pyl] table thead th").map((t) => t.textContent?.trim());
+    const cab = qa("[data-testid=cfo-pyl] table[aria-label='Estado de resultados'] thead th").map((t) => t.textContent?.trim());
     expect(cab[0]).toBe("Concepto");
     expect(cab).toContain("Sin sucursal");
     expect(cab).toContain("Total");
@@ -158,8 +158,32 @@ describe("<CfoEstadoResultados /> · permisos y alcance", () => {
     rendered?.unmount();
     await pintar(crearApiCfo(), { filtros: { ...T3, vista: "sucursal" } });
     await listo();
-    const una = qa("[data-testid=cfo-pyl] table thead th").map((t) => t.textContent?.trim());
+    const una = qa("[data-testid=cfo-pyl] table[aria-label='Estado de resultados'] thead th").map((t) => t.textContent?.trim());
     expect(una).toEqual(["Concepto", "Total", "Variación", "Pensiones"]);
+  });
+});
+
+describe("<CfoEstadoResultados /> · del ingreso al margen", () => {
+  it("la cascada llega al margen de contribución que manda el servidor y, si es pérdida, cruza el cero", async () => {
+    await pintar(crearApiCfo());
+    await listo();
+    const pasos = qa("[data-testid=cascada-paso]").map((p) => p.textContent);
+    expect(pasos).toHaveLength(5);
+    expect(pasos[0]).toMatch(/^Ventas sin IVA\$/);
+    expect(pasos[4]).toMatch(/^Margen de contribución−\$/);
+    expect(q("[data-testid=cascada-cero]")).not.toBeNull();
+    // Mismo monto que la tabla.
+    const cifra = pasos[4]!.replace(/[^\d,]/g, "");
+    expect(q('tr[data-linea="margen"]')!.textContent).toContain(cifra);
+  });
+
+  it("la tabla va en Ventas, Costos y Resultado; las razones quedan plegadas", async () => {
+    await pintar(crearApiCfo());
+    await listo();
+    expect(qa("tr[data-tipo=grupo]").map((g) => g.textContent)).toEqual(["Ventas", "Costos", "Resultado"]);
+    const razones = q("[data-testid=plegado]")!;
+    expect(razones.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    expect(razones.querySelectorAll("tbody tr")).toHaveLength(10);
   });
 });
 
@@ -216,7 +240,9 @@ describe("<CfoEstadoResultados /> · confianza, variación y avisos", () => {
   it("avisos de datos incompletos, SINTÉTICO y aviso de no sustitución visibles (en el marco del CFO)", async () => {
     await pintar(crearApiCfo());
     await listo();
-    expect(q("[data-testid=cfo-avisos]")!.textContent).toContain("SINTÉTICO");
+    click(q("[data-testid=cfo-avisos]")!);
+    await esperarHasta(() => doc("[data-testid=cfo-avisos-lista]") !== null, "avisos abiertos");
+    expect(doc("[data-testid=cfo-avisos-lista]")!.textContent).toContain("SINTÉTICO");
     expect(q("[data-testid=cfo-pyl]")!.textContent).toContain("Capturar costos");
   });
 

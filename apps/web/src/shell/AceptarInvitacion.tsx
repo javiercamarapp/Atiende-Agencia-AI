@@ -134,14 +134,14 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
 
   if (consultando)
     return (
-      <MarcoPublico titulo={t("cuenta.invitacion.titulo")}>
+      <MarcoPublico imagen="equipo" titulo={t("cuenta.invitacion.titulo")}>
         <EstadoCargando etiqueta={t("cuenta.invitacion.cargando")} />
       </MarcoPublico>
     );
 
   if (!invitacion)
     return (
-      <MarcoPublico titulo={t("cuenta.invitacion.titulo")} descripcion={t("cuenta.invitacion.sinCodigo")}>
+      <MarcoPublico imagen="equipo" titulo={t("cuenta.invitacion.titulo")} descripcion={t("cuenta.invitacion.sinCodigo")}>
         <form
           noValidate
           className="flex flex-col gap-3"
@@ -164,6 +164,7 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
   if (invitacion.cuenta === "existente")
     return (
       <MarcoPublico
+        imagen="equipo"
         titulo={t("cuenta.invitacion.unirte", { negocio: invitacion.organizacion })}
         descripcion={t(sesion ? "cuenta.invitacion.conSesion" : "cuenta.invitacion.sinSesion", { correo: invitacion.correo, sesion: sesion?.email ?? "" })}
       >
@@ -188,7 +189,7 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
     );
 
   return (
-    <MarcoPublico titulo={t("cuenta.invitacion.unirte", { negocio: invitacion.organizacion })} descripcion={t("cuenta.invitacion.nueva", { correo: invitacion.correo })}>
+    <MarcoPublico imagen="equipo" titulo={t("cuenta.invitacion.unirte", { negocio: invitacion.organizacion })} descripcion={t("cuenta.invitacion.nueva", { correo: invitacion.correo })}>
       <form onSubmit={crearCuenta} className="flex flex-col gap-3" noValidate>
         <FormField label={t("cuenta.invitacion.nombre")} required>
           <Input type="text" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />

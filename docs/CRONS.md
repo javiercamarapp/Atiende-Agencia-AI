@@ -1,6 +1,6 @@
 # Crons de Vercel
 
-Fuente de verdad: `vercel.json::crons` (hoy **13** crons). Todos son rutas `GET|POST /internal/...` que
+Fuente de verdad: `vercel.json::crons` (hoy **14** crons). Todos son rutas `GET|POST /internal/...` que
 Vercel invoca por GET con `Authorization: Bearer $CRON_SECRET` (mismo valor que `INTERNAL_SECRET`).
 Si cambias `vercel.json`, el merge a `main` despliega los crons nuevos: dilo en el PR.
 
@@ -35,6 +35,7 @@ Si cambias `vercel.json`, el merge a `main` despliega los crons nuevos: dilo en 
 |---|---|---|
 | `/internal/restaurantes/email-dispatch` | `*/15 * * * *` | Drena el outbox de correo |
 | `/internal/whatsapp/dispatch` | `*/5 * * * *` | Drena el outbox de WhatsApp (503 sin `WHATSAPP_ACCESS_TOKEN`) |
+| `/internal/whatsapp/plantillas` | `*/30 * * * *` | Consulta en Meta solo las cuentas de WhatsApp con plantillas por mandar, en revisión o en pausa (hasta 10 por corrida), y guarda su estado: aprobada se activa, rechazada se apaga y avisa. Termina las altas que no alcanzaron al conectar. No envía mensajes. Sin la migración 0118 responde 200 `not_available` |
 | `/internal/superadmin/resumen-diario` | `0 15 * * *` | Resumen diario de plataforma al superadmin; también emite `superadmin.salud.cron_sin_latido` si un cron frecuente nunca dejó latido |
 | `/internal/superadmin/mantenimiento` | `5 15 * * *` | Automatizaciones seguras de plataforma, solo sesión de sistema e idempotentes: devuelve a `pending` las filas de outbox colgadas más de 30 min. Nunca envía nada por sí mismo |
 | `/internal/superadmin/alertas-cfo` | `15 15 * * *` | Foto mensual de ingreso y reglas proactivas de plataforma (margen bajo el umbral, voz sobre el tope del plan, cobranza vencida, cuenta en riesgo) enviadas por los canales de alertas. Nunca cambia un plan ni cobra |

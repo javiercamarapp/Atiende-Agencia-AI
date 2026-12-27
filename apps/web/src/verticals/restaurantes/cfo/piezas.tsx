@@ -1,9 +1,10 @@
 // CFO-07 · piezas compartidas de las pestañas del CFO: chip de confianza, avisos del servicio, estados de carga y aviso de no sustitución.
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { LockKeyhole, PlugZap } from "lucide-react";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, Confianza, VistaCfoBase } from "@atiende/domain-restaurantes/cfo";
-import { Callout, EstadoCargando, EstadoError, EstadoVacio, StatusBadge, useI18n, useT } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, Popover, PopoverContent, PopoverTrigger, StatusBadge, useI18n, useT } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import type { StatusTone } from "@atiende/ui";
 import { ETIQUETA_CONFIANZA } from "./formato.ts";
@@ -35,32 +36,44 @@ export function ChipDeCifra({ cifra, mostrarMedido }: { readonly cifra: Cifra; r
   return <ChipConfianza confianza={cifra.confianza} {...(mostrarMedido ? { mostrarMedido } : {})} />;
 }
 
+/** Lugar de la línea de contexto del marco donde cada pestaña pone sus avisos; `null` = la pestaña se pinta sola. */
+export const HuecoAvisosCfo = createContext<HTMLElement | null>(null);
+
 /** Avisos del servicio («Sin datos de mostrador de SoftRestaurant», «Envío de comandas apagado», «Costo de Meta no medido») + bloques sin migrar. */
 export function AvisosCfo({ vista }: { readonly vista: Pick<VistaCfoBase, "avisos" | "bloques" | "disponible"> }) {
   const t = useT(restaurantesCfo);
+  const hueco = useContext(HuecoAvisosCfo);
   const faltantes: string[] = [];
   if (!vista.bloques.ventas) faltantes.push(t("restaurantes.cfo.faltaVentas"));
   if (!vista.bloques.clientes) faltantes.push(t("restaurantes.cfo.faltaClientes"));
   if (!vista.bloques.captura) faltantes.push(t("restaurantes.cfo.faltaCaptura"));
-  if (vista.avisos.length === 0 && faltantes.length === 0) return null;
+  const lista =
+    vista.avisos.length > 0 ? (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="link" size="sm" className="h-auto min-h-8 p-0 text-xs" data-testid="cfo-avisos" data-avisos="">
+            {vista.avisos.length === 1 ? t("restaurantes.cfo.avisosUno") : t("restaurantes.cfo.avisosN", { n: vista.avisos.length })}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-96" aria-label={t("restaurantes.cfo.avisosDatos")} data-testid="cfo-avisos-lista">
+          <ul className="list-disc space-y-1.5 pl-4 text-ui">
+            {vista.avisos.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    ) : null;
   return (
-    <Callout tone={faltantes.length > 0 ? "warning" : "info"} data-testid="cfo-avisos" className="py-2.5">
-      <details>
-        <summary className="cursor-pointer font-semibold text-foreground">
-          {t(faltantes.length > 0 ? "restaurantes.cfo.datosIncompletos" : "restaurantes.cfo.avisosDatos")} <span className="font-normal text-muted-foreground">({vista.avisos.length + (faltantes.length > 0 ? 1 : 0)})</span>
-        </summary>
-        <div className="mt-1.5 space-y-1">
-          {faltantes.length > 0 && <p>{t("restaurantes.cfo.sinDatosDe", { lista: faltantes.join(", ") })}</p>}
-          {vista.avisos.length > 0 && (
-            <ul className="list-disc space-y-0.5 pl-4">
-              {vista.avisos.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </details>
-    </Callout>
+    <>
+      {lista && (hueco ? createPortal(lista, hueco) : <p className="text-xs">{lista}</p>)}
+      {/* Un bloque sin datos deja cifras en «—»: ese aviso no se esconde. */}
+      {faltantes.length > 0 && (
+        <Callout tone="warning" titulo={t("restaurantes.cfo.datosIncompletos")} data-testid="cfo-incompleto" className="py-2.5">
+          {t("restaurantes.cfo.sinDatosDe", { lista: faltantes.join(", ") })}
+        </Callout>
+      )}
+    </>
   );
 }
 

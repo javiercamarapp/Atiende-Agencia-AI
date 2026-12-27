@@ -91,9 +91,9 @@ describe("Cola del encargado", () => {
     expect(Array.from(document.querySelectorAll("button")).some((b) => /reintentar/i.test(b.textContent ?? ""))).toBe(true);
   });
 
-  it("sin pedidos en la pestana: estado vacio", async () => {
+  it("sin ningun pedido: estado vacio de toda la cola", async () => {
     await montar(vi.fn(async () => json(200, cola([]))));
-    expect(textos()).toContain("Sin pedidos aquí");
+    expect(textos()).toContain("Sin pedidos en la cola");
   });
 
   it("un doble toque en Aceptar manda UNA sola escritura, con Idempotency-Key, y vuelve a consultar", async () => {

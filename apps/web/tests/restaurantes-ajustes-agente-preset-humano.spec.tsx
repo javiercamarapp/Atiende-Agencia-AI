@@ -107,7 +107,7 @@ describe("preset «restaurante humano»", () => {
     await act(async () => click(boton("Usar esta configuración")!));
     await esperar();
     expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === "PUT")).toHaveLength(0);
-    expect(txt()).toContain("Hay cambios sin guardar");
+    expect(txt()).toContain("Tienes cambios sin guardar");
     expect(radio("ajustes-estilo", "calido").checked).toBe(true);
     expect(radio("ajustes-fondo-volumen", "7").checked).toBe(true);
     await act(async () => click(boton("Guardar ajustes")!));

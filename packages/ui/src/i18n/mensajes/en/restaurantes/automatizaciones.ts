@@ -55,4 +55,5 @@ export const restaurantesAutomatizacionesEn: Traduccion<typeof restaurantesAutom
   "restaurantes.automatizaciones.col.propuesta": "Proposal",
   "restaurantes.automatizaciones.col.estado": "Status",
   "restaurantes.automatizaciones.col.detalle": "Detail",
+  "restaurantes.automatizaciones.siVence": "If no one decides, it expires on {fecha}",
 };

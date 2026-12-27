@@ -214,4 +214,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.valor.rol.staff": "Personal",
   "restaurantes.auditoria.valor.rol.repartidor": "Repartidor",
   "restaurantes.auditoria.error.fechas": "La fecha final debe ser igual o posterior a la inicial.",
+  "restaurantes.auditoria.hoy": "Hoy, {fecha}",
+  "restaurantes.auditoria.quitarFiltros": "Quitar filtros",
+  "restaurantes.auditoria.sinResultados": "Ningún cambio con estos filtros.",
 } as const satisfies ModuloEs;

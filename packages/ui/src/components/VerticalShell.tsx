@@ -24,6 +24,7 @@ import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorG
 import { Prensa } from "./vivo/Prensa";
 import { Drawer } from "./ui/drawer";
 import { cn } from "../lib/utils";
+import { useEntradaUnica } from "../lib/entrada-unica";
 
 export const VERTICAL_SHELL_MAIN_ID = "contenido-principal";
 
@@ -286,7 +287,7 @@ function Anillo({ valor, texto }: { valor: number; texto: string }) {
     <svg className="anillo" viewBox="0 0 40 40" aria-hidden="true">
       <circle cx="20" cy="20" r="16" />
       <circle className="v" data-nivel={pct >= 85 ? "alto" : undefined} cx="20" cy="20" r="16" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
-      <text x="20" y="23.5" textAnchor="middle">
+      <text x="20" y="20" dominantBaseline="central" textAnchor="middle" data-corto={texto.length <= 3 ? "" : undefined}>
         {texto}
       </text>
     </svg>
@@ -478,11 +479,13 @@ export function VerticalShell({
 
   const pie = [...(sidebarPie ?? []), ...(adminHref ? [{ label: t("shell.administracionAtiende"), to: adminHref, icon: ShieldCheck }] : [])];
   const mainRef = React.useRef<HTMLElement>(null);
+  const entrada = useEntradaUnica(pathname);
   // Una pantalla sin encabezado propio recibe el del marco (un solo nivel 1 siempre).
   const [sinH1, setSinH1] = React.useState(false);
   // Titulo de la propia pagina: nombra el encabezado movil cuando la ruta no esta en el menu del rol.
   const [tituloPagina, setTituloPagina] = React.useState("");
-  React.useEffect(() => {
+  // Antes de pintar: medir después dejaba ver la pantalla sin encabezado y luego la bajaba 100 px.
+  React.useLayoutEffect(() => {
     const pagina = mainRef.current?.querySelector(":scope > .sk-pagina");
     if (!pagina) return undefined;
     const medir = () => {
@@ -595,7 +598,7 @@ export function VerticalShell({
               </div>
             ) : null}
             <div ref={ranuraAvisos.refShell} data-testid="ranura-avisos-shell" className="empty:hidden" />
-            <div key={pathname} className="sk-pagina anim">
+            <div key={pathname} className={cn("sk-pagina", entrada.animar && "anim")} onPointerDownCapture={entrada.terminar} onKeyDownCapture={entrada.terminar}>
               <TituloBarraContext.Provider value={fijarTitulo}>
                   <MarcoShellContext.Provider value={marco}>
                     <GrupoNavContext.Provider value={activo?.grupo ?? null}>

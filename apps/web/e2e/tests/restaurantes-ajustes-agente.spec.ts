@@ -75,6 +75,7 @@ test.describe("restaurantes: ajustes del agente", () => {
   test("voz y saludo de la sucursal: guarda sobre la configuracion vigente y avisa si el saludo no dice 'asistente virtual'", async ({ page, iniciarSesion, mock }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(RUTA);
+    await page.getByRole("button", { name: /^Voz y saludo de esta sucursal/ }).click();
     const saludo = page.locator("#ajustes-saludo");
     await expect(saludo).toHaveValue(/asistente virtual/);
     await saludo.fill("Hola, buenas tardes");

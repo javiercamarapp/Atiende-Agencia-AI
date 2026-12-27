@@ -9,7 +9,7 @@ import { SEMAFORO_EN_CAMINO_ROJO_MIN } from "@atiende/domain-restaurantes/operac
 
 const tr = traductorActivo(restaurantesOperacion);
 
-export type ClaveTarjeta = "pedidos" | "ventas" | "ticket" | "puntuales" | "entrega" | "cancelados" | "choferTop";
+export type ClaveTarjeta = "pedidos" | "ventas" | "ticket" | "puntuales" | "entrega" | "cancelados";
 
 export interface TarjetaTurno {
   readonly clave: ClaveTarjeta;
@@ -54,8 +54,6 @@ export function tarjetasTurno(h: OperacionHoy): readonly TarjetaTurno[] {
   const entregados = h.pedidos.porEstado.entregado ?? 0;
   const enCurso = (h.pedidos.porEstado.pending ?? 0) + (h.pedidos.porEstado.preparando ?? 0) + (h.pedidos.porEstado.en_camino ?? 0);
   const { pct, evaluados, umbralMin } = h.puntuales;
-  const choferes = h.efectivoPorChofer.choferes;
-  const top = h.efectivoPorChofer.disponible ? [...choferes].sort((a, b) => b.entregas - a.entregas)[0] : undefined;
   const motivosCancel = Object.entries(h.cancelados.porMotivo).filter(([, n]) => n > 0).map(([m, n]) => `${ETIQUETA_CANCELADO[m] ?? ETIQUETA_CANCELADO["otro"]}: ${n}`);
 
   return [
@@ -75,10 +73,6 @@ export function tarjetasTurno(h: OperacionHoy): readonly TarjetaTurno[] {
         : {}),
     },
     { clave: "cancelados", label: tr("restaurantes.operacion.turno.cancelados"), value: String(h.cancelados.total), nota: motivosCancel.length ? motivosCancel.join(" · ") : tr("restaurantes.operacion.turno.sinCancelaciones") },
-    {
-      clave: "choferTop", label: tr("restaurantes.operacion.turno.choferTop"), value: top ? top.nombre : "—",
-      ...(top ? { nota: tr("restaurantes.operacion.turno.entregas", { count: top.entregas }) } : { sinDato: tr(h.efectivoPorChofer.disponible ? "restaurantes.operacion.turno.sinEntregasChoferes" : "restaurantes.operacion.turno.choferNoDisponible") }),
-    },
   ];
 }
 

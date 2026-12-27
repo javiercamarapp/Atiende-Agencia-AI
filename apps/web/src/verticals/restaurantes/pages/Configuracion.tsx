@@ -18,13 +18,15 @@
 // inventar sin dirección explícita.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, Selector, notify, PageContainer, PageHeader, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, Input, Label, Selector, notify, PageContainer, PageHeader, Plegado, Tarjeta, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
 import { createKnownZone, deleteKnownZone, fetchBranchTimezone, fetchKnownZones, fetchWhatsappConfig, updateBranchTimezone, updateWhatsappConfig } from "../lib/config-client.ts";
 import type { BranchTimezoneConfig, KnownZone, WhatsappChannelConfig } from "../lib/config-client.ts";
 import { AvisoEnCaminoTarjeta } from "../components/AvisoEnCaminoTarjeta.tsx";
+import { AvancePlantillasWhatsapp } from "../components/AvancePlantillasWhatsapp.tsx";
+import { ConectarWhatsappMeta } from "../components/ConectarWhatsappMeta.tsx";
 import { DatosTransferenciaTarjeta } from "../components/DatosTransferenciaTarjeta.tsx";
 import { AgenteWhatsappSeccion } from "./AgenteWhatsappSeccion.tsx";
 import { validarPar } from "../lib/coordenadas.ts";
@@ -61,6 +63,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [phoneNumberId, setPhoneNumberId] = useState("");
   const [savingWhatsapp, setSavingWhatsapp] = useState(false);
   const [whatsappSaved, setWhatsappSaved] = useState(false);
+  const [conexiones, setConexiones] = useState(0);
 
   const [zonas, setZonas] = useState<readonly KnownZone[] | null>(null);
   const [zoneName, setZoneName] = useState("");
@@ -170,6 +173,11 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     }
   }
 
+  const textoZona = (valor: string | null): string => {
+    const clave = ZONA_HORARIA_OPTIONS.find((o) => o.value === valor)?.clave;
+    return clave ? t(clave) : (valor ?? t("restaurantes.configuracion.tz.porDefecto"));
+  };
+
   if (!canManage) {
     return (
       <PageContainer padding="none">
@@ -180,22 +188,32 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   }
 
   return (
-    <PageContainer padding="none">
+    <PageContainer padding="none" className="pb-24">
       <PageHeader titulo={t("restaurantes.configuracion.titulo")} />
 
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
-      <div className="grid g2 items-start">
-      <div className="stack min-w-0">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
-            {t("restaurantes.configuracion.whatsapp.titulo")}
-          </CardTitle>
-          <CardDescription>{t("restaurantes.configuracion.whatsapp.descripcion")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Tarjeta variante="flush" titulo={t("restaurantes.configuracion.grupo.negocio")}>
+        <div>
+          <Plegado
+            titulo={t("restaurantes.configuracion.whatsapp.titulo")}
+            icono={MessageCircle}
+            {...(whatsapp && !whatsapp.phoneNumberId ? { falta: t("restaurantes.configuracion.whatsapp.falta") } : { valor: whatsapp ? t("restaurantes.configuracion.whatsapp.conectado") : "" })}
+          >
+            <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.descripcion")}</p>
+            <div className="flex flex-col gap-3">
+          <AvancePlantillasWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} version={conexiones} />
+          <ConectarWhatsappMeta
+            apiBaseUrl={apiBaseUrl}
+            token={token}
+            propertyId={propertyId}
+            branchId={null}
+            onConectado={(numero) => {
+              setWhatsapp({ phoneNumberId: numero });
+              setPhoneNumberId(numero);
+              setConexiones((n) => n + 1);
+            }}
+          />
           {!whatsapp && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
           {whatsapp && (
             <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
@@ -217,21 +235,12 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
               {whatsappSaved && <StatusBadge tone="success" dot={false}>{t("restaurantes.configuracion.guardado")}</StatusBadge>}
             </form>
           )}
-          {whatsapp && !whatsapp.phoneNumberId && <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.sinNumero")}</p>}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-4 w-4" strokeWidth={1.75} />
-            {t("restaurantes.configuracion.tz.titulo")}
-          </CardTitle>
-          <CardDescription>
-            {t("restaurantes.configuracion.tz.descripcion")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          {whatsapp && !whatsapp.phoneNumberId && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.sinNumero")}</p>}
+            </div>
+          </Plegado>
+          {capacidades?.transferencias !== false && <DatosTransferenciaTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={role === "owner"} />}
+          <Plegado titulo={t("restaurantes.configuracion.tz.titulo")} icono={Clock} valor={zonaHoraria ? textoZona(zonaHoraria.zonaHoraria) : ""}>
+            <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.tz.descripcion")}</p>
           {!zonaHoraria && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
           {zonaHoraria && (
             <form onSubmit={handleSaveZonaHoraria} className="flex flex-wrap items-end gap-2">
@@ -259,22 +268,13 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
               {zonaHorariaSaved && <StatusBadge tone="success" dot={false}>{t("restaurantes.configuracion.guardado")}</StatusBadge>}
             </form>
           )}
-        </CardContent>
-      </Card>
-
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MapPin className="h-4 w-4" strokeWidth={1.75} />
-            {t("restaurantes.configuracion.zonas.titulo")}
-          </CardTitle>
-          <CardDescription>
-            {t("restaurantes.configuracion.zonas.descripcion")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </Plegado>
+          <Plegado
+            titulo={t("restaurantes.configuracion.zonas.titulo")}
+            icono={MapPin}
+            valor={!zonas ? "" : zonas.length === 0 ? t("restaurantes.configuracion.zonas.ninguna") : t("restaurantes.configuracion.zonas.cuenta", { count: zonas.length })}
+          >
+            <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.zonas.descripcion")}</p>
           <form onSubmit={handleCreateZone} noValidate className="grid grid-cols-2 items-start gap-2">
             <FormField label={t("restaurantes.configuracion.zonas.nombre")} error={erroresZona.nombre} className="col-span-2">
               {/* // i18n-ignorar: ejemplo de colonia (dato), igual en ingles */}
@@ -293,7 +293,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
 
           <div className="filas mt-3 flex flex-col">
             {!zonas && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.zonas.cargando")} />}
-            {zonas && zonas.length === 0 && <EstadoVacio mensaje={t("restaurantes.configuracion.zonas.vacio")} />}
+            {zonas && zonas.length === 0 && <p className="m-0 py-2 text-ui text-muted-foreground">{t("restaurantes.configuracion.zonas.vacio")}</p>}
             {zonas &&
               zonas.map((z) => (
                 <div key={z.id} className="flex items-center justify-between gap-3 py-2">
@@ -309,15 +309,14 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
                 </div>
               ))}
           </div>
-        </CardContent>
-      </Card>
-      </div>
+          </Plegado>
+          <AvisoEnCaminoTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={STAFF_INVITE_ROLES.has(role)} />
+        </div>
+      </Tarjeta>
 
-      {capacidades?.transferencias !== false && <DatosTransferenciaTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={role === "owner"} />}
-
-      <AvisoEnCaminoTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={STAFF_INVITE_ROLES.has(role)} />
-
-      <AgenteWhatsappSeccion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(nombreSucursal ? { nombreSucursal } : {})} />
+      <Tarjeta variante="flush" titulo={t("restaurantes.configuracion.grupo.agente")}>
+        <AgenteWhatsappSeccion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(nombreSucursal ? { nombreSucursal } : {})} />
+      </Tarjeta>
       {dialogo}
     </PageContainer>
   );

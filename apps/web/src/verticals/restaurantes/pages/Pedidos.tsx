@@ -94,7 +94,7 @@ function filtroDeEnlace(): FiltroRecibidas {
   return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("filtro") === "transferencia" ? "transferencia" : "todos";
 }
 
-export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades }: RestaurantesShellContext) {
+export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, nombreSucursal }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesPedidos, nav);
   const [vista, setVista] = useState<Vista>("recibidas");
   const [filtro, setFiltro] = useState<FiltroRecibidas>(() => (capacidades?.transferencias === false ? "todos" : filtroDeEnlace()));
@@ -692,6 +692,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
             )}
             <HerramientasPedidos
               estadoActualizacion={estadoActualizacion}
+              atencion={sondeo.pausado || sondeo.fallosSeguidos > 0}
               consultando={sondeo.consultando}
               onActualizar={() => sondeo.refrescar()}
               nuevos={nuevosAviso}
@@ -739,12 +740,15 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               ))}
             </div>
             {vista === "recibidas" && (
+              // En el teléfono los filtros van en una línea que se desliza: envueltos ocupaban tres renglones antes del primer pedido.
+              <div className="min-w-0 [scrollbar-width:none] max-[700px]:-mx-3.5 max-[700px]:w-[calc(100%+28px)] max-[700px]:overflow-x-auto max-[700px]:px-3.5 max-[700px]:[&_.chip]:shrink-0 max-[700px]:[&_.chips]:flex-nowrap">
               <Chips
                 etiqueta={t("restaurantes.pedidos.filtro.aria")}
                 valor={filtro}
                 onCambia={setFiltro}
                 items={CHIPS_RECIBIDAS.filter((c) => conTransferencias || c.id !== "transferencia").map((c) => ({ id: c.id, texto: t(c.clave), n: c.id === "por_aprobar" && porAprobar > 0 ? porAprobar : c.id === "transferencia" && porVerificar !== null && porVerificar > 0 ? porVerificar : null }))}
               />
+              </div>
             )}
           </div>
 
@@ -791,7 +795,15 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
             <div className={listaVisible.length === 0 ? "grid" : "grid g21 items-start"}>
               <Tarjeta variante="flush" etiqueta={t(VISTAS.find((v) => v.id === vista)!.clave)}>
                 {listaVisible.length === 0 ? (
-                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : vista === "enviadas" ? "restaurantes.pedidos.vacio.ayudaEnCamino" : filtro === "todos" || filtro === "pending" ? "restaurantes.pedidos.vacio.ayuda" : "restaurantes.pedidos.vacio.ayudaFiltro")} />
+                  <EstadoVacio
+                    icon={IconoVacio}
+                    imagen={vista === "enviadas" ? "moto" : filtro === "todos" ? "comanda" : undefined}
+                    accion={vista === "recibidas" && filtro !== "todos" ? (
+                      <Button type="button" variant="outline" size="sm" onClick={() => setFiltro("todos")}>
+                        {t("restaurantes.pedidos.vacio.quitarFiltros")}
+                      </Button>
+                    ) : undefined}
+                    titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : vista === "enviadas" ? "restaurantes.pedidos.vacio.ayudaEnCamino" : filtro === "todos" || filtro === "pending" ? "restaurantes.pedidos.vacio.ayuda" : "restaurantes.pedidos.vacio.ayudaFiltro")} />
                 ) : (
                   <div>
                     {listaVisible.map((o) => (
@@ -805,6 +817,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                         seleccionado={seleccionado?.id === o.id}
                         ahoraMs={ahoraMs}
                         orgSlug={orgSlug}
+                        nombreSucursal={nombreSucursal}
                         repartidores={repartidores}
                         sugerido={sugeridos[o.id]}
                         comandaEstado={comandaEstados[o.id]}

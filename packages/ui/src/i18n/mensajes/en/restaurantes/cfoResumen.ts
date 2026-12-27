@@ -19,4 +19,5 @@ export const restaurantesCfoResumenEn: Traduccion<typeof restaurantesCfoResumen>
   "restaurantes.cfoResumen.llmSinDato": " (part without data)",
   "restaurantes.cfoResumen.verTodos": "Show the other {n}",
   "restaurantes.cfoResumen.verMenos": "Show less",
+  "restaurantes.cfoResumen.masIndicadores": "More KPIs",
 };

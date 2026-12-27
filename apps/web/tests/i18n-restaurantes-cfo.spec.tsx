@@ -23,7 +23,7 @@ let rendered: RenderedComponent | undefined;
 const RANGO = "desde=2026-09-21&hasta=2026-09-27&comparar=periodo_anterior";
 const CLAVE_CRUDA = /\brestaurantes\.[a-zA-Z]+\.[A-Za-z0-9.]+/;
 /** Los ids de `useId` dependen de la profundidad del arbol (el proveedor agrega un nivel): se normalizan antes de comparar. */
-const sinIdsDeReact = (html: string): string => html.replace(/([-:])r[0-9][0-9a-z]*:?/g, "$1rID");
+const sinIdsDeReact = (html: string): string => html.replace(/([-:])r[0-9a-z]+:/g, "$1rID");
 const PESTANAS = ["resumen", "ventas", "estado-resultados", "clientes", "platillos", "sucursales", "analisis-clientes", "patrones", "operacion", "softrestaurant"] as const;
 const LISTO: Readonly<Record<(typeof PESTANAS)[number], string>> = {
   resumen: "[data-testid=hallazgo], [data-testid=kpis]",

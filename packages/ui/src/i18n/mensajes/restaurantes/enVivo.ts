@@ -62,11 +62,6 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.linea.cargando": "Cargando el recorrido…",
   "restaurantes.enVivo.linea.error": "No se pudo cargar el recorrido.",
   "restaurantes.enVivo.linea.noDisponible": "El recorrido aún no está activo en tu cuenta; lo activa Atiende.",
-  "restaurantes.enVivo.linea.creado": "Recibido",
-  "restaurantes.enVivo.linea.listo": "Listo",
-  "restaurantes.enVivo.linea.salio": "Salió",
-  "restaurantes.enVivo.linea.entregado": "Entregado",
-  "restaurantes.enVivo.linea.estimado": "Entrega estimada",
   "restaurantes.enVivo.linea.hitos": "Momentos",
   "restaurantes.enVivo.linea.eventos": "Cambios de estado",
   "restaurantes.enVivo.linea.sinEventos": "Sin cambios de estado registrados.",
@@ -121,4 +116,6 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.lluvia.noDisponible": "Lluvia: no disponible aún en tu cuenta.",
   "restaurantes.enVivo.horarios.cerrarEdicion": "Terminar de editar",
   "restaurantes.enVivo.horarios.cruza": "Cierra al día siguiente",
+  "restaurantes.enVivo.llega": "Llega {hora}",
+  "restaurantes.enVivo.demorado": "Demorado",
 } as const satisfies ModuloEs;

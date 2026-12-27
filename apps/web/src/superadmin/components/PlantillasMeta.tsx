@@ -1,10 +1,12 @@
-// Mensajes que Meta debe aprobar: textos listos para capturar, su estado en Meta (solo lectura) y si ya estan activos en Atiende. Los textos salen del catalogo
-// unico (apps/api/src/mensajeria/plantillas-meta.ts); aqui no se redacta ni se envia nada. Backend: GET .../whatsapp-meta/plantillas.
+// Mensajes que Meta debe aprobar: su estado en Meta con el motivo si los rechazo, si ya estan activos en Atiende, y los botones para mandar a revision los que
+// falten y releer el estado (POST .../plantillas/enviar y /actualizar, con confirmacion y codigo de verificacion). Los textos salen del catalogo unico
+// (apps/api/src/mensajeria/plantillas-meta.ts); aqui no se redactan ni se envia nada a clientes.
 import { useCallback, useEffect, useState } from "react";
-import { Copy, FileText } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, StatusBadge, notify, useT } from "@atiende/ui";
+import { Copy, FileText, RefreshCw, Send } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
+import { TablaConsola } from "./TablaConsola.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
 
 interface ComponenteMeta {
@@ -22,7 +24,7 @@ interface Plantilla {
   readonly variables: readonly { readonly nombre: string; readonly ejemplo: string }[];
   readonly cuerpoMeta: { readonly components: readonly ComponenteMeta[] };
   readonly activaEnAtiende: boolean;
-  readonly enMeta: readonly { readonly wabaId: string; readonly estado: string | null }[];
+  readonly enMeta: readonly { readonly wabaId: string; readonly estado: string | null; readonly motivo?: string | null }[];
 }
 interface Respuesta {
   readonly estado: "leida" | "sin_llave" | "sin_credencial" | "no_disponible";
@@ -30,15 +32,41 @@ interface Respuesta {
   readonly plantillas: readonly Plantilla[];
 }
 
-const TONO = { APPROVED: "success", PENDING: "info", REJECTED: "danger", PAUSED: "warning" } as const;
+interface ResultadoAccion {
+  readonly cuentas: readonly { readonly lectura: "ok" | "token_invalido" | "no_disponible"; readonly enviadas: number; readonly noAceptadas: number; readonly pendientes: number }[];
+}
+
+const TONO = { APPROVED: "success", PENDING: "info", REJECTED: "danger", PAUSED: "warning", ERROR: "danger" } as const;
 type EstadoConocido = keyof typeof TONO;
-const esConocido = (e: string): e is EstadoConocido => e in TONO;
+const esConocido = (e: string): e is EstadoConocido => Object.hasOwn(TONO, e);
+/** Motivos que Meta documenta (webhook message_template_status_update) y los errores de formato al dar de alta. */
+const MOTIVOS = {
+  INVALID_FORMAT: "formato",
+  INCORRECT_CATEGORY: "categoria",
+  TAG_CONTENT_MISMATCH: "categoria",
+  CATEGORY_NOT_AVAILABLE: "categoria",
+  ABUSIVE_CONTENT: "contenido",
+  PROMOTIONAL: "contenido",
+  SCAM: "contenido",
+  META_2388019: "tope",
+  META_2388023: "nombre",
+  META_2388025: "nombre",
+  META_2388040: "formato",
+  META_2388047: "formato",
+  META_2388072: "formato",
+  META_2388073: "formato",
+  META_2388293: "formato",
+  META_2388299: "formato",
+} as const;
+const claveMotivo = (m: string) => `waMeta.plantillas.motivo.${Object.hasOwn(MOTIVOS, m) ? MOTIVOS[m as keyof typeof MOTIVOS] : "otro"}` as const;
 
 export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUrl: string; readonly token: string; readonly base: string }) {
   const t = useT(waMeta);
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState(false);
   const [abierta, setAbierta] = useState<Plantilla | null>(null);
+  const [trabajando, setTrabajando] = useState<"enviar" | "actualizar" | null>(null);
+  const { confirmar, dialogo } = useConfirm();
 
   const cargar = useCallback(async () => {
     setError(false);
@@ -61,6 +89,30 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
       notify.success(t("waMeta.plantillas.copiado"));
     } catch {
       notify.error(t("waMeta.plantillas.noCopiado"));
+    }
+  }
+
+  async function ejecutar(accion: "enviar" | "actualizar") {
+    const ok = await confirmar({
+      titulo: t(`waMeta.plantillas.${accion}`),
+      descripcion: t(`waMeta.plantillas.${accion}.confirmar`),
+      confirmar: t(`waMeta.plantillas.${accion}`),
+      cancelar: t("waMeta.cancelar"),
+    });
+    if (!ok) return;
+    setTrabajando(accion);
+    try {
+      const { cuentas } = await fetchJson<ResultadoAccion>(apiBaseUrl, token, `${base}/plantillas/${accion}`, { method: "POST" });
+      const suma = (k: "enviadas" | "noAceptadas" | "pendientes") => cuentas.reduce((n, c) => n + c[k], 0);
+      if (cuentas.some((c) => c.lectura !== "ok")) notify.error(t(cuentas.some((c) => c.lectura === "token_invalido") ? "waMeta.plantillas.tokenInvalido" : "waMeta.plantillas.noLeida"));
+      else if (accion === "actualizar") notify.success(t("waMeta.plantillas.actualizado"));
+      else if (suma("noAceptadas") + suma("pendientes") > 0) notify.warning(t("waMeta.plantillas.enviadoParcial", { enviadas: suma("enviadas"), noAceptadas: suma("noAceptadas"), pendientes: suma("pendientes") }));
+      else notify.success(t("waMeta.plantillas.enviado", { count: suma("enviadas") }));
+      await cargar();
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : t("waMeta.plantillas.errorAccion"));
+    } finally {
+      setTrabajando(null);
     }
   }
 
@@ -95,9 +147,12 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
         ) : (
           <span className="inline-flex flex-wrap gap-1.5">
             {p.enMeta.map((m) => (
-              <StatusBadge key={m.wabaId} tone={m.estado === null ? "neutral" : esConocido(m.estado) ? TONO[m.estado] : "warning"}>
-                {m.estado === null ? t("waMeta.plantillas.meta.falta") : t(`waMeta.plantillas.meta.${esConocido(m.estado) ? m.estado : "otro"}`)}
-              </StatusBadge>
+              <span key={m.wabaId} className="min-w-0">
+                <StatusBadge tone={m.estado === null ? "neutral" : esConocido(m.estado) ? TONO[m.estado] : "warning"}>
+                  {m.estado === null ? t("waMeta.plantillas.meta.falta") : t(`waMeta.plantillas.meta.${esConocido(m.estado) ? m.estado : "otro"}`)}
+                </StatusBadge>
+                {m.motivo && <span className="mt-0.5 block text-xs text-muted-foreground" title={m.motivo}>{t(claveMotivo(m.motivo))}</span>}
+              </span>
             ))}
           </span>
         ),
@@ -105,7 +160,7 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
     {
       id: "atiende",
       encabezado: t("waMeta.plantillas.col.atiende"),
-      celda: (p) => <StatusBadge tone={p.activaEnAtiende ? "success" : "neutral"}>{p.activaEnAtiende ? t("waMeta.plantillas.activa") : t("waMeta.plantillas.inactiva")}</StatusBadge>,
+      celda: (p) => <StatusBadge tone="neutral">{p.activaEnAtiende ? t("waMeta.plantillas.activa") : t("waMeta.plantillas.inactiva")}</StatusBadge>,
     },
     {
       id: "acciones",
@@ -127,12 +182,25 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
     },
   ];
 
+  const celda = (id: string, p: Parameters<(typeof columnas)[number]["celda"]>[0]) => columnas.find((c) => c.id === id)?.celda(p);
   const mensaje = datos ? aviso(datos) : null;
   return (
     <Card data-seccion="plantillas-meta">
       <CardHeader>
         <CardTitle>{t("waMeta.plantillas.titulo")}</CardTitle>
         <p className="text-ui text-muted-foreground">{t("waMeta.plantillas.descripcion")}</p>
+        {datos && datos.cuentas.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" className="gap-1.5" loading={trabajando === "enviar"} disabled={trabajando !== null} onClick={() => void ejecutar("enviar")}>
+              <Send className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {t("waMeta.plantillas.enviar")}
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" loading={trabajando === "actualizar"} disabled={trabajando !== null} onClick={() => void ejecutar("actualizar")}>
+              <RefreshCw className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {t("waMeta.plantillas.actualizar")}
+            </Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {error && !datos && <EstadoError mensaje={t("waMeta.plantillas.errorCarga")} onReintentar={() => void cargar()} />}
@@ -143,13 +211,24 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
             <div className="text-ui">
               <h3 className="font-medium text-foreground">{t("waMeta.plantillas.pasos")}</h3>
               <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted-foreground">
-                {([1, 2, 3, 4, 5] as const).map((n) => (
+                {([1, 2, 3] as const).map((n) => (
                   <li key={n}>{t(`waMeta.plantillas.paso${n}`)}</li>
                 ))}
               </ol>
               <p className="mt-1 text-muted-foreground">{t("waMeta.plantillas.json")}</p>
             </div>
-            <DataTable etiqueta={t("waMeta.plantillas.titulo")} columnas={columnas} filas={datos.plantillas} obtenerId={(p) => p.nombre} paginacion={{ tamano: 10 }} vacio={{ mensaje: t("waMeta.plantillas.errorCarga") }} />
+            <TablaConsola
+              telefono={(p) => ({
+                titulo: p.titulo,
+                marca: celda("meta", p),
+                sub: (
+                  <>
+                    {`${p.cuando} ${p.activaEnAtiende ? t("waMeta.plantillas.activa") : t("waMeta.plantillas.inactiva")}`}
+                    <span className="mt-2 block [&>span]:justify-start">{celda("acciones", p)}</span>
+                  </>
+                ),
+              })}
+              etiqueta={t("waMeta.plantillas.titulo")} columnas={columnas} filas={datos.plantillas} obtenerId={(p) => p.nombre} paginacion={{ tamano: 10 }} vacio={{ mensaje: t("waMeta.plantillas.errorCarga") }} />
           </>
         )}
       </CardContent>
@@ -173,6 +252,7 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
       >
         {abierta && <Textos p={abierta} />}
       </FormDialog>
+      {dialogo}
     </Card>
   );
 }

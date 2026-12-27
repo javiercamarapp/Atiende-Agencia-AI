@@ -40,7 +40,7 @@
   box-shadow: 0 0 18px -4px var(--globo-c1);
   animation: globo-respira 4.2s ease-in-out infinite;
 }
-@media (max-width: 767px) {
+@media (max-width: 860px) {
   .globo-llamada { right: 1rem; bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
 }
 @keyframes globo-entra { from { opacity: 0; transform: translateY(10px) scale(0.85); } to { opacity: 1; transform: none; } }

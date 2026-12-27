@@ -16,7 +16,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Inicio: cambiar el periodo vuelve a pedir las cifras", async ({ page, mock, vigilante }) => {
     await ir(page, "");
-    await expect(main(page).getByText("Número de pedidos")).toBeVisible();
+    await expect(main(page).getByText("Valor promedio")).toBeVisible();
     await mock.limpiarRegistro();
     await main(page).getByText("7 d", { exact: true }).click();
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/kpis/sales" })).length).toBeGreaterThan(0);
@@ -216,6 +216,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Configuracion: guardar WhatsApp y zona horaria (PUT/PATCH), agregar zona (POST)", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
+    for (const ajuste of [/^WhatsApp/, /^Zona horaria/, /^Zonas conocidas/]) await page.getByRole("button", { name: ajuste }).click();
     await page.locator("#config-whatsapp-phone-number-id, [name=config-whatsapp-phone-number-id]").first().fill("109876543210");
     await mock.limpiarRegistro();
     await page.getByRole("button", { name: "Guardar" }).first().click();
@@ -251,6 +252,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Turnos: Guardar turnos hace un PUT con los turnos", async ({ page, mock, vigilante }) => {
     await ir(page, "/turnos");
+    await main(page).getByRole("button", { name: "Editar Comida" }).click();
     await expect(page.getByLabel("Nombre del turno 1")).toHaveValue("Comida");
     await page.getByLabel("Nombre del turno 1").fill("Comida y cena");
     await mock.limpiarRegistro();

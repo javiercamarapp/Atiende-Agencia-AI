@@ -147,4 +147,9 @@ export const restaurantesClienteFicha = {
   "restaurantes.clienteFicha.procedencia": "Origen",
   "restaurantes.clienteFicha.sinProcedencia": "Sin origen registrado",
   "restaurantes.clienteFicha.procedenciaNoDisponible": "no disponible aún",
+  "restaurantes.clienteFicha.editarDatos": "Editar datos y notas",
+  "restaurantes.clienteFicha.ritmo": "Ritmo de pedidos",
+  "restaurantes.clienteFicha.ritmoPedidos": "Últimos {n} pedidos",
+  "restaurantes.clienteFicha.ritmoHueco": "Punto hueco: cancelado o no recogido.",
+  "restaurantes.clienteFicha.pedidosNum": "Pedidos: {n}",
 } as const satisfies ModuloEs;

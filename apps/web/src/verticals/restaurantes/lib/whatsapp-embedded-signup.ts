@@ -7,6 +7,8 @@ export interface ConfigEmbeddedSignup {
   readonly disponible: boolean;
   /** La cuenta usa un solo número para todas sus sucursales: no se conecta por sucursal. Ausente en una API anterior. */
   readonly numeroDeCuenta?: boolean;
+  /** Solo al pedir la conexión de toda la cuenta: cada sucursal conecta su propio número. */
+  readonly numeroPorSucursal?: boolean;
   readonly faltantes: readonly string[];
   readonly appId: string | null;
   readonly configId: string | null;
@@ -17,15 +19,39 @@ export interface ResultadoEmbeddedSignup {
   readonly phoneNumberId: string;
   readonly numero: string | null;
   readonly nombreVerificado: string | null;
-  /** PIN de verificacion en dos pasos que se fijo al registrar el numero: se muestra UNA vez. */
-  readonly pin: string;
+  /** PIN de verificacion en dos pasos que se fijo al registrar el numero: se muestra UNA vez. `null` si el numero sigue en la app del celular. */
+  readonly pin: string | null;
+  readonly coexistencia?: boolean;
+  /** `en_revision` = los mensajes del catalogo se mandaron solos a Meta. */
+  readonly mensajes?: "en_revision" | "no_disponible";
 }
 
-function ruta(apiBaseUrl: string, propertyId: string, branchId: string): string {
-  return `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/config/sucursales/${branchId}/whatsapp/embedded-signup`;
+/** Lo que entrega el flujo de Meta. En coexistencia puede venir solo la cuenta: el servidor averigua el numero. */
+export interface DatosEmbeddedSignup {
+  readonly wabaId: string;
+  readonly phoneNumberId: string | null;
+  /** El dueño eligió seguir usando el número en la app WhatsApp Business del celular. */
+  readonly appDelCelular: boolean;
 }
 
-export function fetchConfigEmbeddedSignup(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, branchId: string): Promise<ConfigEmbeddedSignup> {
+export interface AvancePlantillas {
+  readonly conectada: boolean;
+  readonly total: number;
+  readonly aprobados: number;
+  readonly enRevision: number;
+  readonly conProblema: number;
+}
+
+/** `branchId` null = el número de toda la cuenta. */
+function ruta(apiBaseUrl: string, propertyId: string, branchId: string | null): string {
+  return `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/config/${branchId === null ? "" : `sucursales/${branchId}/`}whatsapp/embedded-signup`;
+}
+
+export function fetchAvancePlantillas(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<AvancePlantillas> {
+  return fetchJson(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/config/whatsapp/plantillas`, token);
+}
+
+export function fetchConfigEmbeddedSignup(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, branchId: string | null): Promise<ConfigEmbeddedSignup> {
   return fetchJson(fetchImpl, ruta(apiBaseUrl, propertyId, branchId), token);
 }
 
@@ -34,10 +60,20 @@ export function conectarEmbeddedSignup(
   apiBaseUrl: string,
   token: string,
   propertyId: string,
-  branchId: string,
-  datos: { readonly code: string; readonly wabaId: string; readonly phoneNumberId: string },
+  branchId: string | null,
+  datos: { readonly code: string } & DatosEmbeddedSignup,
 ): Promise<ResultadoEmbeddedSignup> {
   return sendJson(fetchImpl, ruta(apiBaseUrl, propertyId, branchId), token, "POST", datos);
+}
+
+export type MotivoFalloMeta = "sdk" | "cancelado" | "sinAutorizacion" | "sinRespuesta";
+
+/** Por que no se completo el flujo en el navegador: la pantalla lo traduce. */
+export class ErrorConexionMeta extends Error {
+  constructor(readonly motivo: MotivoFalloMeta) {
+    super(motivo);
+    this.name = "ErrorConexionMeta";
+  }
 }
 
 interface FbSdk {
@@ -59,7 +95,7 @@ export function cargarSdkFacebook(appId: string, version: string): Promise<FbSdk
   if (window.FB) return Promise.resolve(window.FB);
   return new Promise((resolve, reject) => {
     window.fbAsyncInit = () => {
-      if (!window.FB) return reject(new Error("No cargó el SDK de Facebook."));
+      if (!window.FB) return reject(new ErrorConexionMeta("sdk"));
       window.FB.init({ appId, autoLogAppEvents: false, xfbml: false, version });
       resolve(window.FB);
     };
@@ -67,7 +103,7 @@ export function cargarSdkFacebook(appId: string, version: string): Promise<FbSdk
     s.src = SDK_URL;
     s.async = true;
     s.crossOrigin = "anonymous";
-    s.onerror = () => reject(new Error("No se pudo cargar el SDK de Facebook (revisa bloqueadores de anuncios)."));
+    s.onerror = () => reject(new ErrorConexionMeta("sdk"));
     document.body.appendChild(s);
   });
 }
@@ -78,7 +114,7 @@ export function esOrigenMeta(origin: string): boolean {
 }
 
 /** Mensaje `WA_EMBEDDED_SIGNUP` de la ventana de Meta: solo se acepta de un origen de facebook.com. */
-export function leerMensajeEmbeddedSignup(ev: { origin: string; data: unknown }): { wabaId: string; phoneNumberId: string } | "cancelado" | null {
+export function leerMensajeEmbeddedSignup(ev: { origin: string; data: unknown }): DatosEmbeddedSignup | "cancelado" | null {
   if (!esOrigenMeta(ev.origin)) return null;
   let d: unknown = ev.data;
   if (typeof d === "string") {
@@ -93,29 +129,39 @@ export function leerMensajeEmbeddedSignup(ev: { origin: string; data: unknown })
   if (o.event === "CANCEL" || o.event === "ERROR") return "cancelado";
   const wabaId = o.data?.waba_id;
   const phoneNumberId = o.data?.phone_number_id;
-  return typeof wabaId === "string" && typeof phoneNumberId === "string" ? { wabaId, phoneNumberId } : null;
+  if (typeof wabaId !== "string") return null;
+  return { wabaId, phoneNumberId: typeof phoneNumberId === "string" ? phoneNumberId : null, appDelCelular: o.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" };
 }
 
+/** Espera, ya con la autorización, a que la ventana de Meta diga qué cuenta se eligió (el código dura 5 minutos). */
+const ESPERA_CUENTA_MS = 20_000;
+
 /** Abre el flujo de Meta y resuelve con code + ids (o lanza si el dueño cancela). */
-export async function correrEmbeddedSignup(cfg: { readonly appId: string; readonly configId: string; readonly graphApiVersion: string }): Promise<{ code: string; wabaId: string; phoneNumberId: string }> {
+export async function correrEmbeddedSignup(cfg: { readonly appId: string; readonly configId: string; readonly graphApiVersion: string }): Promise<{ code: string } & DatosEmbeddedSignup> {
   const fb = await cargarSdkFacebook(cfg.appId, cfg.graphApiVersion);
   return new Promise((resolve, reject) => {
-    let ids: { wabaId: string; phoneNumberId: string } | null = null;
+    let ids: DatosEmbeddedSignup | null = null;
     let code: string | null = null;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const cerrar = () => {
+      clearTimeout(espera);
+      window.removeEventListener("message", oir);
+    };
+    const fallar = (motivo: MotivoFalloMeta) => {
+      cerrar();
+      reject(new ErrorConexionMeta(motivo));
+    };
     const terminar = () => {
-      if (ids && code) {
-        window.removeEventListener("message", oir);
-        resolve({ code, ...ids });
-      }
+      if (!ids || !code) return;
+      cerrar();
+      resolve({ code, ...ids });
     };
     const oir = (ev: MessageEvent) => {
       // Origen verificado aqui mismo (y otra vez en leerMensajeEmbeddedSignup): solo ventanas de Meta.
       if (!/^https:\/\/([a-z0-9-]+\.)?facebook\.com$/.test(ev.origin)) return;
       const r = leerMensajeEmbeddedSignup(ev);
-      if (r === "cancelado") {
-        window.removeEventListener("message", oir);
-        reject(new Error("Cancelaste la conexión con Meta."));
-      } else if (r) {
+      if (r === "cancelado") fallar("cancelado");
+      else if (r) {
         ids = r;
         terminar();
       }
@@ -124,15 +170,18 @@ export async function correrEmbeddedSignup(cfg: { readonly appId: string; readon
     fb.login(
       (resp) => {
         const c = resp.authResponse?.code;
-        if (!c) {
-          window.removeEventListener("message", oir);
-          reject(new Error("No se completó la autorización en Meta."));
-          return;
-        }
+        if (!c) return fallar("sinAutorizacion");
         code = c;
+        espera = setTimeout(() => fallar("sinRespuesta"), ESPERA_CUENTA_MS);
         terminar();
       },
-      { config_id: cfg.configId, response_type: "code", override_default_response_type: true, extras: { setup: {}, sessionInfoVersion: "3" } },
+      {
+        config_id: cfg.configId,
+        response_type: "code",
+        override_default_response_type: true,
+        // Con este `featureType` la misma ventana admite un número nuevo o uno que ya se usa en la app WhatsApp Business del celular (coexistencia).
+        extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
+      },
     );
   });
 }

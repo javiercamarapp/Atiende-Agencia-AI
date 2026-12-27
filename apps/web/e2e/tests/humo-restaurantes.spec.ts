@@ -32,9 +32,13 @@ test.describe("restaurantes @humo", () => {
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/staff`);
     const fila = page.getByText("Lucia Xool").first();
     await expect(fila).toBeVisible();
-    // Las tarjetas de staff comparten el texto del boton: se acota a la fila de Lucia (la propia fila del owner esta deshabilitada).
-    const baja = page.locator("xpath=//p[normalize-space()='Lucia Xool']/../..").getByRole("button", { name: "Dar de baja" });
-    await expect(baja).toBeVisible();
+    // La baja vive en el menu «Más acciones» de cada persona.
+    const baja = {
+      click: async () => {
+        await page.getByRole("button", { name: "Más acciones de Lucia Xool" }).click();
+        await page.getByRole("menuitem", { name: "Dar de baja" }).click();
+      },
+    };
 
     await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, verificarFoco: false });
 
@@ -51,8 +55,13 @@ test.describe("restaurantes @humo", () => {
     test.fail(true, "BUG-E2E-001: useConfirm pierde el foco al cerrar; quitar test.fail al corregir packages/ui/src/components/ConfirmDialog.tsx");
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/staff`);
-    const baja = page.locator("xpath=//p[normalize-space()='Lucia Xool']/../..").getByRole("button", { name: "Dar de baja" });
-    await expect(baja).toBeVisible();
-    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/ });
+    const menu = page.getByRole("button", { name: "Más acciones de Lucia Xool" });
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Dar de baja" }).click();
+    const dialogo = page.getByRole("alertdialog", { name: /Dar de baja a/ });
+    await dialogo.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialogo).toBeHidden();
+    expect(await mock.buscar({ metodo: "DELETE", ruta: "/staff/miembros/" })).toHaveLength(0);
+    await expect(menu).toBeFocused();
   });
 });

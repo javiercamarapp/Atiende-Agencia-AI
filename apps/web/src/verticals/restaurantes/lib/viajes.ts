@@ -33,6 +33,16 @@ export function etiquetaChofer(c: Chofer): string {
   return `${c.nombre} (${carga})${c.sugerido ? tr("restaurantes.viajes.sugerido") : ""}${c.disponible ? "" : tr("restaurantes.viajes.fueraDeTurnoSufijo")}`;
 }
 
+/** Hasta este número los choferes se ven todos, con su carga; con más, lista desplegable. */
+export const MAX_CHOFERES_A_LA_VISTA = 6;
+
+/** Lo que decide a quién mandar, en corto: «Sugerido · Lleva 1», «Libre» o «Fuera de turno». */
+export function cargaChofer(c: Chofer): string {
+  if (!c.disponible) return tr("restaurantes.viajes.fueraDeTurno");
+  const carga = c.activos > 0 ? tr("restaurantes.viajes.lleva", { n: c.activos }) : tr("restaurantes.viajes.libre");
+  return c.sugerido ? `${tr("restaurantes.viajes.sugeridoCorto")} · ${carga}` : carga;
+}
+
 export function textoBotonSalio(n: number): string {
   return tr("restaurantes.viajes.salio", { count: n });
 }

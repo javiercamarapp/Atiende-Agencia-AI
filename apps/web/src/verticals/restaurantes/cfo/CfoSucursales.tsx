@@ -1,13 +1,13 @@
-// CFO-07 · pestaña Sucursales: ranking, tabla lado a lado con las mismas métricas por sucursal (+ «No asignado» solo con organización completa y
+// CFO-07 · pestaña Sucursales: tabla por lugar en ventas (barra bajo el monto) con las mismas métricas por sucursal (+ «No asignado» solo con organización completa y
 // fila «Total»), atípicos marcados con texto, mini tendencias y selección múltiple que filtra la tabla. «—» = sin dato, nunca 0.
 import { useMemo, useState } from "react";
-import { Store } from "lucide-react";
+import { Columns3, Store, TriangleAlert } from "lucide-react";
 import type { Cifra, FilaSucursalApi, OutlierApi, SucursalesVista } from "@atiende/domain-restaurantes/cfo";
-import { Callout, Card, Checkbox, ChartCard, DataTable, EstadoVacio, PageContainer, RankingBarras, SparklineConsola, TablaDatosGrafica, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
+import { AvisoFila, Button, CeldaConBarra, Checkbox, DataTable, EstadoVacio, PageContainer, Popover, PopoverContent, PopoverTrigger, SparklineConsola, Tarjeta, cn, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
 import { restaurantesCfoSucursales } from "@atiende/ui/i18n/restaurantes/cfoSucursales";
 import { fetchSucursales } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
-import { SIN_DATO, entero, minutos, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
+import { SIN_DATO, entero, minutos, pesos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
@@ -19,6 +19,8 @@ interface FilaTabla {
   readonly id: string;
   readonly tipo: "sucursal" | "total";
   readonly nombre: string;
+  /** Lugar por ventas que manda el servidor; `null` = sin lugar (Total). */
+  readonly posicion: number | null;
   readonly pedidos: number | null;
   readonly netaCentavos: number | null;
   readonly participacion: Cifra | null;
@@ -34,12 +36,14 @@ interface FilaTabla {
 
 function filasDe(d: SucursalesVista): FilaTabla[] {
   const atipicasDe = (id: string): ReadonlySet<MetricaOutlier> => new Set(d.outliers.filter((o) => o.propertyId === id).map((o) => o.metrica));
+  const posicionDe = new Map(d.ranking.map((r) => [r.propertyId, r.posicion]));
   const filas: FilaTabla[] = d.tabla.map((s: FilaSucursalApi) => ({
-    id: s.propertyId, tipo: "sucursal", nombre: s.nombre, pedidos: s.pedidos, netaCentavos: s.netaCentavos, participacion: s.participacionPct, ticket: s.ticket, descuento: s.descuentoPct,
+    id: s.propertyId, tipo: "sucursal", nombre: s.nombre, posicion: posicionDe.get(s.propertyId) ?? null, pedidos: s.pedidos, netaCentavos: s.netaCentavos, participacion: s.participacionPct, ticket: s.ticket, descuento: s.descuentoPct,
     cancelacion: s.cancelacionPct, entregaProm: s.entregaPromedioMin, entregaP90: s.entregaP90Min, costoPedido: s.costoPorPedidoAgente, tendencia: s.miniTendencia, atipicas: atipicasDe(s.propertyId),
   }));
+  filas.sort((a, b) => (a.posicion ?? Infinity) - (b.posicion ?? Infinity));
   filas.push({
-    id: "total", tipo: "total", nombre: tr("restaurantes.cfoSucursales.total"), pedidos: d.total.pedidos, netaCentavos: d.total.netaCentavos, participacion: null, ticket: d.total.ticket, descuento: d.total.descuentoPct, cancelacion: d.total.cancelacionPct,
+    id: "total", tipo: "total", nombre: tr("restaurantes.cfoSucursales.total"), posicion: null, pedidos: d.total.pedidos, netaCentavos: d.total.netaCentavos, participacion: null, ticket: d.total.ticket, descuento: d.total.descuentoPct, cancelacion: d.total.cancelacionPct,
     entregaProm: d.total.entregaPromedioMin, entregaP90: d.total.entregaP90Min, costoPedido: d.total.costoPorPedidoAgente, tendencia: [], atipicas: new Set(),
   });
   return filas;
@@ -87,41 +91,44 @@ function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; re
     return (
       <>
         <AvisosCfo vista={d} />
-        <EstadoVacio icon={Store} titulo={t("restaurantes.cfoSucursales.sinSucursales")} mensaje={t("restaurantes.cfoSucursales.sinSucursalesMensaje")} />
+        <EstadoVacio icon={Store} imagen="fachada" titulo={t("restaurantes.cfoSucursales.sinSucursales")} mensaje={t("restaurantes.cfoSucursales.sinSucursalesMensaje")} />
       </>
     );
   }
-  const ranking = d.ranking.map((r) => {
-    const fila = d.tabla.find((t) => t.propertyId === r.propertyId);
-    return { id: r.propertyId, etiqueta: r.nombre, valor: r.netaCentavos, posicion: r.posicion, participacionPct: fila?.participacionPct.valor ?? null, outlier: d.outliers.some((o) => o.propertyId === r.propertyId && o.metrica === "netaCentavos") };
-  });
+  const max = Math.max(...d.tabla.map((s) => s.netaCentavos), 0);
   return (
     <>
       <AvisosCfo vista={d} />
       {d.outliers.length > 0 && (
-        <Callout tone="warning" titulo={t("restaurantes.cfoSucursales.fueraDeLoNormal")} data-testid="cfo-outliers">
-          <ul className="list-disc space-y-0.5 pl-4">
-            {d.outliers.map((o) => (
-              <li key={`${o.propertyId}-${o.metrica}`}>
-                {t("restaurantes.cfoSucursales.outlier", { nombre: o.nombre, metrica: ETIQUETA_METRICA[o.metrica].toLowerCase(), valor: valorMetrica(o.metrica, o.valor), mediana: valorMetrica(o.metrica, o.mediana) })}
-                .
-              </li>
-            ))}
-          </ul>
-        </Callout>
+        <AvisoFila icono={TriangleAlert} data-testid="cfo-outliers">
+          <span className="font-semibold">{t("restaurantes.cfoSucursales.fueraDeLoNormal")}: </span>
+          <span className="font-normal">{d.outliers.map((o) => t("restaurantes.cfoSucursales.outlier", { nombre: o.nombre, metrica: ETIQUETA_METRICA[o.metrica].toLowerCase(), valor: valorMetrica(o.metrica, o.valor), mediana: valorMetrica(o.metrica, o.mediana) })).join(" · ")}</span>
+        </AvisoFila>
       )}
-      <ChartCard titulo={t("restaurantes.cfoSucursales.ranking")} subtitulo={t("restaurantes.cfoSucursales.rankingSub")} tamano="M">
-        <RankingBarras filas={ranking} formato={pesos} etiquetaOutlier={t("restaurantes.cfoSucursales.atipica")} sinDatos={t("restaurantes.cfoSucursales.sinVentas")} />
-        <TablaDatosGrafica titulo={t("restaurantes.cfoSucursales.rankingTabla")} encabezados={[t("restaurantes.cfoSucursales.col.posicion"), t("restaurantes.cfoSucursales.col.sucursal"), t("restaurantes.cfoSucursales.col.neta")]} filas={d.ranking.map((r) => [r.posicion, r.nombre, pesosExactos(r.netaCentavos)])} />
-      </ChartCard>
 
-      <Card className="space-y-3 p-3" data-testid="cfo-tabla-sucursales">
-        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <legend className="mb-1 text-xs font-medium text-muted-foreground">{t("restaurantes.cfoSucursales.mostrar")}</legend>
-          {d.tabla.map((s) => (
-            <Checkbox key={s.propertyId} label={s.nombre} checked={!ocultas.has(s.propertyId)} onChange={() => onAlternar(s.propertyId)} data-testid={`mostrar-${s.propertyId}`} />
-          ))}
-        </fieldset>
+      <Tarjeta
+        variante="flush"
+        titulo={t("restaurantes.cfoSucursales.ranking")}
+        accion={
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="outline" size="sm" className="gap-1.5" data-testid="sucursales-visibles">
+                <Columns3 className="size-3.5" aria-hidden="true" />
+                {ocultas.size > 0 ? t("restaurantes.cfoSucursales.visiblesDe", { n: d.tabla.filter((s) => !ocultas.has(s.propertyId)).length, total: d.tabla.length }) : t("restaurantes.cfoSucursales.visibles")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72" aria-label={t("restaurantes.cfoSucursales.visibles")}>
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-xs font-medium text-muted-foreground">{t("restaurantes.cfoSucursales.mostrar")}</legend>
+                {d.tabla.map((s) => (
+                  <Checkbox key={s.propertyId} label={s.nombre} checked={!ocultas.has(s.propertyId)} onChange={() => onAlternar(s.propertyId)} data-testid={`mostrar-${s.propertyId}`} />
+                ))}
+              </fieldset>
+            </PopoverContent>
+          </Popover>
+        }
+      >
+        <div data-testid="cfo-tabla-sucursales">
         <DataTable<FilaTabla>
           etiqueta={t("restaurantes.cfoSucursales.ladoALado")}
           filas={visibles}
@@ -131,9 +138,9 @@ function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; re
           atributosFila={(f) => ({ "data-fila": f.id, "data-tipo": f.tipo })}
           vacio={{ titulo: t("restaurantes.cfoSucursales.sinVisibles"), mensaje: t("restaurantes.cfoSucursales.sinVisiblesMensaje") }}
           columnas={[
-            { id: "nombre", encabezado: t("restaurantes.cfoSucursales.col.sucursal"), principal: true, celda: (f) => <span className={f.tipo === "total" ? "font-semibold" : undefined}>{f.nombre}</span> },
+            { id: "nombre", encabezado: t("restaurantes.cfoSucursales.col.sucursal"), principal: true, celda: (f) => <span className={cn("flex items-baseline gap-2", f.tipo === "total" && "font-semibold")}>{f.posicion !== null ? <span className="w-4 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">{f.posicion}</span> : null}<span>{f.nombre}</span></span> },
             { id: "pedidos", encabezado: t("restaurantes.cfoSucursales.col.pedidos"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => entero(f.pedidos) },
-            { id: "neta", encabezado: t("restaurantes.cfoSucursales.col.neta"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => <>{pesos(f.netaCentavos)}<Atipica visible={f.atipicas.has("netaCentavos")} /></> },
+            { id: "neta", encabezado: t("restaurantes.cfoSucursales.col.neta"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => <>{f.tipo === "total" ? pesos(f.netaCentavos) : <CeldaConBarra valor={f.netaCentavos} max={max} texto={pesos(f.netaCentavos)} resaltada={f.posicion === 1} />}<Atipica visible={f.atipicas.has("netaCentavos")} /></> },
             { id: "part", encabezado: t("restaurantes.cfoSucursales.col.participacion"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => (f.participacion ? textoCifra(f.participacion, "pct") : SIN_DATO) },
             { id: "ticket", encabezado: t("restaurantes.cfoSucursales.col.ticket"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => <>{f.ticket ? textoCifra(f.ticket, "centavos") : SIN_DATO}<Atipica visible={f.atipicas.has("ticket")} /></> },
             { id: "desc", encabezado: t("restaurantes.cfoSucursales.col.descuento"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => <>{f.descuento ? textoCifra(f.descuento, "pct") : SIN_DATO}<Atipica visible={f.atipicas.has("descuentoPct")} /></> },
@@ -162,12 +169,13 @@ function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; re
             },
           ]}
         />
-        <p className="text-xs text-muted-foreground" data-testid="leyenda-total">
+        <p className="px-[18px] py-3 text-xs text-muted-foreground" data-testid="leyenda-total">
           {t("restaurantes.cfoSucursales.totalSuma")}
           {d.noAsignado ? ` ${t("restaurantes.cfoSucursales.noAsignado", { monto: textoCifra(d.noAsignado.costoAgenteCentavos, "centavos") })}` : ""}
           {ocultas.size > 0 ? t("restaurantes.cfoSucursales.ocultas") : ""}
         </p>
-      </Card>
+        </div>
+      </Tarjeta>
     </>
   );
 }

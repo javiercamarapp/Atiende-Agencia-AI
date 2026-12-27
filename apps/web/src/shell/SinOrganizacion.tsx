@@ -19,7 +19,7 @@ export function SinOrganizacionPage() {
   const correo = ((location.state ?? null) as SinOrganizacionState | null)?.email ?? guardada?.email;
 
   return (
-    <MarcoPublico titulo={t("cuenta.sinOrg.titulo")}>
+    <MarcoPublico imagen="equipo" titulo={t("cuenta.sinOrg.titulo")}>
       <p className="text-sm text-muted-foreground">{correo ? t("cuenta.sinOrg.notaCorreo", { correo }) : t("cuenta.sinOrg.nota")}</p>
       <Button
         type="button"

@@ -30,7 +30,6 @@ export const restaurantesComandas = {
   "restaurantes.comandas.titulo": "Comandas al POS",
   "restaurantes.comandas.cargandoEstado": "Cargando el estado de SoftRestaurant…",
   "restaurantes.comandas.estadoAria": "Estado de SoftRestaurant",
-  "restaurantes.comandas.noConectado.titulo": "SoftRestaurant aún no está conectado",
   "restaurantes.comandas.noConectado.texto": "Los pedidos no llegan solos al punto de venta: captura aquí cada comanda y márcala como capturada. El envío automático se activa cuando el distribuidor de SoftRestaurant dé acceso.",
   "restaurantes.comandas.sinMigracion.titulo": "Cola no disponible aún",
   "restaurantes.comandas.sinMigracion.texto": "Aún no está activo en tu cuenta; lo activa Atiende.",
@@ -78,4 +77,9 @@ export const restaurantesComandas = {
   "restaurantes.comandas.vacioAyuda": "Cuando falte capturar una, aparecerá aquí.",
   "restaurantes.comandas.forma.transferencia": "Transferencia",
   "restaurantes.comandas.forma.sinDato": "Forma de pago sin registrar",
+  "restaurantes.comandas.noConectado.linea": "Captura a mano: SoftRestaurant aún no está conectado.",
+  "restaurantes.comandas.pasoDe": "Pasó de {min} min",
+  "restaurantes.comandas.ajustes": "Ajustes",
+  "restaurantes.comandas.quitarFiltros": "Quitar filtros",
+  "restaurantes.comandas.vacioTodo": "Nada por capturar",
 } as const satisfies ModuloEs;

@@ -186,7 +186,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
         // Campana con contador en la cabecera movil.
         notificaciones={{ to: "/superadmin/notificaciones", contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas }}
       >
-        <div className="grid min-w-0 gap-4">
+        <div className="contents [&>:not(:last-child)]:mb-4">
           <ImpersonacionBanner apiBaseUrl={apiBaseUrl} token={session.token} />
           <StepUpDialog />
           <AvisoCifrasCerradas apiBaseUrl={apiBaseUrl} token={session.token} onAbierto={() => setRecarga((n) => n + 1)} />

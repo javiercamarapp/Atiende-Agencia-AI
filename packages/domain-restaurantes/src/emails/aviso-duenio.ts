@@ -17,7 +17,6 @@ export function correoAvisoDuenio(a: AvisoDuenioCorreo): CorreoListo {
   return componerCorreo(a.titulo, {
     titulo: a.titulo,
     preheader: a.cuerpo ?? "Ábrelo en tu panel para atenderlo.",
-    imagen: "alerta",
     etiqueta: a.critico ? { texto: "Requiere atención ahora", color: COLOR_ETIQUETA.rojo } : { texto: "Por revisar", color: COLOR_ETIQUETA.ambar },
     parrafosHtml: [a.cuerpo ? escapeHtml(a.cuerpo) : "Ábrelo en tu panel para atenderlo."],
     tabla: { filas: [{ etiqueta: "Restaurante", valor: a.organizacion }] },

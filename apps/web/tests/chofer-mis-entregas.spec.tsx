@@ -106,12 +106,13 @@ describe("lista de entregas", () => {
     expect(document.querySelector('a[href^="https://www.google.com/maps/search"]')).not.toBeNull();
   });
 
-  it("los botones principales miden 56 dp (h-14), incluidos «No pude entregar» y Actualizar", async () => {
+  it("los botones principales miden 56 dp (h-14), incluido Actualizar; «No pude entregar» es texto de 44 px", async () => {
     montar(servidorBasico());
     await esperar();
-    for (const nombre of [/^Entregado$/, /^Llamar$/, /^No pude entregar$/, /Actualizar/]) {
+    for (const nombre of [/^Entregado$/, /^Llamar$/, /Actualizar/]) {
       expect(boton(nombre)!.className).toContain("h-14");
     }
+    expect(boton(/^No pude entregar$/)!.className).toContain("h-11");
   });
 
   it("sin entregas: estado vacio honesto; con error de carga: mensaje y Reintentar", async () => {

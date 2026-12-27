@@ -5,12 +5,13 @@
 // docs/SUPERADMIN_ORGANIZACIONES.md). Confirmar pide tu codigo MFA (step-up).
 // "Plan de cuenta" NO es el plan de cobro: no toca Stripe ni la facturacion.
 import { useEffect, useState, type FormEvent } from "react";
-import { Building2, Plus } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, Textarea, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { Building2, MoreHorizontal, Plus } from "lucide-react";
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, Textarea, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminGestion } from "@atiende/ui/i18n/superadmin/gestion";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ACCION_ESTADO_TONES, ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -198,6 +199,46 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
   const pendientes = acciones.filter((a) => a.estado === "pending" && a.venceEnMs > Date.now());
   const nombreDe = (id: string | null) => (id ? (organizaciones.find((o) => o.id === id)?.name ?? id) : t("superadmin.gestion.orgNuevaParentesis"));
 
+  const accionesDe = (o: Organizacion) => (
+    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+      {o.status === "suspended" ? (
+        <Button variant="outline" size="sm" onClick={() => abrir({ tipo: "reactivar", organizationId: o.id, etiqueta: t("superadmin.gestion.reactivarNombre", { nombre: o.name }), payload: {} })}>
+          {ETIQUETA_TIPO.reactivar}
+        </Button>
+      ) : (
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              abrir({
+                tipo: "cambiar_plan",
+                organizationId: o.id,
+                etiqueta: t(o.status === "active" ? "superadmin.gestion.aPruebaNombre" : "superadmin.gestion.aActivaNombre", { nombre: o.name }),
+                payload: { plan: o.status === "active" ? "trial" : "active" },
+              })
+            }
+          >
+            {t(o.status === "active" ? "superadmin.gestion.aPrueba" : "superadmin.gestion.aActiva")}
+          </Button>
+          {/* Suspender corta el acceso de todo un equipo: un toque mas, y despues su motivo y su codigo de verificacion. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" aria-label={t("superadmin.gestion.mas", { nombre: o.name })}>
+                <MoreHorizontal className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => abrir({ tipo: "suspender", organizationId: o.id, etiqueta: t("superadmin.gestion.suspenderNombre", { nombre: o.name }), payload: {} })}>
+                {ETIQUETA_TIPO.suspender}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )}
+    </span>
+  );
+
   const columnas: readonly DataTableColumna<Organizacion>[] = [
     {
       id: "nombre",
@@ -219,35 +260,7 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
             encabezado: <span className="sr-only">{t("superadmin.gestion.col.accion")}</span>,
             etiqueta: "",
             alinear: "right" as const,
-            celda: (o: Organizacion) => (
-              <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                {o.status === "suspended" ? (
-                  <Button variant="outline" size="sm" onClick={() => abrir({ tipo: "reactivar", organizationId: o.id, etiqueta: t("superadmin.gestion.reactivarNombre", { nombre: o.name }), payload: {} })}>
-                    {ETIQUETA_TIPO.reactivar}
-                  </Button>
-                ) : (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        abrir({
-                          tipo: "cambiar_plan",
-                          organizationId: o.id,
-                          etiqueta: t(o.status === "active" ? "superadmin.gestion.aPruebaNombre" : "superadmin.gestion.aActivaNombre", { nombre: o.name }),
-                          payload: { plan: o.status === "active" ? "trial" : "active" },
-                        })
-                      }
-                    >
-                      {t(o.status === "active" ? "superadmin.gestion.aPrueba" : "superadmin.gestion.aActiva")}
-                    </Button>
-                    <Button variant="danger" size="sm" onClick={() => abrir({ tipo: "suspender", organizationId: o.id, etiqueta: t("superadmin.gestion.suspenderNombre", { nombre: o.name }), payload: {} })}>
-                      {ETIQUETA_TIPO.suspender}
-                    </Button>
-                  </>
-                )}
-              </span>
-            ),
+            celda: accionesDe,
           },
         ]
       : []),
@@ -351,7 +364,8 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
           <CardTitle>{t("superadmin.comun.organizaciones")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <DataTable
+          <TablaConsola
+            telefono={(o) => ({ titulo: o.name, marca: o.status === "active" ? null : badgeDeEstado(o.status), sub: o.slug, fin: disponible ? accionesDe(o) : null })}
             etiqueta={t("superadmin.comun.organizaciones")}
             columnas={columnas}
             filas={organizaciones}

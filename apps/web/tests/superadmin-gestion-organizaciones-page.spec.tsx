@@ -52,7 +52,9 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Los Taquitos de PM");
     expect(t).toContain("Pasar a prueba");
-    expect(t).toContain("Suspender");
+    // Suspender no es un boton rojo en cada fila: vive en «Más», a un toque.
+    expect([...rendered.container.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Suspender");
+    expect(rendered.container.querySelector('button[aria-label="Más acciones: Los Taquitos de PM"]')).not.toBeNull();
     expect(t).toContain("Reactivar"); // la suspendida
     expect(t).toContain("Dar de alta una cuenta");
   });
@@ -74,7 +76,14 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     stub({ post: (url, body) => { post = { url, body }; } });
     rendered = render();
     await esperar();
-    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Suspender")!);
+    const mas = rendered.container.querySelector<HTMLButtonElement>('button[aria-label="Más acciones: Los Taquitos de PM"]')!;
+    await act(async () => {
+      mas.focus();
+      mas.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await esperar();
+    click([...document.body.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === "Suspender")!);
+    await esperar();
     const motivo = document.body.querySelector("#org-motivo") as HTMLTextAreaElement;
     const form = document.body.querySelector("#form-solicitud-org") as HTMLFormElement;
     changeValue(motivo, "corto");

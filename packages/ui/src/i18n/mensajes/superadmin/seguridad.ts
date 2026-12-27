@@ -137,4 +137,5 @@ export const superadminSeguridad = {
   "superadmin.seguridad.sup.origen.superadmin": "Esta consola",
   "superadmin.seguridad.sup.origen.resend": "Servicio de correo",
   "superadmin.seguridad.sup.dialogoNota": "Dejará de recibir promociones y avisos de todas las cuentas.",
+  "superadmin.seguridad.deneg.intentos": "{n} intentos seguidos",
 } as const satisfies ModuloEs;

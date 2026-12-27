@@ -1,17 +1,17 @@
 // CFO-08 · pestaña Patrones: estacionalidad semanal y mensual, días pico, colonias (k ≥ 5: lo demás es «(otras)»), canal × hora y días entre pedidos.
 // Privacidad: las colonias con menos de 5 pedidos o 5 clientes ya llegan agrupadas en «(otras)»; la pantalla las agrupa de nuevo si alguna llegara chica.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Repeat2, ShieldCheck } from "lucide-react";
 import type { ColoniaApi, PatronesVista } from "@atiende/domain-restaurantes/cfo";
-import { ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, RankingBarras, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
+import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, Plegado, StatusBadge, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
+import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { restaurantesCfoPatrones } from "@atiende/ui/i18n/restaurantes/cfoPatrones";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { fetchPatrones } from "./cfo-client.ts";
 import { enlaceDeAccion, type CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, etiquetaMes, etiquetaSource, minutos, pesos, pesosExactos, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista } from "./piezas.tsx";
-import { BarrasCfo, DIAS_CORTOS, claveCarga, mesCorto } from "./piezas-b.tsx";
+import { BarrasCfo, DIAS_CORTOS, TablaODosLineas, claveCarga, mesCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 export const K_COLONIAS = 5;
@@ -44,15 +44,31 @@ export function agruparColoniasChicas(colonias: readonly ColoniaApi[], k = K_COL
   return [...grandes, ...otras.values()];
 }
 
+const CLAVE_DIA = ["restaurantes.cfo.dia.1", "restaurantes.cfo.dia.2", "restaurantes.cfo.dia.3", "restaurantes.cfo.dia.4", "restaurantes.cfo.dia.5", "restaurantes.cfo.dia.6", "restaurantes.cfo.dia.7"] as const;
+
 function Semanal({ d }: { readonly d: PatronesVista }) {
-  const filas = d.estacionalidadSemanal;
+  const td = useT(restaurantesCfo);
+  // El servidor manda el dia en español; la pantalla lo dice en su idioma.
+  const nombre = (dow: number, respaldo: string): string => {
+    const clave = CLAVE_DIA[dow - 1];
+    const dia = clave ? td(clave) : respaldo;
+    return dia.charAt(0).toUpperCase() + dia.slice(1);
+  };
+  const filas = d.estacionalidadSemanal.map((f) => ({ ...f, etiqueta: nombre(f.dow, f.etiqueta) }));
   const conDato = filas.filter((f) => f.promedioDiaCentavos !== null);
   const media = conDato.length > 0 ? conDato.reduce((s, f) => s + (f.promedioDiaCentavos ?? 0), 0) / conDato.length : 0;
   const picos = conDato.filter((f) => media > 0 && (f.promedioDiaCentavos ?? 0) >= media * UMBRAL_PICO);
   const t = useT(restaurantesCfoPatrones);
+  const mayor = filas.reduce((m, f, i) => ((f.promedioDiaCentavos ?? 0) > (filas[m]?.promedioDiaCentavos ?? 0) ? i : m), 0);
+  const fuerte = filas[mayor];
   return (
     <ChartCard titulo={t("restaurantes.cfoPatrones.semanal")} subtitulo={t("restaurantes.cfoPatrones.semanalSub")} tamano="M">
-      <BarrasCfo datos={filas.map((f) => ({ etiqueta: DIAS_CORTOS[f.dow - 1] ?? f.etiqueta, valor: f.promedioDiaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
+      {fuerte && (fuerte.promedioDiaCentavos ?? 0) > 0 && (
+        <p className="mb-3 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="dia-fuerte">
+          {t("restaurantes.cfoPatrones.diaFuerte", { dia: fuerte.etiqueta, monto: pesos(fuerte.promedioDiaCentavos) })}
+        </p>
+      )}
+      <BarrasCfo hi={mayor} datos={filas.map((f) => ({ etiqueta: DIAS_CORTOS[f.dow - 1] ?? f.etiqueta, valor: f.promedioDiaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
       {picos.length > 0 && (
         <p className="mt-2 text-xs" data-testid="dias-pico">
           <span className="font-medium">{t("restaurantes.cfoPatrones.diasPico")}</span>
@@ -71,9 +87,11 @@ function Semanal({ d }: { readonly d: PatronesVista }) {
 function Mensual({ d }: { readonly d: PatronesVista }) {
   const filas = d.estacionalidadMensual;
   const t = useT(restaurantesCfoPatrones);
+  // Un solo mes no se compara con nada: es el mismo total del periodo.
+  if (filas.length < 2) return null;
   return (
     <ChartCard titulo={t("restaurantes.cfoPatrones.mensual")} subtitulo={t("restaurantes.cfoPatrones.mensualSub")} tamano="M">
-      <BarrasCfo datos={filas.map((m) => ({ etiqueta: mesCorto(m.mes), valor: m.netaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
+      <BarrasCfo hi={filas.reduce((a, m, i) => (m.netaCentavos > filas[a]!.netaCentavos ? i : a), 0)} datos={filas.map((m) => ({ etiqueta: mesCorto(m.mes), valor: m.netaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
       <TablaDatosGrafica titulo={t("restaurantes.cfoPatrones.mensual")} encabezados={[t("restaurantes.cfoPatrones.col.mes"), t("restaurantes.cfoPatrones.col.diasPeriodo"), t("restaurantes.cfoPatrones.col.pedidos"), t("restaurantes.cfoPatrones.col.neta")]} filas={filas.map((m) => [etiquetaMes(m.mes), entero(m.dias), entero(m.pedidos), pesosExactos(m.netaCentavos)])} />
     </ChartCard>
   );
@@ -85,16 +103,17 @@ function Colonias({ d }: { readonly d: PatronesVista }) {
   const mostrar = (colonia: string): string => (colonia === NOMBRE_OTRAS ? t("restaurantes.cfoPatrones.otras") : colonia);
   const nombres = new Map(d.sucursales.map((s) => [s.propertyId, s.nombre]));
   const filas = useMemo(() => agruparColoniasChicas(d.colonias).sort((a, b) => b.pedidos - a.pedidos || (a.colonia < b.colonia ? -1 : 1)), [d.colonias]);
-  const { ranking, otras, totalPedidos } = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of filas) m.set(c.colonia, (m.get(c.colonia) ?? 0) + c.pedidos);
-    const otras = m.get(NOMBRE_OTRAS) ?? 0;
-    m.delete(NOMBRE_OTRAS);
-    const top = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
-    // «(otras)» siempre cierra el ranking: es lo que protege la privacidad y tiene que verse.
-    const lista = [...top, ...(otras > 0 ? ([[NOMBRE_OTRAS, otras]] as Array<[string, number]>) : [])];
-    return { ranking: lista.map(([colonia, pedidos]) => ({ id: colonia, etiqueta: mostrar(colonia), valor: pedidos })), otras, totalPedidos: filas.reduce((s, c) => s + c.pedidos, 0) };
-  }, [filas, t]);
+  const { porColonia, otras, totalPedidos, max } = useMemo(() => {
+    const m = new Map<string, { pedidos: number; sucursales: number }>();
+    for (const c of filas) {
+      const a = m.get(c.colonia);
+      m.set(c.colonia, { pedidos: (a?.pedidos ?? 0) + c.pedidos, sucursales: (a?.sucursales ?? 0) + 1 });
+    }
+    return { porColonia: m, otras: m.get(NOMBRE_OTRAS)?.pedidos ?? 0, totalPedidos: filas.reduce((s, c) => s + c.pedidos, 0), max: Math.max(...filas.map((c) => c.pedidos), 0) };
+  }, [filas]);
+  const mayor = filas[0];
+  const [todas, setTodas] = useState(false);
+  const cercana = (f: ColoniaApi) => `${nombres.get(f.sucursalCercanaId ?? "") ?? t("restaurantes.cfoPatrones.otraSucursal")}${f.distanciaKm === null ? "" : ` · ${f.distanciaKm.toFixed(1)} km`}`;
   return (
     <ChartCard titulo={t("restaurantes.cfoPatrones.colonias")} subtitulo={t("restaurantes.cfoPatrones.coloniasSub")} tamano="L">
       {filas.length === 0 ? (
@@ -103,14 +122,24 @@ function Colonias({ d }: { readonly d: PatronesVista }) {
         </p>
       ) : (
         <>
-          <RankingBarras filas={ranking} formato={entero} sinDatos={t("restaurantes.cfoPatrones.sinDomicilio")} />
           {otras > 0 && (
-            <p className="mt-2 text-xs text-muted-foreground" data-testid="colonias-otras">
+            <p className="mb-1 text-xs text-muted-foreground" data-testid="colonias-otras">
               {t("restaurantes.cfoPatrones.otrasJunta", { otras: t("restaurantes.cfoPatrones.otras"), n: entero(otras), pct: totalPedidos > 0 ? t("restaurantes.cfoPatrones.pct", { n: Math.round((otras / totalPedidos) * 100) }) : SIN_DATO })}
             </p>
           )}
-          <div className="mt-3">
-            <DataTable<ColoniaApi>
+          <div>
+            <TablaODosLineas
+              barra
+              aria={t("restaurantes.cfoPatrones.coloniasTabla")}
+              filas={(todas ? filas : filas.slice(0, 8)).map((f) => ({
+                id: `${f.propertyId}-${f.colonia}`,
+                etiqueta: mostrar(f.colonia),
+                sub: [nombres.get(f.propertyId) ?? SIN_DATO, textoCifra(f.ticket, "centavos"), minutos(f.entregaPromedioMin.valor), f.sucursalCercanaId !== null && f.sucursalCercanaId !== f.propertyId ? `${t("restaurantes.cfoPatrones.masCerca")}: ${cercana(f)}` : ""].filter(Boolean).join(" · "),
+                valor: f.pedidos,
+                texto: entero(f.pedidos),
+              }))}
+              pie={filas.length > 8 ? <Button type="button" variant="ghost" size="sm" aria-expanded={todas} onClick={() => setTodas((v) => !v)}>{todas ? t("restaurantes.cfoPatrones.verMenos") : t("restaurantes.cfoPatrones.verTodas", { n: filas.length })}</Button> : undefined}
+              tabla={<DataTable<ColoniaApi>
               etiqueta={t("restaurantes.cfoPatrones.coloniasTabla")}
               filas={filas}
               obtenerId={(f) => `${f.propertyId}-${f.colonia}`}
@@ -118,17 +147,35 @@ function Colonias({ d }: { readonly d: PatronesVista }) {
               vista="tabla"
               atributosFila={(f) => ({ "data-colonia": f.colonia })}
               columnas={[
-                { id: "c", encabezado: t("restaurantes.cfoPatrones.col.colonia"), principal: true, celda: (f) => mostrar(f.colonia) },
+                { id: "c", encabezado: t("restaurantes.cfoPatrones.col.colonia"), principal: true, celda: (f) => {
+                  const c = porColonia.get(f.colonia);
+                  return (
+                    <>
+                      {mostrar(f.colonia)}
+                      {c && c.sucursales > 1 && <span className="block text-xs font-normal text-muted-foreground">{t("restaurantes.cfoPatrones.entreTodas", { n: entero(c.pedidos) })}</span>}
+                    </>
+                  );
+                } },
                 { id: "s", encabezado: t("restaurantes.cfoPatrones.col.sucursal"), celda: (f) => nombres.get(f.propertyId) ?? SIN_DATO },
-                { id: "p", encabezado: t("restaurantes.cfoPatrones.col.pedidos"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.pedidos) },
+                { id: "p", encabezado: t("restaurantes.cfoPatrones.col.pedidos"), alinear: "right", className: "tabular-nums", celda: (f) => <CeldaConBarra valor={f.pedidos} max={max} texto={entero(f.pedidos)} resaltada={f === mayor} /> },
                 { id: "t", encabezado: t("restaurantes.cfoPatrones.col.ticket"), alinear: "right", className: "tabular-nums", celda: (f) => textoCifra(f.ticket, "centavos") },
                 { id: "e", encabezado: t("restaurantes.cfoPatrones.col.entregaProm"), alinear: "right", className: "tabular-nums", celda: (f) => minutos(f.entregaPromedioMin.valor) },
                 {
                   id: "d",
                   encabezado: t("restaurantes.cfoPatrones.col.despacho"),
-                  celda: (f) => (f.sucursalCercanaId === null ? SIN_DATO : `${nombres.get(f.sucursalCercanaId) ?? t("restaurantes.cfoPatrones.otraSucursal")}${f.distanciaKm === null ? "" : ` · ${f.distanciaKm.toFixed(1)} km`}`),
+                  celda: (f) =>
+                    f.sucursalCercanaId === null ? (
+                      SIN_DATO
+                    ) : f.sucursalCercanaId === f.propertyId ? (
+                      <span className="text-muted-foreground">{cercana(f)}</span>
+                    ) : (
+                      <>
+                        {cercana(f)} <StatusBadge tone="warning">{t("restaurantes.cfoPatrones.masCerca")}</StatusBadge>
+                      </>
+                    ),
                 },
               ]}
+            />}
             />
           </div>
         </>
@@ -145,14 +192,17 @@ function CanalPorHora({ d }: { readonly d: PatronesVista }) {
   const celdas: CeldaHeatmapUi[] = d.canalPorHora.map((c) => ({ fila: fuentes.indexOf(c.source), columna: c.hora, valor: c.pedidos }));
   const t = useT(restaurantesCfoPatrones);
   return (
-    <ChartCard titulo={t("restaurantes.cfoPatrones.canalHora")} subtitulo={t("restaurantes.cfoPatrones.canalHoraSub")} tamano="M">
+    <Tarjeta variante="flush" etiqueta={t("restaurantes.cfoPatrones.canalHora")}>
+      <Plegado titulo={t("restaurantes.cfoPatrones.canalHora")}>
+      <p className="mb-2 text-xs text-muted-foreground">{t("restaurantes.cfoPatrones.canalHoraSub")}</p>
       <Heatmap celdas={celdas} filas={Math.max(1, fuentes.length)} etiquetasFilas={fuentes.map(etiquetaSource)} formato={entero} metrica="pedidos" sinDatos={t("restaurantes.cfoPatrones.sinCanal")} />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoPatrones.canalHoraTabla")}
         encabezados={[t("restaurantes.cfoPatrones.col.canal"), t("restaurantes.cfoPatrones.col.hora"), t("restaurantes.cfoPatrones.col.pedidos"), t("restaurantes.cfoPatrones.col.neta")]}
         filas={[...d.canalPorHora].sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : a.hora - b.hora)).map((c) => [etiquetaSource(c.source), t("restaurantes.cfoPatrones.hora", { hora: c.hora }), entero(c.pedidos), pesosExactos(c.netaCentavos)])}
       />
-    </ChartCard>
+      </Plegado>
+    </Tarjeta>
   );
 }
 
@@ -168,26 +218,16 @@ export function CfoPatrones(props: CfoPaginaProps) {
           d.estacionalidadSemanal.every((f) => f.pedidos === 0) && d.colonias.length === 0 && d.canalPorHora.length === 0 ? (
             <>
               <AvisosCfo vista={d} />
-              <EstadoVacio icon={ShieldCheck} titulo={t("restaurantes.cfoPatrones.sinPatrones")} mensaje={t("restaurantes.cfoPatrones.sinPatronesMensaje")} />
+              <EstadoVacio imagen="calendario" titulo={t("restaurantes.cfoPatrones.sinPatrones")} mensaje={t("restaurantes.cfoPatrones.sinPatronesMensaje")} />
             </>
           ) : (
             <>
               <AvisosCfo vista={d} />
-              <div className="grid gap-2.5 lg:grid-cols-2">
-                <Semanal d={d} />
-                <div className="stack">
-                  <Mensual d={d} />
-                  <div data-testid="patrones-frecuencia">
-                    <StatCard
-                      icon={Repeat2}
-                      label={t("restaurantes.cfoPatrones.diasEntre")}
-                      value={d.diasEntrePedidos.valor === null ? SIN_DATO : t("restaurantes.cfoPatrones.nDias", { n: entero(d.diasEntrePedidos.valor) })}
-                      nota={t("restaurantes.cfoPatrones.diasEntreNota")}
-                      {...(d.diasEntrePedidos.valor === null ? { sinDato: t("restaurantes.cfoPatrones.diasEntreSinDato") } : {})}
-                    />
-                  </div>
-                </div>
-              </div>
+              <Semanal d={d} />
+              <Mensual d={d} />
+              <p className="text-ui text-muted-foreground" data-testid="patrones-frecuencia">
+                {d.diasEntrePedidos.valor === null ? t("restaurantes.cfoPatrones.diasEntreSinDato") : t("restaurantes.cfoPatrones.vuelveAntes", { n: entero(d.diasEntrePedidos.valor) })}
+              </p>
               {promos && (
                 <p className="text-xs text-muted-foreground" data-testid="patrones-promos">
                   {t("restaurantes.cfoPatrones.picoPromo")}{" "}

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
 import { actualizarEstadoSolicitudArco, fetchConfiguracionPrivacidad, fetchSolicitudesArco, guardarConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
@@ -22,6 +22,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
   const [config, setConfig] = useState<ConfiguracionPrivacidad | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errores, setErrores] = useState<{ readonly conv?: string; readonly voz?: string }>({});
+  const [intento, setIntento] = useState(0);
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState(false);
   const [responsable, setResponsable] = useState("");
@@ -54,7 +55,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
     return () => {
       cancelado = true;
     };
-  }, [apiBaseUrl, token, propertyId]);
+  }, [apiBaseUrl, token, propertyId, intento]);
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -87,7 +88,19 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
     }
   }
 
-  if (config === null && error === null) return <EstadoCargando lineas={3} />;
+  // Sin la configuración leída no hay formulario: guardar los valores de relleno cambiaría la real.
+  if (config === null) {
+    if (error === null) return <EstadoCargando lineas={3} />;
+    return (
+      <EstadoError
+        mensaje={error}
+        onReintentar={() => {
+          setError(null);
+          setIntento((n) => n + 1);
+        }}
+      />
+    );
+  }
 
   return (
     <Card>
@@ -96,7 +109,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
       </CardHeader>
       <CardContent>
         <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
-          {config && !config.configurada && (
+          {!config.configurada && (
             <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.privacidad.config.porDefecto")}</p>
           )}
           <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
@@ -252,7 +265,10 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
           )}
           {!error && items === null && <EstadoCargando lineas={4} />}
           {/* El Table de @atiende/ui trae su propio contenedor overflow-x-auto: se neutraliza para que el unico scroller sea esta region enfocable (teclado). */}
-          {!error && items !== null && (
+          {!error && items !== null && disponible && items.length === 0 && estado === "" && derecho === "" ? (
+            <EstadoVacio imagen="seguridad" titulo={t("restaurantes.privacidad.vacio.titulo")} mensaje={t("restaurantes.privacidad.vacio.mensaje")} />
+          ) : null}
+          {!error && items !== null && !(disponible && items.length === 0 && estado === "" && derecho === "") && (
             <div className="min-w-0 overflow-x-auto p-0.5 [&_.overflow-x-auto]:overflow-x-visible" tabIndex={0} role="region" aria-label={t("restaurantes.privacidad.region.aria")}>
               <SolicitudesArcoPanel solicitudes={items} disponible={disponible} puedeGestionar respuestaDias={plazos.respuestaDias} ejecucionDias={plazos.ejecucionDias} onCambiarEstado={cambiarEstado} />
             </div>

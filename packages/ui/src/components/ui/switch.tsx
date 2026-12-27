@@ -40,7 +40,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
             onCheckedChange?.(siguiente);
           }}
           className={cn(
-            "peer relative inline-flex h-[22px] w-[38px] shrink-0 cursor-pointer items-center rounded-full bg-control transition-colors duration-base ease-brand after:absolute after:-inset-2 after:content-[''] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary",
+            "peer relative inline-flex h-[22px] w-[38px] shrink-0 cursor-pointer items-center rounded-full bg-control transition-colors duration-base ease-brand after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-[''] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary",
             className,
           )}
           {...props}

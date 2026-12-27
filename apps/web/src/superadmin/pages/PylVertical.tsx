@@ -8,10 +8,12 @@
 // MRR sin foto previa) se muestra como «—» con su razon, jamas como cero.
 import { Fragment, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Download, Landmark, Percent, TrendingUp, Wallet } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, Input, Label, PageContainer, StatCard, formatMoney, useT } from "@atiende/ui";
+import { Download } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Cascada, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, PageContainer, Plegado, Rejilla, formatMoney, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { CifraConsola } from "../components/CifraConsola.tsx";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ComoSeCalcula } from "../components/ComoSeCalcula.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { mesLegible, paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -93,8 +95,16 @@ interface Respuesta {
   readonly supuestos?: readonly string[];
 }
 
-const mxn = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `$${formatMoney(n)}`);
+const mxn = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n < 0 ? "−" : ""}$${formatMoney(Math.abs(n))}`);
 const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n.toFixed(1)}%`);
+/** Los cinco montos de la cascada, solo si existen y cuadran al peso; si no, no se dibuja (seria una barra que miente). */
+export function pasosCascada(x: Pick<Agregado, "ingresoMxn" | "cogsDirectoMxn" | "contribucionMxn" | "infraMxn" | "margenBrutoMxn">): readonly [number, number, number, number, number] | null {
+  const { ingresoMxn: ingreso, cogsDirectoMxn: costo, contribucionMxn: contribucion, infraMxn: infra, margenBrutoMxn: bruto } = x;
+  if (ingreso === null || costo === null || contribucion === null || infra === null || bruto === null) return null;
+  if (Math.abs(ingreso - costo - contribucion) > 1 || Math.abs(contribucion - infra - bruto) > 1) return null;
+  return [ingreso, costo, contribucion, infra, bruto];
+}
+
 const mesActual = () => new Date().toISOString().slice(0, 7);
 
 function delta(v: Variacion): string {
@@ -227,6 +237,7 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
 
   const p = datos.pyl;
   const c = datos.comparativo;
+  const pasos = p ? pasosCascada(p.total) : null;
   const sinIngreso = (n: number) => (n === 1 ? t("superadmin.costos.pyl.sinIngresoUna") : t("superadmin.costos.pyl.sinIngreso", { n }));
   const colsGiro: readonly DataTableColumna<Agregado>[] = [
     { id: "giro", encabezado: t("superadmin.costos.pyl.giro"), principal: true, celda: (f) => <span className="font-medium text-foreground">{NOMBRE_VERTICAL[f.clave] ?? f.clave}</span> },
@@ -270,6 +281,17 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
     monto("churn", t("superadmin.costos.pyl.bajas"), (n) => n.churnMxn),
   ];
 
+  const comparativo = (
+    <Card className={pasos ? undefined : "xl:col-span-2"}>
+      <CardHeader>
+        <CardTitle>{t("superadmin.costos.pyl.comparativo", { mes: datos.mesPrevio ? mesLegible(datos.mesPrevio) : "—" })}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <TablaConsola telefono={(f) => ({ titulo: f.nombre, sub: `${t("superadmin.costos.pyl.mesPrevio")}: ${mxn(f.v.previo)} · ${t("superadmin.costos.pyl.cambio")}: ${delta(f.v)}`, fin: mxn(f.v.actual) })} etiqueta={t("superadmin.costos.pyl.comparativo", { mes: datos.mesPrevio ? mesLegible(datos.mesPrevio) : "—" })} columnas={colsComparativo} filas={filasComparativo} obtenerId={(f) => f.id} paginacion={false} />
+      </CardContent>
+    </Card>
+  );
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <EncabezadoPagina
@@ -302,23 +324,50 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
       )}
 
       {!datos.disponible || !p || !c ? (
-        <Callout tone="warning">{t("superadmin.costos.pyl.noDisponible")}</Callout>
+        <EstadoVacio imagen="grafica" titulo={t("superadmin.costos.pyl.noDisponibleTitulo")} mensaje={t("superadmin.costos.pyl.noDisponible")} />
       ) : (
         <>
           {datos.tipoCambio === null && <Callout tone="warning">{t("superadmin.costos.pyl.sinCambio")}</Callout>}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard icon={TrendingUp} label={t("superadmin.costos.pyl.ingreso")} value={mxn(p.total.ingresoMxn)} nota={p.total.organizacionesSinIngreso > 0 ? sinIngreso(p.total.organizacionesSinIngreso) : t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.ingreso) })} />
-            <StatCard icon={Wallet} label={t("superadmin.costos.pyl.costo")} value={mxn(p.total.cogsDirectoMxn)} nota={t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.cogsDirecto) })} sinDato={p.total.cogsDirectoMxn === null ? t("superadmin.costos.pyl.faltaCambio") : undefined} />
-            <StatCard icon={Percent} label={t("superadmin.costos.pyl.contribucion")} value={pct(p.total.contribucionPct)} nota={p.total.contribucionMxn === null ? undefined : mxn(p.total.contribucionMxn)} sinDato={p.total.contribucionPct === null ? t("superadmin.costos.pyl.faltaCambioIngreso") : undefined} />
-            <StatCard icon={Landmark} label={t("superadmin.costos.pyl.bruto")} value={pct(p.total.margenBrutoPct)} nota={p.total.margenBrutoMxn === null ? undefined : mxn(p.total.margenBrutoMxn)} sinDato={p.total.margenBrutoPct === null ? t(p.infra.disponible ? "superadmin.costos.pyl.faltaCambioIngreso" : "superadmin.costos.pyl.faltaInfra") : undefined} />
-          </div>
+          {pasos ? null : (
+            <div className="kpis">
+              <CifraConsola etiqueta={t("superadmin.costos.pyl.ingreso")} valor={mxn(p.total.ingresoMxn)} nota={p.total.organizacionesSinIngreso > 0 ? sinIngreso(p.total.organizacionesSinIngreso) : t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.ingreso) })} />
+              <CifraConsola etiqueta={t("superadmin.costos.pyl.costo")} valor={p.total.cogsDirectoMxn === null ? null : mxn(p.total.cogsDirectoMxn)} nota={t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.cogsDirecto) })} sinDato={t("superadmin.costos.pyl.faltaCambio")} />
+              <CifraConsola etiqueta={t("superadmin.costos.pyl.contribucion")} valor={p.total.contribucionPct === null ? null : pct(p.total.contribucionPct)} nota={p.total.contribucionMxn === null ? undefined : mxn(p.total.contribucionMxn)} sinDato={t("superadmin.costos.pyl.faltaCambioIngreso")} />
+              <CifraConsola etiqueta={t("superadmin.costos.pyl.bruto")} valor={p.total.margenBrutoPct === null ? null : pct(p.total.margenBrutoPct)} nota={p.total.margenBrutoMxn === null ? undefined : mxn(p.total.margenBrutoMxn)} sinDato={t(p.infra.disponible ? "superadmin.costos.pyl.faltaCambioIngreso" : "superadmin.costos.pyl.faltaInfra")} />
+            </div>
+          )}
+          <Rejilla cols="g2">
+            {pasos ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t("superadmin.costos.pyl.cascada")}</CardTitle>
+                  <CardDescription>
+                    {[t("superadmin.costos.pyl.cascadaNota", { pct: pct(p.total.margenBrutoPct) }), p.total.organizacionesSinIngreso > 0 ? `${sinIngreso(p.total.organizacionesSinIngreso)}.` : null].filter(Boolean).join(" ")}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Cascada
+                    formato={(v) => mxn(v)}
+                    pasos={[
+                      { etiqueta: t("superadmin.costos.pyl.ingreso"), valor: pasos[0], tipo: "total" },
+                      { etiqueta: t("superadmin.costos.pyl.costo"), valor: pasos[1], tipo: "resta" },
+                      { etiqueta: t("superadmin.costos.pyl.contribucion"), valor: pasos[2], tipo: "total" },
+                      { etiqueta: t("superadmin.costos.pyl.servidores"), valor: pasos[3], tipo: "resta" },
+                      { etiqueta: t("superadmin.costos.pyl.bruto"), valor: pasos[4], tipo: "total" },
+                    ]}
+                  />
+                </CardContent>
+              </Card>
+            ) : null}
+            {comparativo}
+          </Rejilla>
 
           <Card>
             <CardHeader>
               <CardTitle>{t("superadmin.costos.pyl.porCuenta")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <DataTable etiqueta={t("superadmin.costos.pyl.porCuenta")} columnas={colsCuenta} filas={p.porCliente} obtenerId={(f) => f.organizationId} paginacion={paginacionSi(p.porCliente, 15)} vacio={{ mensaje: t("superadmin.costos.pyl.porCuentaVacio") }} />
+              <TablaConsola telefono={(f) => ({ titulo: f.nombre, sub: `${t("superadmin.costos.pyl.ingreso")}: ${mxn(f.ingresoMxn)} · ${t("superadmin.costos.pyl.costo")}: ${mxn(f.cogsDirectoMxn)}`, fin: f.margenBrutoMxn === null ? "—" : `${mxn(f.margenBrutoMxn)} (${pct(f.margenBrutoPct)})` })} etiqueta={t("superadmin.costos.pyl.porCuenta")} columnas={colsCuenta} filas={p.porCliente} obtenerId={(f) => f.organizationId} paginacion={paginacionSi(p.porCliente, 15)} vacio={{ mensaje: t("superadmin.costos.pyl.porCuentaVacio") }} />
               {p.total.costoSinIngresoMxn !== null && p.total.costoSinIngresoMxn > 0 && <p className="mt-2 text-xs text-muted-foreground">{t("superadmin.costos.pyl.fueraMargen", { monto: mxn(p.total.costoSinIngresoMxn) })}</p>}
             </CardContent>
           </Card>
@@ -337,15 +386,6 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
 
           <Card>
             <CardHeader>
-              <CardTitle>{t("superadmin.costos.pyl.comparativo", { mes: datos.mesPrevio ? mesLegible(datos.mesPrevio) : "—" })}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DataTable etiqueta={t("superadmin.costos.pyl.comparativo", { mes: datos.mesPrevio ? mesLegible(datos.mesPrevio) : "—" })} columnas={colsComparativo} filas={filasComparativo} obtenerId={(f) => f.id} paginacion={false} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
               <CardTitle>{t("superadmin.costos.pyl.movimiento")}</CardTitle>
             </CardHeader>
             <CardContent>
@@ -360,55 +400,56 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle>{t("superadmin.costos.pyl.infra")}</CardTitle>
-              <CardDescription>{p.infra.disponible ? t("superadmin.costos.pyl.infraNota") : t("superadmin.costos.pyl.infraVacio")}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {p.infra.disponible && (
-                <dl className="kv max-w-md">
-                  {p.infra.conceptos.map((i) => (
-                    <Fragment key={i.concepto}>
-                      <dt>{i.concepto}</dt>
-                      <dd>{mxn(i.montoMxn)}</dd>
-                    </Fragment>
-                  ))}
-                  <dt>{t("superadmin.costos.pyl.infraTotal")}</dt>
-                  <dd>{mxn(p.infra.totalMxn)}</dd>
-                  {p.infra.sinAsignarMxn > 0 && (
-                    <>
-                      <dt>{t("superadmin.costos.pyl.infraSinAsignar")}</dt>
-                      <dd>{mxn(p.infra.sinAsignarMxn)}</dd>
-                    </>
+            <CardContent className="py-1.5">
+              <Plegado titulo={t("superadmin.costos.pyl.infra")} valor={p.infra.disponible ? mxn(p.infra.totalMxn) : undefined} falta={p.infra.disponible ? undefined : t("superadmin.costos.pyl.infraFalta")} abierto={!p.infra.disponible}>
+                <div className="flex flex-col gap-3">
+                  <p className="text-ui text-muted-foreground">{t(p.infra.disponible ? "superadmin.costos.pyl.infraNota" : "superadmin.costos.pyl.infraVacio")}</p>
+                  {p.infra.disponible && (
+                    <dl className="kv max-w-md">
+                      {p.infra.conceptos.map((i) => (
+                        <Fragment key={i.concepto}>
+                          <dt>{i.concepto}</dt>
+                          <dd>{mxn(i.montoMxn)}</dd>
+                        </Fragment>
+                      ))}
+                      <dt>{t("superadmin.costos.pyl.infraTotal")}</dt>
+                      <dd>{mxn(p.infra.totalMxn)}</dd>
+                      {p.infra.sinAsignarMxn > 0 && (
+                        <>
+                          <dt>{t("superadmin.costos.pyl.infraSinAsignar")}</dt>
+                          <dd>{mxn(p.infra.sinAsignarMxn)}</dd>
+                        </>
+                      )}
+                    </dl>
                   )}
-                </dl>
-              )}
-              {datos.infraCapturaDisponible === false ? (
-                <p className="text-sm text-muted-foreground">{t("superadmin.costos.pyl.infraNoDisponible")}</p>
-              ) : (
-                <form onSubmit={(e) => void guardarInfra(e)} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="pyl-concepto">{t("superadmin.costos.pyl.concepto")}</Label>
-                    <Input id="pyl-concepto" value={concepto} maxLength={80} onChange={(e) => setConcepto(e.target.value)} placeholder="Vercel" />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="pyl-monto">{t("superadmin.costos.pyl.monto")}</Label>
-                    <Input id="pyl-monto" type="number" min="0" step="0.01" value={montoInfra} onChange={(e) => setMontoInfra(e.target.value)} />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="pyl-nota">{t("superadmin.costos.pyl.nota")}</Label>
-                    <Input id="pyl-nota" value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} />
-                  </div>
-                  <Button type="submit" disabled={infraEnviando}>
-                    {infraEnviando ? "Guardando…" : "Guardar"}
-                  </Button>
-                  {infraError && (
-                    <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-4">
-                      {infraError}
-                    </p>
+                  {datos.infraCapturaDisponible === false ? (
+                    <p className="text-sm text-muted-foreground">{t("superadmin.costos.pyl.infraNoDisponible")}</p>
+                  ) : (
+                    <form onSubmit={(e) => void guardarInfra(e)} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="pyl-concepto">{t("superadmin.costos.pyl.concepto")}</Label>
+                        <Input id="pyl-concepto" value={concepto} maxLength={80} onChange={(e) => setConcepto(e.target.value)} placeholder="Vercel" />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="pyl-monto">{t("superadmin.costos.pyl.monto")}</Label>
+                        <Input id="pyl-monto" type="number" min="0" step="0.01" value={montoInfra} onChange={(e) => setMontoInfra(e.target.value)} />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="pyl-nota">{t("superadmin.costos.pyl.nota")}</Label>
+                        <Input id="pyl-nota" value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} />
+                      </div>
+                      <Button type="submit" disabled={infraEnviando}>
+                        {infraEnviando ? "Guardando…" : "Guardar"}
+                      </Button>
+                      {infraError && (
+                        <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-4">
+                          {infraError}
+                        </p>
+                      )}
+                    </form>
                   )}
-                </form>
-              )}
+                </div>
+              </Plegado>
             </CardContent>
           </Card>
 

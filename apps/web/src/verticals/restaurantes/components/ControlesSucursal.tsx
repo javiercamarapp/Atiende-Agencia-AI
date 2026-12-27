@@ -3,8 +3,8 @@
 // WhatsApp = PUT .../admin/config/sucursales/:id/agente-whatsapp (interruptor duro 053). Ambos exigen owner/admin en el servidor y dejan
 // bitacora de auditoria; aqui el interruptor se deshabilita para quien no puede (cosmetico) y se explica por que.
 import { useCallback, useEffect, useState } from "react";
-import { Copy } from "lucide-react";
-import { Button, Switch, notify, useConfirm, useT } from "@atiende/ui";
+import { Copy, MoreHorizontal } from "lucide-react";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Switch, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import { fetchInterruptorAgenteWhatsapp, updateInterruptorAgenteWhatsapp } from "../lib/conocimiento-client.ts";
 import { fetchVozConfig, updateVozConfig } from "../lib/voz-client.ts";
@@ -163,11 +163,19 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
         </Button>
       )}
       </>)}
-      <Button type="button" variant="ghost" size="xs" onClick={() => void copiarId()} aria-label={t("restaurantes.sucursales.ctrl.copiarIdAria", { sucursal: branchName })}>
-        <Copy aria-hidden="true" />
-        {t("restaurantes.sucursales.ctrl.copiarId")}
-
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" className="-my-1 ml-auto" aria-label={t("restaurantes.sucursales.mas", { sucursal: branchName })}>
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => void copiarId()} aria-label={t("restaurantes.sucursales.ctrl.copiarIdAria", { sucursal: branchName })}>
+            <Copy aria-hidden="true" />
+            {t("restaurantes.sucursales.ctrl.copiarId")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {dialogo}
     </div>
   );

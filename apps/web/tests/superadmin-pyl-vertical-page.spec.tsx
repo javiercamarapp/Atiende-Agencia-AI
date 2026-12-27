@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SuperAdminPylVerticalPage } from "../src/superadmin/pages/PylVertical.tsx";
+import { pasosCascada, SuperAdminPylVerticalPage } from "../src/superadmin/pages/PylVertical.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -92,6 +92,27 @@ describe("SuperAdminPylVerticalPage", () => {
     const filaSinPrecio = Array.from(rendered.container.querySelectorAll("tr")).find((tr) => tr.textContent?.includes("Casa Playa"));
     // El ingreso desconocido es «—» con su razon (no $0); los $0.00 de las categorias de COGS son costo real conocido sin eventos.
     expect(filaSinPrecio?.querySelectorAll("td")[1]?.textContent?.trim()).toBe("— plan sin precio");
+  });
+
+  it("la cascada solo se dibuja con los cinco montos y si cuadran; una perdida conserva su signo", async () => {
+    const total = agregado("total", { infraMxn: 2000, margenBrutoMxn: -482, margenBrutoPct: -30.2 });
+    expect(pasosCascada(total)).toEqual([1598, 80, 1518, 2000, -482]);
+    expect(pasosCascada({ ...total, infraMxn: null })).toBeNull();
+    expect(pasosCascada({ ...total, margenBrutoMxn: 900 })).toBeNull();
+
+    stub({ ...COMPLETO, pyl: { ...COMPLETO.pyl, infra: { disponible: true, totalMxn: 2000, sinAsignarMxn: 0, conceptos: [{ concepto: "Vercel", montoMxn: 2000 }] }, total } });
+    rendered = render();
+    await esperar();
+    expect(rendered.container.querySelectorAll('[data-testid="cascada-paso"]')).toHaveLength(5);
+    expect(rendered.container.querySelector('[data-testid="cascada-cero"]')).not.toBeNull();
+    expect(rendered.container.querySelector('[data-testid="cascada"]')!.textContent).toContain("−$482.00");
+    rendered.unmount();
+
+    stub(COMPLETO);
+    rendered = render();
+    await esperar();
+    expect(rendered.container.querySelector('[data-testid="cascada"]')).toBeNull();
+    expect(rendered.container.querySelectorAll(".kpi")).toHaveLength(4);
   });
 
   it("0030 pendiente: mensaje honesto, sin cifras ni botones de exportar", async () => {

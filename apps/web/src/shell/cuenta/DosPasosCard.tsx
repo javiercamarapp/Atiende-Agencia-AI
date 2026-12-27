@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Copy, Download, KeyRound, ShieldCheck } from "lucide-react";
-import { Button, Card, Checkbox, EstadoCargando, EstadoError, FormDialogElegante, FormField, Input, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, Card, Checkbox, EstadoCargando, EstadoError, FormDialogElegante, FormField, ImagenPase, Input, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesDosPasos } from "@atiende/ui/i18n/restaurantes/dosPasos";
 import { leerSegundoFactor } from "../../lib/segundo-factor.ts";
 import { trazoQr } from "../../lib/qr.ts";
@@ -131,8 +131,13 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
         <h2 className="sec-t">{t("restaurantes.dosPasos.titulo")}</h2>
         {estado !== null && estado !== "error" && estado.available && <StatusBadge tone={estado.enabled ? "success" : "neutral"}>{t(estado.enabled ? "restaurantes.dosPasos.activa" : "restaurantes.dosPasos.inactiva")}</StatusBadge>}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.dosPasos.texto")}</p>
-      <div className="mt-2.5 flex flex-col gap-2.5">{cuerpo}</div>
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.dosPasos.texto")}</p>
+          <div className="mt-2.5 flex flex-col gap-2.5">{cuerpo}</div>
+        </div>
+        {estado !== null && estado !== "error" && estado.available && !estado.enabled ? <ImagenPase nombre="seguridad" tamano={96} className="max-[480px]:hidden" /> : null}
+      </div>
 
       {dialogo?.tipo === "verificar" && <DialogoVerificar ocupado={ocupado} error={error} onCerrar={cerrar} onConfirmar={alVerificar} />}
       {dialogo?.tipo === "alta" && (

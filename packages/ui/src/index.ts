@@ -49,6 +49,18 @@ export {
 export { CLAVE_IDIOMA, IDIOMAS, IDIOMA_CAMBIO_EVENTO, guardarIdioma, leerIdioma, type Idioma } from "./lib/idioma.js";
 export { StatCard, TrendStatCard, type StatCardSello, type StatCardVariante } from "./components/StatCard.js";
 export { EstadoVacio, VarianteEstadoVacioProvider } from "./components/EstadoVacio.js";
+// «El pase» (27-dic-2026): piezas compartidas por las páginas.
+export { IMAGENES_PASE, ImagenPase, type NombreImagenPase } from "./components/ImagenPase.js";
+export { EscenaPase } from "./components/EscenaPase.js";
+export { useEntradaUnica } from "./lib/entrada-unica.js";
+export { CeldaConBarra } from "./components/CeldaConBarra.js";
+export { FilasEje, type FilaEje, type FilasEjeProps } from "./components/FilasEje.js";
+export { RielPedido, type HitoPedido } from "./components/RielPedido.js";
+export { Plegado, type PlegadoProps } from "./components/Plegado.js";
+export { TarjetaDecision, type AccionDecision, type TarjetaDecisionProps } from "./components/TarjetaDecision.js";
+export { BarraGuardar, type BarraGuardarProps } from "./components/BarraGuardar.js";
+export { ListaPorDia, type ListaPorDiaProps } from "./components/ListaPorDia.js";
+export { FotoPlatillo } from "./components/FotoPlatillo.js";
 export { EstadoError } from "./components/EstadoError.js";
 export { EstadoCargando, type EstadoCargandoVariante } from "./components/EstadoCargando.js";
 export { CargandoLogo, type CargandoLogoTamano } from "./components/CargandoLogo.js";
@@ -81,7 +93,7 @@ export { Callout, CALLOUT_TONES, type CalloutProps, type CalloutTone } from "./c
 export type { BottomNavItem, CampanaMovilProps, PestanaNav, SidebarItem, SidebarSection, SidebarPiePildora, SidebarUser } from "./components/navegacion/tipos.js";
 export { PestanasNav, PestanasNavContext } from "./components/navegacion/pestanas.js";
 export * from "./components/piezas.js";
-export { Anillo, Barras, BarrasH, Globo, Leyenda, Linea, Periodos, Progreso, type PanelPeriodo, type ParteDona } from "./components/graficas-dibujo.js";
+export { Anillo, Barras, BarrasH, Globo, Leyenda, Linea, Periodos, Progreso, type RotuloLinea, type PanelPeriodo, type ParteDona } from "./components/graficas-dibujo.js";
 export {
   VerticalShell,
   VerticalShellEstado,
@@ -157,7 +169,7 @@ export { Switch, type SwitchProps } from "./components/ui/switch.js";
 export { FormField, type FormFieldControlProps, type FormFieldProps } from "./components/ui/form-field.js";
 export { Label } from "./components/ui/label.js";
 export { Separator } from "./components/ui/separator.js";
-export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs.js";
+export { Tabs, TabsList, TabsTrigger, TabsContent, type TabsVariante } from "./components/ui/tabs.js";
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "./components/ui/tooltip.js";
 export { Skeleton } from "./components/ui/skeleton.js";
 export {

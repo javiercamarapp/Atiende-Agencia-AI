@@ -2,16 +2,16 @@
 // Cada línea lleva su chip de confianza (medido / estimado / capturado / SoftRestaurant). Una línea sin dato dice «Captura pendiente» y ofrece
 // «Capturar costos» (solo owner/admin); el EBITDA solo aparece con TODAS las líneas con dato, si no dice «Incompleto: faltan …». Nunca 0 inventado.
 import { useMemo, useState, type ReactNode } from "react";
-import { Settings2, SquarePen } from "lucide-react";
+import { Settings2, SquarePen, TriangleAlert } from "lucide-react";
 import type { Cifra, ColumnaPyl, Confianza, ConceptoCosto, LineaId, LineaPyl, EstadoResultadosVista, Granularidad } from "@atiende/domain-restaurantes/cfo";
-import { Button, Callout, ChartCard, DataTable, Selector, PageContainer, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
-import type { Clave } from "@atiende/ui";
+import { Button, Cascada, ChartCard, CifraTexto, DataTable, PageContainer, Plegado, Rejilla, Selector, Tarjeta, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
+import type { Clave, PasoCascada } from "@atiende/ui";
 import { restaurantesCfoResultados } from "@atiende/ui/i18n/restaurantes/cfoResultados";
 import { fetchEstadoResultados } from "./cfo-client.ts";
 import { AjustesCfoDialogo } from "./AjustesCfoDialogo.tsx";
 import { CapturaCostosDialogo, ORGANIZACION } from "./CapturaCostosDialogo.tsx";
 import type { CfoPaginaProps } from "./contexto.ts";
-import { SIN_DATO, etiquetaMes, pesos, porcentaje, textoVariacion } from "./formato.ts";
+import { ETIQUETA_CONFIANZA, SIN_DATO, etiquetaMes, pesos, porcentaje, textoVariacion } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipConfianza, ChipDeCifra } from "./piezas.tsx";
 import { etiquetaRango } from "./filtros-url.ts";
 import { useCargaCfo } from "./use-carga-cfo.ts";
@@ -40,7 +40,11 @@ const SUBTOTALES: ReadonlySet<LineaId> = new Set<LineaId>(["ventas_netas", "vent
 const claveColumna = (c: ColumnaPyl): string => (c.clave === "sucursal" ? (c.propertyId ?? c.nombre) : c.clave);
 const lista = (ids: readonly LineaId[]): string => ids.map((i) => NOMBRE_LINEA[i]).join(", ");
 
-type TipoFila = "titular" | "linea" | "margen" | "memo" | "ratio";
+type TipoFila = "grupo" | "titular" | "linea" | "margen" | "memo" | "ratio";
+type GrupoPyl = "ventas" | "costos" | "resultado" | "razones";
+const LINEAS_VENTAS: ReadonlySet<LineaId> = new Set<LineaId>(["ventas_brutas", "descuentos_promocion", "compensaciones", "ventas_netas", "iva_estimado", "ventas_netas_sin_iva"]);
+const grupoDe = (f: FilaPyl): GrupoPyl =>
+  f.tipo === "memo" || f.tipo === "ratio" ? "razones" : f.tipo === "titular" || (f.lineaId && LINEAS_VENTAS.has(f.lineaId)) ? "ventas" : f.tipo === "margen" || (f.lineaId && DERIVADAS.has(f.lineaId)) ? "resultado" : "costos";
 interface FilaPyl {
   readonly id: string;
   readonly tipo: TipoFila;
@@ -103,6 +107,9 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
     ),
     variacion: null,
   });
+  // Si el titular dice lo mismo que «Ventas netas» en todas las columnas, no se repite.
+  const repetido = acumulado.columnas.every((c) => !c.titular.ventasAgenteMemo && c.titular.cifra.valor === (c.lineas.find((l) => l.id === "ventas_netas")?.cifra.valor ?? null));
+  if (repetido) filas.pop();
   const ids = (total?.lineas ?? acumulado.columnas[0]?.lineas ?? []).map((l) => l.id);
   for (const id of ids) {
     filas.push({ id, tipo: "linea", lineaId: id, etiqueta: (total?.lineas.find((l) => l.id === id)?.etiqueta ?? NOMBRE_LINEA[id]), cifra: (c) => { const l = c.lineas.find((x) => x.id === id); return l && !l.faltaCaptura ? l.cifra : null; }, prorrateo: (c) => { const l = c.lineas.find((x) => x.id === id); return Boolean(l?.estimadoPorProrrateo) && !l?.faltaCaptura; }, celda: (c) => celdaLinea(c, c.lineas.find((l) => l.id === id)), variacion: variacionLinea(id) });
@@ -152,6 +159,21 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
     }),
   );
   return filas;
+}
+
+/** Ventas sin IVA → insumos → agente → terminal → margen, con las líneas del Total tal como llegan. */
+function pasosMargen(c: ColumnaPyl): PasoCascada[] {
+  const paso = (id: LineaId, clave: Clave, tipo: PasoCascada["tipo"]): PasoCascada => {
+    const l = c.lineas.find((x) => x.id === id);
+    return { etiqueta: tr(clave), valor: l && !l.faltaCaptura ? l.cifra.valor : null, tipo, ...(l?.faltaCaptura ? { textoSinDato: tr("restaurantes.cfoResultados.capturaPendiente") } : {}) };
+  };
+  return [
+    paso("ventas_netas_sin_iva", "restaurantes.cfoResultados.paso.ventas", "total"),
+    paso("costo_ventas", "restaurantes.cfoResultados.paso.insumos", "resta"),
+    paso("costo_agente", "restaurantes.cfoResultados.paso.agente", "resta"),
+    paso("comision_terminal", "restaurantes.cfoResultados.paso.terminal", "resta"),
+    { etiqueta: tr("restaurantes.cfoResultados.margenContribucion"), valor: c.margenContribucion.cifra.valor, tipo: "total" },
+  ];
 }
 
 async function cargarConComparativo(props: CfoPaginaProps, granularidad: Granularidad): Promise<{ readonly d: EstadoResultadosVista; readonly comparativo: EstadoResultadosVista | null }> {
@@ -228,12 +250,28 @@ export function CfoEstadoResultados(props: CfoPaginaProps) {
   );
 }
 
+/** «Estimado» se marca con un asterisco (la leyenda lo explica); los demás orígenes conservan su etiqueta. */
+function Marca({ confianza }: { readonly confianza: Confianza }) {
+  if (confianza !== "estimado") return <span className="ml-1.5"><ChipConfianza confianza={confianza} /></span>;
+  return (
+    <span data-testid="chip-confianza" data-confianza="estimado" className="ml-0.5 font-semibold text-warning" title={ETIQUETA_CONFIANZA.estimado}>
+      <span aria-hidden="true">*</span>
+      <span className="sr-only">{ETIQUETA_CONFIANZA.estimado}</span>
+    </span>
+  );
+}
+
 function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: { readonly d: EstadoResultadosVista; readonly comparativo: EstadoResultadosVista | null; readonly puedeCapturar: boolean; readonly porSucursal: boolean; readonly onCapturar: (c: { concepto: ConceptoCosto; ambito?: string }) => void }) {
   const { t, idioma } = useI18n(restaurantesCfoResultados);
   const er = d.estadoResultados;
   const columnas = er.acumulado.columnas;
   // `idioma` en las dependencias: las etiquetas de las filas se traducen al construirlas.
   const filas = useMemo(() => construirFilas(d, comparativo), [d, comparativo, idioma]);
+  const agrupadas = (["ventas", "costos", "resultado"] as const).flatMap((g): FilaPyl[] => {
+    const deGrupo = filas.filter((f) => grupoDe(f) === g);
+    return deGrupo.length === 0 ? [] : [{ id: `grupo-${g}`, tipo: "grupo", etiqueta: t(`restaurantes.cfoResultados.grupo.${g}`), celda: () => null, variacion: "" }, ...deGrupo];
+  });
+  const razones = filas.filter((f) => grupoDe(f) === "razones");
   const total = columnas.find((c) => c.clave === "total");
   const sinColumnas = columnas.length === 0;
   // «Total»: solo el conjunto. «Por sucursal»: el conjunto primero y luego cada sucursal.
@@ -253,17 +291,37 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
   return (
     <>
       <AvisosCfo vista={d} />
-      {total && total.incompleto.length > 0 && (
-        <Callout tone="warning" titulo={t("restaurantes.cfoResultados.ebitdaIncompleto", { lista: lista(total.incompleto) })} data-testid="pyl-incompleto">
-          {t("restaurantes.cfoResultados.ebitdaIncompletoMensaje")}
-        </Callout>
-      )}
-      {total && total.notas.length > 0 && (
-        <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
-          {total.notas.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
+      {total && (
+        <Rejilla cols="g21">
+          <Tarjeta titulo={t("restaurantes.cfoResultados.cascadaTitulo")}>
+            <Cascada pasos={pasosMargen(total)} formato={pesos} sinDatos={t("restaurantes.cfoResultados.cascadaSinDatos")} />
+            {total.margenContribucion.parcial && total.margenContribucion.cifra.valor !== null && (
+              <p className="mt-2 text-xs text-warning">{t("restaurantes.cfoResultados.parcialFaltan", { lista: total.margenContribucion.faltan.join(", ") })}</p>
+            )}
+          </Tarjeta>
+          <Tarjeta titulo={t("restaurantes.cfoResultados.linea.ebitda")}>
+            {total.incompleto.length > 0 ? (
+              <div data-testid="pyl-incompleto" className="space-y-1.5">
+                <p className="flex items-center gap-2 font-semibold text-warning">
+                  <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+                  {t("restaurantes.cfoResultados.ebitdaIncompleto", { lista: lista(total.incompleto) })}
+                </p>
+                <p className="text-ui">{t("restaurantes.cfoResultados.ebitdaIncompletoMensaje")}</p>
+              </div>
+            ) : (
+              <p className="kpi-v">
+                <CifraTexto texto={pesos(total.lineas.find((l) => l.id === "ebitda")?.cifra.valor)} />
+              </p>
+            )}
+            {total.notas.length > 0 && (
+              <ul className="m-0 mt-3 list-none space-y-0.5 border-t border-border p-0 pt-3 text-xs text-muted-foreground">
+                {total.notas.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            )}
+          </Tarjeta>
+        </Rejilla>
       )}
       <ChartCard titulo={t("restaurantes.cfoResultados.titulo")} subtitulo={`${t("restaurantes.cfoResultados.subtitulo", { rango: etiquetaRango(er.rango.desde, er.rango.hasta) })}${variacionDisponible ? "" : t("restaurantes.cfoResultados.sinComparacion")}`} tamano="S">
         {sinColumnas ? (
@@ -274,7 +332,7 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
           <DataTable<FilaPyl>
             etiqueta={t("restaurantes.cfoResultados.tabla")}
             {...(porSucursal ? {} : { className: "[&_table]:min-w-0" }) /* tres columnas caben en el teléfono: el total siempre a la vista */}
-            filas={filas}
+            filas={agrupadas}
             obtenerId={(f) => f.id}
             paginacion={false}
             vista="tabla"
@@ -285,13 +343,16 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
                 encabezado: t("restaurantes.cfoResultados.concepto"),
                 principal: true,
                 celda: (f) => {
+                  if (f.tipo === "grupo") return <span className="text-xs font-semibold text-muted-foreground">{f.etiqueta}</span>;
                   const concepto = f.lineaId ? CONCEPTO_DE_LINEA[f.lineaId] : undefined;
                   const necesita = f.lineaId !== undefined && concepto !== undefined && pendienteEnAlgunaColumna(f.lineaId);
                   return (
                     <span className="inline-flex w-36 flex-wrap whitespace-normal sm:w-auto sm:min-w-48 items-center gap-x-2 gap-y-1">
-                      <span className={f.lineaId && SUBTOTALES.has(f.lineaId) ? "font-semibold" : f.tipo === "memo" || f.tipo === "ratio" ? "text-muted-foreground" : undefined}>{f.etiqueta}</span>
-                      {f.cifra && marcasDe(visibles, f.cifra).map((c) => <ChipConfianza key={c} confianza={c} />)}
-                      {f.prorrateo !== undefined && visibles.some(f.prorrateo) && <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 text-xs text-warning">{t("restaurantes.cfoResultados.prorrateo")}</span>}
+                      <span className={f.tipo === "margen" || (f.lineaId && SUBTOTALES.has(f.lineaId)) ? "font-semibold" : undefined}>
+                        {f.etiqueta}
+                        {f.cifra && marcasDe(visibles, f.cifra).map((c) => <Marca key={c} confianza={c} />)}
+                      </span>
+                      {f.prorrateo !== undefined && visibles.some(f.prorrateo) && <span className="text-xs text-muted-foreground">{t("restaurantes.cfoResultados.prorrateo")}</span>}
                       {necesita && puedeCapturar && f.lineaId && concepto ? (
                         <Button type="button" size="sm" variant="outline" aria-label={t("restaurantes.cfoResultados.capturarCostosDe", { linea: NOMBRE_LINEA[f.lineaId] })} onClick={() => { const ambito = primerAmbitoPendiente(f.lineaId as LineaId); onCapturar({ concepto, ...(ambito ? { ambito } : {}) }); }}>
                           {t("restaurantes.cfoResultados.capturarCostos")}
@@ -306,12 +367,42 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
                 encabezado: c.clave === "no_asignado" ? t("restaurantes.cfoResultados.noAsignado") : c.nombre,
                 alinear: "right" as const,
                 className: c.clave === "total" ? "font-semibold" : undefined,
-                celda: (f: FilaPyl) => f.celda(c),
-              }, ...(variacionDisponible && c.clave === "total" ? [{ id: "variacion", encabezado: t("restaurantes.cfoResultados.variacionTotal"), alinear: "right" as const, className: "tabular-nums", celda: (f: FilaPyl) => (f.variacion === null ? SIN_DATO : f.variacion) }] : [])]),
+                celda: (f: FilaPyl) => (c.clave === "total" && variacionDisponible && f.variacion ? <><span className="block">{f.celda(c)}</span><span className="block text-xs font-normal text-muted-foreground sm:hidden" aria-hidden="true">{f.variacion}</span></> : f.celda(c)),
+              }, ...(variacionDisponible && c.clave === "total" ? [{ id: "variacion", encabezado: t("restaurantes.cfoResultados.variacionTotal"), alinear: "right" as const, className: "hidden tabular-nums sm:table-cell", celda: (f: FilaPyl) => (f.variacion === null ? SIN_DATO : f.variacion) }] : [])]),
             ]}
           />
         )}
+        <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoResultados.leyenda", { sinDato: SIN_DATO })}</p>
       </ChartCard>
+
+      {!sinColumnas && (
+        <Tarjeta variante="flush" etiqueta={t("restaurantes.cfoResultados.razones")}>
+          <Plegado titulo={t("restaurantes.cfoResultados.razones")} cuenta={razones.length}>
+            <DataTable<FilaPyl>
+              etiqueta={t("restaurantes.cfoResultados.razones")}
+              {...(porSucursal ? {} : { className: "[&_table]:min-w-0" })}
+              filas={razones}
+              obtenerId={(f) => f.id}
+              paginacion={false}
+              vista="tabla"
+              atributosFila={(f) => ({ "data-linea": f.id, "data-tipo": f.tipo })}
+              columnas={[
+                {
+                  id: "concepto",
+                  encabezado: t("restaurantes.cfoResultados.concepto"),
+                  principal: true,
+                  celda: (f) => (
+                    <>
+                      {f.etiqueta}{f.cifra && marcasDe(visibles, f.cifra).map((c) => <Marca key={c} confianza={c} />)}
+                    </>
+                  ),
+                },
+                ...visibles.map((c) => ({ id: claveColumna(c), encabezado: c.clave === "no_asignado" ? t("restaurantes.cfoResultados.noAsignado") : c.nombre, alinear: "right" as const, celda: (f: FilaPyl) => f.celda(c) })),
+              ]}
+            />
+          </Plegado>
+        </Tarjeta>
+      )}
 
       {periodos.length > 1 && total && (
         <ChartCard titulo={t(d.estadoResultados.granularidad === "mes" ? "restaurantes.cfoResultados.totalPorMes" : d.estadoResultados.granularidad === "semana" ? "restaurantes.cfoResultados.totalPorSemana" : "restaurantes.cfoResultados.totalPorDia")} subtitulo={er.periodos.length > 24 ? t("restaurantes.cfoResultados.ultimos24", { n: er.periodos.length }) : undefined} tamano="S">
@@ -336,9 +427,6 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
           />
         </ChartCard>
       )}
-      <p className="text-xs text-muted-foreground">
-        {t("restaurantes.cfoResultados.leyenda", { sinDato: SIN_DATO })}
-      </p>
     </>
   );
 }

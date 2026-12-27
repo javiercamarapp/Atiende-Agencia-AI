@@ -15,8 +15,8 @@ export interface CobroEntregaProps {
 }
 
 const FORMA: Readonly<Record<NonNullable<CobroEntregaProps["forma"]>, { readonly clave: Clave; readonly tono: StatusTone }>> = {
-  efectivo: { clave: "restaurantes.chofer.cobro.efectivo", tono: "warning" },
-  tarjeta: { clave: "restaurantes.chofer.cobro.tarjeta", tono: "info" },
+  efectivo: { clave: "restaurantes.chofer.cobro.efectivo", tono: "neutral" },
+  tarjeta: { clave: "restaurantes.chofer.cobro.tarjeta", tono: "neutral" },
   transferencia: { clave: "restaurantes.chofer.cobro.transferencia", tono: "neutral" },
 };
 

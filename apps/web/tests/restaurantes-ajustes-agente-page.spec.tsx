@@ -157,7 +157,7 @@ describe("AjustesAgentePage — carga y estados honestos", () => {
     await esperar();
     expect(q('[data-testid="ajustes-sin-migrar"]')?.textContent).toMatch(/no se pueden guardar cambios/);
     expect((q("#ajustes-modelo-whatsapp") as HTMLButtonElement).disabled).toBe(true);
-    expect(boton("Guardar ajustes")!.disabled).toBe(true);
+    expect(boton("Guardar ajustes")).toBeUndefined();
   });
 
   it("503/404 del servicio: 'no disponible aun' en lugar de datos inventados; error real: mensaje y reintentar", async () => {
@@ -191,7 +191,7 @@ describe("AjustesAgentePage — guardar de verdad", () => {
     expect(put).toHaveLength(1);
     expect(JSON.parse(String((put[0]![1] as RequestInit).body))).toEqual({ ...AJUSTES, whatsappModelo: "deepseek/deepseek-v4.1-flash", whatsappTemperatura: 0.4 });
     expect(txt()).toContain("Ajustes guardados");
-    expect(boton("Guardar ajustes")!.disabled).toBe(true);
+    expect(boton("Guardar ajustes")).toBeUndefined(); // la barra de guardar solo existe con cambios
   });
 
   it("cambiar a un modelo sin temperatura la reinicia a automatica (nunca manda una combinacion que el servidor rechaza)", async () => {
@@ -252,7 +252,6 @@ describe("AjustesAgentePage — guardar de verdad", () => {
       await flushMicrotasks();
     });
     expect(q('[role="alert"]')?.textContent).toBeTruthy();
-    expect(txt()).toContain("Hay cambios sin guardar");
     expect(boton("Guardar ajustes")!.disabled).toBe(false);
   });
 });

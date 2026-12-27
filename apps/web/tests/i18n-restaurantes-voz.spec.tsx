@@ -197,7 +197,7 @@ describe("Agente de voz ES/EN", () => {
     const tabs = Array.from(c.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
     expect(tabs).toEqual(["Overview", "Voice", "Knowledge", "Behavior", "Opening message", "Tools", "Conversations", "Metrics"]);
     let texto = c.textContent ?? "";
-    for (const en of ["Voice service", "Selected voice", "Kore · Firm", "Before going live", "Choose a voice", "Open test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
+    for (const en of ["Kore, firm", "Open test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
     for (const es of ["Servicio de voz", "Voz elegida", "Antes de salir en vivo", "Firme", "Pedidos completados"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Last 30 days");
     expect(texto).not.toContain("Últimos 30 días");

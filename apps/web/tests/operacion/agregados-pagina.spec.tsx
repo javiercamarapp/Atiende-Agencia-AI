@@ -59,9 +59,11 @@ describe("Agregados por validar", () => {
     expect(textos()).toContain("Pedido #201");
     expect(textos()).toContain("4× Taco de pastor");
     expect(textos()).toContain("2× Coca-Cola");
-    expect(textos()).toContain("Nuevo total: $190");
+    expect(document.querySelector('[data-testid="cambio-total"]')?.textContent).toContain("El total pasa de $100.00 a $190.00");
     expect(textos()).toContain("Hace 2 min");
-    expect(document.querySelector('[data-testid="banner-agregados"]')?.textContent).toContain("1 agregado por validar");
+    // Sin sonido no hay nada que silenciar: la cuenta va en la pestaña y se anuncia, sin repetir la banda.
+    expect(document.querySelector('[data-testid="banner-agregados"]')).toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("1 agregado por validar");
   });
 
   it("vacio: dice que no hay nada por validar; no disponible (503): estado honesto sin tarjetas", async () => {

@@ -1,9 +1,10 @@
 // Back office: «Útil / No fue útil» del Copiloto de todas las organizaciones (GET /superadmin/copiloto/valoraciones, migracion 0079).
 // Solo conteos por vertical y organizacion; ningun texto de pregunta ni de respuesta (la tabla ni siquiera los guarda). Base sin la 0079:
 // aviso honesto «no disponible aún», nunca ceros inventados.
-import { Callout, ChartCard, DataTable, EstadoError, etiquetasTraducidas, traductorActivo, useT } from "@atiende/ui";
+import { Callout, ChartCard, EstadoError, etiquetasTraducidas, traductorActivo, useT } from "@atiende/ui";
 import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import type { DataTableColumna } from "@atiende/ui";
+import { TablaConsola } from "./TablaConsola.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fmtEntero, fmtPct } from "../lib/fichas-client.ts";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -75,7 +76,11 @@ export function ValoracionesCopiloto({ apiBaseUrl, token }: { readonly apiBaseUr
           </Callout>
         )}
         {carga.estado === "ok" && carga.data.disponible && (
-          <DataTable
+          <TablaConsola
+            telefono={(f) => {
+              const p = pctUtil(f.utiles, f.noUtiles);
+              return { titulo: f.organizacion ?? t("superadmin.comercial.val.plataforma"), sub: [`${t("superadmin.comercial.val.util")}: ${fmtEntero(f.utiles)}`, `${t("superadmin.comercial.val.noUtil")}: ${fmtEntero(f.noUtiles)}`, textoMotivos(f.motivos)].filter(Boolean).join(" · "), fin: p === null ? "—" : fmtPct(p) };
+            }}
             etiqueta={t("superadmin.comercial.val.tabla")}
             columnas={columnas()}
             filas={carga.data.filas}

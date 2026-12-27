@@ -8,6 +8,7 @@ import { buildApp } from "../src/app.ts";
 import type { AppDeps } from "../src/deps.ts";
 import { authedGet, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
 import { SUCURSALES_PM_SINTETICAS, costosCapturadosSinteticos, generarDatasetSintetico, resumirClientes } from "../../../packages/domain-restaurantes/tests/fixtures/cfo-pm-sintetico.ts";
+import { conNombreDeOrganizacion } from "./support/organizacion-con-nombre.ts";
 import { textoDelPdf } from "./support/pdf-text.ts";
 
 const D = generarDatasetSintetico({ diasRango: 120 });
@@ -20,7 +21,7 @@ function remap<T extends Fila>(filas: readonly T[], mapa: ReadonlyMap<string, st
   return filas.filter((f) => f.propertyId === null || mapa.has(f.propertyId)).map((f) => (f.propertyId === null ? f : { ...f, propertyId: mapa.get(f.propertyId)! }));
 }
 
-async function construir(op: { m083?: boolean; falloBitacora?: boolean } = {}) {
+async function construir(op: { m083?: boolean; falloBitacora?: boolean; nombre?: string } = {}) {
   const ctx = await buildRestaurantesKpiTestContext(buildApp);
   const A = ctx.propertyIdA;
   const B = ctx.propertyIdB;
@@ -47,7 +48,8 @@ async function construir(op: { m083?: boolean; falloBitacora?: boolean } = {}) {
     if (op.falloBitacora) throw new Error("la base no responde");
     return original(e);
   };
-  const deps: AppDeps = { ...ctx.deps, cfoRestaurantesRepo: () => repo };
+  const base: AppDeps = { ...ctx.deps, cfoRestaurantesRepo: () => repo };
+  const deps = op.nombre ? conNombreDeOrganizacion(base, op.nombre) : base;
   const app = buildApp(deps);
   const url = (query: string, propertyId = A) => `/v1/restaurantes/${propertyId}/admin/cfo/exportar?${query}`;
   return { ctx, repo, app, url, A, B, llamadas };
@@ -83,6 +85,18 @@ describe("GET /admin/cfo/exportar", () => {
     const bytes = new Uint8Array(await r.arrayBuffer());
     expect(Buffer.from(bytes.slice(0, 5)).toString("latin1")).toBe("%PDF-");
     expect(textoDelPdf(bytes).includes("no sustituye a su contabilidad")).toBe(true);
+  });
+
+  it("el PDF lleva el nombre del negocio y la hora en su zona; sin nombre en la base, el identificador corto", async () => {
+    const { ctx, app, url, A } = await construir({ nombre: "Taquería El Faro" });
+    await ctx.restaurantesRepo.upsertBranchZonaHoraria(A, "America/Tijuana");
+    const r = await app.request(url(`formato=pdf&vista=resumen&${Q}`), authedGet(ctx.staff.owner.token));
+    const t = textoDelPdf(new Uint8Array(await r.arrayBuffer()));
+    expect(t).toContain("Taquería El Faro");
+    expect(t).toContain("(hora de Tijuana)");
+    const sin = await construir();
+    const rSin = await sin.app.request(sin.url(`formato=pdf&vista=resumen&${Q}`), authedGet(sin.ctx.staff.owner.token));
+    expect(textoDelPdf(new Uint8Array(await rSin.arrayBuffer()))).toMatch(/Organización [0-9a-f]{8}/);
   });
 
   it("admin de toda la organización exporta igual; admin acotado exporta solo lo suyo y NO recibe «No asignado»", async () => {

@@ -85,6 +85,24 @@ describe("ClienteFichaPage (restaurantes)", () => {
     expect(mapa?.getAttribute("rel")).toContain("noopener");
   });
 
+  it("linea de ritmo: un punto por pedido, hueco el cancelado; con un solo pedido no se dibuja; editar y la regla general van plegados", async () => {
+    const orden = (id: string, createdAt: string, status: string) => ({ ...FICHA.orders[0]!, id, createdAt, status });
+    const conRitmo = { ...FICHA, orders: [orden("o3", "2026-10-15T18:00:00.000Z", "entregado"), orden("o2", "2026-10-08T18:00:00.000Z", "cancelado"), FICHA.orders[0]!] };
+    fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/policy") ? json({ policy: { umbralNoRecogidos: 2, ventanaDias: 90 } }) : json({ ficha: conRitmo })));
+    montar(OWNER);
+    await esperar();
+    const marcas = () => [...rendered!.container.querySelectorAll("[data-testid=cliente-ritmo] [data-testid=eje-marca]")].map((m) => m.getAttribute("data-tipo"));
+    expect(marcas()).toEqual(["punto", "hueco", "punto"]);
+    for (const x of ["Editar datos y notas", "Clientes que no recogen"]) expect(botones().find((b) => b.textContent === x)!.getAttribute("aria-expanded"), x).toBe("false");
+    // Rojo solo dentro de la confirmacion.
+    expect(boton("Borrar sus datos")!.className).not.toContain("danger");
+    rendered!.unmount();
+    fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/policy") ? json({ policy: { umbralNoRecogidos: 2, ventanaDias: 90 } }) : json({ ficha: FICHA })));
+    montar(OWNER);
+    await esperar();
+    expect(marcas()).toEqual([]);
+  });
+
   it("marcar como falso llama al endpoint real del pedido y recarga la ficha", async () => {
     const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     fetchMock.mockImplementation(async (url: string) => {

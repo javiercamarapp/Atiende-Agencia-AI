@@ -11,14 +11,14 @@ interface Caso {
   /** 503 en las rutas de voz/WhatsApp significa "servicio no disponible aun" (estado honesto por diseno): ahi la falla es un 500. */
   readonly status?: number;
   readonly sinShell?: boolean;
-  /** Rol que abre la pantalla (por omision el dueño). */
-  readonly rol?: "repartidor";
+  /** @default "owner" */
+  readonly rol?: "owner" | "repartidor";
   /** Defecto conocido: la pantalla muestra el error SIN boton Reintentar (test.fail con su id). */
   readonly bug?: string;
 }
 
 const CASOS: readonly Caso[] = [
-  { sub: "", ruta: /\/kpis\/sales(\?|$)/, listo: (p) => p.getByText("Número de pedidos") },
+  { sub: "", ruta: /\/kpis\/sales(\?|$)/, listo: (p) => p.getByText("Valor promedio") },
   { sub: "/pedidos", ruta: "/orders?status=pending", listo: (p) => p.getByText("Marisol Pech").first() },
   { sub: "/historial", ruta: "/orders", listo: (p) => p.getByText("Marisol Pech").first() },
   { sub: "/productos", ruta: "/products", listo: (p) => p.getByText("Tacos al pastor (orden)").first() },
@@ -29,11 +29,11 @@ const CASOS: readonly Caso[] = [
   { sub: "/sucursales", ruta: "/sucursales", listo: (p) => p.getByText("Calle 60 #400") },
   { sub: "/staff", ruta: "/staff/miembros", listo: (p) => p.getByText("Lucia Xool").first() },
   { sub: "/auditoria", ruta: "/auditoria", listo: (p) => p.getByTitle("producto.precio_actualizado") },
-  { sub: "/turnos", ruta: "/turnos", listo: (p) => p.getByRole("button", { name: "Guardar turnos" }) },
+  { sub: "/turnos", ruta: "/turnos", listo: (p) => p.getByRole("button", { name: "Agregar turno" }) },
   { sub: "/conversaciones", ruta: "/conversaciones?", listo: (p) => p.getByRole("button", { name: /WhatsApp · \+529995550101/ }) },
-  { sub: "/privacidad", ruta: "/privacidad/configuracion", listo: (p) => p.getByRole("button", { name: "Guardar" }), bug: "BUG-E2E-REST-003: Privacidad muestra la falla de carga de la configuracion como texto suelto, sin EstadoError ni Reintentar (pages/Privacidad.tsx:119)" },
+  { sub: "/privacidad", ruta: "/privacidad/configuracion", listo: (p) => p.getByRole("button", { name: "Guardar" }) },
   { sub: "/agente-whatsapp", ruta: "/whatsapp/kpi", listo: (p) => p.getByLabel("Periodo"), status: 500 },
-  { sub: "/configuracion", ruta: "/config/zonas", listo: (p) => p.getByRole("button", { name: "Quitar zona Centro" }) },
+  { sub: "/configuracion", ruta: "/config/zonas", listo: (p) => p.getByRole("button", { name: /^Zonas conocidas 1 zona/ }) },
   { sub: "/repartidor", ruta: "/repartidor/orders", listo: (p) => p.getByText("Marisol Pech").first(), sinShell: true, rol: "repartidor" },
 ];
 

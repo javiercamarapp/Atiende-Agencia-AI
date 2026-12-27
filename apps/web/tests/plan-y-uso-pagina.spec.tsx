@@ -80,15 +80,16 @@ describe("PlanYUsoPagina", () => {
     expect(t).toContain("2 avisos automáticos no enviados");
     expect(t).toContain("hora local de tu negocio");
     expect(t).toContain("en 7 días");
-    expect(rendered!.container.querySelector("progress")?.getAttribute("value")).toBe("80");
+    expect(rendered!.container.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow")).toBe("80");
   });
 
-  it("sin llave de Stripe el boton de facturacion esta DESHABILITADO y muestra la explicacion; no llama al portal", async () => {
+  it("sin llave de Stripe el boton de facturacion esta DESHABILITADO y lo dice sin nombrar la llave; no llama al portal", async () => {
     doc = { ...BASE, portal: { disponible: false, motivo: "sin_llave_stripe", explicacion: "El portal no está disponible: falta STRIPE_SECRET_KEY." } };
     await montarPagina();
     const b = boton("Administrar facturación") as HTMLButtonElement;
     expect(b.disabled).toBe(true);
-    expect(rendered!.container.textContent).toContain("falta STRIPE_SECRET_KEY");
+    expect(rendered!.container.textContent).not.toContain("STRIPE_SECRET_KEY");
+    expect(rendered!.container.textContent).toContain("Todavía no disponible");
     click(b);
     await esperar();
     expect(llamadas.filter((l) => l.url.endsWith("/billing/portal"))).toHaveLength(0);
@@ -121,8 +122,8 @@ describe("PlanYUsoPagina", () => {
     const t = rendered!.container.textContent ?? "";
     expect(t).toContain("Sin plan asignado");
     expect(t).toContain("sin tope configurado");
-    expect(t).toContain("Sin fecha de fin de prueba");
-    expect(rendered!.container.querySelector("progress")).toBeNull();
+    expect(rendered!.container.querySelector("[data-testid=plan-prueba]")).toBeNull();
+    expect(rendered!.container.querySelector("[role=progressbar]")).toBeNull();
   });
 
   it("tope superado: avisa el excedente y la accion del plan (cobrar)", async () => {
@@ -132,11 +133,11 @@ describe("PlanYUsoPagina", () => {
     expect(rendered!.container.textContent).toContain("se registran como excedente a cobrar");
   });
 
-  it("base sin migrar: estado 'Todavia no disponible' con el motivo; error del servidor: estado de error con reintento", async () => {
+  it("base sin migrar: estado 'Todavia no disponible' sin el motivo técnico; error del servidor: estado de error con reintento", async () => {
     doc = { disponible: false, motivo: "Falta aplicar la migracion 0045." };
     await montarPagina();
     expect(rendered!.container.textContent).toContain("Todavía no disponible");
-    expect(rendered!.container.textContent).toContain("Falta aplicar la migracion 0045.");
+    expect(rendered!.container.textContent).not.toContain("migracion");
     rendered!.unmount();
     doc = { status: 500 };
     await montarPagina();

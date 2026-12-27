@@ -132,14 +132,14 @@ export function AprobacionesPanel({
                     <Button type="button" size="sm" loading={ocupada} disabled={ocupada} onClick={() => void enviar(s, { decision: "aprobar" })}>
                       {t("restaurantes.autopiloto.aprob.aprobar")}
                     </Button>
-                    <Button type="button" size="sm" variant="danger" disabled={ocupada} onClick={() => abrir({ tipo: "motivo", solicitud: s, decision: "rechazar" })}>
+                    <Button type="button" size="sm" variant="outline" disabled={ocupada} onClick={() => abrir({ tipo: "motivo", solicitud: s, decision: "rechazar" })}>
                       {t("restaurantes.autopiloto.aprob.rechazar")}
                     </Button>
                   </>
                 )}
                 {s.tipo === "cancelacion" && (
                   <>
-                    <Button type="button" size="sm" variant="danger" disabled={ocupada} onClick={() => abrir({ tipo: "motivo", solicitud: s, decision: "cancelar" })}>
+                    <Button type="button" size="sm" variant="outline" disabled={ocupada} onClick={() => abrir({ tipo: "motivo", solicitud: s, decision: "cancelar" })}>
                       {t("restaurantes.autopiloto.aprob.cancelarPedido")}
                     </Button>
                     <Button type="button" size="sm" variant="outline" loading={ocupada} disabled={ocupada} onClick={() => void enviar(s, { decision: "mantener" })}>

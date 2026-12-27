@@ -10,12 +10,13 @@
 // se construye (ver production/llm-gateway.ts) así que nunca se registra
 // ningún uso -- esta pantalla sigue funcionando igual y muestra ceros reales
 // (nunca datos inventados, ver los estados vacíos de abajo).
-import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, DollarSign, Gauge, Hash } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatCard, StatusBadge, formatMoney, useT } from "@atiende/ui";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Button, Card, CardContent, CardHeader, CardTitle, CeldaConBarra, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, Plegado, Rejilla, StatusBadge, formatMoney, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { BarraProgreso } from "../../components/BarraProgreso.tsx";
+import { LineaDatos } from "../components/CifraConsola.tsx";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fmtEntero } from "../lib/fichas-client.ts";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -73,11 +74,12 @@ function hace30DiasIso(): string {
 }
 
 function BarraTope({ pct, alerta }: { readonly pct: number; readonly alerta: boolean }) {
+  const t = useT(superadminCostos);
   const tono = pct >= 100 ? "danger" : alerta ? "warning" : "primary";
   return (
     <div className="flex min-w-[120px] flex-col gap-1">
-      <BarraProgreso valor={pct} tono={tono} aria-label="Uso del tope" />
-      <span className="text-xs text-muted-foreground">{pct.toFixed(1)}% del tope</span>
+      <BarraProgreso valor={pct} tono={tono} aria-label={t("superadmin.costos.gasto.usoTope")} />
+      <span className="text-xs text-muted-foreground">{t("superadmin.costos.gasto.delTope", { pct: `${pct.toFixed(1)}%` })}</span>
     </div>
   );
 }
@@ -90,7 +92,7 @@ export function revisarTope(tope: string, aviso: string): string | null {
   return Number.isFinite(pct) && pct >= 1 && pct <= 100 ? null : "El aviso va de 1 a 100 %.";
 }
 
-export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Consumo de IA: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean }) {
+export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, grafica, hoy }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Consumo de IA: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean; /** Línea de costo por día: va junto al tope, y se ve aunque esta carga falle. */ readonly grafica?: ReactNode; /** Gasto de hoy por agente. */ readonly hoy?: ReactNode }) {
   const t = useT(superadminCostos);
   const [from, setFrom] = useState(hace30DiasIso());
   const [to, setTo] = useState(hoyIso());
@@ -188,8 +190,15 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
     }
   }
 
-  if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!resumen || !organizaciones || !desglose) return <EstadoCargando etiqueta="Cargando gasto de IA…" />;
+  if (!resumen || !organizaciones || !desglose) {
+    return (
+      <PageContainer padding="none" className="[&>*]:min-w-0">
+        {grafica}
+        {hoy}
+        {error ? <EstadoError mensaje={error} onReintentar={() => void cargar()} /> : <EstadoCargando etiqueta="Cargando gasto de IA…" />}
+      </PageContainer>
+    );
+  }
 
   const pctPlataforma = resumen.platformBudget.monthlyCapMicroUsd > 0 ? (resumen.platformBudget.spendThisMonthMicroUsd / resumen.platformBudget.monthlyCapMicroUsd) * 100 : 0;
   const alertaPlataformaActiva = pctPlataforma >= resumen.platformBudget.alertThresholdPct;
@@ -197,9 +206,15 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
   const { usage } = resumen;
   const tokens = (entrada: number, salida: number) => `${fmtEntero(entrada)} / ${fmtEntero(salida)}`;
 
+  const gastoMayor = Math.max(0, ...organizaciones.map((o) => o.costMicroUsd));
+  const editarTope = (o: OrganizacionGasto) => (
+    <Button variant="outline" size="sm" aria-label={`${t("superadmin.costos.gasto.editarTope")}: ${o.organizationName}`} onClick={() => abrirEdicion(o)}>
+      {t("superadmin.costos.gasto.editar")}
+    </Button>
+  );
   const colsCuentas: readonly DataTableColumna<OrganizacionGasto>[] = [
     { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.organizationName}</span> },
-    { id: "gasto", encabezado: t("superadmin.costos.col.gasto"), alinear: "right", celda: (o) => usd(o.costMicroUsd) },
+    { id: "gasto", encabezado: t("superadmin.costos.col.gasto"), alinear: "right", celda: (o) => <CeldaConBarra valor={o.costMicroUsd} max={gastoMayor} texto={usd(o.costMicroUsd)} /> },
     { id: "llamadas", encabezado: t("superadmin.costos.col.llamadas"), alinear: "right", celda: (o) => fmtEntero(o.callCount) },
     { id: "uso", encabezado: t("superadmin.costos.col.topeUsado"), celda: (o) => <BarraTope pct={o.pctTopeUsado} alerta={o.pctTopeUsado >= o.alertThresholdPct} /> },
     { id: "tope", encabezado: t("superadmin.costos.col.topeMensual"), alinear: "right", celda: (o) => usd(o.monthlyCapMicroUsd) },
@@ -208,11 +223,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
       encabezado: "",
       etiqueta: "",
       alinear: "right",
-      celda: (o) => (
-        <Button variant="outline" size="sm" aria-label={`${t("superadmin.costos.gasto.editarTope")}: ${o.organizationName}`} onClick={() => abrirEdicion(o)}>
-          {t("superadmin.costos.gasto.editar")}
-        </Button>
-      ),
+      celda: editarTope,
     },
   ];
   const colsModelo: readonly DataTableColumna<DesgloseFila>[] = [
@@ -223,8 +234,43 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
     { id: "costo", encabezado: t("superadmin.costos.col.gasto"), alinear: "right", celda: (d) => <span className="font-medium text-foreground">{usd(d.costMicroUsd)}</span> },
   ];
 
+  // El tope se compara con lo gastado EN EL MES (platformBudget), no con el gasto del periodo que se elige abajo.
+  const tope = (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("superadmin.costos.gasto.topeGlobal")}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <p className="text-2xl font-semibold tabular-nums text-foreground" data-testid="tope-plataforma">
+          {t("superadmin.costos.gasto.topeGlobalDe", { gasto: usd(resumen.platformBudget.spendThisMonthMicroUsd), tope: usd(resumen.platformBudget.monthlyCapMicroUsd) })}
+        </p>
+        <BarraTope pct={pctPlataforma} alerta={alertaPlataformaActiva} />
+        {alertaPlataformaActiva && (
+          <StatusBadge tone="danger" className="justify-self-start">
+            {t("superadmin.costos.gasto.alerta")}
+          </StatusBadge>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">{t("superadmin.costos.gasto.avisaAl", { pct: resumen.platformBudget.alertThresholdPct })}</span>
+          <Button variant="outline" size="sm" onClick={abrirEdicionPlataforma}>
+            {t("superadmin.costos.gasto.editarTope")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
+      {grafica ? (
+        <Rejilla cols="g21">
+          {grafica}
+          {tope}
+        </Rejilla>
+      ) : (
+        tope
+      )}
+      {hoy}
       <div className="flex flex-wrap items-end justify-between gap-3">
         {incrustada ? <h2 className="sec-t">{t("superadmin.costos.gasto.periodo")}</h2> : <h1 className="text-2xl font-semibold text-foreground">{t("superadmin.costos.gasto.periodo")}</h1>}
         <div className="grid w-full grid-cols-2 gap-2 sm:w-auto">
@@ -245,50 +291,38 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label={t("superadmin.costos.gasto.kpi.gasto")} value={usd(usage.costMicroUsd)} icon={DollarSign} />
-        <StatCard label={t("superadmin.costos.gasto.kpi.llamadas")} value={fmtEntero(usage.callCount)} icon={Hash} />
-        <StatCard label={t("superadmin.costos.gasto.kpi.tokens")} value={fmtEntero(usage.tokensIn + usage.tokensOut)} nota={t("superadmin.costos.gasto.kpi.tokensNota", { entrada: fmtEntero(usage.tokensIn), salida: fmtEntero(usage.tokensOut) })} icon={Gauge} />
-        <StatCard label={t("superadmin.costos.gasto.kpi.respaldo")} value={fmtEntero(usage.fallbackCallCount)} icon={AlertTriangle} />
-      </div>
-
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <CardTitle>{t("superadmin.costos.gasto.topeGlobal")}</CardTitle>
-            <CardDescription>
-              {t("superadmin.costos.gasto.topeGlobalDe", { gasto: usd(resumen.platformBudget.spendThisMonthMicroUsd), tope: usd(resumen.platformBudget.monthlyCapMicroUsd) })}
-              {alertaPlataformaActiva && (
-                <StatusBadge tone="danger" className="ml-2">
-                  {t("superadmin.costos.gasto.alerta")}
-                </StatusBadge>
-              )}
-            </CardDescription>
-          </div>
-          <Button variant="outline" size="sm" onClick={abrirEdicionPlataforma}>
-            {t("superadmin.costos.gasto.editarTope")}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <BarraTope pct={pctPlataforma} alerta={alertaPlataformaActiva} />
-        </CardContent>
-      </Card>
+      <LineaDatos
+        aria={t("superadmin.costos.gasto.cifras")}
+        datos={[
+          { id: "gasto", etiqueta: t("superadmin.costos.gasto.kpi.gasto"), valor: usd(usage.costMicroUsd) },
+          { id: "llamadas", etiqueta: t("superadmin.costos.gasto.kpi.llamadas"), valor: fmtEntero(usage.callCount) },
+          { id: "tokens", etiqueta: t("superadmin.costos.gasto.kpi.tokens"), valor: fmtEntero(usage.tokensIn + usage.tokensOut), nota: t("superadmin.costos.gasto.kpi.tokensNota", { entrada: fmtEntero(usage.tokensIn), salida: fmtEntero(usage.tokensOut) }) },
+          { id: "respaldo", etiqueta: t("superadmin.costos.gasto.kpi.respaldo"), valor: fmtEntero(usage.fallbackCallCount) },
+        ]}
+      />
 
       <Card>
         <CardHeader>
           <CardTitle>{t("superadmin.costos.gasto.porCuenta")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.costos.gasto.porCuenta")} columnas={colsCuentas} filas={organizaciones} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizaciones, 15)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
+          <TablaConsola telefono={(o) => ({ titulo: o.organizationName, marca: o.pctTopeUsado >= o.alertThresholdPct ? <StatusBadge tone={o.pctTopeUsado >= 100 ? "danger" : "warning"}>{t("superadmin.costos.gasto.alerta")}</StatusBadge> : null, sub: `${usd(o.costMicroUsd)} · ${t("superadmin.costos.gasto.delTope", { pct: `${o.pctTopeUsado.toFixed(1)}%` })} (${usd(o.monthlyCapMicroUsd)})`, fin: editarTope(o) })} etiqueta={t("superadmin.costos.gasto.porCuenta")} columnas={colsCuentas} filas={organizaciones} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizaciones, 15)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>{t("superadmin.costos.gasto.porModelo")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable etiqueta={t("superadmin.costos.gasto.porModelo")} columnas={colsModelo} filas={desglose} obtenerId={(d) => `${d.vertical}|${d.providerId}|${d.model}`} paginacion={paginacionSi(desglose, 15)} vacio={{ mensaje: t("superadmin.costos.gasto.sinLlamadas") }} />
+        <CardContent className="py-1.5">
+          <Plegado titulo={t("superadmin.costos.gasto.porModelo")} cuenta={desglose.length}>
+            <TablaConsola
+              telefono={(d) => ({ titulo: d.model, sub: `${d.providerId} · ${t("superadmin.costos.gasto.kpi.llamadas")}: ${fmtEntero(d.callCount)} · ${t("superadmin.costos.gasto.kpi.tokens")}: ${tokens(d.tokensIn, d.tokensOut)}`, fin: usd(d.costMicroUsd) })}
+              etiqueta={t("superadmin.costos.gasto.porModelo")}
+              columnas={colsModelo}
+              filas={desglose}
+              obtenerId={(d) => `${d.vertical}|${d.providerId}|${d.model}`}
+              paginacion={paginacionSi(desglose, 15)}
+              vacio={{ mensaje: t("superadmin.costos.gasto.sinLlamadas") }}
+            />
+          </Plegado>
         </CardContent>
       </Card>
 

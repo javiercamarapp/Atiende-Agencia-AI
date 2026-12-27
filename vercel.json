@@ -54,6 +54,7 @@
   "crons": [
     { "path": "/internal/restaurantes/email-dispatch", "schedule": "*/15 * * * *" },
     { "path": "/internal/whatsapp/dispatch", "schedule": "*/5 * * * *" },
+    { "path": "/internal/whatsapp/plantillas", "schedule": "*/30 * * * *" },
     { "path": "/internal/superadmin/resumen-diario", "schedule": "0 15 * * *" },
     { "path": "/internal/superadmin/mantenimiento", "schedule": "5 15 * * *" },
     { "path": "/internal/superadmin/alertas-cfo", "schedule": "15 15 * * *" },

@@ -4,15 +4,14 @@
 // requisito (tarifa, plantilla aprobada de Meta, WhatsApp conectado, promocion vigente): se dice "requiere X", jamas se finge que funciona.
 // Todo viene del API real; sin datos inventados. Sin telefonos ni nombres de clientes en pantalla.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleCheck, CircleX, Megaphone } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, Plegado, StatusBadge, Tarjeta, TarjetaDecision, etiquetasTraducidas, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesCampanas } from "@atiende/ui/i18n/restaurantes/campanas";
 import { fechaCortaEsMx, fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { decidirCampana, ETIQUETA_SEGMENTO, fetchMarketing, guardarConfigMarketing, recompraIncremental } from "../lib/marketing-client.ts";
 import type { CampanaMarketing, ConfigMarketing, EstadoCampana, PanelMarketing } from "../lib/marketing-client.ts";
 import { desdeError } from "../voz/carga.ts";
 import type { Carga } from "../voz/carga.ts";
-import { formatoMxn, pesosACentavos } from "../voz/formato-kpi.ts";
+import { formatoMxn, formatoPct, pesosACentavos } from "../voz/formato-kpi.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const ROLES_CAMPANAS: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -110,7 +109,7 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
         <EstadoCargando etiqueta={t("restaurantes.campanas.cargando")} />
       ) : datos.estado === "no_disponible" ? (
         <EstadoVacio
-          icon={Megaphone}
+          imagen="campana"
           titulo={t("restaurantes.campanas.noDisponibleTitulo")}
           mensaje={t("restaurantes.campanas.noDisponible")}
         />
@@ -121,16 +120,6 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
       )}
       {dialogo}
     </PageContainer>
-  );
-}
-
-function Requisito({ cumplido, texto, falta }: { readonly cumplido: boolean; readonly texto: string; readonly falta: string }) {
-  const Icono = cumplido ? CircleCheck : CircleX;
-  return (
-    <li className="flex items-start gap-1.5 text-sm" data-requisito={cumplido ? "ok" : "falta"}>
-      <Icono className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${cumplido ? "text-success" : "text-warning"}`} strokeWidth={1.75} aria-hidden />
-      <span>{cumplido ? texto : falta}</span>
-    </li>
   );
 }
 
@@ -155,80 +144,86 @@ function Contenido({
 }) {
   const { config, campanas } = panel;
   const t = useT(restaurantesCampanas);
+  const borradores = campanas.filter((c) => c.estado === "borrador");
+  const decididas = campanas.filter((c) => c.estado !== "borrador");
   const requisitosOk = config.tarifaCentavos !== null && config.plantillaAprobada && config.whatsappConectado;
+  // Solo se dice lo que falta: lo cumplido no pide nada.
+  const faltan = [
+    !config.activo && t("restaurantes.campanas.req.activasFalta"),
+    !config.hayPromocionVigente && t("restaurantes.campanas.req.promoFalta"),
+    config.tarifaCentavos === null && t("restaurantes.campanas.req.tarifaFalta"),
+    !config.plantillaAprobada && t("restaurantes.campanas.req.plantillaFalta"),
+    !config.whatsappConectado && t("restaurantes.campanas.req.whatsappFalta"),
+  ].filter((x): x is string => x !== false);
+  const costo = (centavos: number | null) => (centavos === null ? t("restaurantes.campanas.costoSinCalcular") : t("restaurantes.campanas.costoEstimado", { monto: formatoMxn(centavos) }));
   return (
     <div className="stack" data-testid="campanas">
-      <div className="kpis k3">
-        <StatCard tono="dark" icon={Megaphone} label={t("restaurantes.campanas.kpi.consentimiento")} value={String(config.consentimientosVigentes)} nota={t("restaurantes.campanas.kpi.consentimientoNota")} />
-        <StatCard icon={Megaphone} label={t("restaurantes.campanas.kpi.gastado")} value={formatoMxn(config.gastadoMesCentavos)} nota={config.topeMensualCentavos === null ? t("restaurantes.campanas.kpi.sinTope") : t("restaurantes.campanas.kpi.tope", { monto: formatoMxn(config.topeMensualCentavos) })} />
-        <StatCard icon={Megaphone} label={t("restaurantes.campanas.kpi.porAprobar")} value={String(campanas.filter((c) => c.estado === "borrador").length)} nota={t("restaurantes.campanas.kpi.porAprobarNota")} />
-      </div>
+      <p className="text-ui text-muted-foreground" data-testid="campanas-contexto">
+        {t("restaurantes.campanas.contexto", { n: config.consentimientosVigentes, gastado: formatoMxn(config.gastadoMesCentavos), tope: config.topeMensualCentavos === null ? t("restaurantes.campanas.kpi.sinTope").toLowerCase() : t("restaurantes.campanas.kpi.tope", { monto: formatoMxn(config.topeMensualCentavos) }).toLowerCase() })}
+      </p>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle>{t("restaurantes.campanas.titulo")}</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+      {faltan.length > 0 && (
+        <Callout tone="warning" titulo={t("restaurantes.campanas.requisitos")} data-testid="campanas-faltan">
+          <ul className="m-0 list-disc space-y-0.5 pl-4">
+            {faltan.map((x) => (
+              <li key={x} data-requisito="falta">
+                {x}
+              </li>
+            ))}
+          </ul>
+          {!requisitosOk && <p className="m-0 mt-1.5">{t("restaurantes.campanas.req.mientras")}</p>}
+        </Callout>
+      )}
+
+      {borradores.length > 0 && (
+        <section aria-label={t("restaurantes.campanas.kpi.porAprobar")} className={borradores.length > 1 ? "grid g2 items-start" : undefined}>
+          {borradores.map((c) => (
+            <TarjetaDecision
+              key={c.id}
+              tipo={t("restaurantes.campanas.tipoDecision")}
+              titulo={t("restaurantes.campanas.propuesta", { conteo: c.conteo, segmento: ETIQUETA_SEGMENTO[c.segmento] })}
+              evidencia={
+                <span className="block space-y-0.5">
+                  <span className="block">{`${c.promoNombre} (${c.promoCodigo})`}</span>
+                  <span className="block font-semibold tabular-nums text-foreground">{costo(c.costoEstimadoCentavos)}</span>
+                </span>
+              }
+              nota={t("restaurantes.campanas.creadaNota", { fecha: fecha(c.creadaAt) })}
+              ocupado={decidiendo !== null}
+              rechazar={{ texto: t("restaurantes.campanas.rechazar"), onClick: () => onDecidir(c, "rechazar") }}
+              aprobar={{ texto: t("restaurantes.campanas.aprobar"), onClick: () => onDecidir(c, "aprobar") }}
+            />
+          ))}
+        </section>
+      )}
+
+      {campanas.length === 0 && <EstadoVacio imagen="campana" titulo={t("restaurantes.campanas.sinCampanas")} mensaje={t("restaurantes.campanas.sinCampanasMensaje")} />}
+
+      {decididas.length > 0 && (
+        <Tarjeta variante="flush" titulo={t("restaurantes.campanas.decididas")}>
           <DataTable<CampanaMarketing>
             etiqueta={t("restaurantes.campanas.tabla")}
-            filas={[...campanas]}
+            filas={decididas}
             obtenerId={(c) => c.id}
             atributosFila={(c) => ({ "data-campana": c.id, "data-estado": c.estado })}
-            vacio={{ titulo: t("restaurantes.campanas.sinCampanas"), mensaje: t("restaurantes.campanas.sinCampanasMensaje") }}
             paginacion={false}
             columnas={[
               { id: "segmento", encabezado: t("restaurantes.campanas.col.segmento"), principal: true, celda: (c) => <span className="flex flex-col items-start gap-1">{ETIQUETA_SEGMENTO[c.segmento]}<StatusBadge tone={TONO_ESTADO[c.estado]}>{ETIQUETA_ESTADO[c.estado]}</StatusBadge></span> },
               { id: "promo", encabezado: t("restaurantes.campanas.col.promo"), celda: (c) => `${c.promoNombre} (${c.promoCodigo})` },
               { id: "clientes", encabezado: t("restaurantes.campanas.col.clientes"), alinear: "right", className: "tabular-nums", celda: (c) => (c.estado === "aprobada" ? (c.encolados ?? 0) : c.conteo) },
-              { id: "costo", encabezado: t("restaurantes.campanas.col.costo"), alinear: "right", className: "tabular-nums", celda: (c) => formatoMxn(c.costoEstimadoCentavos) },
+              { id: "costo", encabezado: t("restaurantes.campanas.col.costo"), alinear: "right", className: "tabular-nums", celda: (c) => (c.costoEstimadoCentavos === null ? t("restaurantes.campanas.costoSinCalcular") : formatoMxn(c.costoEstimadoCentavos)) },
               { id: "creada", encabezado: t("restaurantes.campanas.col.creada"), alinear: "right", className: "whitespace-nowrap", celda: (c) => <span title={fecha(c.creadaAt)}>{fechaCortaEsMx(new Date(c.creadaAt), "America/Merida")}</span> },
-              {
-                id: "resultado",
-                encabezado: t("restaurantes.campanas.col.recompra"),
-                celda: (c) => <Resultado c={c} />,
-              },
-              {
-                id: "acciones",
-                encabezado: "",
-                alinear: "right",
-                celda: (c) =>
-                  c.estado === "borrador" ? (
-                    <div className="flex justify-end gap-1.5">
-                      <Button type="button" size="sm" variant="danger" disabled={decidiendo !== null} onClick={() => onDecidir(c, "rechazar")} aria-label={t("restaurantes.campanas.rechazarAria", { segmento: ETIQUETA_SEGMENTO[c.segmento] })}>
-                        {t("restaurantes.campanas.rechazar")}
-                      </Button>
-                      <Button type="button" size="sm" loading={decidiendo === c.id} disabled={decidiendo !== null} onClick={() => onDecidir(c, "aprobar")} aria-label={t("restaurantes.campanas.aprobarAria", { segmento: ETIQUETA_SEGMENTO[c.segmento] })}>
-                        {t("restaurantes.campanas.aprobar")}
-                      </Button>
-                    </div>
-                  ) : null,
-              },
+              { id: "resultado", encabezado: t("restaurantes.campanas.col.recompra"), celda: (c) => <Resultado c={c} /> },
             ]}
           />
-        </CardContent>
-      </Card>
+        </Tarjeta>
+      )}
 
-      <div className="grid g12 items-start">
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle>{t("restaurantes.campanas.requisitos")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1.5 pt-0">
-          <ul className="m-0 list-none space-y-1 p-0">
-            <Requisito cumplido={config.activo} texto={t("restaurantes.campanas.req.activas")} falta={t("restaurantes.campanas.req.activasFalta")} />
-            <Requisito cumplido={config.hayPromocionVigente} texto={t("restaurantes.campanas.req.promo")} falta={t("restaurantes.campanas.req.promoFalta")} />
-            <Requisito cumplido={config.tarifaCentavos !== null} texto={t("restaurantes.campanas.req.tarifa", { monto: formatoMxn(config.tarifaCentavos) })} falta={t("restaurantes.campanas.req.tarifaFalta")} />
-            <Requisito cumplido={config.plantillaAprobada} texto={t("restaurantes.campanas.req.plantilla", { nombre: config.plantillaNombre ?? "" })} falta={t("restaurantes.campanas.req.plantillaFalta")} />
-            <Requisito cumplido={config.whatsappConectado} texto={t("restaurantes.campanas.req.whatsapp")} falta={t("restaurantes.campanas.req.whatsappFalta")} />
-          </ul>
-          {!requisitosOk ? (
-            <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.campanas.req.mientras")}</p>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <ConfigForm config={config} onGuardado={onGuardado} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} fetchImpl={fetchImpl} />
-      </div>
+      <Tarjeta variante="flush" etiqueta={t("restaurantes.campanas.cfg.titulo")}>
+        <Plegado titulo={t("restaurantes.campanas.cfg.titulo")} abierto={!config.activo || config.tarifaCentavos === null}>
+          <ConfigForm config={config} onGuardado={onGuardado} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} fetchImpl={fetchImpl} />
+        </Plegado>
+      </Tarjeta>
     </div>
   );
 }
@@ -237,13 +232,22 @@ function Resultado({ c }: { readonly c: CampanaMarketing }) {
   const t = useT(restaurantesCampanas);
   if (c.estado !== "aprobada") return <span className="text-muted-foreground">—</span>;
   const inc = recompraIncremental(c);
-  const tratados = t("restaurantes.campanas.res.tratados", { recompra: c.recompraTratados, total: c.encolados ?? 0 });
-  const control = t("restaurantes.campanas.res.control", { recompra: c.recompraControl, total: c.conteoControl });
+  const base = [t("restaurantes.campanas.res.tratados", { recompra: c.recompraTratados, total: c.encolados ?? 0 }), t("restaurantes.campanas.res.control", { recompra: c.recompraControl, total: c.conteoControl })].join(" · ");
+  if (inc === null) {
+    return (
+      <div className="text-xs" data-testid={`resultado-${c.id}`}>
+        <span className="block font-medium">{t(c.ventanaCerrada ? "restaurantes.campanas.res.sinControl" : "restaurantes.campanas.res.enCurso")}</span>
+        <span className="block text-muted-foreground">{base}</span>
+      </div>
+    );
+  }
+  // Con `inc` hay envios y grupo de control: los dos porcentajes existen.
+  const pct = (parte: number, total: number) => formatoPct(Math.round((parte / total) * 1000) / 10);
   return (
     <div className="text-xs" data-testid={`resultado-${c.id}`}>
-      <div>{tratados}</div>
-      <div className="text-muted-foreground">{control}</div>
-      <div className="font-medium">{inc === null ? t(c.ventanaCerrada ? "restaurantes.campanas.res.sinControl" : "restaurantes.campanas.res.enCurso") : t("restaurantes.campanas.res.incremental", { signo: inc > 0 ? "+" : "", puntos: inc })}</div>
+      <span className="block text-ui font-semibold tabular-nums text-foreground">{t("restaurantes.campanas.res.porcentajes", { con: pct(c.recompraTratados, c.encolados ?? 0), sin: pct(c.recompraControl, c.conteoControl) })}</span>
+      <span className="block text-muted-foreground">{t("restaurantes.campanas.res.incremental", { signo: inc > 0 ? "+" : "", puntos: inc })}</span>
+      <span className="block text-muted-foreground">{base}</span>
     </div>
   );
 }
@@ -295,11 +299,6 @@ function ConfigForm({
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle>{t("restaurantes.campanas.cfg.titulo")}</CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">
         <form onSubmit={guardar} className="stack" data-testid="campanas-config">
           <label className="flex items-start gap-2 text-sm">
             <Checkbox checked={activo} onChange={(e) => setActivo(e.target.checked)} aria-label={t("restaurantes.campanas.cfg.activarAria")} />
@@ -317,11 +316,9 @@ function ConfigForm({
               {error}
             </div>
           ) : null}
-          <Button type="submit" size="sm" loading={guardando} className="w-fit self-start">
+          <Button type="submit" size="sm" variant="outline" loading={guardando} className="w-fit self-start">
             {t("restaurantes.campanas.cfg.guardar")}
           </Button>
         </form>
-      </CardContent>
-    </Card>
   );
 }
