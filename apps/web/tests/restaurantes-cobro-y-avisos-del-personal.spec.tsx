@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { construirTicketCocina } from "@atiende/ui";
 import { etiquetaFormaPago } from "../src/verticals/restaurantes/cfo/formato.ts";
 import { AvisoEnCaminoTarjeta } from "../src/verticals/restaurantes/components/AvisoEnCaminoTarjeta.tsx";
-import { SilencioWhatsapp } from "../src/verticals/restaurantes/components/SilencioWhatsapp.tsx";
+import { useSilencioWhatsapp } from "../src/verticals/restaurantes/components/SilencioWhatsapp.tsx";
 import { CobroEntrega } from "../src/verticals/restaurantes/components/chofer/CobroEntrega.tsx";
 import { PedidoDetalle } from "../src/verticals/restaurantes/components/pedidos/PedidoDetalle.tsx";
 import { etiquetaFormaPagoComanda, textoParaPos } from "../src/verticals/restaurantes/lib/pos-comandas-client.ts";
@@ -273,7 +273,19 @@ describe("ajustes de avisos", () => {
 
   it("«WhatsApp en silencio»: fuera de rango no llama al servidor; válido guarda los tres valores", async () => {
     servir(({ metodo, cuerpo }) => (metodo === "PUT" ? { disponible: true, ...(cuerpo as object) } : { disponible: true, silencioActivo: true, silencioVentanaMin: 60, silencioHistoricoMin: 3 }));
-    rendered = renderComponent(<SilencioWhatsapp {...CONEXION} />);
+    function Seccion() {
+      const s = useSilencioWhatsapp(CONEXION);
+      return (
+        <>
+          {s.nodo}
+          <button type="button" onClick={() => s.validar() && void s.guardar()}>
+            Guardar
+          </button>
+          {s.sucio ? "sin guardar" : "al día"}
+        </>
+      );
+    }
+    rendered = renderComponent(<Seccion />);
     await esperar();
     const [ventana] = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="number"]'));
     changeValue(ventana!, "5");
@@ -285,6 +297,6 @@ describe("ajustes de avisos", () => {
     click(boton("Guardar"));
     await esperar();
     expect(llamadas.at(-1)).toEqual({ metodo: "PUT", ruta: "/admin/alertas-duenio", cuerpo: { silencioActivo: true, silencioVentanaMin: 90, silencioHistoricoMin: 3 } });
-    expect(texto()).toContain("Aviso guardado.");
+    expect(texto()).toContain("al día");
   });
 });

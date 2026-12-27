@@ -1,16 +1,19 @@
 // R-16: Avisos. Cada persona del staff elige que avisos in-app recibe (campana y pagina de notificaciones) y, para el pedido nuevo,
-// si suena en el navegador ("Mis avisos"). Owner/admin ven ademas la matriz equipo x aviso (y la editan) y fijan los minutos de
+// si suena en el navegador ("Lo que me llega"; ahí mismo, lo que llega por correo). Owner/admin ven ademas la matriz equipo x aviso (y la editan) y fijan los minutos de
 // gracia de la alerta de "entrega tardia" por sucursal. Todo es real: cada control llama a un endpoint con rol, validacion y
 // bitacora (apps/api/.../restaurantes/admin-avisos.ts); el servidor y la base re-validan quien puede editar a quien.
-import { useEffect, useState } from "react";
-import { BellRing } from "lucide-react";
-import { Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, notify, PageContainer, PageHeader, Pila, StatusBadge, Switch, traductorActivo, useT } from "@atiende/ui";
+import { useCallback, useEffect, useState } from "react";
+import { BellRing, Volume2 } from "lucide-react";
+import { BarraGuardar, Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, notify, PageContainer, PageHeader, Pila, StatusBadge, Switch, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
-import { fetchAvisos, guardarPreferenciaAviso, guardarUmbralEntrega } from "../lib/avisos-client.ts";
+import { reproducirAviso } from "../lib/sondeo-pedidos.ts";
+import { fetchAvisos, guardarPreferenciaAviso } from "../lib/avisos-client.ts";
 import type { AvisosWire, MiembroAvisosWire, PreferenciaAvisoWire } from "../lib/avisos-client.ts";
 import { AvisosPorCorreo } from "../components/AvisosPorCorreo.tsx";
-import { SilencioWhatsapp } from "../components/SilencioWhatsapp.tsx";
+import { CabezaAvisos, FilaAviso, NoLlega } from "../components/FilaAviso.tsx";
+import { useEntregaTardia } from "../components/EntregaTardia.tsx";
+import { useSilencioWhatsapp } from "../components/SilencioWhatsapp.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const ADMINS: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -41,11 +44,13 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
   const esAdmin = ADMINS.has(role);
   const [datos, setDatos] = useState<AvisosWire | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** Minutos de gracia mal escritos: el error va en el campo de esa sucursal. */
-  const [errorMinutos, setErrorMinutos] = useState<Readonly<Record<string, string>>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const [minutos, setMinutos] = useState<Record<string, string>>({});
+  const [guardando, setGuardando] = useState(false);
+  const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
+  const recargar = useCallback(() => setVersion((n) => n + 1), []);
+  const tardia = useEntregaTardia({ apiBaseUrl, token, propertyId, datos: esAdmin ? datos : null, onGuardado: recargar });
+  const silencio = useSilencioWhatsapp({ apiBaseUrl, token, propertyId, permitido: esAdmin && datos?.disponible === true });
 
   useEffect(() => {
     let cancelado = false;
@@ -55,7 +60,6 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
         if (cancelado) return;
         setDatos(d);
         setError(null);
-        setMinutos(Object.fromEntries((d.umbrales ?? []).map((u) => [u.propertyId, u.entregaTardiaMin === null ? "" : String(u.entregaTardiaMin)])));
       } catch (err) {
         if (!cancelado) setError(mensaje(err, t("restaurantes.avisos.error.cargar")));
       }
@@ -68,7 +72,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
   /** Guarda una preferencia (propia o de otra persona) y refleja el resultado solo cuando el servidor lo confirma. */
   async function cambiar(tipo: string, parche: { enabled?: boolean; sonido?: boolean }, miembro?: MiembroAvisosWire) {
     if (!datos) return;
-    // Una fila del equipo que es la propia persona se guarda como preferencia propia (sin userId) y tambien refresca "Mis avisos".
+    // Una fila del equipo que es la propia persona se guarda como preferencia propia (sin userId) y tambien refresca "Lo que me llega".
     const propia = miembro === undefined || miembro.email === staffEmail;
     const actual = (miembro ? miembro.preferencias : datos.mias).find((p) => p.tipo === tipo);
     if (!actual) return;
@@ -93,24 +97,22 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
     }
   }
 
-  async function guardarUmbral(sucursalId: string) {
-    const texto = (minutos[sucursalId] ?? "").trim();
-    // Vacio o con letras NO es 0: se rechaza antes de llamar al servidor.
-    if (!/^\d+$/.test(texto)) {
-      setErrorMinutos((m) => ({ ...m, [sucursalId]: t("restaurantes.avisos.error.minutosEntero") }));
+  /** Un solo «Guardar»: primero se revisa todo y solo entonces se manda lo que cambió. */
+  async function guardarTodo(): Promise<void> {
+    const cambios = [tardia, silencio].filter((x) => x.sucio);
+    if (cambios.map((x) => x.validar()).includes(false)) {
+      setErrorGuardar(t("restaurantes.avisos.revisaCampos"));
       return;
     }
-    setErrorMinutos({});
-    setOcupado(`umbral:${sucursalId}`);
+    setErrorGuardar(null);
+    setGuardando(true);
     try {
-      const valor = Number(texto);
-      await guardarUmbralEntrega(fetch, apiBaseUrl, token, propertyId, { propertyId: sucursalId, minutos: valor });
-      notify.success(t("restaurantes.avisos.ok.gracia"));
-      setVersion((n) => n + 1);
+      for (const x of cambios) await x.guardar();
+      notify.success(t("restaurantes.avisos.ok.cambio"));
     } catch (err) {
-      notify.error(mensaje(err, t("restaurantes.avisos.error.gracia")));
+      setErrorGuardar(mensaje(err, t("restaurantes.avisos.error.cambio")));
     } finally {
-      setOcupado(null);
+      setGuardando(false);
     }
   }
 
@@ -127,90 +129,51 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
       {!error && datos && datos.disponible && (
         <>
           <div className={esAdmin && datos.umbrales ? "grid g2 items-start" : "stack"}>
-          <Pila>
           <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.mios")}>
             <h2 className="sec-t">{t("restaurantes.avisos.mios")}</h2>
             <Card>
-              <CardContent className="filas p-0">
+              <CardContent className="p-0 pb-1">
+                <CabezaAvisos campana={t("restaurantes.avisos.campana")} correo={esAdmin ? t("restaurantes.avisos.correo") : undefined} />
                 {datos.eventos.map((e) => {
                   const p = datos.mias.find((m) => m.tipo === e.tipo);
                   const encendido = p?.enabled ?? true;
+                  const { etiqueta, descripcion } = textoEvento(e);
                   return (
-                    <div key={e.tipo} className="fila flex-nowrap">
-                      <div className="min-w-0">
-                        <p className="li-t">{textoEvento(e).etiqueta}</p>
-                        <p className="m-0 mt-0.5 text-xs text-muted-foreground">{textoEvento(e).descripcion}</p>
-                        {e.sonidoAplica && (
-                          <Checkbox
-                            wrapperClassName="mt-2 text-xs"
-                            label={t("restaurantes.avisos.sonido")}
-                            checked={encendido && (p?.sonido ?? true)}
-                            disabled={!encendido || ocupado === `yo:${e.tipo}`}
-                            onChange={(ev) => void cambiar(e.tipo, { sonido: ev.target.checked })}
-                          />
-                        )}
-                      </div>
-                        <Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: textoEvento(e).etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />
-                    </div>
+                    <FilaAviso
+                      key={e.tipo}
+                      titulo={etiqueta}
+                      ayuda={descripcion}
+                      campana={<Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />}
+                      correo={esAdmin ? <NoLlega texto={t("restaurantes.avisos.soloCampana")} /> : undefined}
+                      extra={
+                        e.sonidoAplica ? (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                            <Checkbox
+                              wrapperClassName="!items-center max-md:min-h-11 text-xs"
+                              label={t("restaurantes.avisos.sonido")}
+                              checked={encendido && (p?.sonido ?? true)}
+                              disabled={!encendido || ocupado === `yo:${e.tipo}`}
+                              onChange={(ev) => void cambiar(e.tipo, { sonido: ev.target.checked })}
+                            />
+                            <Button type="button" variant="outline" size="xs" className="max-md:h-11" onClick={reproducirAviso}>
+                              <Volume2 aria-hidden="true" />
+                              {t("restaurantes.avisos.escuchar")}
+                            </Button>
+                          </div>
+                        ) : undefined
+                      }
+                    />
                   );
                 })}
+                {esAdmin && <AvisosPorCorreo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} />}
               </CardContent>
             </Card>
           </section>
-          {esAdmin && <AvisosPorCorreo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} />}
-          </Pila>
-
           {esAdmin && (
-          <Pila>
-          {datos.umbrales && (
-            <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.tardia")}>
-              <h2 className="sec-t">{t("restaurantes.avisos.tardia")}</h2>
-              <p className="m-0 text-xs text-muted-foreground">
-                {t("restaurantes.avisos.tardiaIntro", { min: datos.umbralDefectoMin })}
-              </p>
-              {datos.umbrales.length === 0 ? (
-                <EstadoVacio mensaje={t("restaurantes.avisos.sinSucursales")} />
-              ) : (
-                <div className="card filas">
-                  {datos.umbrales.map((u) => (
-                    <div key={u.propertyId} className="fila flex-nowrap">
-                        <div>
-                          <p className="li-t">{u.nombre}</p>
-                          <p className="m-0 mt-0.5 text-xs text-muted-foreground">{u.entregaTardiaMin === null ? t("restaurantes.avisos.sinConfigurar", { min: datos.umbralDefectoMin }) : t("restaurantes.avisos.min", { min: u.entregaTardiaMin })}</p>
-                          {errorMinutos[u.propertyId] && (
-                            <p role="alert" id={`gracia-error-${u.propertyId}`} className="m-0 mt-0.5 text-xs text-destructive">
-                              {errorMinutos[u.propertyId]}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            type="number"
-                            inputMode="numeric"
-                            aria-label={t("restaurantes.avisos.graciaAria", { sucursal: u.nombre })}
-                            min={datos.umbralMin ?? 10}
-                            max={datos.umbralMax ?? 240}
-                            step={1}
-                            placeholder={String(datos.umbralDefectoMin)}
-                            value={minutos[u.propertyId] ?? ""}
-                            onChange={(ev) => setMinutos((m) => ({ ...m, [u.propertyId]: ev.target.value }))}
-                            aria-invalid={errorMinutos[u.propertyId] ? true : undefined}
-                            aria-describedby={errorMinutos[u.propertyId] ? `gracia-error-${u.propertyId}` : undefined}
-                            className="w-24"
-                          />
-                          <Button type="button" size="sm" variant="outline" loading={ocupado === `umbral:${u.propertyId}`} onClick={() => void guardarUmbral(u.propertyId)}>
-                            {t("restaurantes.avisos.guardar")}
-
-                          </Button>
-                        </div>
-                      </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-          <SilencioWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
-          </Pila>
+            <Pila>
+              {tardia.nodo}
+              {silencio.nodo}
+            </Pila>
           )}
           </div>
 
@@ -271,6 +234,19 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
               )}
             </section>
           )}
+          <BarraGuardar
+            sucio={tardia.sucio || silencio.sucio}
+            guardando={guardando}
+            error={errorGuardar}
+            textoGuardar={t("restaurantes.avisos.guardar")}
+            onGuardar={() => void guardarTodo()}
+            textoDescartar={t("restaurantes.avisos.descartar")}
+            onDescartar={() => {
+              tardia.descartar();
+              silencio.descartar();
+              setErrorGuardar(null);
+            }}
+          />
         </>
       )}
     </PageContainer>
