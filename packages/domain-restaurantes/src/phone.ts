@@ -27,7 +27,10 @@ export function normalizePhone(phone: string): string {
  */
 export function canonicalizeMexicanPhone(phone: string): string | null {
   const digits = phone.replace(/\D/g, "");
-  if (digits.length === 10) return digits;
+  // Con prefijo internacional («+» o «00») el pais tiene que ser 52: varios paises tienen numeros que con todo y prefijo suman 10 digitos.
+  const internacional = /^\s*(?:\+|00)/.test(phone);
+  if (digits.length === 10) return internacional ? null : digits;
+  if (phone.trim().startsWith("00") && digits.startsWith("0052")) return canonicalizeMexicanPhone(`+${digits.slice(2)}`);
   if (digits.length === 12 && digits.startsWith("52")) return digits.slice(2);
   if (digits.length === 13 && digits.startsWith("521")) return digits.slice(3);
   return null;

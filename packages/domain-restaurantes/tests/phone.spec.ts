@@ -35,6 +35,11 @@ describe("canonicalizeMexicanPhone", () => {
     expect(canonicalizeMexicanPhone("5219991234567")).toBe("9991234567");
   });
 
+  it("con prefijo internacional solo acepta 52: un numero de otro pais que suma 10 digitos no es el de un cliente mexicano", () => {
+    for (const ajeno of ["+6561234567", "+47 21 23 45 67", "+4532123456", "0047 21234567"]) expect(canonicalizeMexicanPhone(ajeno), ajeno).toBeNull();
+    for (const propio of ["+529991234567", "+52 1 999 123 4567", "0052 999 123 4567", "999 123 4567"]) expect(canonicalizeMexicanPhone(propio), propio).toBe("9991234567");
+  });
+
   it("rechaza cualquier otra longitud en vez de recortar dígitos arbitrarios", () => {
     expect(canonicalizeMexicanPhone("99912345")).toBeNull();
     expect(canonicalizeMexicanPhone("99991234567890")).toBeNull();
