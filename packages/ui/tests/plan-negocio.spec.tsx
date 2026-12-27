@@ -6,11 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IdiomaProvider, Linea } from "../src/index";
 import { cargarIdioma } from "../src/i18n/mensajes";
 import { horasDeNegocio, tramosDeHoras } from "../src/lib/horas-negocio";
+import { AvanceMeta } from "../src/plan/AvanceMeta";
 import { BarraConMarca } from "../src/plan/BarraConMarca";
 import { CienPuntos } from "../src/plan/CienPuntos";
 import { CuadreDia } from "../src/plan/CuadreDia";
+import { Cupon } from "../src/plan/Cupon";
 import { MapaDiaHora } from "../src/plan/MapaDiaHora";
 import { ParBarras } from "../src/plan/ParBarras";
+import { PublicoCampana } from "../src/plan/PublicoCampana";
 import { ZonaArchivo } from "../src/plan/ZonaArchivo";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -169,4 +172,37 @@ describe("CienPuntos", () => {
     pintar(<CienPuntos n={72.7} texto="x" />);
     expect(q("[data-testid=cien-puntos]")).toBeNull();
   });
+});
+
+describe("PublicoCampana", () => {
+  const textos = { conMensaje: "con mensaje", sinMensaje: "sin mensaje", aria: "23 y 2" };
+  it("un punto por cliente; sin nadie no dibuja; con más de 200, barra partida", () => {
+    pintar(<PublicoCampana conMensaje={23} sinMensaje={2} textos={textos} />);
+    expect(qa("[role=img] > i")).toHaveLength(25);
+    expect(qa("[role=img] > i[data-con]")).toHaveLength(23);
+    pintar(<PublicoCampana conMensaje={0} sinMensaje={0} textos={textos} />);
+    expect(q("[data-testid=publico-campana]")).toBeNull();
+    pintar(<PublicoCampana conMensaje={450} sinMensaje={50} textos={textos} />);
+    expect(q("[data-testid=publico-campana]")).toBeNull();
+    expect(document.body.textContent).toContain("450");
+  });
+});
+
+describe("AvanceMeta", () => {
+  it("solo el tramo que rebasa la meta cambia de tono; sin dato no hay barra, pero sí la meta", () => {
+    pintar(<AvanceMeta valor={0.06} max={0.1} meta={{ valor: 0.05, texto: "Meta: hasta 5 %" }} />);
+    expect(q("[data-testid=avance-barra]")!.style.width).toBe("50%");
+    expect(q("[data-testid=avance-exceso]")!.style.left).toBe("50%");
+    pintar(<AvanceMeta valor={0.04} max={0.1} meta={{ valor: 0.05, texto: "Meta: hasta 5 %" }} />);
+    expect(q("[data-testid=avance-exceso]")).toBeNull();
+    pintar(<AvanceMeta valor={null} max={0.1} meta={{ valor: 0.05, texto: "Meta: hasta 5 %" }} />);
+    expect(q("[data-testid=avance-barra]")).toBeNull();
+    expect(document.body.textContent).toBe("Meta: hasta 5 %");
+  });
+});
+
+it("Cupon: talón con valor y código; apagado lo dice en el dato", () => {
+  pintar(<Cupon valor="20 %" codigo="MARTES20" apagado>detalle</Cupon>);
+  expect(q("[data-testid=cupon-dibujo]")!.dataset.apagado).toBe("true");
+  expect(document.body.textContent).toBe("20 %MARTES20detalle");
 });
