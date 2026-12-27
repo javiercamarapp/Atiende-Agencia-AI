@@ -29,7 +29,7 @@ import type { RestaurantesRepository } from "./repository.ts";
 import type { Branch, CanalPedido, CreateOrderInput, DoubleSalsa, Order, OrderQuote, PersistedOrderItem, Promotion, ProductoEncontrado, PropinaPolitica, RequestedOrderItemInput } from "./types.ts";
 import { buscarSucursalParaClientes } from "./solo-venta-local.ts";
 import { NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR } from "./pago-transferencia.ts";
-import { cotizarEnvio, montoEnvio, notaEnvio, type EnvioCotizado } from "./envio-pedido.ts";
+import { cotizarEnvio, montoEnvio, notaEnvio, type EnvioCotizado, type UbicacionDeEnvio } from "./envio-pedido.ts";
 
 /** Relleno exacto (tras normalizar) o remisiones a algo que el servidor no tiene como direccion («la de siempre», «ya te la di»): el agente debe volver a pedirla. */
 const DIRECCION_DE_RELLENO = /^(?:no\s*se|nose|n\/?a|na|ninguna?|nada|sin\s+(?:direccion|dato|datos)|desconocid[oa]|pendiente|despues|luego|ahorita|aqui|alla|x+|\?+|la\s+(?:de\s+siempre|misma|de\s+antes|que\s+(?:ya\s+)?(?:tienes|sabes|te\s+di))|ya\s+(?:la\s+sabes|te\s+la\s+(?:di|dije|mande|pase)|la\s+tienes)|donde\s+siempre|la\s+conoces)$/;
@@ -626,7 +626,7 @@ export async function prepareCreateOrder(
 
   // Migracion 115: costo de envio por distancia (solo sucursales con tarifa y pedidos a domicilio; ver envio-pedido.ts). Se suma DESPUES de la
   // promocion y de la propina: el pedido minimo, el descuento y la propina siguen sobre la comida. Sin tarifa `envio` es null y nada cambia.
-  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion, ...(payload.source === "whatsapp" && !payload.programadoPara ? { telefono: payload.customerPhone } : {}) });
+  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion, direccion: payload.customerAddress ?? "", ubicacionDelEquipo: payload.source === "admin", ...(payload.source === "whatsapp" && !payload.programadoPara ? { telefono: payload.customerPhone } : {}) });
   const totalAPagar = envio?.estado === "cobrado" ? redondearACentavos(total + montoEnvio(envio)) : total;
 
   return {
@@ -847,7 +847,7 @@ export async function createOrder(
   // dedupeFingerprint) nunca duplica la notificación.
   // Migracion 115: desglose del envio en el pedido (cargo, distancia y lluvia). Best-effort con SAVEPOINT: el total y la nota ya lo llevan.
   if (envio?.estado === "cobrado" && repo.registrarEnvioPedido) {
-    await repo.registrarEnvioPedido(payload.organizationId, order.id, { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia });
+    await repo.registrarEnvioPedido(payload.organizationId, order.id, { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia, ...(envio.compartidoConPedido ? { compartidoConPedido: envio.compartidoConPedido } : {}) });
   }
 
   // Migracion 196: con cuanto paga y como llegar, en columnas del pedido (mensaje a repartidores y pantalla del repartidor). Las notas ya lo llevan.
@@ -931,7 +931,7 @@ export async function quoteOrder(
     readonly canal?: CanalPedido;
     readonly colonia?: string;
     /** Pin compartido por el cliente y canal de origen (CR12, `pin-reparto.ts`); solo los pone el servidor. */
-    readonly ubicacion?: { readonly lat: number; readonly lng: number };
+    readonly ubicacion?: UbicacionDeEnvio;
     readonly source?: "web" | "voice" | "whatsapp" | "admin";
     readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia";
     /** Doble porcion de salsas (extra cobrado, ver `buildDoubleSalsaLine`). */
@@ -1010,7 +1010,7 @@ export async function quoteOrder(
   const descuento = auto.applied?.discount ?? 0;
   const nombreDeProducto = (id: string) => resolved.products.find((p) => p.id === id)?.name ?? null;
   // Migracion 115: envio por distancia (mismo calculo que `prepareCreateOrder`). Sin tarifa o para recoger es null y la cotizacion no cambia.
-  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion, ...(args.customerPhone && !programadoPara ? { telefono: args.customerPhone } : {}) });
+  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion, ubicacionDelEquipo: args.source === "admin", ...(args.customerPhone && !programadoPara ? { telefono: args.customerPhone } : {}) });
   const totalComida = auto.applied ? auto.applied.total : quote.total;
   return {
     ...quote,

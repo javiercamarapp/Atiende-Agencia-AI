@@ -388,6 +388,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   private readonly tarifasEnvio = new Map<string, TarifaEnvio>();
   private readonly lluvias = new Map<string, LluviaSucursal>();
   private readonly enviosPedido = new Map<string, EnvioDePedido>();
+  private readonly enviosRevisados = new Set<string>();
   /** Solo para pruebas: avisos de lluvia emitidos (evento + clave de dedupe), como los veria la campana. */
   readonly avisosLluvia: { readonly evento: string; readonly organizationId: string; readonly propertyId: string; readonly clave: string }[] = [];
   private readonly whatsAppAgentConfigs = new Map<string, WhatsAppAgentConfigRow>();
@@ -3076,7 +3077,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (!this.envioDisponible) return;
     const order = this.orders.find((o) => o.id === orderId && o.organizationId === organizationId);
     if (!order || this.enviosPedido.has(orderId)) return;
-    this.enviosPedido.set(orderId, { monto: Math.round(envio.monto * 100) / 100, distanciaKm: Math.round(envio.distanciaKm * 100) / 100, conLluvia: envio.conLluvia });
+    this.enviosPedido.set(orderId, { monto: Math.round(envio.monto * 100) / 100, distanciaKm: Math.round(envio.distanciaKm * 100) / 100, conLluvia: envio.conLluvia, ...(envio.compartidoConPedido ? { compartidoConPedido: envio.compartidoConPedido } : {}) });
   }
 
   async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
@@ -3084,7 +3085,19 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const wanted = new Set(orderIds);
     return this.orders
       .filter((o) => o.organizationId === organizationId && wanted.has(o.id) && this.enviosPedido.has(o.id))
-      .map((o) => ({ orderId: o.id, ...this.enviosPedido.get(o.id)! }));
+      .map((o) => {
+        const { compartidoConPedido, ...envio } = this.enviosPedido.get(o.id)!;
+        // La 209 pone la marca al cancelar el pedido que pago el viaje; aqui se deduce de su estado.
+        const porRevisar = compartidoConPedido && !this.enviosRevisados.has(o.id) && o.status !== "cancelado" && this.orders.some((p) => p.id === compartidoConPedido && p.status === "cancelado");
+        return { orderId: o.id, ...envio, ...(porRevisar ? { porRevisar: true as const } : {}) };
+      });
+  }
+
+  async marcarEnvioRevisado(organizationId: string, orderId: string): Promise<boolean> {
+    const [envio] = await this.listOrderEnvioInfo(organizationId, [orderId]);
+    if (!envio?.porRevisar) return false;
+    this.enviosRevisados.add(orderId);
+    return true;
   }
 
   // ---- Pedidos programados (migracion 034), espejo en memoria ----

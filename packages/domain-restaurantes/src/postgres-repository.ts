@@ -4642,23 +4642,54 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         if (!isMigrationPendingError(err)) console.warn("restaurantes: no se pudo guardar el envio del pedido", descripcionSeguraDeError(err));
       },
     });
+    const pagador = envio.compartidoConPedido;
+    if (!pagador) return;
+    await runWithSavepointFallback<void>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pedido_envio_compartir",
+      primary: async () => {
+        await this.db.query(`select restaurantes.sistema_pedido_envio_compartir($1, $2, $3);`, [organizationId, orderId, pagador]);
+      },
+      // Base sin la 209: la nota del pedido ya dice con que marca viaja; solo falta el aviso automatico si ese se cancela.
+      isRecoverable: () => true,
+      fallback: async (err) => {
+        if (!isMigrationPendingError(err)) console.warn("restaurantes: no se pudo ligar el envio compartido", descripcionSeguraDeError(err));
+      },
+    });
   }
 
   async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
     if (orderIds.length === 0) return [];
+    const leer = async (porRevisar: string): Promise<readonly OrderEnvioInfo[]> => {
+      const { rows } = await this.db.query<{ id: string; cargo_envio: string; envio_distancia_km: string | null; envio_con_lluvia: boolean | null; por_revisar: boolean }>(
+        `select id, cargo_envio, envio_distancia_km, envio_con_lluvia, ${porRevisar} as por_revisar from restaurantes.orders
+          where organization_id = $1 and id = any($2::uuid[]) and cargo_envio is not null;`,
+        [organizationId, [...orderIds]],
+      );
+      return rows.map((r) => ({ orderId: r.id, monto: Number(r.cargo_envio), distanciaKm: r.envio_distancia_km === null ? 0 : Number(r.envio_distancia_km), conLluvia: r.envio_con_lluvia === true, ...(r.por_revisar === true ? { porRevisar: true as const } : {}) }));
+    };
     return runWithSavepointFallback<readonly OrderEnvioInfo[]>({
       session: this.db,
-      savepointName: "sp_restaurantes_order_envio_info",
+      savepointName: "sp_restaurantes_order_envio_revisar",
+      primary: () => leer("envio_por_revisar_at is not null"),
+      isRecoverable: (err) => isMigrationPendingError(err),
+      // Base sin la 209 (sin la marca) o sin la 115 (sin desglose).
+      fallback: () => runWithSavepointFallback<readonly OrderEnvioInfo[]>({ session: this.db, savepointName: "sp_restaurantes_order_envio_info", primary: () => leer("false"), isRecoverable: (err) => isMigrationPendingError(err), fallback: async () => [] }),
+    });
+  }
+
+  async marcarEnvioRevisado(organizationId: string, orderId: string): Promise<boolean> {
+    return runWithSavepointFallback<boolean>({
+      session: this.db,
+      savepointName: "sp_restaurantes_envio_revisado",
       primary: async () => {
-        const { rows } = await this.db.query<{ id: string; cargo_envio: string; envio_distancia_km: string | null; envio_con_lluvia: boolean | null }>(
-          `select id, cargo_envio, envio_distancia_km, envio_con_lluvia from restaurantes.orders
-            where organization_id = $1 and id = any($2::uuid[]) and cargo_envio is not null;`,
-          [organizationId, [...orderIds]],
-        );
-        return rows.map((r) => ({ orderId: r.id, monto: Number(r.cargo_envio), distanciaKm: r.envio_distancia_km === null ? 0 : Number(r.envio_distancia_km), conLluvia: r.envio_con_lluvia === true }));
+        const { rows } = await this.db.query<{ r: boolean }>(`select restaurantes.pedido_envio_revisado($1, $2) as r;`, [organizationId, orderId]);
+        return rows[0]?.r === true;
       },
       isRecoverable: (err) => isMigrationPendingError(err),
-      fallback: async () => [],
+      fallback: async () => {
+        throw new RestaurantesConfigUnavailableError();
+      },
     });
   }
 

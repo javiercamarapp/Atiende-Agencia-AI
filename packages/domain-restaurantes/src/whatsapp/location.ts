@@ -46,13 +46,16 @@ export function parseSharedLocation(content: string): SharedLocation | null {
   return isValidCoordinate(lat, lng) ? { lat, lng } : null;
 }
 
-/** Ubicacion MAS RECIENTE que el cliente compartio en la conversacion (solo mensajes del cliente). */
-export function latestSharedLocation(messages: readonly { readonly role: string; readonly content: string }[]): SharedLocation | null {
+/** Ubicacion MAS RECIENTE que el cliente compartio en la conversacion (solo mensajes del cliente). `dePedidoAnterior`: la mando antes del ultimo pedido registrado,
+ * asi que puede no ser el destino del que esta haciendo ahora. */
+export function latestSharedLocation(messages: readonly { readonly role: string; readonly content: string; readonly pedidoCreado?: boolean }[]): (SharedLocation & { readonly dePedidoAnterior?: true }) | null {
+  let anterior = false;
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i]!;
+    if (message.role === "assistant" && message.pedidoCreado === true) anterior = true;
     if (message.role !== "user") continue;
     const found = parseSharedLocation(message.content);
-    if (found) return found;
+    if (found) return anterior ? { ...found, dePedidoAnterior: true } : found;
   }
   return null;
 }
