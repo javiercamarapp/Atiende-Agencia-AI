@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { invokeAgentTool, type AgentToolContext } from "../src/agent-tools/registry.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import { extractMetaInboundMessages } from "../src/whatsapp/channel-config.ts";
-import { formatLocationMessage, latestSharedLocation, parseSharedLocation } from "../src/whatsapp/location.ts";
+import { enlaceDeMapaSeguro, formatLocationMessage, latestSharedLocation, parseMapsLink, parseSharedLocation } from "../src/whatsapp/location.ts";
 
 function payload(messages: unknown[]) {
   return { entry: [{ changes: [{ value: { metadata: { phone_number_id: "pn" }, messages } }] }] };
@@ -142,5 +142,16 @@ describe("buscar_sucursal_cercana con la ubicacion compartida", () => {
     const { repo, ctx } = seed();
     const out = await invokeAgentTool(repo, ctx(), "buscar_sucursal_cercana", {});
     expect(out.result).toMatchObject({ encontrada: false, estado: "no_reconocida" });
+  });
+});
+
+describe("enlaces de mapa que manda el cliente", () => {
+  it("uno con bytes que no son UTF-8 no tumba el turno, y las coordenadas que si trae se leen", () => {
+    expect(parseMapsLink("https://www.google.com/maps/place/%ff%fe")).toBeNull();
+    expect(parseMapsLink("aqui https://www.google.com/maps/place/%ff/@20.97,-89.62,17z")).toMatchObject({ lat: 20.97, lng: -89.62 });
+  });
+  it("solo se guarda un enlace https de Google Maps o Waze", () => {
+    for (const ok of ["https://maps.app.goo.gl/AbC123", "https://www.google.com/maps?q=20.9,-89.6", "https://waze.com/ul?ll=20.9,-89.6"]) expect(enlaceDeMapaSeguro(ok), ok).toBe(ok);
+    for (const no of ["https://ejemplo.com/maps", "https://google.com.ejemplo.com/maps", "https://www.google.com/search?q=x", "https://usuario@maps.google.com/x", "http://maps.google.com/x", "javascript:alert(1)", "", null]) expect(enlaceDeMapaSeguro(no), String(no)).toBeNull();
   });
 });

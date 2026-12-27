@@ -91,6 +91,21 @@ function esLinkDeMaps(url: URL): boolean {
   return url.pathname.toLowerCase().startsWith("/maps");
 }
 
+/** Enlace de mapa que se puede guardar con el domicilio y mostrar al personal: https y de Google Maps o Waze, nunca otro sitio. */
+export function enlaceDeMapaSeguro(crudo: string | null | undefined): string | null {
+  const texto = typeof crudo === "string" ? crudo.trim() : "";
+  if (texto === "" || texto.length > 500 || /\s/.test(texto)) return null;
+  let url: URL;
+  try {
+    url = new URL(texto);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.port !== "") return null;
+  const host = url.hostname.toLowerCase();
+  return esLinkDeMaps(url) || host === "waze.com" || host === "www.waze.com" || host === "ul.waze.com" ? texto : null;
+}
+
 /** Ubicacion de un link de Google Maps dentro de un texto: coordenadas si el link las trae; el enlace corto tal cual si no; `null` si no hay link de Maps. */
 export function parseMapsLink(texto: string): UbicacionEntrega | null {
   for (const candidato of texto.match(URL_RE) ?? []) {
@@ -101,7 +116,13 @@ export function parseMapsLink(texto: string): UbicacionEntrega | null {
       continue;
     }
     if (!esLinkDeMaps(url)) continue;
-    const decodificado = decodeURIComponent(`${url.pathname}${url.search}`.replace(/%(?![0-9a-f]{2})/gi, "%25"));
+    const crudo = `${url.pathname}${url.search}`;
+    let decodificado = crudo;
+    try {
+      decodificado = decodeURIComponent(crudo.replace(/%(?![0-9a-f]{2})/gi, "%25"));
+    } catch {
+      // Bytes que no forman UTF-8: se lee tal cual en vez de tumbar el turno de toda la conversacion.
+    }
     for (const patron of COORD_PATRONES) {
       const m = patron.exec(decodificado);
       if (!m) continue;

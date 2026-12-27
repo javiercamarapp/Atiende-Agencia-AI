@@ -47,8 +47,8 @@ describe("extraerDomicilio", () => {
   it("descarta un link de Maps que no es https y conserva etiqueta, referencias, colonia y sucursal", () => {
     const sinLink = extraerDomicilio({ customerAddress: "Calle 1 #2", mapsUrl: "http://inseguro.example.com/x", addressLabel: "casa", accessNotes: "porton verde", colonia: "Centro" }, "p1");
     expect(sinLink).toEqual({ address: "Calle 1 #2", label: "casa", accessNotes: "porton verde", colonia: "Centro", propertyId: "p1" });
-    const conLink = extraerDomicilio({ customerAddress: "Calle 1 #2", mapsUrl: "https://maps.example.com/x" }, null);
-    expect(conLink?.mapsUrl).toBe("https://maps.example.com/x");
+    const conLink = extraerDomicilio({ customerAddress: "Calle 1 #2", mapsUrl: "https://maps.app.goo.gl/x" }, null);
+    expect(conLink?.mapsUrl).toBe("https://maps.app.goo.gl/x");
   });
 });
 
