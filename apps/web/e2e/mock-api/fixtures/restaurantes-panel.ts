@@ -237,7 +237,7 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
     roles: ["owner", "admin"],
     manejador: (p) => {
       const x = lista<Omit<(typeof PRODUCTOS_SEMILLA)[number], "imageUrl"> & { imageUrl: string | null }>(p, "rest.productos", PRODUCTOS_SEMILLA).find((y) => y.id === p.params["productId"]);
-      if (!x) return fallo(404, "not_found", "Producto no encontrado.");
+      if (!x) return fallo(404, "Producto no encontrado.");
       x.imageUrl = `data:image/webp;base64,${String((p.cuerpo as { contenidoBase64?: string }).contenidoBase64 ?? "")}`;
       return { imageUrl: x.imageUrl };
     },
