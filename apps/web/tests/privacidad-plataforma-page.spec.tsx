@@ -160,11 +160,17 @@ describe("PrivacidadOrganizacionPage", () => {
     expect(calls).toEqual([{ url: "https://api.test/v1/privacidad/bloqueos", method: "POST", body: { claseDato: null, motivo: "Requerimiento de autoridad nuevo" } }]);
   });
 
-  it("liberar un bloqueo activo manda POST a /liberar", async () => {
+  it("liberar un bloqueo activo pide confirmación y manda POST a /liberar", async () => {
     const calls = stubOrg(RESUMEN_ORG);
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Liberar")!);
+    await esperar();
+    // Es un bloqueo legal: nada sale al servidor hasta confirmar.
+    expect(calls).toEqual([]);
+    const dialogo = document.body.querySelector('[role="alertdialog"]')!;
+    expect(dialogo.textContent).toContain("podrán borrarse");
+    click([...dialogo.querySelectorAll("button")].find((b) => b.textContent === "Quitar bloqueo")!);
     await esperar();
     expect(calls[0]).toEqual({ url: "https://api.test/v1/privacidad/bloqueos/h1/liberar", method: "POST", body: {} });
   });

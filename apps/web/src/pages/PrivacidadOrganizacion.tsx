@@ -12,7 +12,7 @@
 // avisos persistentes y FormField/Input/NativeSelect/Textarea para los formularios.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useConfirm } from "@atiende/ui";
 import {
   DERECHO_ETIQUETA,
   ESTADO_ARCO_ETIQUETA,
@@ -106,6 +106,8 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     void cargar();
   }, [cargar]);
 
+  const { confirmar, dialogo } = useConfirm();
+
   async function ejecutar(accion: () => Promise<unknown>): Promise<boolean> {
     setOcupado(true);
     setAccionError(null);
@@ -119,6 +121,17 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     } finally {
       setOcupado(false);
     }
+  }
+
+  /** Quitar un bloqueo legal permite que esos datos se borren: siempre se confirma. */
+  async function liberar(b: { readonly id: string; readonly claseDato: string | null }) {
+    const ok = await confirmar({
+      titulo: "¿Quitar este bloqueo?",
+      descripcion: `${etiquetaClase(b.claseDato)}: estos datos podrán borrarse cuando cumplan su plazo. Quítalo solo si el caso legal ya se cerró.`,
+      confirmar: "Quitar bloqueo",
+      tono: "danger",
+    });
+    if (ok) await ejecutar(() => llamarJson(fetch, `${base}/bloqueos/${b.id}/liberar`, token, { method: "POST", body: {} }));
   }
 
   if (prohibido) return <EstadoError mensaje="Solo los dueños y administradores pueden administrar la privacidad." />;
@@ -318,7 +331,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                     </span>
                   </span>
                   {b.activo && (
-                    <Button type="button" variant="outline" disabled={ocupado} onClick={() => void ejecutar(() => llamarJson(fetch, `${base}/bloqueos/${b.id}/liberar`, token, { method: "POST", body: {} }))}>
+                    <Button type="button" variant="outline" disabled={ocupado} onClick={() => void liberar(b)}>
                       Liberar
                     </Button>
                   )}
@@ -433,6 +446,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
           </form>
         </CardContent>
       </Card>
+      {dialogo}
     </PageContainer>
   );
 }
