@@ -159,6 +159,7 @@ test.describe("publicas @humo", () => {
   test("seguridad de la cuenta (restaurantes): cambiar la contrasena con la actual incorrecta muestra el error real; con la correcta confirma", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes");
     await page.goto(`/restaurantes/${orgDe("restaurantes").slug}/seguridad`);
+    await page.getByRole("button", { name: "Contraseña", exact: true, expanded: false }).click(); // el formulario va plegado
     await page.getByLabel("Contraseña actual").fill("equivocada-e2e");
     await page.getByLabel(/Contraseña nueva \(mínimo/).fill("nueva-clave-e2e-456");
     await page.getByLabel("Repite la contraseña nueva").fill("nueva-clave-e2e-456");
