@@ -62,9 +62,12 @@ function KpiCard({ k }: { readonly k: KpiTarjeta }) {
         <CifraTexto texto={textoCifra(k.valor, k.tipo)} />
       </p>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <span className={cn("delta", CLASE_TONO[tono])} data-tono={tono} data-testid="kpi-variacion">
-          {textoVariacion(k.variacion)}
-        </span>
+        {/* La variación del margen se calcula en Estado de resultados: aquí no viene, y decir «sin comparación» lo contradecía. */}
+        {k.id === "margen_contribucion" && k.variacion.valor === null ? null : (
+          <span className={cn("delta", CLASE_TONO[tono])} data-tono={tono} data-testid="kpi-variacion">
+            {textoVariacion(k.variacion)}
+          </span>
+        )}
         {k.semaforo !== "sin_dato" && <Semaforo estado={SEMAFORO_KPI[k.semaforo]} />}
         <ChipDeCifra cifra={k.valor} />
       </div>
