@@ -128,16 +128,30 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     }
   }
 
-  async function handleRoleChange(memberId: string, nextRole: StaffVerticalRole) {
+  async function handleRoleChange(member: OrgMember, nextRole: StaffVerticalRole) {
+    const memberId = member.id;
+    // Dar o quitar el control de la cuenta no se decide con un clic de mas en la lista.
+    const deGestion = (r: string) => r === "owner" || r === "admin";
+    if (deGestion(nextRole) || deGestion(member.verticalRole)) {
+      const ok = await confirmar({
+        titulo: t("restaurantes.staff.rolTitulo", { nombre: member.fullName, rol: ROLE_LABELS[nextRole] }),
+        descripcion: t(nextRole === "owner" ? "restaurantes.staff.rolDescDueno" : nextRole === "admin" ? "restaurantes.staff.rolDescAdmin" : "restaurantes.staff.rolDescPierde"),
+        tono: nextRole === "admin" ? "default" : "danger",
+        confirmar: t("restaurantes.staff.rolConfirmar"),
+      });
+      if (!ok) return;
+    }
     setSavingRoleId(memberId);
-    setError(null);
     try {
       const updated = await updateStaffRole(fetch, apiBaseUrl, token, propertyId, memberId, nextRole);
       setMembers((prev) => (prev ? prev.map((m) => (m.id === memberId ? updated : m)) : prev));
       // Quien pasa a personal de sucursal trae su propio perfil (encargado o cajero): se vuelve a pedir la lista.
       if (updated.verticalRole === "staff") setMembers(await fetchOrgMembers(fetch, apiBaseUrl, token, propertyId));
+      notify.success(t("restaurantes.staff.rolOk", { nombre: member.fullName, rol: ROLE_LABELS[nextRole] }));
+      // Entrar o salir de repartidor cambia tambien la lista de abajo.
+      if (nextRole === "repartidor" || member.verticalRole === "repartidor") setRepartidores(await fetchRepartidores(fetch, apiBaseUrl, token, propertyId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.staff.errorRol"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.staff.errorRol"));
     } finally {
       setSavingRoleId(null);
     }
@@ -152,7 +166,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
       setMembers((prev) => (prev ? prev.map((m) => (m.id === member.id ? { ...m, perfilOperativo: perfil } : m)) : prev));
       notify.success(t("restaurantes.staff.perfil.ok", { nombre: member.fullName, perfil: t(`restaurantes.staff.perfil.${perfil}`) }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.staff.perfil.error"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.staff.perfil.error"));
     } finally {
       setSavingRoleId(null);
     }
@@ -179,8 +193,9 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     try {
       await removeStaffMember(fetch, apiBaseUrl, token, propertyId, member.id);
       setMembers((prev) => (prev ? prev.filter((m) => m.id !== member.id) : prev));
+      setRepartidores((prev) => (prev ? prev.filter((r) => r.id !== member.id) : prev));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.staff.errorBaja"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.staff.errorBaja"));
     } finally {
       setRemovingId(null);
     }
@@ -233,7 +248,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
       if (lastCreated?.id === inviteId) setLastCreated(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.staff.errorRevocar"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.staff.errorRevocar"));
     } finally {
       setRevokingId(null);
     }
@@ -299,7 +314,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
                           aria-label={t("restaurantes.staff.rolDe", { nombre: m.fullName })}
                           value={m.verticalRole}
                           disabled={savingRoleId === m.id}
-                          onChange={(e) => void handleRoleChange(m.id, e.target.value as StaffVerticalRole)}
+                          onChange={(e) => void handleRoleChange(m, e.target.value as StaffVerticalRole)}
                           wrapperClassName="w-auto min-w-40"
                         >
                           {ROLE_OPTIONS.map((r) => (
