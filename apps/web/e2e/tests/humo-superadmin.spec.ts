@@ -89,12 +89,15 @@ test.describe("superadmin @humo", () => {
     await dialogo.getByRole("button", { name: "Cancelar" }).click();
 
     // Ficha 360 de la organizacion.
-    await page.getByRole("link", { name: /^Ficha de Taqueria El Faro/ }).first().click();
+    // En teléfono el renglón entero es el botón; en escritorio, el nombre es el enlace.
+    if ((page.viewportSize()?.width ?? 0) >= 861) await page.getByRole("link", { name: /^Ficha de Taqueria El Faro/ }).first().click();
+    else await fila.getByRole("button", { name: /^Taqueria El Faro/ }).click();
     await expect(page).toHaveURL(/\/superadmin\/organizaciones\/[^/]+$/);
     await afirmarPantallaSana(page, "ficha de organizacion");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Taqueria El Faro/);
     await expect(page.getByRole("heading", { level: 2, name: "Uso · últimos 30 días", exact: true })).toBeVisible();
-    for (const titulo of ["Accesos por rol", "Errores recientes", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
+    await expect(page.getByTestId("sin-errores")).toBeVisible(); // sin nada fallido, los errores son una línea
+    for (const titulo of ["Accesos por rol", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
     // 1df7f3a14: la ficha ya no pinta el checklist de onboarding (ni la tabla su columna).
     await expect(page.getByText(/^Onboarding · \d+\/\d+$/)).toHaveCount(0);
 
