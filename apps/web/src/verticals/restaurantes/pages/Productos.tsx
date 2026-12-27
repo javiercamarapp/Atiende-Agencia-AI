@@ -18,10 +18,13 @@ import {
   CardHeader,
   CardTitle,
   Checkbox,
+  Chips,
   DataTable,
   EstadoError,
+  EstadoVacio,
   FormDialog,
   FormField,
+  FotoPlatillo,
   Input,
   Selector,
   PageContainer,
@@ -30,11 +33,10 @@ import {
   formatMoney,
   notify,
   useT,
-  cn,
 } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
-import { FileUp, FolderPlus, Pencil, Plus } from "lucide-react";
+import { CircleAlert, FileUp, FolderPlus, Pencil, Plus } from "lucide-react";
 import {
   createCategory,
   createProduct,
@@ -53,6 +55,17 @@ import type { NoDomicilioMarks } from "../lib/modelo-pm-client.ts";
 import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
+/** Lo agotado (se vende aquí, pero hoy no) va arriba; luego lo disponible y al final lo que esta sucursal no vende (puro: con test). */
+export const estaAgotado = (p: Pick<Product, "branch">): boolean => p.branch !== null && !p.branch.isAvailable;
+export function ordenarCatalogo(productos: readonly Product[]): Product[] {
+  const lugar = (p: Product) => (p.branch === null ? 2 : estaAgotado(p) ? 0 : 1);
+  return [...productos].sort((a, b) => lugar(a) - lugar(b));
+}
+
+/** Filtros propios del catálogo; el resto de los valores es el `id` de una categoría. */
+const TODOS = "*";
+const AGOTADOS = "!";
+
 export function ProductosPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   // PL-23: el staff (cajero/cocina) ve el menu y marca agotado/disponible; precios y alta/edicion del catalogo son de owner/admin.
   const t = useT(restaurantesProductos);
@@ -62,6 +75,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   const diaMes = (fecha: string) => formatos.fecha(`${fecha}T12:00:00`, "diaMes");
   const [categories, setCategories] = useState<readonly Category[] | null>(null);
   const [products, setProducts] = useState<readonly Product[] | null>(null);
+  const [filtro, setFiltro] = useState(TODOS);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   // Alta autoservicio: importar el menu completo (PDF, foto o CSV) con revision antes de guardar.
@@ -96,8 +110,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
     try {
       const [cats, prods] = await Promise.all([fetchCategories(fetch, apiBaseUrl, token, propertyId), fetchProducts(fetch, apiBaseUrl, token, propertyId)]);
       setCategories(cats);
-      // Primero lo que se vende en esta sucursal: con varias marcas en la cuenta, lo de las otras iba mezclado arriba como «No disponible».
-      setProducts([...prods].sort((a, b) => Number(a.branch === null) - Number(b.branch === null)));
+      setProducts(ordenarCatalogo(prods));
       setMarks(await fetchNoDomicilio(fetch, apiBaseUrl, token, propertyId).catch(() => null));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("restaurantes.productos.error.cargar"));
@@ -268,6 +281,16 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
     }
   }
 
+  const todos = products ?? [];
+  // Solo categorías con productos: un filtro que no lleva a nada estorba. Agotados se ofrece cuando hay.
+  const agotados = todos.filter(estaAgotado).length;
+  const filtros = [
+    { id: TODOS, texto: t("restaurantes.productos.filtro.todos"), n: todos.length },
+    ...(agotados > 0 || filtro === AGOTADOS ? [{ id: AGOTADOS, texto: t("restaurantes.productos.filtro.agotados"), n: agotados }] : []),
+    ...(categories ?? []).map((c) => ({ id: c.id, texto: c.name, n: todos.filter((p) => p.categoryId === c.id).length })).filter((c) => c.n > 0 || c.id === filtro),
+  ];
+  const visibles = filtro === TODOS ? todos : todos.filter((p) => (filtro === AGOTADOS ? estaAgotado(p) : p.categoryId === filtro));
+
   return (
     <PageContainer padding="none">
       <PageHeader
@@ -299,28 +322,91 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       )}
 
       <div className="grid items-start gap-[var(--gap)] min-[1181px]:grid-cols-[minmax(0,1fr)_290px]">
-      {(products || !error) && (
+      {(products || !error) &&
+        (products?.length === 0 ? (
+          <Card>
+            <CardContent>
+              <EstadoVacio imagen="carta" titulo={t("restaurantes.productos.sinProductos")} mensaje={t("restaurantes.productos.sinProductosMensaje")} />
+            </CardContent>
+          </Card>
+        ) : (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle>{t("restaurantes.productos.catalogo")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            {filtros.length > 2 ? (
+              <div className="px-[18px] pb-2.5 max-md:overflow-x-auto max-md:[&>.chips]:w-max max-md:[&>.chips]:flex-nowrap">
+                <Chips etiqueta={t("restaurantes.productos.filtro.etiqueta")} items={filtros} valor={filtro} onCambia={setFiltro} />
+              </div>
+            ) : null}
+            {products && visibles.length === 0 ? (
+              <p role="status" className="m-0 flex flex-wrap items-center gap-3 px-[18px] pb-4 pt-2 text-ui text-muted-foreground">
+                {t("restaurantes.productos.filtro.vacio")}
+                <Button type="button" size="sm" variant="outline" onClick={() => setFiltro(TODOS)}>
+                  {t("restaurantes.productos.filtro.quitar")}
+                </Button>
+              </p>
+            ) : (
             <DataTable<Product>
+              key={filtro}
               etiqueta={t("restaurantes.productos.tablaEtiqueta")}
-              filas={products ?? []}
+              filas={visibles}
               obtenerId={(p) => p.id}
-              estado={!products ? "loading" : products.length === 0 ? "empty" : "ok"}
-              vacio={{ titulo: t("restaurantes.productos.sinProductos"), mensaje: t("restaurantes.productos.sinProductosMensaje") }}
+              estado={products ? "ok" : "loading"}
               paginacion={{ tamano: 25 }}
               columnas={[
-                { id: "producto", encabezado: t("restaurantes.productos.col.producto"), principal: true, celda: (p) => <span className="font-medium text-foreground">{p.name}</span>, valorOrden: (p) => p.name },
-                { id: "categoria", encabezado: t("restaurantes.productos.col.categoria"), celda: (p) => <span className="text-muted-foreground">{p.categoryName ?? "—"}</span>, valorOrden: (p) => p.categoryName },
+                {
+                  id: "producto",
+                  encabezado: t("restaurantes.productos.col.producto"),
+                  principal: true,
+                  className: "min-w-52",
+                  valorOrden: (p) => p.name,
+                  celda: (p) => (
+                    <span className="flex items-center gap-3">
+                      <FotoPlatillo src={p.imageUrl} />
+                      <span className="min-w-0">
+                        <span className="block font-medium text-foreground">{p.name}</span>
+                        <span className="block text-xs text-muted-foreground">{p.categoryName ?? t("restaurantes.productos.sinCategoriaFila")}</span>
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  id: "disponible",
+                  encabezado: t("restaurantes.productos.col.estado"),
+                  valorOrden: (p) => (p.branch === null ? 2 : estaAgotado(p) ? 0 : 1),
+                  celda: (p) => (
+                    <span className="inline-flex items-center gap-1 max-md:flex-wrap max-md:justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className={estaAgotado(p) ? "text-warning" : undefined}
+                        aria-pressed={p.branch?.isAvailable ?? false}
+                        onClick={() => void handleToggleAvailability(p)}
+                        disabled={savingId === p.id || (!puedeEditarCatalogo && p.branch === null)}
+                        title={!puedeEditarCatalogo && p.branch === null ? t("restaurantes.productos.activarPrimero") : undefined}
+                      >
+                        {estaAgotado(p) ? <CircleAlert aria-hidden="true" /> : null}
+                        {!p.branch?.isAvailable && p.branch?.agotadoHasta
+                          ? t("restaurantes.productos.agotadoHastaFecha", { fecha: diaMes(p.branch.agotadoHasta) })
+                          : t(p.branch?.isAvailable ? "restaurantes.productos.disponible" : "restaurantes.productos.noDisponible")}
+                      </Button>
+                      {p.branch?.isAvailable ? (
+                        <Button type="button" size="sm" variant="ghost" disabled={savingId === p.id} title={t("restaurantes.productos.seRepone")} onClick={() => void handleAgotadoHastaManana(p)}>
+                          {t("restaurantes.productos.agotadoHastaManana")}
+                        </Button>
+                      ) : null}
+                    </span>
+                  ),
+                },
                 {
                   id: "precio",
                   encabezado: t("restaurantes.productos.col.precio"),
                   celda: (p) =>
                     puedeEditarCatalogo ? (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex max-w-48 flex-col gap-1 max-md:items-end">
                         <Input
                           type="number"
                           min={0}
@@ -336,42 +422,6 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                     ) : (
                       <span className="text-foreground">${formatMoney(p.branch?.price ?? p.price)}</span>
                     ),
-                },
-                {
-                  id: "disponible",
-                  encabezado: t("restaurantes.productos.col.disponible"),
-                  celda: (p) => (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-pressed={p.branch?.isAvailable ?? false}
-                      onClick={() => void handleToggleAvailability(p)}
-                      disabled={savingId === p.id || (!puedeEditarCatalogo && p.branch === null)}
-                      title={!puedeEditarCatalogo && p.branch === null ? t("restaurantes.productos.activarPrimero") : undefined}
-                    >
-                      <span aria-hidden="true" className={cn("size-2 rounded-full", p.branch?.isAvailable ? "bg-success" : p.branch?.agotadoHasta ? "bg-warning" : "bg-destructive")} />
-                      {!p.branch?.isAvailable && p.branch?.agotadoHasta
-                        ? t("restaurantes.productos.agotadoHastaFecha", { fecha: diaMes(p.branch.agotadoHasta) })
-                        : t(p.branch?.isAvailable ? "restaurantes.productos.disponible" : "restaurantes.productos.noDisponible")}
-                    </Button>
-                  ),
-                },
-                {
-                  id: "agotado-hoy",
-                  encabezado: t("restaurantes.productos.col.agotadoHoy"),
-                  celda: (p) => (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={savingId === p.id || !p.branch?.isAvailable}
-                      title={t(p.branch?.isAvailable ? "restaurantes.productos.seRepone" : "restaurantes.productos.yaNoDisponible")}
-                      onClick={() => void handleAgotadoHastaManana(p)}
-                    >
-                      {t("restaurantes.productos.agotadoHastaManana")}
-                    </Button>
-                  ),
                 },
                 {
                   id: "popular",
@@ -410,9 +460,10 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                   : []),
               ]}
             />
+            )}
           </CardContent>
         </Card>
-      )}
+        ))}
 
       {categories && (puedeEditarCatalogo || categories.length > 0) && (
         <Card>

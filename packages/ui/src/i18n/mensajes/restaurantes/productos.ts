@@ -121,4 +121,13 @@ export const restaurantesProductos = {
   "restaurantes.productos.alias.quitar": "Quitar {alias}",
   "restaurantes.productos.alias.vacio": "Ninguno todavía.",
   "restaurantes.productos.alias.ph": "Por ejemplo, chela",
+  "restaurantes.productos.filtro.etiqueta": "Filtrar el catálogo",
+  "restaurantes.productos.filtro.todos": "Todos",
+  "restaurantes.productos.filtro.agotados": "Agotados",
+  "restaurantes.productos.filtro.vacio": "Ningún producto en este filtro.",
+  "restaurantes.productos.filtro.quitar": "Quitar filtros",
+  "restaurantes.productos.col.estado": "Estado en esta sucursal",
+  "restaurantes.productos.sinCategoriaFila": "Sin categoría",
+  "restaurantes.disp.noVende": "No se vende",
+  "restaurantes.disp.disponibleEn": "Disponible",
 } as const satisfies ModuloEs;
