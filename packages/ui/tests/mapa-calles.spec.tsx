@@ -1,5 +1,5 @@
 // Recorridos por calle del mapa (portados de Skipper): la red respeta el sentido de circulacion, el trazado nunca falla (sin teselas
-// cae a la recta marcada `porCalle: false`). Las lineas del mapa y el movimiento van en mapa-movimiento.spec.ts.
+// cae a la recta marcada `porCalle: false`). Las lineas del mapa y el movimiento van en mapa-movimiento.spec.tsx.
 import { describe, expect, it } from "vitest";
 import { Red, cuantasTeselas, teselasDeCaja, trazarRuta, metrosEntre, type LngLat, type Segmento } from "../src/components/mapa/calles";
 
