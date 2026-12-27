@@ -56,11 +56,12 @@ describe("resolveDemoWidgetEstado", () => {
     expect((await resolveDemoWidgetEstado(demo, org, true)).motivo).toBe("apagada");
   });
 
-  it("sin proveedor LLM: estado honesto que nombra la llave requerida (nunca una respuesta simulada)", async () => {
+  it("sin proveedor LLM: aviso para el visitante sin nombres internos; la causa va en `motivo` (nunca una respuesta simulada)", async () => {
     const demo = new InMemoryDemoRepository();
     demo.markDemo(org);
     const estado = await resolveDemoWidgetEstado(demo, org, false);
-    expect(estado).toEqual({ disponible: false, motivo: "sin_agente", mensaje: expect.stringContaining("OPENROUTER_API_KEY") });
+    expect(estado).toEqual({ disponible: false, motivo: "sin_agente", mensaje: DEMO_WIDGET_MENSAJES.sin_agente });
+    for (const texto of Object.values(DEMO_WIDGET_MENSAJES)) expect(texto).not.toMatch(/[A-Z]+_[A-Z]+|LLM|servidor|operador/);
   });
 
   it("demo cargada, activa y con agente: disponible", async () => {
