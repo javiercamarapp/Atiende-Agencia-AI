@@ -52,10 +52,19 @@ describe("Turno de hoy", () => {
     const f = montar(() => json(200, HOY));
     await esperar();
     expect(String(f.mock.calls[0]![0])).toBe("https://api.test/v1/restaurantes/prop-1/admin/operacion/hoy?propertyId=prop-1&turno=actual");
-    for (const s of ["Pedidos", "$16,300.00", "$708.00", "91%", "31 min", "WhatsApp", "#141 lleva 104 min en camino", "Luis", "$3,120.00"]) expect(texto()).toContain(s);
+    for (const s of ["Pedidos", "$16,300.00", "$708.00", "91 %", "31 min", "WhatsApp", "#141 lleva 104 min en camino", "Luis", "$3,120.00"]) expect(texto()).toContain(s);
     expect(document.querySelector('[data-alerta="roja"]')).not.toBeNull();
     // El efectivo es la tarjeta protagonista, y la única oscura.
     expect([...document.querySelectorAll(".card.dark")].map((x) => x.textContent)).toEqual([expect.stringContaining("Efectivo por cuadrar")]);
+  });
+
+  it("efectivo: el total de todos arriba y primero quien trae mas", async () => {
+    montar(() => json(200, { ...HOY, efectivoPorChofer: { disponible: true, choferes: [{ repartidorId: U(5), nombre: "Ana", entregas: 1, efectivoPorEntregar: 200 }, { repartidorId: U(6), nombre: "Beto", entregas: 4, efectivoPorEntregar: 1300.5 }] } }));
+    await esperar();
+    const total = document.querySelector('[data-testid="efectivo-total"]')!.textContent!;
+    expect(total).toContain("$1,500.50");
+    expect(total).toContain("Lo traen 2 choferes");
+    expect([...document.querySelectorAll('[aria-label="Efectivo por cuadrar por chofer"] li')].map((x) => x.textContent!.slice(0, 3))).toEqual(["Bet", "Ana"]);
   });
 
   it("muestra el corte en hora de Merida, no en la del navegador", async () => {

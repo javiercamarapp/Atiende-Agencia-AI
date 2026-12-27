@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternarSeleccion, choferInicial, depurarSeleccion, desdeEstadoDe, etiquetaChofer, MAX_LOTE, mensajesLote, resumirLote, textoBotonSalio, textoEstadoCambio } from "../../src/verticals/restaurantes/lib/viajes.ts";
+import { alternarSeleccion, cargaChofer, choferInicial, depurarSeleccion, desdeEstadoDe, etiquetaChofer, MAX_LOTE, mensajesLote, resumirLote, textoBotonSalio, textoEstadoCambio } from "../../src/verticals/restaurantes/lib/viajes.ts";
 import { MAX_PEDIDOS_POR_VIAJE } from "@atiende/domain-restaurantes/operacion";
 
 const chofer = (id: string, extra = {}) => ({ id, nombre: id, activos: 0, disponible: true, sugerido: false, ...extra });
@@ -58,6 +58,12 @@ describe("reglas de Viajes", () => {
   });
   it("sin ningun despachado no hay mensaje de exito", () => {
     expect(mensajesLote(resumirLote(lote, []), "Luis").exito).toBeNull();
+  });
+  it("la carga del chofer dice folios solo si estan todos los que lleva", () => {
+    expect(cargaChofer(chofer("a"))).toBe("Libre");
+    expect(cargaChofer(chofer("a", { activos: 2 }), [141, 143])).toBe("Lleva 2: #141, #143");
+    expect(cargaChofer(chofer("a", { activos: 3, sugerido: true }), [141, 143])).toBe("Sugerido · Lleva 3");
+    expect(cargaChofer(chofer("a", { activos: 2, disponible: false }), [141, 143])).toBe("Fuera de turno");
   });
   it("409: nombra el pedido que cambio si el servidor lo dice", () => {
     expect(textoEstadoCambio(lote, { pedidoId: "b" })).toContain("#147");
