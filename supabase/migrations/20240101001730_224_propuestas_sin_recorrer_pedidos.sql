@@ -7,19 +7,17 @@
 --
 -- QUÉ HACE:
 --   1. Dos índices parciales chicos: pedidos ABIERTOS por hora estimada, y cancelaciones por hora.
---   2. `cfo_renglones_en_linea`: el mismo cuerpo de `cfo_renglones` (086) sin `set`, para que se funda en la consulta que la llama. `cfo_renglones` no cambia. Si una cambia,
---      cambia la otra: scripts/verify-restaurantes-velocidad/ comprueba que respondan igual.
---   3. `agente_propuestas_detectar`: el cuerpo de la 215 con esa función y con la fecha local calculada una vez por sucursal. Mismas propuestas, claves, textos y topes.
+--   2. `agente_propuestas_detectar`: el cuerpo de la 215 con las reglas de `cfo_renglones` (086) escritas dentro de la consulta y con la fecha local calculada una vez por
+--      sucursal. Mismas propuestas, claves, textos y topes. `cfo_renglones` no cambia; si un día cambia, cambian también estas copias (aquí y en la 225):
+--      scripts/verify-restaurantes-velocidad/ comprueba que sigan idénticas. No es una función aparte porque sin `search_path` fijo rompería la regla de la casa.
 --
 -- Justificación de seguridad:
---  * `cfo_renglones_en_linea` no es SECURITY DEFINER ni lee tablas: solo abre el jsonb que recibe. Todo lo que usa es de `pg_catalog` y va calificado, y nadie
---    puede ejecutarla directamente (revoke de public, anon y authenticated): solo la llaman funciones del esquema con search_path fijo.
 --  * `agente_propuestas_detectar` conserva SECURITY DEFINER, search_path fijo, el rechazo a toda sesión de usuario y los mismos permisos.
 --
 -- ORDEN DE DESPLIEGUE: indistinto respecto del código. En producción conviene crear antes los índices con scripts/indices-concurrentes/224_propuestas_sin_recorrer_pedidos.sql
 -- (no bloquea la captura de pedidos); aquí van con `if not exists`.
 --
--- REVERSA: volver a crear `agente_propuestas_detectar` con el cuerpo de la 215 y borrar los dos índices. `cfo_renglones_en_linea` la usa también la 225.
+-- REVERSA: volver a crear `agente_propuestas_detectar` con el cuerpo de la 215 y borrar los dos índices.
 
 set lock_timeout = '5s';
 
@@ -45,22 +43,6 @@ create index if not exists orders_abiertos_estimada_idx on restaurantes.orders (
 create index if not exists order_status_events_cancelado_at_idx on restaurantes.order_status_events (at) where to_status = 'cancelado';
 
 reset lock_timeout;
-
-create or replace function restaurantes.cfo_renglones_en_linea(p_items jsonb)
-returns table (producto_ref text, nombre text, precio numeric, cantidad numeric)
-language sql
-immutable
-as $$
-  select nullif(pg_catalog.btrim(e.value ->> 'id'), ''),
-         nullif(pg_catalog.btrim(e.value ->> 'name'), ''),
-         case when (e.value ->> 'listPrice') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$' then (e.value ->> 'listPrice')::numeric else (e.value ->> 'price')::numeric end,
-         (e.value ->> 'quantity')::numeric
-  from pg_catalog.jsonb_array_elements(case when pg_catalog.jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end) as e(value)
-  where pg_catalog.jsonb_typeof(e.value) = 'object'
-    and (e.value ->> 'price') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$'
-    and (e.value ->> 'quantity') ~ '^[0-9]{1,6}$';
-$$;
-revoke all on function restaurantes.cfo_renglones_en_linea(jsonb) from public, anon, authenticated;
 
 create or replace function restaurantes.agente_propuestas_detectar(p_ahora timestamptz)
 returns table (propuesta_id uuid, organization_id uuid, property_id uuid, tipo text, nivel text)
@@ -97,7 +79,15 @@ begin
   ), prod as (
     select c.organization_id, c.property_id, r.producto_ref::uuid as product_id, count(distinct c.order_id) as pedidos
       from canc c
-      cross join lateral restaurantes.cfo_renglones_en_linea(c.items) r
+      cross join lateral (
+        select nullif(pg_catalog.btrim(e.value ->> 'id'), '') as producto_ref,
+               case when (e.value ->> 'listPrice') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$' then (e.value ->> 'listPrice')::numeric else (e.value ->> 'price')::numeric end as precio,
+               (e.value ->> 'quantity')::numeric as cantidad
+          from pg_catalog.jsonb_array_elements(case when pg_catalog.jsonb_typeof(c.items) = 'array' then c.items else '[]'::jsonb end) as e(value)
+         where pg_catalog.jsonb_typeof(e.value) = 'object'
+           and (e.value ->> 'price') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$'
+           and (e.value ->> 'quantity') ~ '^[0-9]{1,6}$'
+      ) r
      where r.producto_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      group by 1, 2, 3
     having count(distinct c.order_id) >= 2
@@ -165,7 +155,15 @@ begin
            count(*) filter (where o.created_at >= v_ahora - interval '14 days') as recientes,
            count(*) filter (where o.created_at < v_ahora - interval '14 days') as previos
       from restaurantes.orders o
-      cross join lateral restaurantes.cfo_renglones_en_linea(o.items) r
+      cross join lateral (
+        select nullif(pg_catalog.btrim(e.value ->> 'id'), '') as producto_ref,
+               case when (e.value ->> 'listPrice') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$' then (e.value ->> 'listPrice')::numeric else (e.value ->> 'price')::numeric end as precio,
+               (e.value ->> 'quantity')::numeric as cantidad
+          from pg_catalog.jsonb_array_elements(case when pg_catalog.jsonb_typeof(o.items) = 'array' then o.items else '[]'::jsonb end) as e(value)
+         where pg_catalog.jsonb_typeof(e.value) = 'object'
+           and (e.value ->> 'price') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$'
+           and (e.value ->> 'quantity') ~ '^[0-9]{1,6}$'
+      ) r
      where o.created_at >= v_ahora - interval '60 days' and o.created_at < v_ahora
        and o.status not in ('cancelado', 'no_recogido', 'por_aprobar', 'programado')
        and r.producto_ref ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'

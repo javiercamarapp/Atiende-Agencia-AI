@@ -5,14 +5,14 @@
 -- rango para quedarse con unos cuantos, y las ventas por hora calculaban una venta bruta que no devuelven.
 --
 -- QUÉ HACE (mismas firmas, mismas filas y mismo orden):
---   1. cfo_pedidos_base (200): usa `cfo_renglones_en_linea` (224). Es su único cambio.
+--   1. cfo_pedidos_base (200): escribe las reglas de `cfo_renglones` (086) dentro de la consulta. Es su único cambio.
 --   2. cfo_cortesias (081): parte de los pedidos de reposición, por llave, con las mismas reglas de la base.
 --   3. cfo_ventas_hora (081): sale de `cfo_venta_lean` (082/200), que aplica las mismas reglas de venta sin abrir los renglones.
 --
 -- Justificación de seguridad: las tres conservan SECURITY DEFINER, search_path fijo, la validación de alcance (`cfo_resolver_sucursales`; la base la hacen quienes la llaman) y
 -- sus permisos. No leen tablas nuevas ni devuelven filas que antes no devolvieran.
 --
--- Depende de la 224. ORDEN DE DESPLIEGUE: indistinto respecto del código. Prueba: scripts/verify-restaurantes-velocidad/.
+-- ORDEN DE DESPLIEGUE: indistinto respecto del código. Prueba: scripts/verify-restaurantes-velocidad/.
 --
 -- REVERSA: volver a crear las tres funciones con su cuerpo anterior (200 para cfo_pedidos_base, 081 para las otras dos).
 
@@ -95,7 +95,15 @@ as $$
               then round(extract(epoch from (d.delivered_at - d.inicio))::numeric / 60.0, 2) end
     from dn d
     left join repos r on r.order_id = d.id
-    cross join lateral (select coalesce(sum(round(x.precio * x.cantidad * 100)), 0)::bigint as bruta from restaurantes.cfo_renglones_en_linea(d.items) x) b
+    cross join lateral (select coalesce(sum(round(x.precio * x.cantidad * 100)), 0)::bigint as bruta from (
+      select nullif(pg_catalog.btrim(e.value ->> 'id'), '') as producto_ref,
+             case when (e.value ->> 'listPrice') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$' then (e.value ->> 'listPrice')::numeric else (e.value ->> 'price')::numeric end as precio,
+             (e.value ->> 'quantity')::numeric as cantidad
+        from pg_catalog.jsonb_array_elements(case when pg_catalog.jsonb_typeof(d.items) = 'array' then d.items else '[]'::jsonb end) as e(value)
+       where pg_catalog.jsonb_typeof(e.value) = 'object'
+         and (e.value ->> 'price') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$'
+         and (e.value ->> 'quantity') ~ '^[0-9]{1,6}$'
+    ) x) b
     cross join lateral (select round(d.total * 100)::bigint as neta) n
     cross join lateral (
       select (d.status not in ('cancelado', 'no_recogido', 'por_aprobar') and d.pedido_falso_at is null and r.order_id is null) as es_venta
@@ -148,7 +156,15 @@ begin
                   else round(coalesce(bp.price, pr.price) * x.cantidad * 100)::bigint end as valor,
              (pr.id is null) as sin_precio
         from b
-        cross join lateral restaurantes.cfo_renglones_en_linea(b.items) x
+        cross join lateral (
+          select nullif(pg_catalog.btrim(e.value ->> 'id'), '') as producto_ref,
+                 case when (e.value ->> 'listPrice') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$' then (e.value ->> 'listPrice')::numeric else (e.value ->> 'price')::numeric end as precio,
+                 (e.value ->> 'quantity')::numeric as cantidad
+            from pg_catalog.jsonb_array_elements(case when pg_catalog.jsonb_typeof(b.items) = 'array' then b.items else '[]'::jsonb end) as e(value)
+           where pg_catalog.jsonb_typeof(e.value) = 'object'
+             and (e.value ->> 'price') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$'
+             and (e.value ->> 'quantity') ~ '^[0-9]{1,6}$'
+        ) x
         left join restaurantes.products pr on pr.organization_id = p_org and lower(pr.id::text) = lower(x.producto_ref)
         left join restaurantes.branch_products bp on bp.property_id = b.property_id and bp.product_id = pr.id
     ),

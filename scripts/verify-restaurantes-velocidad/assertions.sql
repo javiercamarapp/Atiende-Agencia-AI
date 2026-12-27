@@ -75,21 +75,37 @@ values (gen_random_uuid(), '00000000-0000-0000-0000-000000224001', '00000000-000
 set session_replication_role = origin;
 analyze restaurantes.orders;
 
-\echo '=== A1. cfo_renglones_en_linea == cfo_renglones con todas las combinaciones de precio, precio de lista y cantidad ==='
+-- Las reglas que las migraciones 224 y 225 llevan escritas dentro de sus consultas. A1 las compara con cfo_renglones y A2 comprueba que sean, letra por letra, las de cada funcion.
+create function public.t_renglones(p_items jsonb) returns table (producto_ref text, precio numeric, cantidad numeric) language sql immutable as $$
+  select nullif(pg_catalog.btrim(e.value ->> 'id'), '') as producto_ref,
+         case when (e.value ->> 'listPrice') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$' then (e.value ->> 'listPrice')::numeric else (e.value ->> 'price')::numeric end as precio,
+         (e.value ->> 'quantity')::numeric as cantidad
+    from pg_catalog.jsonb_array_elements(case when pg_catalog.jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end) as e(value)
+   where pg_catalog.jsonb_typeof(e.value) = 'object'
+     and (e.value ->> 'price') ~ '^[0-9]{1,8}(\.[0-9]{1,6})?$'
+     and (e.value ->> 'quantity') ~ '^[0-9]{1,6}$'
+$$;
+
+\echo '=== A1. las reglas en linea == cfo_renglones con todas las combinaciones de precio, precio de lista y cantidad ==='
 with v(x) as (values ('0'::jsonb), ('12'), ('12.5'), ('12345678'), ('123456789'), ('1.1234567'), ('-1'), ('1e3'), ('null'), ('""'), ('" 5"'), ('"5\n"'), ('"5"'), ('".5"'), ('"5."'), ('"1.2.3"'), ('"1,2"'), ('true'), ('[]'), ('"٣"')),
 items as (select jsonb_build_array(jsonb_build_object('id', a.x, 'name', b.x, 'price', a.x, 'listPrice', b.x, 'quantity', c.x)) as j from v a, v b, v c
           union all select x from v union all select '[]' union all select '[1, null, "a", [], {}, {"price": 1}, {"price": 1, "quantity": 2}]' union all select null::jsonb)
 select public.t_es('distintos', 0, count(*)::int) from items
- where (select jsonb_agg(to_jsonb(r)) from restaurantes.cfo_renglones(items.j) r) is distinct from (select jsonb_agg(to_jsonb(r)) from restaurantes.cfo_renglones_en_linea(items.j) r);
+ where (select jsonb_agg(to_jsonb(r) - 'nombre') from restaurantes.cfo_renglones(items.j) r) is distinct from (select jsonb_agg(to_jsonb(r)) from public.t_renglones(items.j) r);
 
-\echo '=== A2. Se funde en la consulta: el plan ya no llama a la funcion ==='
+\echo '=== A2. Cada funcion lleva esas mismas reglas dentro y ninguna llama a cfo_renglones por pedido ==='
 create function public.t_plan(p_sql text) returns text language plpgsql as $$
 declare l text; t text := '';
 begin
   for l in execute 'explain (verbose, costs off) ' || p_sql loop t := t || l || chr(10); end loop;
   return t;
 end $$;
-select public.t_es('llama_a_la_funcion', 0, (public.t_plan('select r.* from restaurantes.orders o cross join lateral restaurantes.cfo_renglones_en_linea(o.items) r') like '%cfo_renglones%')::int);
+select public.t_es('copias_de_las_reglas', 4, sum((length(c.src) - length(replace(c.src, r.src, ''))) / length(r.src))::int)
+  from (select regexp_replace(regexp_replace(prosrc, '\m[bcdo]\.items\M', 'p_items', 'g'), '\s+', ' ', 'g') as src from pg_proc
+         where pronamespace = 'restaurantes'::regnamespace and proname in ('agente_propuestas_detectar', 'cfo_pedidos_base', 'cfo_cortesias')) c,
+       (select btrim(regexp_replace(prosrc, '\s+', ' ', 'g')) as src from pg_proc where oid = 'public.t_renglones(jsonb)'::regprocedure) r;
+select public.t_es('llama_a_la_funcion', 0, count(*)::int) from pg_proc where pronamespace = 'restaurantes'::regnamespace
+   and proname in ('agente_propuestas_detectar', 'cfo_pedidos_base', 'cfo_cortesias') and prosrc like '%cfo_renglones%';
 
 \echo '=== B. Cortesias, ventas por hora y cobertura contra la regla escrita de forma directa ==='
 begin;
@@ -173,7 +189,7 @@ select public.t_es('postura_mal', 0, count(*)::int) from pg_proc p where p.prona
    and (not p.prosecdef or p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c = 'search_path=restaurantes, core, pg_temp'));
 select public.t_es('grants_mal', 0, count(*)::int) from pg_proc p where p.pronamespace = 'restaurantes'::regnamespace
    and ((p.proname in ('agente_propuestas_detectar', 'cfo_cortesias', 'cfo_ventas_hora', 'cfo_cobertura') and (not has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')))
-     or (p.proname in ('cfo_renglones_en_linea', 'cfo_pedidos_base') and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
+     or (p.proname = 'cfo_pedidos_base' and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
 
 \set ON_ERROR_STOP off
 \echo '=== E1. RECHAZADO: una sesion de usuario no corre el detector ==='
@@ -205,10 +221,6 @@ begin;
 set local role anon;
 select count(*) as should_fail from restaurantes.cfo_cobertura('00000000-0000-0000-0000-000000224001', null);
 rollback;
-\echo '=== E6. RECHAZADO: la funcion de ayuda no se llama directo ==='
-begin;
-set local role authenticated;
-select count(*) as should_fail from restaurantes.cfo_renglones_en_linea('[]'::jsonb);
-rollback;
 drop function public.t_plan(text);
+drop function public.t_renglones(jsonb);
 drop function public.t_es(text, integer, integer);
