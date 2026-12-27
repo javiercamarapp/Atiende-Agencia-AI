@@ -1,4 +1,4 @@
-// Acceso del repartidor por celular + codigo (bandera LOGIN_CHOFER_WHATSAPP apagada por omision). La API simulada no distingue sesiones anonimas por
+// Acceso del repartidor por celular + codigo (lo abre la aprobacion de la plantilla codigo_acceso). La API simulada no distingue sesiones anonimas por
 // escenario, asi que el servicio de codigos se simula dentro del navegador con page.route; sin ruta, el mock-api responde 404 y la pantalla dice la verdad.
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../helpers/fixtures.ts";
