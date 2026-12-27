@@ -54,6 +54,30 @@ async function setup(esperaSegundos: number | null) {
 const textoSalida = (repo: Awaited<ReturnType<typeof setup>>["restaurantesRepo"]) => repo.getOutbox().map((o) => (o.payload as { body: string }).body);
 
 describe("webhook de WhatsApp de restaurantes con espera de rafagas", () => {
+  it("un solo numero nunca ocupa las 5 sesiones de base de la instancia, sumando lo que recibe y lo que responde", async () => {
+    const base = await buildTestDeps();
+    base.restaurantesRepo.seedWhatsAppBranchChannel(base.organizationId, base.propertyId, "pn-t7");
+    await base.restaurantesRepo.upsertWhatsAppAgentConfig(base.organizationId, null, { ...PM, replyDebounceSeconds: 3 });
+    let abiertas = 0;
+    let maximo = 0;
+    const engine: typeof base.deps.engine = {
+      withAppSession: async (claims, fn) => {
+        maximo = Math.max(maximo, (abiertas += 1));
+        try {
+          await new Promise((r) => setTimeout(r, 15));
+          return await base.deps.engine.withAppSession(claims, fn);
+        } finally {
+          abiertas -= 1;
+        }
+      },
+    };
+    const turnHandler: WhatsAppTurnHandler = { handleInboundMessage: async () => ({ reply: "ok", orderId: null, propertyId: null }) };
+    const app = buildApp({ ...base.deps, engine, turnHandler, esperarRafaga: async () => undefined });
+    const res = await Promise.all(Array.from({ length: 14 }, (_, i) => app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload(`wamid.${i}`, "Hola", `52199911110${String(i).padStart(2, "0")}`)))));
+    expect(res.every((r) => r.status === 200)).toBe(true);
+    expect(maximo).toBe(4);
+  });
+
   it("dos mensajes seguidos del mismo telefono: UNA respuesta, que ve los dos, tras esperar el tiempo configurado", async () => {
     const { app, vistos, esperas, liberar, enEspera, restaurantesRepo } = await setup(6);
     const primero = app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload("wamid.1", "Hola")));

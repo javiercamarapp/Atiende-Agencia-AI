@@ -94,6 +94,42 @@ describe("refresh token", () => {
   });
 });
 
+describe("una sesión nueva nace de una sesión viva", () => {
+  it("la que se abre al elegir organización termina junto con el inicio de sesión del que viene", async () => {
+    const t = await contexto();
+    const s = await t.entrar();
+    const nueva = (await (await t.post("/auth/refresh", { refreshToken: s.refreshToken })).json()) as Sesion;
+    const elegida = (await (await t.app.request("/auth/select-org", authedJson(nueva.token, { organizationId: t.organizationId, refreshToken: nueva.refreshToken }))).json()) as Sesion;
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] });
+    expect((await t.post("/auth/refresh", { refreshToken: s.refreshToken })).status).toBe(401);
+    expect((await t.post("/auth/refresh", { refreshToken: elegida.refreshToken })).status).toBe(401);
+  });
+
+  it("«cerrar las demás» no entrega sesión, ni corta ninguna, a quien solo conserva un token de acceso", async () => {
+    const t = await contexto();
+    const cerrada = await t.entrar();
+    const viva = await t.entrar();
+    await t.post("/auth/logout", { refreshToken: cerrada.refreshToken });
+    const cerrarTodas = (s: Sesion, cuerpo: object) => t.app.request("/auth/sessions/cerrar-todas", authedJson(s.token, cuerpo));
+    expect((await cerrarTodas(cerrada, {})).status).toBe(401);
+    expect((await cerrarTodas(cerrada, { refreshToken: cerrada.refreshToken })).status).toBe(401);
+    const nueva = await cerrarTodas(viva, { refreshToken: viva.refreshToken });
+    expect(nueva.status).toBe(200);
+    expect((await t.post("/auth/refresh", { refreshToken: ((await nueva.json()) as Sesion).refreshToken })).status).toBe(200);
+  });
+
+  it("probar contraseñas con una sesión abierta se topa por cuenta, aunque cambie de red o de pantalla", async () => {
+    const t = await contexto();
+    const { token } = await t.entrar();
+    const con = (ruta: string, cuerpo: object, ip: string) => {
+      const init = authedJson(token, cuerpo);
+      return t.app.request(ruta, { ...init, headers: { ...(init.headers as Record<string, string>), "x-forwarded-for": ip } });
+    };
+    for (let i = 0; i < 10; i++) expect((await con("/auth/change-password", { currentPassword: `mala-${i}`, newPassword: "otra-distinta-9" }, `10.2.0.${i}`)).status).toBe(422);
+    expect((await con("/auth/change-password", { currentPassword: "mala", newPassword: "otra-distinta-9" }, "10.3.0.1")).status).toBe(429);
+  });
+});
+
 describe("enlaces pendientes", () => {
   it("el sello del token detecta un corte posterior y otra cuenta; los de antes de llevar sello se dejan a su caducidad", () => {
     const id = "8f14e45f-ceea-467f-a9d6-0c5b1b2f3a4d";

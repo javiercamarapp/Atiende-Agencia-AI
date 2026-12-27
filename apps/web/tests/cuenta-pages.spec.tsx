@@ -9,7 +9,7 @@ import { Toaster } from "@atiende/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RestablecerContrasenaPage, VerificarCorreoPage } from "../src/shell/cuenta/CuentaEnlaces.tsx";
 import { SeguridadCuentaPagina } from "../src/shell/cuenta/SeguridadCuentaPagina.tsx";
-import { VERTICALES_CUENTA } from "../src/shell/cuenta/cuenta-client.ts";
+import { VERTICALES_CUENTA, clienteCuenta } from "../src/shell/cuenta/cuenta-client.ts";
 import { changeValue, click, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 
@@ -471,6 +471,22 @@ describe("Seguridad de la cuenta compartida", () => {
     click(botonDialogo("Cancelar"));
     await settle();
     expect(llamadas).toEqual([]);
+  });
+
+  it("cerrar las demás manda el refresh token guardado, y el nuevo si la sesión se renovó a media petición", async () => {
+    installMemoryLocalStorage();
+    const guardada = { token: "t-viejo", refreshToken: "r-viejo", email: "ana@example.com", fullName: "Ana", organizations: [] };
+    window.localStorage.setItem("atiende.restaurantes.session", JSON.stringify(guardada));
+    const enviados: unknown[] = [];
+    const respuesta = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
+    const f = (async (url: string, init: RequestInit) => {
+      if (url.endsWith("/auth/refresh")) return respuesta({ ...guardada, token: "t-nuevo", refreshToken: "r-nuevo" });
+      enviados.push((JSON.parse(init.body as string) as { refreshToken?: string }).refreshToken);
+      return enviados.length === 1 ? respuesta({ message: "vencido" }, 401) : respuesta({ token: "t-3", refreshToken: "r-3" });
+    }) as unknown as typeof fetch;
+    await clienteCuenta("restaurantes").cerrarOtrasSesiones(f, "http://api.local", "t-viejo");
+    expect(enviados).toEqual(["r-viejo", "r-nuevo"]);
+    expect(JSON.parse(window.localStorage.getItem("atiende.restaurantes.session")!)).toMatchObject({ token: "t-3", refreshToken: "r-3" });
   });
 
   it("cambiar la contraseña guarda la sesion NUEVA solo bajo su llave", async () => {

@@ -1,6 +1,6 @@
 // Un numero que solo dicto quien llama (la linea no lo dio) sirve para tomar el pedido, pero no abre ni cambia nada de su titular: ficha, descuento, pedido en curso
 // o avisos. Y el agregado a un pedido respeta las mismas reglas de producto que un pedido nuevo.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AVISO_TELEFONO_DICTADO, MENSAJE_LLEGADA_SIN_VERIFICAR, executeAgentToolSafely, invokeAgentTool } from "../src/agent-tools/registry.ts";
 import type { AgentToolContext } from "../src/agent-tools/registry.ts";
 import { crearHookAgregados, InMemoryAgregadosRepository } from "../src/agregados/index.ts";
@@ -38,6 +38,24 @@ describe("telefono solo dictado", () => {
     expect(deLinea.notes).not.toContain("sin verificar");
     const nuevo = (await invokeAgentTool(m.f.repo, m.ctx({ phone: "9995556666", phoneDeclared: true }), "crear_pedido", m.pedido)).raw as { customerId: string | null };
     expect(nuevo.customerId).not.toBeNull();
+  });
+
+  it("un pedido grande no se apoya en el historial del titular: pasa por la sucursal como el de un cliente nuevo", async () => {
+    vi.stubEnv("PM_PEDIDO_GRANDE_SIN_HISTORIAL_EFECTIVO_MXN", "2500");
+    try {
+      const m = await mundo();
+      await m.f.repo.upsertWhatsAppAgentConfig(m.f.organizationId, null, { perfil: "taqueria_pm", agentName: null, businessName: null, toneStyle: null, deliveryTimeText: null, escalationReasonsOff: [] });
+      const buscar = m.f.repo.findCustomerByPhone.bind(m.f.repo);
+      m.f.repo.findCustomerByPhone = async (...a) => {
+        const c = await buscar(...a);
+        return c && { ...c, orderCount: 12 };
+      };
+      const grande = { ...m.pedido, canal: "recoger", items: [{ product_id: m.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 60 }] };
+      expect(((await executeAgentToolSafely(m.f.repo, m.ctx({ phoneDeclared: true }), "crear_pedido", grande)).result as { pedido_grande?: boolean }).pedido_grande).toBe(true);
+      expect(((await executeAgentToolSafely(m.f.repo, m.ctx(), "crear_pedido", grande)).result as { pedido_grande?: boolean }).pedido_grande).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("no recibe el descuento de un solo uso del titular", async () => {

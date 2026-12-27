@@ -96,8 +96,8 @@ describe("cupos de llamadas", () => {
     const api = await crearMundoApi();
     let escaleras = 0;
     const t = await escenario(api, () => ((escaleras += 1), [new AgenteGuionado([]).escalon()]), {}, { simultaneas: 5, simultaneasPorNumero: 2, porHoraYLlamante: 1 });
-    const una = t.telefonia.llamar({ id: "l-1", dnis: NUMERO_SUCURSAL, desde: "+5219991110001" });
-    const repetida = t.telefonia.llamar({ id: "l-2", dnis: NUMERO_SUCURSAL, desde: "+5219991110001" });
+    const una = t.telefonia.llamar({ id: "l-1", dnis: NUMERO_SUCURSAL, desde: "+5219991119001" });
+    const repetida = t.telefonia.llamar({ id: "l-2", dnis: NUMERO_SUCURSAL, desde: "+5219991119001" });
     t.telefonia.llamar({ id: "l-3", dnis: NUMERO_SUCURSAL, desde: "+5219991110002" });
     const lleno = t.telefonia.llamar({ id: "l-4", dnis: NUMERO_SUCURSAL, desde: "+5219991110003" });
     await vi.waitFor(() => expect([repetida.colgadaPorSistema, lleno.colgadaPorSistema]).toEqual([true, true]), { timeout: 5_000, interval: 5 });
@@ -105,6 +105,16 @@ describe("cupos de llamadas", () => {
     expect(una.colgadaPorSistema).toBe(false);
     expect(t.worker.salud()).toMatchObject({ llamadasActivas: 2, llamadasSinCupo: 2 });
     expect(api.peticiones.filter((p) => p.endsWith("/llamada/contexto"))).toHaveLength(2);
+    await t.worker.detener(10);
+  });
+
+  it("un desvio que llega con la linea de la propia sucursal como origen no cuenta como un solo llamante", async () => {
+    const api = await crearMundoApi({ numerosSucursal: ["9992220002"] });
+    const t = await escenario(api, () => [new AgenteGuionado([]).escalon()], {}, { simultaneas: 9, simultaneasPorNumero: 9, porHoraYLlamante: 1 });
+    const origenes = ["+529992220002", "+529992220002", NUMERO_SUCURSAL, NUMERO_SUCURSAL];
+    origenes.forEach((desde, i) => t.telefonia.llamar({ id: `d-${i}`, dnis: NUMERO_SUCURSAL, desde }));
+    for (const i of [1, 2]) t.telefonia.llamar({ id: `h-${i}`, dnis: NUMERO_SUCURSAL, desde: "+529995550000", desviadaDesde: "<sip:+529995550000@red.invalid>" });
+    expect(t.worker.salud()).toMatchObject({ llamadasActivas: 6, llamadasSinCupo: 0 });
     await t.worker.detener(10);
   });
 
