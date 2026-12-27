@@ -4,8 +4,8 @@
 // en el servidor (`core.notification_read`): sobrevive a otro navegador y no apaga el aviso de otro usuario.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Bell, CheckCheck, CircleAlert, Info, TriangleAlert } from "lucide-react";
-import { Button, Card, EstadoCargando, EstadoError, EstadoVacio, NativeSelect, PageContainer, PageHeader, StatusBadge, cn, useT, useTituloBarra } from "@atiende/ui";
+import { ArrowRight, Bell, CheckCheck } from "lucide-react";
+import { Button, EstadoCargando, EstadoError, EstadoVacio, NativeSelect, PageContainer, PageHeader, StatusBadge, Tarjeta, cn, useT, useTituloBarra } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { notif } from "@atiende/ui/i18n/notif";
 import { NOTIFICACIONES_CAMBIO_EVENTO, anunciarCambioNotificaciones } from "../lib/useNotifications.ts";
@@ -17,8 +17,8 @@ import type { NotificacionFila, NotificacionSeveridad } from "../lib/notificacio
 export const NOTIFICACIONES_POR_PAGINA = 30;
 
 const TONO: Readonly<Record<NotificacionSeveridad, StatusTone>> = { info: "neutral", atencion: "warning", critica: "danger" };
-const ICONO = { info: Info, atencion: TriangleAlert, critica: CircleAlert } as const;
-const COLOR_ICONO: Readonly<Record<NotificacionSeveridad, string>> = { info: "text-muted-foreground", atencion: "text-warning", critica: "text-destructive" };
+/** Pide una mano: sin leer y con severidad. Lo leído o informativo acompaña. */
+const urge = (n: NotificacionFila): boolean => n.readAt === null && n.severidad !== "info";
 
 type Vista = "sin-leer" | "todas";
 type Fase = "cargando" | "error" | "listo";
@@ -188,20 +188,27 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
 
       {fase === "listo" && filas.length === 0 && (
         <EstadoVacio
-          icon={Bell}
+          {...(vista === "sin-leer" && categoria === null ? { imagen: "campana" as const } : { icon: Bell, compacto: true })}
           titulo={t(vista === "sin-leer" && categoria === null ? "notif.pagina.vacioTitulo" : "notif.pagina.sinResultadosTitulo")}
           mensaje={t(vista === "sin-leer" && categoria === null ? "notif.pagina.vacio" : "notif.pagina.sinResultados")}
         />
       )}
 
       {fase === "listo" && filas.length > 0 && (
-        <Card>
-          <ul className="filas">
-            {filas.map((n) => (
-              <FilaNotificacion key={n.id} fila={n} onLeer={() => void leer(n.id)} />
-            ))}
-          </ul>
-        </Card>
+        <div className="stack">
+          {(["resolver", "informar"] as const).map((g) => {
+            const suyas = filas.filter((n) => (urge(n) ? "resolver" : "informar") === g);
+            return suyas.length === 0 ? null : (
+              <Tarjeta key={g} variante="flush" titulo={t(`notif.grupo.${g}`)}>
+                <ul className="filas border-t border-border">
+                  {suyas.map((n) => (
+                    <FilaNotificacion key={n.id} fila={n} onLeer={() => void leer(n.id)} />
+                  ))}
+                </ul>
+              </Tarjeta>
+            );
+          })}
+        </div>
       )}
 
       {fase === "listo" && hayMas && (
@@ -231,13 +238,11 @@ function FiltroPildora({ activo, onClick, children }: { activo: boolean; onClick
 
 function FilaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer: () => void }) {
   const t = useT(notif);
-  const Icono = ICONO[fila.severidad];
   const sinLeer = fila.readAt === null;
   const categoria = rotuloCategoria(fila.categoria);
   return (
     <li className="fila" data-testid="notificacion" data-sin-leer={sinLeer ? "true" : "false"} data-severidad={fila.severidad}>
       <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
-        <Icono aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", COLOR_ICONO[fila.severidad])} strokeWidth={1.75} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className={cn("text-ui", sinLeer ? "font-medium text-foreground" : "text-muted-foreground")}>{fila.titulo}</p>
