@@ -8,7 +8,8 @@
 // session_id de Stripe se ignora (nunca se muestra). Con metodos asincronos (OXXO/SPEI) Stripe regresa a success_url ANTES de cobrar, asi
 // que el texto nunca afirma que el pago ya se confirmo.
 import { Link, useSearchParams } from "react-router-dom";
-import { Button } from "@atiende/ui";
+import { Button, useT } from "@atiende/ui";
+import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 
 const VERTICALES = new Set(["restaurantes"]);
@@ -19,23 +20,21 @@ export function destinoRegresoBilling(vertical: string | null): string {
 }
 
 export function BillingRegresoPage({ resultado }: { readonly resultado: "exito" | "cancelado" }) {
+  const t = useT(restaurantesPublicas);
   const [params] = useSearchParams();
   const destino = destinoRegresoBilling(params.get("vertical"));
   const exito = resultado === "exito";
   return (
     <MarcoPublico
-      titulo={exito ? "Gracias por tu pago" : "No se completó el pago"}
-      descripcion={
-        exito
-          ? "Recibimos tu pago o está en proceso. Con tarjeta, tu plan se activa en unos segundos; con OXXO o transferencia (SPEI), en cuanto el banco confirme el cobro."
-          : "Cancelaste el pago en Stripe. No se hizo ningún cargo y tu cuenta sigue igual."
-      }
+      imagen="terminal"
+      titulo={t(exito ? "restaurantes.publicas.pago.gracias" : "restaurantes.publicas.pago.noCompleto")}
+      descripcion={t(exito ? "restaurantes.publicas.pago.graciasNota" : "restaurantes.publicas.pago.canceladoNota")}
     >
       <p className="text-ui text-muted-foreground">
-        {exito ? "Puedes revisar tu plan y tu consumo en «Plan y uso» dentro de tu panel." : "Cuando quieras, vuelve a elegir tu plan desde «Plan y uso» en tu panel."}
+        {t(exito ? "restaurantes.publicas.pago.donde" : "restaurantes.publicas.pago.volver")}
       </p>
       <Button asChild>
-        <Link to={destino}>{destino === "/" ? "Ir al inicio" : "Ir a mi panel"}</Link>
+        <Link to={destino}>{t(destino === "/" ? "restaurantes.publicas.irAlInicio" : "restaurantes.publicas.pago.panel")}</Link>
       </Button>
     </MarcoPublico>
   );

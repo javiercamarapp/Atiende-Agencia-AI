@@ -1,11 +1,13 @@
-// Aceptar invitación (`POST /auth/accept-invite`): el invitado pega su código y fija su contraseña. Es pública, fuera del panel;
+// Aceptar invitación (`POST /auth/accept-invite`): el invitado fija su contraseña. Si el código vino en el enlace no se le enseña; sale para
+// corregirlo solo cuando el servidor lo rechaza. Es pública, fuera del panel;
 // navega según el `vertical` que trae la sesión aceptada.
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, FormField, Input } from "@atiende/ui";
+import { Button, FormField, Input, useT } from "@atiende/ui";
+import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
-import { acceptInvite, decideLandingPathForInvite, LoginError, persistSession } from "../lib/auth-client.ts";
+import { acceptInvite, decideLandingPathForInvite, LoginError, persistSession, validateAcceptInviteForm } from "../lib/auth-client.ts";
 import type { LoginSession } from "../lib/auth-client.ts";
 import { SegundoFactorRequerido } from "../lib/segundo-factor.ts";
 import { SegundoFactorPantalla } from "./SegundoFactorPantalla.tsx";
@@ -16,8 +18,10 @@ export interface AceptarInvitacionPageProps {
 }
 
 export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitacionPageProps) {
+  const t = useT(restaurantesPublicas);
   const [searchParams] = useSearchParams();
   const [token, setToken] = useState(searchParams.get("token") ?? "");
+  const [verCodigo, setVerCodigo] = useState(token === "");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -36,7 +40,12 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
     setError(null);
 
     if (password !== confirmPassword) {
-      setError("Las contraseñas no coinciden.");
+      setError(t("restaurantes.publicas.inv.noCoinciden"));
+      return;
+    }
+    const invalido = validateAcceptInviteForm({ token, fullName, password });
+    if (invalido) {
+      setError(invalido);
       return;
     }
 
@@ -52,7 +61,8 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
     } catch (err) {
       // La invitación quedó aceptada, pero la cuenta ya existía y tiene la verificación en dos pasos.
       if (err instanceof SegundoFactorRequerido) return setReto(err.reto);
-      setError(err instanceof LoginError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo.");
+      setVerCodigo(true);
+      setError(err instanceof LoginError ? err.message : t("restaurantes.publicas.errorInesperado"));
     } finally {
       setSubmitting(false);
     }
@@ -61,18 +71,20 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
   if (reto) return <SegundoFactorPantalla apiBaseUrl={apiBaseUrl} reto={reto} onSesion={entrar} onReiniciar={() => window.location.assign("/restaurantes/login")} />;
 
   return (
-    <MarcoPublico titulo="Aceptar invitación" descripcion="Pega el código que te compartieron y elige tu contraseña.">
+    <MarcoPublico imagen="equipo" titulo={t("restaurantes.publicas.inv.titulo")} descripcion={t(verCodigo ? "restaurantes.publicas.inv.notaCodigo" : "restaurantes.publicas.inv.nota")}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
-        <FormField label="Código de invitación" required>
-          <Input type="text" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} className="font-mono" />
-        </FormField>
-        <FormField label="Nombre completo" required>
+        {verCodigo && (
+          <FormField label={t("restaurantes.publicas.inv.codigo")} required>
+            <Input type="text" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} className="font-mono" />
+          </FormField>
+        )}
+        <FormField label={t("restaurantes.publicas.inv.nombre")} required>
           <Input type="text" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </FormField>
-        <FormField label="Contraseña (mínimo 8 caracteres)" required>
+        <FormField label={t("restaurantes.publicas.inv.pass")} required>
           <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} />
         </FormField>
-        <FormField label="Confirma tu contraseña" required>
+        <FormField label={t("restaurantes.publicas.inv.passConfirma")} required>
           <Input type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={8} />
         </FormField>
         {error && (
@@ -81,7 +93,7 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
           </p>
         )}
         <Button type="submit" disabled={submitting}>
-          {submitting ? "Aceptando…" : "Aceptar y entrar"}
+          {t(submitting ? "restaurantes.publicas.inv.aceptando" : "restaurantes.publicas.inv.aceptar")}
         </Button>
       </form>
     </MarcoPublico>

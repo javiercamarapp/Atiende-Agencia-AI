@@ -38,7 +38,7 @@ function escribir(el: HTMLInputElement, valor: string) {
 }
 
 describe("AceptarInvitacionPage", () => {
-  it("precarga el token de la URL y NO llama al servidor si las contrasenas no coinciden", () => {
+  it("con el token en la URL no pide el codigo y NO llama al servidor si las contrasenas no coinciden", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const onAccepted = vi.fn();
     rendered = renderComponent(
@@ -48,17 +48,38 @@ describe("AceptarInvitacionPage", () => {
     );
     const c = rendered.container;
     const campos = [...c.querySelectorAll("input")];
-    expect(campos).toHaveLength(4);
-    expect(campos[0]!.value).toBe("abc123");
-    escribir(campos[1]!, "Ana Prueba");
-    escribir(campos[2]!, "contrasena-uno");
-    escribir(campos[3]!, "contrasena-dos");
+    expect(campos).toHaveLength(3);
+    expect(c.textContent).not.toContain("Código de invitación");
+    escribir(campos[0]!, "Ana Prueba");
+    escribir(campos[1]!, "contrasena-uno");
+    escribir(campos[2]!, "contrasena-dos");
     act(() => {
       c.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
     expect(c.querySelector('[role="alert"]')?.textContent).toBe("Las contraseñas no coinciden.");
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(onAccepted).not.toHaveBeenCalled();
+  });
+
+  it("si el servidor rechaza el codigo del enlace, el campo aparece con ese codigo para corregirlo", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ message: "La invitación ya se usó o expiró." }), { status: 400 }));
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/aceptar-invitacion?token=abc123"]}>
+        <AceptarInvitacionPage apiBaseUrl="http://api.test" onAccepted={() => undefined} />
+      </MemoryRouter>,
+    );
+    const c = rendered.container;
+    const campos = [...c.querySelectorAll("input")];
+    escribir(campos[0]!, "Ana Prueba");
+    escribir(campos[1]!, "contrasena-uno");
+    escribir(campos[2]!, "contrasena-uno");
+    await act(async () => {
+      c.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain("ya se usó o expiró");
+    expect(c.textContent).toContain("Código de invitación");
+    expect(c.querySelector("input")!.value).toBe("abc123");
   });
 
   it("cada campo tiene etiqueta accesible enlazada", () => {
