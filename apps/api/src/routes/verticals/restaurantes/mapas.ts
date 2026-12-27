@@ -223,3 +223,4 @@ export function restaurantesMapasRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   return app;
+}
