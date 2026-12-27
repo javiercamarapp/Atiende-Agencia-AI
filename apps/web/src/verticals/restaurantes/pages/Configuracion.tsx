@@ -18,7 +18,7 @@
 // inventar sin dirección explícita.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, Selector, PageContainer, PageHeader, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, Selector, notify, PageContainer, PageHeader, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
@@ -73,6 +73,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [savingZonaHoraria, setSavingZonaHoraria] = useState(false);
   const [zonaHorariaSaved, setZonaHorariaSaved] = useState(false);
 
+  /** Solo de la carga: su «Reintentar» vuelve a leer. Un guardado fallido sale como aviso y lo escrito se queda. */
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
@@ -102,13 +103,12 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     e.preventDefault();
     setSavingWhatsapp(true);
     setWhatsappSaved(false);
-    setError(null);
     try {
       const updated = await updateWhatsappConfig(fetch, apiBaseUrl, token, propertyId, phoneNumberId.trim());
       setWhatsapp(updated);
       setWhatsappSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.whatsapp"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.whatsapp"));
     } finally {
       setSavingWhatsapp(false);
     }
@@ -118,13 +118,12 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     e.preventDefault();
     setSavingZonaHoraria(true);
     setZonaHorariaSaved(false);
-    setError(null);
     try {
       const updated = await updateBranchTimezone(fetch, apiBaseUrl, token, propertyId, zonaHorariaSelect === SIN_CONFIGURAR ? null : zonaHorariaSelect);
       setZonaHoraria(updated);
       setZonaHorariaSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.zonaHoraria"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.zonaHoraria"));
     } finally {
       setSavingZonaHoraria(false);
     }
@@ -136,7 +135,6 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     const lng = Number(zoneLng);
     if (!zoneName.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
     setCreatingZone(true);
-    setError(null);
     try {
       const created = await createKnownZone(fetch, apiBaseUrl, token, propertyId, { name: zoneName.trim(), lat, lng });
       setZonas((prev) => (prev ? [created, ...prev] : [created]));
@@ -144,7 +142,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
       setZoneLat("");
       setZoneLng("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.agregarZona"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.agregarZona"));
     } finally {
       setCreatingZone(false);
     }
@@ -159,12 +157,11 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     });
     if (!ok) return;
     setDeletingZoneId(zone.id);
-    setError(null);
     try {
       await deleteKnownZone(fetch, apiBaseUrl, token, propertyId, zone.id);
       setZonas((prev) => (prev ? prev.filter((z) => z.id !== zone.id) : prev));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.quitarZona"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.quitarZona"));
     } finally {
       setDeletingZoneId(null);
     }

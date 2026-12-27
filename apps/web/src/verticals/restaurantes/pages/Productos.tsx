@@ -195,7 +195,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       await setBranchAvailability(fetch, apiBaseUrl, token, propertyId, product.id, { isAvailable: nextAvailable });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.disponibilidad"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.disponibilidad"));
     } finally {
       setSavingId(null);
     }
@@ -211,7 +211,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       notify.success(t("restaurantes.productos.agotadoToast", { producto: product.name, fecha: r.agotadoHasta }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.agotado"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.agotado"));
     } finally {
       setSavingId(null);
     }
@@ -251,7 +251,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       await setNoDomicilio(fetch, apiBaseUrl, token, propertyId, kind, id, !current);
       setMarks(await fetchNoDomicilio(fetch, apiBaseUrl, token, propertyId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.domicilio"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.domicilio"));
     } finally {
       setSavingId(null);
     }
@@ -264,7 +264,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       await updateProduct(fetch, apiBaseUrl, token, propertyId, product.id, { isPopular: !product.isPopular });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.producto"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.producto"));
     } finally {
       setSavingId(null);
     }
