@@ -43,12 +43,12 @@ describe("iniciales", () => {
 
 describe("DemoWhatsAppPage", () => {
   it("sin agente: muestra el estado honesto y NO muestra el chat", async () => {
-    fetchMock.mockResolvedValue(json({ ...ESTADO_OK, disponible: false, motivo: "sin_agente", mensaje: "Agente no disponible: requiere OPENROUTER_API_KEY (o la llave de otro proveedor LLM) configurada en el servidor." }));
+    fetchMock.mockResolvedValue(json({ ...ESTADO_OK, disponible: false, motivo: "sin_agente", mensaje: "La demostración no está disponible por ahora. Inténtalo más tarde." }));
     rendered = renderComponent(<DemoWhatsAppPage apiBaseUrl="https://api.test" orgSlug="los-taquitos-de-pm" />);
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Demo no disponible");
-    expect(t).toContain("requiere OPENROUTER_API_KEY");
+    expect(t).toContain("La demostración no está disponible por ahora.");
     expect(campo()).toBeNull();
   });
 
