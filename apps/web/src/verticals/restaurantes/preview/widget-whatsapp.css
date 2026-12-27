@@ -1,6 +1,6 @@
 /*
- * Probador de conversación del Agente de WhatsApp (WidgetWhatsApp.tsx): globo flotante + vista previa con el chat. Gemelo del probador de voz
- * (voz/globo-llamada.css y VistaPreviaLlamada de @atiende/ui): mismo globo (medidas, posición, sombra, entrada), misma vista previa a pantalla
+ * Probador de conversación del Agente de WhatsApp (WidgetWhatsApp.tsx): botón + vista previa con el chat. Gemelo del probador de voz
+ * (voz/globo-llamada.css y VistaPreviaLlamada de @atiende/ui): misma vista previa a pantalla
  * completa (cabecera de 3rem «‹ Atrás», columnas 3/5 y 2/5, fundido de 0.2 s) y mismo comportamiento de diálogo.
  *
  * Colores del chat: variables --wa-* (re-tematizables en un solo lugar). Los verdes y el beige son la marca de WhatsApp y NO existen en los
@@ -53,12 +53,8 @@
   --wa-borde: rgb(255 255 255 / 0.12);
 }
 
-/* ---- Globo flotante «Probar conversación» (gemelo de .globo-llamada) ---- */
+/* ---- Botón «Probar conversación», en su lugar al final de la página ---- */
 .globo-whatsapp {
-  position: fixed;
-  right: 1.5rem;
-  bottom: 1.5rem;
-  z-index: 40;
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -72,7 +68,7 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 8px 24px -6px rgb(37 211 102 / 0.5);
+  box-shadow: var(--shadow-s);
   transition: filter 150ms, transform 150ms;
   animation: globo-whatsapp-entra 200ms ease-out both;
 }
@@ -94,9 +90,6 @@
   animation: globo-whatsapp-respira 4.2s ease-in-out infinite;
 }
 .globo-whatsapp__logo svg { width: 1.5rem; height: 1.5rem; }
-@media (max-width: 860px) {
-  .globo-whatsapp { right: 1rem; bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
-}
 
 /* ---- Vista previa (gemelo de la de llamada): absoluta sobre el marco del shell en escritorio; fija sobre todo en móvil ---- */
 .wa-vista { display: flex; flex-direction: column; background: hsl(var(--background)); color: hsl(var(--foreground)); outline: none; }

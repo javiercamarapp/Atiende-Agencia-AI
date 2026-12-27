@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, RotateCcw } from "lucide-react";
-import { cn } from "../lib/utils";
 import { useEntradaUnica } from "../lib/entrada-unica";
 import { useT } from "../i18n/proveedor";
 import { datos } from "../i18n/mensajes/datos.ts";

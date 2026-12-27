@@ -78,4 +78,13 @@ export const restaurantesAgenteWhatsapp = {
   "restaurantes.agenteWhatsapp.usarVersion": "Usar esta versión",
   "restaurantes.agenteWhatsapp.noSeCargo": "No se pudo cargar",
   "restaurantes.agenteWhatsapp.sinNombre": "Sin nombre propio",
+  "restaurantes.agenteWhatsapp.grupo.presenta": "Cómo se presenta",
+  "restaurantes.agenteWhatsapp.grupo.dice": "Qué dice",
+  "restaurantes.agenteWhatsapp.grupo.persona": "Cuándo llama a una persona",
+  "restaurantes.agenteWhatsapp.vista.titulo": "Así se ve el saludo",
+  "restaurantes.agenteWhatsapp.vista.aria": "El saludo como lo verá el cliente",
+  "restaurantes.agenteWhatsapp.vista.sinSaludo": "Sin saludo propio: dice buenos días, buenas tardes o buenas noches según la hora.",
+  "restaurantes.agenteWhatsapp.vista.saludoDelPerfil": "Con este perfil el saludo no se edita.",
+  "restaurantes.agenteWhatsapp.vista.sinGuardar": "Tienes cambios sin guardar",
+  "restaurantes.agenteWhatsapp.vista.probar": "Probar con el agente real",
 } as const satisfies ModuloEs;

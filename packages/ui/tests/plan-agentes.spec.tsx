@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ArcoEspera, parteEspera } from "../src/plan/ArcoEspera";
 
+import { VistaMensaje } from "../src/plan/VistaMensaje";
 import { EscenaAvance } from "../src/plan/EscenaAvance";
 import { SemanaGuardias, partesDelDia, type TramoGuardia } from "../src/plan/SemanaGuardias";
 
@@ -55,5 +56,14 @@ describe("EscenaAvance", () => {
   });
   it("mientras se lee sale solo la base", () => {
     expect(renderToStaticMarkup(<EscenaAvance hechas={null} />)).not.toContain("data-capa");
+  });
+});
+
+describe("VistaMensaje", () => {
+  it("pinta el texto tal cual y, vacío, no inventa un mensaje", () => {
+    expect(renderToStaticMarkup(<VistaMensaje aria="x" nombre="Mari" texto="Buenas, ¿qué le sirvo?" />)).toContain("Buenas, ¿qué le sirvo?");
+    const vacio = renderToStaticMarkup(<VistaMensaje aria="x" nombre="Mari" texto="  " sinTexto="Sin saludo propio" />);
+    expect(vacio).not.toContain("vista-mensaje-texto");
+    expect(vacio).toContain("Sin saludo propio");
   });
 });
