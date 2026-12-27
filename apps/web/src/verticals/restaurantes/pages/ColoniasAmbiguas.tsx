@@ -68,7 +68,7 @@ export function ColoniasAmbiguas({ apiBaseUrl, token, propertyId }: Props) {
       </p>
       {estado === "cerrado" && (
         <div>
-          <Button type="button" size="sm" variant="outline" onClick={() => void cargar()}>
+          <Button type="button" size="sm" className="max-md:h-11" variant="outline" onClick={() => void cargar()}>
             {t("restaurantes.reglas.col.ver")}
           </Button>
         </div>
@@ -80,7 +80,7 @@ export function ColoniasAmbiguas({ apiBaseUrl, token, propertyId }: Props) {
             {mensaje}
           </p>
           <div>
-            <Button type="button" size="sm" variant="outline" onClick={() => void cargar()}>
+            <Button type="button" size="sm" className="max-md:h-11" variant="outline" onClick={() => void cargar()}>
               {t("restaurantes.reglas.col.reintentar")}
             </Button>
           </div>

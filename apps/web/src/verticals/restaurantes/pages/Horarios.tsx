@@ -3,8 +3,9 @@
 // debajo. Datos: GET/PUT .../admin/config/sucursales/:id/politica y GET/POST/DELETE .../admin/config/puentes (owner/admin, como el
 // servidor). Sin horario cargado se dice tal cual.
 import { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
-import { Button, CargandoLogo, EstadoError, EstadoVacio, FilasEje, PageContainer, PageHeader, Rejilla, Tarjeta, useT, type FilaEje, horaReloj } from "@atiende/ui";
+import { Button, CargandoLogo, EstadoError, FilasEje, PageContainer, PageHeader, Rejilla, Tarjeta, useT, type FilaEje, horaReloj } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
+import { Link } from "react-router-dom";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -28,21 +29,50 @@ const enHoras = (hora: string): number => {
 };
 const cruza = (t: TurnoHorario): boolean => t.cierra <= t.abre;
 
-/** La semana sobre un eje de 0 a 24 h (puro: con test). Lo que pasa de medianoche se dibuja donde ocurre: al inicio del dia siguiente. */
-export function filasDeSemana(horario: readonly TurnoHorario[], hoy: number, textos: { readonly cerrado: string; readonly nombre: (dia: number) => string }): readonly FilaEje[] {
+/** Hora del eje para un último pedido: antes de la apertura es de la madrugada, y ahí se dibuja (al día siguiente). */
+interface MarcaUltimo {
+  readonly hora: number;
+  readonly deManana: boolean;
+  readonly tipo: "punto" | "hueco";
+  readonly etiqueta: string;
+}
+function ultimosDe(h: TurnoHorario, textos: TextosSemana): readonly MarcaUltimo[] {
+  return ([["ultimoPedidoDomicilio", "punto", textos.ultimoDomicilio], ["ultimoPedidoRecoger", "hueco", textos.ultimoRecoger]] as const).flatMap(([campo, tipo, rotulo]) => {
+    const v = h[campo];
+    return v ? [{ hora: enHoras(v), deManana: cruza(h) && v < h.abre, tipo, etiqueta: `${rotulo}: ${horaReloj(v)}` }] : [];
+  });
+}
+
+export interface TextosSemana {
+  readonly cerrado: string;
+  readonly ultimoDomicilio: string;
+  readonly ultimoRecoger: string;
+  readonly nombre: (dia: number) => string;
+}
+
+/**
+ * La semana sobre un eje de 0 a 24 h (puro: con test). Lo que pasa de medianoche se dibuja donde ocurre: al inicio del dia siguiente. En acento va hoy;
+ * mientras se edita (`enfocado`), el turno que se está tocando.
+ */
+export function filasDeSemana(horario: readonly TurnoHorario[], hoy: number, textos: TextosSemana, enfocado: number | null = null): readonly FilaEje[] {
+  const elegido = enfocado === null ? null : (horario[enfocado] ?? null);
   return ORDEN_DIAS.map((dia) => {
     const turnos = turnosDelDia(horario, dia);
     const deAyer = turnosDelDia(horario, (dia + 6) % 7).filter((h) => cruza(h) && enHoras(h.cierra) > 0);
-    const tono = dia === hoy ? "acento" : "suave";
+    const tono = (h: TurnoHorario, delDia: boolean) => (elegido ? (h === elegido ? "acento" : "suave") : delDia && dia === hoy ? "acento" : "suave");
     return {
       id: String(dia),
       etiqueta: textos.nombre(dia),
       texto: turnos.length === 0 ? textos.cerrado : turnos.map((h) => `${horaReloj(h.abre)} – ${horaReloj(h.cierra)}${cruza(h) ? " +1" : ""}`).join(", "),
       resaltada: dia === hoy,
       tramos: [
-        ...deAyer.map((h) => ({ desde: 0, hasta: enHoras(h.cierra), tono: "suave" as const })),
-        ...turnos.map((h) => ({ desde: enHoras(h.abre), hasta: cruza(h) ? 24 : enHoras(h.cierra), tono: tono as "acento" | "suave" })),
+        ...deAyer.map((h) => ({ desde: 0, hasta: enHoras(h.cierra), tono: tono(h, false) as "acento" | "suave" })),
+        ...turnos.map((h) => ({ desde: enHoras(h.abre), hasta: cruza(h) ? 24 : enHoras(h.cierra), tono: tono(h, true) as "acento" | "suave" })),
       ],
+      marcas: [
+        ...deAyer.flatMap((h) => ultimosDe(h, textos).filter((m) => m.deManana)),
+        ...turnos.flatMap((h) => ultimosDe(h, textos).filter((m) => !m.deManana)),
+      ].map((m) => ({ valor: m.hora, tipo: m.tipo, etiqueta: m.etiqueta })),
     };
   });
 }
@@ -60,12 +90,14 @@ function hoyLocal(): string {
 
 type Estado = { readonly fase: "cargando" } | { readonly fase: "error"; readonly mensaje: string } | { readonly fase: "ok"; readonly horario: readonly TurnoHorario[] | null; readonly puentes: readonly Puente[] };
 
-export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucursal }: RestaurantesShellContext) {
+export function HorariosPage({ apiBaseUrl, token, propertyId, role, orgSlug, nombreSucursal }: RestaurantesShellContext) {
   const t = useT(restaurantesEnVivo, restaurantesSucursales);
   const gestion = GESTION.has(role);
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [vuelta, setVuelta] = useState(0);
   const [editando, setEditando] = useState(false);
+  /** Los turnos como se van escribiendo; `null` = lo guardado. */
+  const [borrador, setBorrador] = useState<{ readonly turnos: readonly TurnoHorario[]; readonly enfocado: number | null } | null>(null);
 
   useEffect(() => {
     if (!gestion) return undefined;
@@ -81,6 +113,13 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
 
   const hoyDia = new Date().getDay();
   const hoy = hoyLocal();
+  const guardado = estado.fase === "ok" ? (estado.horario ?? []) : [];
+  const horario = borrador?.turnos.filter((h) => h.abre && h.cierra) ?? guardado;
+  const enfocado = borrador?.enfocado == null ? null : horario.indexOf(borrador.turnos[borrador.enfocado]!);
+  const siempreAbierta = horario.length === 0;
+  const conUltimos = horario.some((h) => h.ultimoPedidoDomicilio || h.ultimoPedidoRecoger);
+  /** Sin horario la semana va llena: así es como cuenta hoy la sucursal. */
+  const TODO_EL_DIA: TurnoHorario = { dias: [0, 1, 2, 3, 4, 5, 6], abre: "00:00", cierra: "00:00" };
 
   return (
     <PageContainer padding="none" className="gap-3">
@@ -94,6 +133,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
               variant={editando ? "outline" : "default"}
               onClick={() => {
                 if (editando) setVuelta((n) => n + 1);
+                setBorrador(null);
                 setEditando((e) => !e);
               }}
             >
@@ -102,35 +142,69 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
           ) : null
         }
       />
-      {!gestion ? <EstadoVacio icon={Lock} titulo={t("restaurantes.enVivo.horarios.sinAcceso")} mensaje={t("restaurantes.enVivo.horarios.soloGestion")} /> : null}
+      {!gestion ? (
+        <SinAcceso
+          titulo={t("restaurantes.enVivo.horarios.sinAcceso")}
+          mensaje={t("restaurantes.enVivo.horarios.soloGestion")}
+          accion={
+            <Button asChild variant="outline" className="max-md:h-11">
+              <Link to={`/restaurantes/${orgSlug}`}>{t("restaurantes.sucursales.horarios.irInicio")}</Link>
+            </Button>
+          }
+        />
+      ) : null}
       {gestion && estado.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.enVivo.horarios.titulo")} /> : null}
       {gestion && estado.fase === "error" ? <EstadoError titulo={t("restaurantes.enVivo.horarios.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} /> : null}
       {gestion && estado.fase === "ok" ? (
         <>
-          {estado.horario === null || estado.horario.length === 0 ? (
-            <Tarjeta etiqueta={t("restaurantes.enVivo.horarios.semana")}>
-              <EstadoVacio imagen="reloj" titulo={t("restaurantes.sucursales.horarios.siempreAbierta")} mensaje={t("restaurantes.sucursales.horarios.sinHorario")} />
-            </Tarjeta>
-          ) : null}
-          <Rejilla cols="g21" className={estado.horario?.length ? undefined : "!grid-cols-1"}>
-            {estado.horario?.length ? (
+          <Rejilla cols="g21">
               <Tarjeta titulo={t("restaurantes.enVivo.horarios.semana")}>
-                <div data-testid="horarios-semana">
+                <div data-testid="horarios-semana" data-borrador={borrador ? true : undefined}>
+                  {siempreAbierta ? (
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                      <p className="m-0 text-base font-semibold text-foreground">{t("restaurantes.sucursales.horarios.siempreAbierta")}</p>
+                      {editando ? null : (
+                        <Button type="button" className="max-md:h-11" onClick={() => setEditando(true)}>
+                          {t("restaurantes.sucursales.horarios.poner")}
+                        </Button>
+                      )}
+                    </div>
+                  ) : null}
                   <FilasEje
                     aria={t("restaurantes.sucursales.horarios.eje")}
                     min={0}
                     max={24}
                     cortes={CORTES.map((h) => ({ valor: h, texto: horaReloj(h) }))}
-                    filas={filasDeSemana(estado.horario, hoyDia, {
-                      cerrado: t("restaurantes.enVivo.horarios.cerrado"),
-                      nombre: (d) => (d === hoyDia ? t("restaurantes.sucursales.horarios.diaHoy", { dia: NOMBRES_DIAS[d]! }) : NOMBRES_DIAS[d]!),
-                    })}
+                    filas={filasDeSemana(
+                      siempreAbierta ? [TODO_EL_DIA] : horario,
+                      siempreAbierta ? -1 : hoyDia,
+                      {
+                        cerrado: t("restaurantes.enVivo.horarios.cerrado"),
+                        ultimoDomicilio: t("restaurantes.sucursales.horarios.ultimoDomicilio"),
+                        ultimoRecoger: t("restaurantes.sucursales.horarios.ultimoRecoger"),
+                        nombre: (d) => (d === hoyDia ? t("restaurantes.sucursales.horarios.diaHoy", { dia: NOMBRES_DIAS[d]! }) : NOMBRES_DIAS[d]!),
+                      },
+                      enfocado,
+                    ).map((f) => (siempreAbierta ? { ...f, texto: t("restaurantes.sucursales.horarios.todoElDia") } : f))}
                   />
-                  {estado.horario.some(cruza) ? <p className="mb-0 mt-3 text-xs text-muted-foreground">{t("restaurantes.sucursales.horarios.notaCruza")}</p> : null}
+                  <p className="mb-0 mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground empty:hidden">
+                    {!siempreAbierta && horario.some(cruza) ? <span>{t("restaurantes.sucursales.horarios.notaCruza")}</span> : null}
+                    {conUltimos ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5">
+                          <i aria-hidden="true" className="size-2 rounded-full bg-primary" />
+                          {t("restaurantes.sucursales.horarios.ultimoDomicilio")}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <i aria-hidden="true" className="size-2 rounded-full border-2 border-primary bg-card" />
+                          {t("restaurantes.sucursales.horarios.ultimoRecoger")}
+                        </span>
+                      </>
+                    ) : null}
+                  </p>
                 </div>
               </Tarjeta>
-            ) : null}
-            <Tarjeta titulo={t("restaurantes.enVivo.horarios.puentes")}>
+            <Tarjeta className={editando ? "max-[1180px]:hidden" : undefined} titulo={t("restaurantes.enVivo.horarios.puentes")}>
                 {puentesProximos(estado.puentes, propertyId, hoy).length === 0 ? (
                   <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.enVivo.horarios.sinPuentes")}</p>
                 ) : (
@@ -151,7 +225,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
           </Rejilla>
           {editando ? (
             <div className="card px-[18px] pb-[18px] [&>*:first-child]:border-t-0">
-              <ReglasSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={propertyId} />
+              <ReglasSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={propertyId} alEditarTurnos={(turnos, foco) => setBorrador({ turnos, enfocado: foco })} />
             </div>
           ) : null}
         </>
