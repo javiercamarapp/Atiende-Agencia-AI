@@ -5,7 +5,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { BannerPlan } from "../src/components/BannerPlan.tsx";
-import { PlanYUsoPagina } from "../src/components/PlanYUsoPagina.tsx";
+import { diaDelPeriodo, PlanYUsoPagina } from "../src/components/PlanYUsoPagina.tsx";
 import { planHrefDe } from "../src/components/VerticalShellConectado.tsx";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -80,7 +80,22 @@ describe("PlanYUsoPagina", () => {
     expect(t).toContain("2 avisos automáticos no enviados");
     expect(t).toContain("hora local de tu negocio");
     expect(t).toContain("en 7 días");
-    expect(rendered!.container.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow")).toBe("80");
+    const barra = rendered!.container.querySelector('[data-testid="barra-partes"]')!;
+    expect(barra.getAttribute("aria-label")).toBe("Mensajes del mes: 80 por ciento del tope");
+    expect(barra.textContent).toContain("801Usados, 80 %");
+    expect(barra.textContent).toContain("199Quedan");
+  });
+
+  it("en el mes en curso la barra lleva además el día de hoy, en la hora del negocio; en otro mes no", async () => {
+    // 1 de noviembre 03:00 UTC sigue siendo 31 de octubre en Mérida.
+    expect(diaDelPeriodo("2026-10-01", "America/Merida", new Date("2026-11-01T03:00:00Z"))).toEqual({ dia: 31, dias: 31 });
+    expect(diaDelPeriodo("2026-10-01", "America/Merida", new Date("2026-11-01T18:00:00Z"))).toBeNull();
+    expect(diaDelPeriodo("2026-02-01", "America/Merida", new Date("2026-02-14T18:00:00Z"))).toEqual({ dia: 14, dias: 28 });
+    expect(diaDelPeriodo("2026-02-01", "Zona/Rara", new Date("2026-02-14T18:00:00Z"))).toBeNull();
+    vi.useFakeTimers({ now: new Date("2026-10-27T18:00:00Z"), toFake: ["Date"] });
+    await montarPagina();
+    vi.useRealTimers();
+    expect(rendered!.container.querySelector('[data-testid="barra-partes"]')!.textContent).toContain("Hoy, día 27 de 31");
   });
 
   it("sin llave de Stripe el boton de facturacion esta DESHABILITADO y lo dice sin nombrar la llave; no llama al portal", async () => {
@@ -123,13 +138,15 @@ describe("PlanYUsoPagina", () => {
     expect(t).toContain("Sin plan asignado");
     expect(t).toContain("sin tope configurado");
     expect(rendered!.container.querySelector("[data-testid=plan-prueba]")).toBeNull();
-    expect(rendered!.container.querySelector("[role=progressbar]")).toBeNull();
+    expect(t).toContain("Lo activa el equipo de Atiende");
+    expect(rendered!.container.querySelector('[data-testid="barra-partes"]')).toBeNull();
   });
 
   it("tope superado: avisa el excedente y la accion del plan (cobrar)", async () => {
     doc = { ...BASE, mensajes: { usado: 1003, limite: 1000, accion: "cobrar", excedente: 3, proactivosOmitidos: 0 } };
     await montarPagina();
     expect(rendered!.container.textContent).toContain("3 mensajes por encima del tope");
+    expect(rendered!.container.querySelector('[data-testid="barra-partes"]')!.textContent).toContain("Arriba del tope");
     expect(rendered!.container.textContent).toContain("se registran como excedente a cobrar");
   });
 
