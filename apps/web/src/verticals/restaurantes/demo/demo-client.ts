@@ -48,7 +48,7 @@ async function leer<T>(res: Response, fallback: string): Promise<T> {
   } catch {
     // cuerpo no JSON: se conserva el mensaje generico
   }
-  if (res.status === 429 && !code) message = "Demasiados mensajes seguidos. Espere un minuto e inténtelo de nuevo.";
+  if (res.status === 429 && !code) message = "Demasiados mensajes seguidos. Espera un minuto e inténtalo de nuevo.";
   throw new DemoError(message, res.status, code, motivo);
 }
 
