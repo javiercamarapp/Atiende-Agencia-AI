@@ -24,6 +24,7 @@ describe("Pedidos en curso del Inicio", () => {
 
   it("en camino manda la salida, como en Pedidos y la Cola", () => {
     expect(renglon({ estado: "en_camino", createdAt: hace(60), salioAt: hace(9) })).toMatchObject({ tono: "normal", aviso: null });
+    expect(renglon({ estado: "en_camino", createdAt: hace(80), salioAt: hace(9) })).toMatchObject({ tono: "aviso", aviso: "15 min de más" });
     expect(renglon({ estado: "en_camino", createdAt: hace(120), salioAt: hace(95) })).toMatchObject({ tono: "peligro", aviso: "Va tarde, 55 min de más" });
   });
 

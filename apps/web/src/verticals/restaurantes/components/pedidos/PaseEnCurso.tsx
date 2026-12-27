@@ -42,11 +42,12 @@ export function renglonDelPase(p: PedidoVivo, inicios: IniciosDePedido, ahoraMs:
     if (minutos <= MAX_MINUTOS_CONTRA) tiempo = tr("restaurantes.resumen.pase.tiempo", { n: minutos, prometido });
     fraccion = minutos / prometido;
     const semaforo = semaforoPedido(p.estado as EstadoPanel, canal, p.estado === "en_camino" && p.salioAt ? minutosDesde(p.salioAt, ahoraMs) : minutos);
-    tono = TONO[semaforo];
     const deMas = minutos > prometido ? textoMinutos(minutos - prometido) : null;
+    // El semáforo de «En camino» cuenta desde la salida: puede ir en verde aunque el pedido ya pasó lo prometido. Aquí la línea cruza la marca, así que se avisa.
+    tono = semaforo === "verde" && deMas ? "aviso" : TONO[semaforo];
     if (minutos > MAX_MINUTOS_CONTRA) aviso = tono === "normal" ? null : tr("restaurantes.resumen.pase.vaTarde");
     else if (semaforo === "rojo") aviso = deMas ? tr("restaurantes.resumen.pase.tarde", { tiempo: deMas }) : tr("restaurantes.resumen.pase.sinAceptar");
-    else if (semaforo === "amarillo") aviso = deMas ? tr("restaurantes.resumen.pase.deMas", { tiempo: deMas }) : fraccion < 0.7 ? tr("restaurantes.resumen.pase.sinAceptar") : tr("restaurantes.resumen.pase.quedan", { count: prometido - minutos, tiempo: textoMinutos(prometido - minutos) });
+    else if (tono === "aviso") aviso = deMas ? tr("restaurantes.resumen.pase.deMas", { tiempo: deMas }) : fraccion < 0.7 ? tr("restaurantes.resumen.pase.sinAceptar") : tr("restaurantes.resumen.pase.quedan", { count: prometido - minutos, tiempo: textoMinutos(prometido - minutos) });
   }
   const aria = [tr("restaurantes.resumen.pase.aria", { n: p.numero, cliente: nombre }), estado, tiempo, aviso, detalle].filter(Boolean).join(", ");
   return { folio, nombre, estado, icono, fraccion, tiempo, detalle, aviso, tono, aria };
