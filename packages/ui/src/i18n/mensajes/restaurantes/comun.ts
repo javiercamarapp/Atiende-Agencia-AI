@@ -36,4 +36,7 @@ export const restaurantesComun = {
   "restaurantes.comanda.enviada": "Enviando al POS",
   "restaurantes.comanda.confirmada": "En POS",
   "restaurantes.comanda.capturada_manual": "Capturada a mano",
+  "restaurantes.sinGuardar.titulo": "Tienes cambios sin guardar",
+  "restaurantes.sinGuardar.texto": "Si continúas se pierde lo que escribiste.",
+  "restaurantes.sinGuardar.descartar": "Descartar cambios",
 } as const satisfies ModuloEs;

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bot } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, FormField, Input, NativeSelect, StatusBadge, Textarea, localeActivo, useConfirm, useT } from "@atiende/ui";
+import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesAgenteWhatsapp } from "@atiende/ui/i18n/restaurantes/agenteWhatsapp";
 import {
   MOTIVO_LABEL,
@@ -48,12 +49,14 @@ function mensaje(err: unknown, porDefecto: string): string {
 }
 
 export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSucursal }: Props) {
-  const t = useT(restaurantesAgenteWhatsapp);
+  const t = useT(restaurantesAgenteWhatsapp, restaurantesComun);
   const { confirmar, dialogo } = useConfirm();
   const [datos, setDatos] = useState<AgenteWhatsappWire | null>(null);
   const [opciones, setOpciones] = useState<OpcionesAgenteWire | null>(null);
   const [alcance, setAlcance] = useState<AlcanceAgente>("organizacion");
   const [form, setForm] = useState<ConfigAgenteForm>(() => formDesdeWire(null));
+  /** Lo vigente en el alcance elegido: si el formulario difiere, hay cambios sin guardar. */
+  const [formBase, setFormBase] = useState<ConfigAgenteForm>(form);
   const [historial, setHistorial] = useState<readonly HistorialEntradaWire[]>([]);
   // La base solo deja ver el nombre de uno mismo (RLS de core.staff_user): el de las demas personas sale de la lista del equipo.
   const [nombresEquipo, setNombresEquipo] = useState<Readonly<Record<string, string>>>({});
@@ -94,7 +97,9 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
   // Al cambiar de alcance (o recargar) el formulario parte de lo vigente en ese alcance; una sucursal sin config propia parte de la de la organizacion.
   useEffect(() => {
     if (!datos) return;
-    setForm(formDesdeWire((alcance === "sucursal" ? datos.sucursal : null) ?? datos.organizacion));
+    const base = formDesdeWire((alcance === "sucursal" ? datos.sucursal : null) ?? datos.organizacion);
+    setForm(base);
+    setFormBase(base);
     setPrevia(null);
   }, [datos, alcance]);
 
@@ -136,6 +141,21 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
     setForm((f) => ({ ...f, [campo]: valor }));
     setPrevia(null);
     setAviso(null);
+  }
+
+  async function cambiarAlcance(nuevo: AlcanceAgente) {
+    if (
+      JSON.stringify(form) !== JSON.stringify(formBase) &&
+      !(await confirmar({
+        titulo: t("restaurantes.sinGuardar.titulo"),
+        descripcion: t("restaurantes.sinGuardar.texto"),
+        tono: "danger",
+        confirmar: t("restaurantes.sinGuardar.descartar"),
+        cancelar: t("restaurantes.volver"),
+      }))
+    )
+      return;
+    setAlcance(nuevo);
   }
 
   function falloDeEscritura(err: unknown, porDefecto: string) {
@@ -224,7 +244,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
 
             <div className="grid items-start gap-3 sm:grid-cols-2">
               <FormField label={t("restaurantes.agenteWhatsapp.aplicarA")}>
-                <NativeSelect value={alcance} onChange={(e) => setAlcance(e.target.value as AlcanceAgente)}>
+                <NativeSelect value={alcance} onChange={(e) => void cambiarAlcance(e.target.value as AlcanceAgente)}>
                   <option value="organizacion">{t("restaurantes.agenteWhatsapp.todaOrganizacion")}</option>
                   <option value="sucursal">{t("restaurantes.agenteWhatsapp.soloSucursal")}</option>
                 </NativeSelect>

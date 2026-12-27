@@ -36,4 +36,7 @@ export const restaurantesComunEn: Traduccion<typeof restaurantesComun> = {
   "restaurantes.comanda.enviada": "Sending to POS",
   "restaurantes.comanda.confirmada": "In POS",
   "restaurantes.comanda.capturada_manual": "Entered manually",
+  "restaurantes.sinGuardar.titulo": "You have unsaved changes",
+  "restaurantes.sinGuardar.texto": "If you continue, what you typed is lost.",
+  "restaurantes.sinGuardar.descartar": "Discard changes",
 };
