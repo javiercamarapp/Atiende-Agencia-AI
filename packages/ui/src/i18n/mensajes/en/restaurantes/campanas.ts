@@ -49,7 +49,6 @@ export const restaurantesCampanasEn: Traduccion<typeof restaurantesCampanas> = {
   "restaurantes.campanas.sinCampanas": "No campaigns",
   "restaurantes.campanas.sinCampanasMensaje": "A draft will appear here when customers who gave permission have gone days without ordering.",
   "restaurantes.campanas.col.segmento": "Customers who have gone",
-  "restaurantes.campanas.col.estado": "Status",
   "restaurantes.campanas.col.promo": "Promotion",
   "restaurantes.campanas.col.clientes": "How many",
   "restaurantes.campanas.col.costo": "Estimated cost",

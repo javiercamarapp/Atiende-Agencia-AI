@@ -49,7 +49,6 @@ export const restaurantesCampanas = {
   "restaurantes.campanas.sinCampanas": "Sin campañas",
   "restaurantes.campanas.sinCampanasMensaje": "Aquí aparecerá un borrador cuando haya clientes con permiso que lleven días sin pedir.",
   "restaurantes.campanas.col.segmento": "Clientes que llevan",
-  "restaurantes.campanas.col.estado": "Estado",
   "restaurantes.campanas.col.promo": "Promoción",
   "restaurantes.campanas.col.clientes": "Cuántos",
   "restaurantes.campanas.col.costo": "Costo estimado",

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleCheck, CircleX, Megaphone } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesCampanas } from "@atiende/ui/i18n/restaurantes/campanas";
-import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
+import { fechaCortaEsMx, fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { decidirCampana, ETIQUETA_SEGMENTO, fetchMarketing, guardarConfigMarketing, recompraIncremental } from "../lib/marketing-client.ts";
 import type { CampanaMarketing, ConfigMarketing, EstadoCampana, PanelMarketing } from "../lib/marketing-client.ts";
 import { desdeError } from "../voz/carga.ts";
@@ -180,12 +180,11 @@ function Contenido({
             vacio={{ titulo: t("restaurantes.campanas.sinCampanas"), mensaje: t("restaurantes.campanas.sinCampanasMensaje") }}
             paginacion={false}
             columnas={[
-              { id: "segmento", encabezado: t("restaurantes.campanas.col.segmento"), principal: true, celda: (c) => ETIQUETA_SEGMENTO[c.segmento] },
-              { id: "estado", encabezado: t("restaurantes.campanas.col.estado"), celda: (c) => <StatusBadge tone={TONO_ESTADO[c.estado]}>{ETIQUETA_ESTADO[c.estado]}</StatusBadge> },
+              { id: "segmento", encabezado: t("restaurantes.campanas.col.segmento"), principal: true, celda: (c) => <span className="flex flex-col items-start gap-1">{ETIQUETA_SEGMENTO[c.segmento]}<StatusBadge tone={TONO_ESTADO[c.estado]}>{ETIQUETA_ESTADO[c.estado]}</StatusBadge></span> },
               { id: "promo", encabezado: t("restaurantes.campanas.col.promo"), celda: (c) => `${c.promoNombre} (${c.promoCodigo})` },
               { id: "clientes", encabezado: t("restaurantes.campanas.col.clientes"), alinear: "right", className: "tabular-nums", celda: (c) => (c.estado === "aprobada" ? (c.encolados ?? 0) : c.conteo) },
               { id: "costo", encabezado: t("restaurantes.campanas.col.costo"), alinear: "right", className: "tabular-nums", celda: (c) => formatoMxn(c.costoEstimadoCentavos) },
-              { id: "creada", encabezado: t("restaurantes.campanas.col.creada"), alinear: "right", celda: (c) => fecha(c.creadaAt) },
+              { id: "creada", encabezado: t("restaurantes.campanas.col.creada"), alinear: "right", className: "whitespace-nowrap", celda: (c) => <span title={fecha(c.creadaAt)}>{fechaCortaEsMx(new Date(c.creadaAt), "America/Merida")}</span> },
               {
                 id: "resultado",
                 encabezado: t("restaurantes.campanas.col.recompra"),
