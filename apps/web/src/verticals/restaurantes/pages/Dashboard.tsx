@@ -6,9 +6,8 @@
 // bloque lo dice y el resto no se afecta. El repartidor no tiene Inicio: el marco ya lo manda a /repartidor.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, Settings2, Sparkles, Users } from "lucide-react";
+import { Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, Settings2, Users } from "lucide-react";
 import {
-  Anillo,
   Barras,
   Button,
   CifraKpi,
@@ -22,8 +21,6 @@ import {
   FormField,
   InfoCalculo,
   Input,
-  Leyenda,
-  Linea,
   Lista,
   notify,
   PageContainer,
@@ -217,7 +214,8 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
       titulo={`${saludoEnZona(new Date(), extras.zona)}, ${nombre}`}
       descripcion={[fechaLarga(extras.zona), nombreSucursal].filter(Boolean).join(" · ")}
       acciones={
-        <Button asChild>
+        // En el teléfono «En vivo» ya está en la barra de abajo.
+        <Button asChild className="max-[860px]:hidden">
           <Link to={`${base}/en-vivo`}>
             <MapPin aria-hidden="true" />
             {t("restaurantes.resumen.verEnVivo")}
@@ -256,19 +254,14 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
 
   const pedidosIa = channels.voice.orders + channels.whatsapp.orders;
   const otros = Math.max(0, channels.totalOrders - pedidosIa - importados);
-  const canales = [
-    { etiqueta: t("restaurantes.resumen.whatsapp"), valor: channels.whatsapp.orders },
-    { etiqueta: t("restaurantes.resumen.voz"), valor: channels.voice.orders },
-    { etiqueta: t("restaurantes.resumen.importados"), valor: importados },
-    { etiqueta: t("restaurantes.resumen.otrosCanales"), valor: otros },
-  ].filter((c) => c.valor > 0);
   const metaPedidos = resumenCfg?.config.metaPedidosIaPct ?? null;
   const minutos = resumenCfg?.config.minutosPorConversacion ?? null;
   const horas = horasAhorradas(channels.whatsappConversations.total, minutos);
   const delta = historico || comparacionEnganosa(capacidades?.whatsapp, sales.ultimaVenta, hoyLocal()) ? null : deltaDe(sales.revenueChangePct);
   const ultimaWa = extras.ultimaWhatsapp ? cuandoEnZona(extras.ultimaWhatsapp, extras.zona) : null;
   const ultimaVz = extras.ultimaVoz ? cuandoEnZona(extras.ultimaVoz, extras.zona) : null;
-  const pedidos = enCurso.fase === "ok" ? enCurso.datos.pedidos : [];
+  // Primero el que más lleva: es el que puede ir tarde.
+  const pedidos = enCurso.fase === "ok" ? [...enCurso.datos.pedidos].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)) : [];
   const infoVentas = {
     titulo: t("restaurantes.resumen.ventasNetas"),
     como: t("restaurantes.resumen.info.ordenesComo"),
@@ -366,61 +359,10 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             )}
           </Tarjeta>
 
-          <Rejilla cols="g2" className="items-stretch max-[1180px]:order-4">
-            <Tarjeta titulo={t("restaurantes.resumen.ordenesSerie")} accion={<span className="muted sm">{etiquetaPeriodo}</span>}>
-              {trend.length > 1 ? (
-                <Linea alto={130} valores={trend.map((p) => p.orders)} etiquetas={trend.map((p) => p.label)} aria={t("restaurantes.resumen.ordenesSerie")} />
-              ) : (
-                <EstadoVacio compacto titulo={t("restaurantes.resumen.sinDatosPeriodo")} mensaje={t("restaurantes.resumen.sinSerie")} />
-              )}
-              <div className="mt-3 flex flex-wrap gap-6">
-                <span className="dato">
-                  <span>{t("restaurantes.resumen.kpi.ordenes")}</span>
-                  <b>{formatInt(sales.orders)}</b>
-                </span>
-                <span className="dato">
-                  <span>{t("restaurantes.resumen.kpi.promedio")}</span>
-                  <b>{formatMoney(sales.averageOrder)}</b>
-                </span>
-              </div>
-            </Tarjeta>
-            <Tarjeta titulo={t("restaurantes.resumen.porCanal")} accion={<span className="muted sm">{channels.periodo.etiqueta}</span>}>
-              {canales.length > 0 ? (
-                <>
-                <div className="row dona-fila">
-                  <Anillo partes={canales} centro={channels.aiAdoptionPct === null ? "" : `${channels.aiAdoptionPct.toFixed(0)}%`} aria={t("restaurantes.resumen.porCanal")} />
-                  <div className="min-w-0">
-                    <b className="block">{t("restaurantes.resumen.porAgentes")}</b>
-                    <span className="muted sm">
-                      {t("restaurantes.resumen.ingresosAgentes", { monto: formatMoney(channels.voice.revenue + channels.whatsapp.revenue) })}
-                      {metaPedidos === null ? "" : t("restaurantes.resumen.kpi.tuMeta", { meta: metaPedidos })}
-                    </span>
-                    <Leyenda partes={canales} />
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-6">
-                  <span className="dato">
-                    <span>{t("restaurantes.resumen.ventasWhatsapp")}</span>
-                    <b>{formatMoney(channels.whatsapp.revenue)}</b>
-                  </span>
-                  {conVoz && (
-                  <span className="dato">
-                    <span>{t("restaurantes.resumen.ventasVoz")}</span>
-                    <b>{formatMoney(channels.voice.revenue)}</b>
-                  </span>
-                  )}
-                </div>
-                </>
-              ) : (
-                <EstadoVacio compacto titulo={t("restaurantes.resumen.sinDatosPeriodo")} mensaje={t("restaurantes.resumen.sinCanales")} />
-              )}
-            </Tarjeta>
-          </Rejilla>
           <Tarjeta className="max-[1180px]:order-6" titulo={t("restaurantes.resumen.operacion")}>
             <Lista etiqueta={t("restaurantes.resumen.operacion")}>
               <FilaLista to={`${base}/productos`} icono={Package} titulo={t("restaurantes.resumen.productos")} fin={<b className="num">{productos === undefined ? "…" : productos === null ? "—" : formatInt(productos)}</b>} />
               <FilaLista to={`${base}/clientes`} icono={Users} titulo={t("restaurantes.resumen.clientes")} sub={customers.recurringCustomerPct === null ? undefined : t("restaurantes.resumen.recurrentes", { pct: customers.recurringCustomerPct.toFixed(0) })} fin={<b className="num">{formatInt(customers.totalCustomers)}</b>} />
-              <FilaLista to={`${base}/copiloto`} icono={Sparkles} titulo={t("restaurantes.resumen.preguntale")} sub={t("restaurantes.resumen.preguntaleSub")} />
             </Lista>
           </Tarjeta>
           <div className="max-[1180px]:order-7">
@@ -469,6 +411,16 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
               ) : (
                 <p className="muted sm">{t("restaurantes.resumen.sinDatosPeriodo")}</p>
               )}
+              <div className="mt-3 flex flex-wrap gap-6">
+                <span className="dato">
+                  <span className="muted">{t("restaurantes.resumen.ordenesSerie")}</span>
+                  <b>{formatInt(sales.orders)}</b>
+                </span>
+                <span className="dato">
+                  <span className="muted">{t("restaurantes.resumen.kpi.promedio")}</span>
+                  <b>{formatMoney(sales.averageOrder)}</b>
+                </span>
+              </div>
             </div>
           </Tarjeta>
 
@@ -495,13 +447,34 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
               ) : null
             }
           >
+            {channels.totalOrders > 0 ? (
+              // Su periodo es el de los canales, que puede no ser el de las ventas.
+              <p className="mb-1" data-testid="agentes-tomaron">
+                <b className="block">{t("restaurantes.resumen.agentes.tomaron", { count: channels.totalOrders, n: formatInt(pedidosIa), total: formatInt(channels.totalOrders) })}</b>
+                <span className="muted sm">
+                  {channels.aiAdoptionPct === null ? "" : `${channels.aiAdoptionPct.toFixed(0)}% · `}
+                  {t("restaurantes.resumen.agentes.detalle", { monto: formatMoney(channels.voice.revenue + channels.whatsapp.revenue), periodo: channels.periodo.etiqueta })}
+                  {metaPedidos === null ? "" : t("restaurantes.resumen.kpi.tuMeta", { meta: metaPedidos })}
+                </span>
+              </p>
+            ) : (
+              <p className="muted">{t("restaurantes.resumen.sinCanales")}</p>
+            )}
+            {otros > 0 || importados > 0 ? (
+              <p className="muted sm mb-1">
+                {[
+                  otros > 0 ? t("restaurantes.resumen.agentes.otros", { count: otros, n: formatInt(otros) }) : null,
+                  importados > 0 ? t("restaurantes.resumen.agentes.importados", { count: importados, n: formatInt(importados) }) : null,
+                ].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
             <Lista etiqueta={t("restaurantes.resumen.tusAgentes")}>
               <FilaLista
                 to={`${base}/agente-whatsapp`}
                 icono={MessageCircle}
                 titulo={t("restaurantes.resumen.agenteWhatsapp")}
                 sub={ultimaWa ? t("restaurantes.resumen.ultimaConversacion", { cuando: ultimaWa }) : t("restaurantes.resumen.sinConversaciones")}
-                fin={<b className="sm whitespace-nowrap">{t("restaurantes.resumen.nOrdenes", { count: channels.whatsapp.orders, n: formatInt(channels.whatsapp.orders) })}</b>}
+                fin={<VentaDeAgente pedidos={channels.whatsapp.orders} venta={channels.whatsapp.revenue} />}
               />
               {conVoz && (
               <FilaLista
@@ -518,7 +491,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                       ? t("restaurantes.resumen.ultimaLlamada", { cuando: ultimaVz })
                       : t("restaurantes.resumen.vozSinDato")
                 }
-                fin={<b className="sm whitespace-nowrap">{t("restaurantes.resumen.nOrdenes", { count: channels.voice.orders, n: formatInt(channels.voice.orders) })}</b>}
+                fin={<VentaDeAgente pedidos={channels.voice.orders} venta={channels.voice.revenue} />}
               />
               )}
               <FilaLista
@@ -560,6 +533,17 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
         />
       )}
     </PageContainer>
+  );
+}
+
+/** Lo que trajo un agente: pedidos y, debajo, su venta. */
+function VentaDeAgente({ pedidos, venta }: { readonly pedidos: number; readonly venta: number }) {
+  const { t } = useI18n(restaurantesResumen);
+  return (
+    <span className="whitespace-nowrap text-right">
+      <b className="sm block">{t("restaurantes.resumen.nOrdenes", { count: pedidos, n: formatInt(pedidos) })}</b>
+      <span className="muted sm">{formatMoney(venta)}</span>
+    </span>
   );
 }
 

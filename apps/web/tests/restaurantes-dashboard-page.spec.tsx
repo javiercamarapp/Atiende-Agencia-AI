@@ -165,8 +165,12 @@ describe("Inicio de restaurantes", () => {
     expect(texto()).toContain("312");
     expect(texto()).toContain("$145.00");
     expect(texto()).toContain("$18,300.00"); // voz 5,800 + WhatsApp 12,500
-    expect(texto()).toMatch(/WhatsApp · 90/);
-    expect(texto()).toMatch(/Voz · 40/);
+    expect(texto()).toContain("130 de 312 pedidos los tomó un agente");
+    expect(texto()).toContain("Otros: 182 pedidos, sin agente");
+    expect(texto()).toMatch(/90 pedidos\$12,500\.00/);
+    // Una sola gráfica: las columnas de ventas. Las cifras del periodo van con ellas, en la tarjeta oscura.
+    expect(rendered!.container.querySelectorAll(".chart, .donut")).toHaveLength(1);
+    expect(rendered!.container.querySelector(".card.dark")!.textContent).toMatch(/Pedidos312Valor promedio\$145\.00/);
     expect(texto()).toContain("63%");
     expect(enlace("Total de productos48") ?? enlace("Total de productos")).toBe("/restaurantes/demo/productos");
     expect(enlace("Clientes registrados")).toBe("/restaurantes/demo/clientes");
@@ -302,12 +306,11 @@ describe("Inicio de restaurantes", () => {
     expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === "PUT")).toBe(false);
   });
 
-  it("el personal recibe el tablero operativo: pedidos por estado, atrasados, pendientes, repartidores y accesos, sin tocar rutas de ventas", async () => {
+  it("el personal recibe el tablero operativo: pedidos por estado, «Toca ahora» y repartidores, sin tocar rutas de ventas", async () => {
     const pedido = (numero: number, estado: string, semaforo: string, mas: object = {}) => ({ id: `o${numero}`, numero, estado, canal: "domicilio", origen: "whatsapp", clienteNombre: "Ana R.", resumenItems: "2 tacos", total: 90, creadoEn: "2026-12-24T18:00:00.000Z", aceptadoEn: null, listoAt: null, salioAt: null, repartidorId: null, sinAviso: false, minutos: 50, semaforo, accionesDisponibles: [], ...mas });
     fetchMock = vi.fn(async (url: string) => {
       if (url.includes("/operacion/cola")) return jsonResponse({ pedidos: [pedido(1, "pending", "verde"), pedido(2, "preparando", "rojo"), pedido(3, "preparando", "verde", { listoAt: "x" }), pedido(4, "problema", "rojo")], conteos: {}, actualizadoEn: "x" });
       if (url.includes("/operacion/viajes")) return jsonResponse({ porSalir: [], enCamino: [], recientes: [], repartidores: [{ id: "r1", nombre: "Luis", activos: 2, disponible: true, sugerido: false }], actualizadoEn: "x" });
-      if (url.includes("/agregados")) return jsonResponse({ disponible: true, pendientes: 2, agregados: [] });
       if (url.includes("/admin/orders?")) return jsonResponse({ orders: [{ id: "t1" }], nextCursor: null });
       if (url.includes("/admin/conversaciones")) return jsonResponse({ disponible: true, total: 0, items: [] });
       throw new Error(`fetch inesperado en el test: ${url}`);
@@ -315,10 +318,13 @@ describe("Inicio de restaurantes", () => {
     vi.stubGlobal("fetch", fetchMock);
     await montar({ ...CTX, role: "staff" });
     await esperarCarga();
-    for (const x of ["#2 · Ana R.", "50 min", "2 agregados por validar", "1 transferencia por verificar", "1 pedido con incidencia", "Lleva 2 pedidos"]) expect(texto(), x).toContain(x);
+    for (const x of ["#2 · Ana R.", "50 min", "1 transferencia por verificar", "1 pedido con incidencia", "Lleva 2 pedidos"]) expect(texto(), x).toContain(x);
     expect(texto()).not.toContain("#4 · Ana R.");
     expect(texto()).not.toContain("$");
-    expect([enlace("Nuevo pedido"), enlace("Cola"), enlace("Viajes"), enlace("Turno")]).toEqual(["/operacion/nuevo", "/operacion", "/operacion/viajes", "/operacion/turno"].map((r) => `/restaurantes/demo${r}`));
+    expect([enlace("Nuevo pedido"), enlace("Abrir la cola")]).toEqual(["/operacion/nuevo", "/operacion"].map((r) => `/restaurantes/demo${r}`));
+    // Lo atrasado va antes que lo que espera a alguien.
+    const toca = [...rendered!.container.querySelectorAll('ul[aria-label="Toca ahora"] .li-t')].map((x) => x.textContent);
+    expect(toca).toEqual(["#2 · Ana R.", "1 transferencia por verificar", "1 pedido con incidencia"]);
     expect(fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => /kpis|chat-datos|resumen|voz/.test(u))).toEqual([]);
   });
 });
@@ -357,8 +363,8 @@ describe("cuenta recién cargada", () => {
     rendered = renderPage(SIN_NADA);
     await esperarCarga();
     const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("Antes de Atiende");
-    expect(texto).toContain("0%");
+    expect(texto).toContain("Antes de Atiende: 100 pedidos");
+    expect(texto).toContain("0 de 100 pedidos los tomó un agente");
     expect(texto).not.toMatch(/llamada|Agente de voz/i);
   });
 
