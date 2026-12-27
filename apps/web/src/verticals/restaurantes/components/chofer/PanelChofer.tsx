@@ -10,8 +10,9 @@ import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { CerrarSesionChofer, HistorialDiaTab, MiPerfilTab } from "../RepartidorPestanas.tsx";
 import { MisEntregas } from "./MisEntregas.tsx";
 import type { MisEntregasProps } from "./MisEntregas.tsx";
+import type { LecturaGps } from "../../lib/envio-ubicacion.ts";
 
-export interface PanelChoferProps extends Omit<MisEntregasProps, "onNoDisponible" | "onListaLista"> {
+export interface PanelChoferProps extends Omit<MisEntregasProps, "onNoDisponible" | "onListaLista" | "posicion" | "onEnEntrega"> {
   /** Vista anterior del chofer: se muestra hasta que la lista nueva responda bien y para siempre si el servidor no tiene las rutas. */
   readonly legado: ReactNode;
   /** Salir de la cuenta desde «Mi perfil». */
@@ -23,6 +24,8 @@ type Modo = "probando" | "nuevo" | "legado";
 export function PanelChofer({ legado, onCerrarSesion, ...conexion }: PanelChoferProps) {
   const t = useT(restaurantesChofer);
   const [modo, setModo] = useState<Modo>("probando");
+  const [posicion, setPosicion] = useState<LecturaGps | null>(null);
+  const [enEntrega, setEnEntrega] = useState(false);
   const alNoDisponible = useCallback(() => setModo("legado"), []);
   const alListaLista = useCallback(() => setModo((m) => (m === "legado" ? m : "nuevo")), []);
 
@@ -33,7 +36,7 @@ export function PanelChofer({ legado, onCerrarSesion, ...conexion }: PanelChofer
     <main id={modo === "nuevo" ? "contenido-principal" : undefined} tabIndex={-1} className="min-h-screen bg-background focus:outline-none" hidden={modo !== "nuevo"}>
       <PageContainer padding="default" className="mx-auto max-w-2xl gap-4">
         <h1 className="m-0 font-display text-xl font-semibold text-foreground">{t("restaurantes.chofer.titulo")}</h1>
-        {UBICACION_AUTORIZADA && <CompartirUbicacion apiBaseUrl={conexion.apiBaseUrl} token={conexion.token} propertyId={conexion.propertyId} />}
+        {UBICACION_AUTORIZADA && <CompartirUbicacion apiBaseUrl={conexion.apiBaseUrl} token={conexion.token} propertyId={conexion.propertyId} enEntrega={enEntrega} onPosicion={setPosicion} />}
         <Tabs defaultValue="entregas" className="flex flex-col gap-3">
           <TabsList>
             <TabsTrigger value="entregas">{t("restaurantes.chofer.tab.enCamino")}</TabsTrigger>
@@ -41,7 +44,7 @@ export function PanelChofer({ legado, onCerrarSesion, ...conexion }: PanelChofer
             <TabsTrigger value="perfil">{t("restaurantes.chofer.tab.perfil")}</TabsTrigger>
           </TabsList>
           <TabsContent value="entregas" className="mt-0">
-            <MisEntregas {...conexion} onNoDisponible={alNoDisponible} onListaLista={alListaLista} />
+            <MisEntregas {...conexion} onNoDisponible={alNoDisponible} onListaLista={alListaLista} posicion={posicion} onEnEntrega={setEnEntrega} />
           </TabsContent>
           <TabsContent value="historial" className="mt-0">
             <HistorialDiaTab apiBaseUrl={conexion.apiBaseUrl} token={conexion.token} propertyId={conexion.propertyId} {...(conexion.fetchImpl ? { fetchImpl: conexion.fetchImpl } : {})} />

@@ -1,12 +1,17 @@
 // Tarjeta grande de una entrega del chofer (PLAN-PANEL-OPERADOR §5.4 boceto E). Solo pinta y avisa: la logica (red, cola, confirmaciones) vive
 // en `MisEntregas.tsx`. Botones de 56 dp (`h-14`), el telefono NUNCA aparece (el boton «Llamar» lo pide al servidor, auditado), y todo boton queda
 // desactivado en cuanto hay una accion en curso sobre ESTE pedido (un solo toque, sin dobles envios).
-import { Card, CardContent, StatusBadge, Button, useT } from "@atiende/ui";
+import { Card, CardContent, StatusBadge, Button, cn, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
+import type { ReactNode } from "react";
 import type { EntregaChofer } from "@atiende/domain-restaurantes/operacion";
-import { Check, MapPin, Navigation, Phone, Undo2 } from "lucide-react";
+import { Check, MapPin, Navigation, Phone, Route, Undo2 } from "lucide-react";
+import type { Parada } from "../../lib/paradas-client.ts";
 import { CobroEntrega, ComoLlegar } from "./CobroEntrega.tsx";
-import { minutosEnCamino, segundosParaDeshacer, TONO_SEMAFORO, urlNavegar } from "../../lib/chofer-entregas.ts";
+import { minutosEnCamino, segundosParaDeshacer, TONO_SEMAFORO, enlacesNavegar } from "../../lib/chofer-entregas.ts";
+
+/** Tres acciones en una fila a 390 px: ícono arriba y texto de 12 px abajo, 56 px de alto. */
+const BOTON_ALTO = "h-14 w-full flex-col gap-0.5 px-1 text-xs";
 
 export type AccionEnCurso = "salir" | "entregar" | "deshacer" | "problema" | "llamar";
 
@@ -19,6 +24,10 @@ export interface TarjetaEntregaProps {
   readonly pendienteDeEnvio: boolean;
   /** Acaba de llegar y el repartidor todavía no toca «Entendido». */
   readonly nuevo?: boolean;
+  /** Punto exacto o aproximado de la entrega, si se conoce. */
+  readonly destino?: Parada["destino"];
+  /** Mapa de la parada: va al final, después de los botones. */
+  readonly mapa?: ReactNode;
   readonly onSalir: (e: EntregaChofer) => void;
   readonly onEntregar: (e: EntregaChofer) => void;
   readonly onProblema: (e: EntregaChofer) => void;
@@ -26,12 +35,12 @@ export interface TarjetaEntregaProps {
   readonly onDeshacer: (e: EntregaChofer) => void;
 }
 
-export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio, nuevo = false, onSalir, onEntregar, onProblema, onLlamar, onDeshacer }: TarjetaEntregaProps) {
+export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio, nuevo = false, destino = null, mapa, onSalir, onEntregar, onProblema, onLlamar, onDeshacer }: TarjetaEntregaProps) {
   const t = useT(restaurantesChofer);
   const ocupado = enCurso !== null;
   const numero = String(e.numero);
   const activa = e.estado === "en_camino";
-  const mapa = urlNavegar(e.direccion);
+  const navegar = enlacesNavegar(e.direccion, destino);
   const minutos = minutosEnCamino(e, ahoraMs);
   const segundos = e.estado === "entregado" ? segundosParaDeshacer(e.puedeDeshacerHasta, ahoraMs) : null;
   const direccion = [e.direccion.texto, e.direccion.colonia].filter((p): p is string => Boolean(p)).join(", ");
@@ -71,21 +80,31 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
           )}
           {activa && (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                {mapa && !ocupado ? (
-                  <Button asChild variant="outline" className="h-14 w-full">
-                    <a href={mapa} target="_blank" rel="noreferrer" aria-label={t("restaurantes.chofer.tarjeta.navegarAria", { numero })}>
-                      <Navigation />
-                      {t("restaurantes.chofer.tarjeta.navegar")}
-                    </a>
-                  </Button>
-                ) : (
-                  <Button type="button" variant="outline" className="h-14 w-full" disabled>
-                    <Navigation />
-                    {mapa ? t("restaurantes.chofer.tarjeta.navegar") : t("restaurantes.chofer.tarjeta.sinMapa")}
-                  </Button>
-                )}
-                <Button type="button" variant="outline" className="h-14 w-full" disabled={ocupado} loading={enCurso === "llamar"} aria-label={t("restaurantes.chofer.tarjeta.llamarAria", { numero })} onClick={() => onLlamar(e)}>
+              <div className={cn("grid gap-2", navegar ? "grid-cols-3" : "grid-cols-1")}>
+                {navegar && !ocupado ? (
+                  <>
+                    <Button asChild variant="outline" className={BOTON_ALTO}>
+                      <a href={navegar.google} target="_blank" rel="noreferrer" aria-label={t("restaurantes.chofer.tarjeta.navegarGoogleAria", { numero })}>
+                        <Navigation />
+                        Google Maps
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" className={BOTON_ALTO}>
+                      <a href={navegar.waze} target="_blank" rel="noreferrer" aria-label={t("restaurantes.chofer.tarjeta.navegarWazeAria", { numero })}>
+                        <Route />
+                        Waze
+                      </a>
+                    </Button>
+                  </>
+                ) : navegar ? (
+                  ["Google Maps", "Waze"].map((app) => (
+                    <Button key={app} type="button" variant="outline" className={BOTON_ALTO} disabled>
+                      {app === "Waze" ? <Route /> : <Navigation />}
+                      {app}
+                    </Button>
+                  ))
+                ) : null}
+                <Button type="button" variant="outline" className={navegar ? BOTON_ALTO : "h-14 w-full"} disabled={ocupado} loading={enCurso === "llamar"} aria-label={t("restaurantes.chofer.tarjeta.llamarAria", { numero })} onClick={() => onLlamar(e)}>
                   <Phone />
                   {t("restaurantes.chofer.llamar")}
                 </Button>
@@ -106,6 +125,7 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
               {t("restaurantes.chofer.tarjeta.deshacer", { s: segundos })}
             </Button>
           )}
+          {mapa}
         </article>
       </CardContent>
     </Card>
