@@ -41,8 +41,7 @@ import {
   fetchCategories,
   fetchProducts,
   setBranchAvailability,
-  updateProduct,
-} from "../lib/catalog-client.ts";
+  updateProduct, slugDeNombre } from "../lib/catalog-client.ts";
 import type { Category, Product } from "../lib/catalog-client.ts";
 import { AliasChips } from "../components/AliasChips.tsx";
 import { CategoriasCatalogo } from "../components/CategoriasCatalogo.tsx";
@@ -72,13 +71,12 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   const [marks, setMarks] = useState<NoDomicilioMarks | null>(null);
 
   const [newCatName, setNewCatName] = useState("");
-  const [newCatSlug, setNewCatSlug] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
   // Alta de categoría y de producto: FormDialog abierto desde el CTA de cabecera. El error del servidor se pinta DENTRO del diálogo
   // (el global `error` quedaría tapado por el modal); los campos vacíos se marcan en su FormField.
   const [dialogoCategoria, setDialogoCategoria] = useState(false);
   const [errorCategoria, setErrorCategoria] = useState<string | null>(null);
-  const [erroresCategoria, setErroresCategoria] = useState<{ nombre?: string; slug?: string }>({});
+  const [erroresCategoria, setErroresCategoria] = useState<{ nombre?: string }>({});
 
   const [newProdName, setNewProdName] = useState("");
   const [newProdPrice, setNewProdPrice] = useState("");
@@ -112,26 +110,22 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
 
   function abrirCategoria() {
     setNewCatName("");
-    setNewCatSlug("");
     setErrorCategoria(null);
     setErroresCategoria({});
     setDialogoCategoria(true);
   }
 
   async function handleCreateCategory() {
-    const faltantes = {
-      nombre: newCatName.trim() ? undefined : t("restaurantes.productos.error.nombreCategoria"),
-      slug: newCatSlug.trim() ? undefined : t("restaurantes.productos.error.slugCategoria"),
-    };
-    setErroresCategoria(faltantes);
-    if (faltantes.nombre || faltantes.slug) return;
+    // La clave tecnica sale del nombre: nadie tiene que escribirla.
+    const slug = slugDeNombre(newCatName);
+    setErroresCategoria(slug ? {} : { nombre: t("restaurantes.productos.error.nombreCategoria") });
+    if (!slug) return;
     setCreatingCategory(true);
     setErrorCategoria(null);
     setError(null);
     try {
-      await createCategory(fetch, apiBaseUrl, token, propertyId, { name: newCatName.trim(), slug: newCatSlug.trim() });
+      await createCategory(fetch, apiBaseUrl, token, propertyId, { name: newCatName.trim(), slug });
       setNewCatName("");
-      setNewCatSlug("");
       setDialogoCategoria(false);
       await load();
     } catch (err) {
@@ -481,9 +475,6 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
           {errorCategoria && <Callout tone="danger">{errorCategoria}</Callout>}
           <FormField label={t("restaurantes.productos.nombre")} required error={erroresCategoria.nombre}>
             <Input placeholder={t("restaurantes.productos.nombreCategoriaPh")} value={newCatName} onChange={(e) => setNewCatName(e.target.value)} />
-          </FormField>
-          <FormField label={t("restaurantes.productos.slug")} required error={erroresCategoria.slug} hint={t("restaurantes.productos.slugAyuda")}>
-            <Input placeholder={t("restaurantes.productos.slugPh")} value={newCatSlug} onChange={(e) => setNewCatSlug(e.target.value)} />
           </FormField>
         </div>
       </FormDialog>
