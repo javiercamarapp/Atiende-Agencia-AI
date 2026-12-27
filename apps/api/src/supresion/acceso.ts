@@ -102,8 +102,35 @@ export function crearGuardCorreo(db: TenantDbSession): (correo: string) => Promi
   return (correo) => guard("correo", correo);
 }
 
-/** Guard de telefono para `WhatsAppOutboundDispatcher.dispatchPending` (`true` = NO contactar). */
-export function crearGuardTelefono(db: TenantDbSession): (telefono: string) => Promise<boolean> {
+/** Guard de telefono para `WhatsAppOutboundDispatcher.dispatchPending` (`true` = NO contactar): la lista de la plataforma y, con organizacion, la suya (208). */
+export function crearGuardTelefono(db: TenantDbSession): (telefono: string, organizationId?: string) => Promise<boolean> {
   const guard = crearGuardSupresion(db);
-  return (telefono) => guard("telefono", telefono);
+  return async (telefono, organizationId) => (await guard("telefono", telefono)) || (organizationId !== undefined && (await bajaDeOrganizacion(db, "vigente", organizationId, telefono)) === true);
+}
+
+const SQL_BAJA_ORGANIZACION = {
+  registrar: "select restaurantes.baja_organizacion_registrar($1, $2, $3) as r;",
+  quitar: "select restaurantes.baja_organizacion_quitar($1, $2) as r;",
+  vigente: "select restaurantes.baja_organizacion_vigente($1, $2) as r;",
+} as const;
+
+/**
+ * Bajas que solo valen para UNA organizacion (migracion 208): las que entran por su app de Meta propia. `registrar`: `true` si es nueva; `quitar`: `true` si habia una;
+ * `vigente`: `true` si esa persona se dio de baja con ella. `null` = la base aun no tiene la 208 o el telefono no se puede interpretar. Otro error se propaga.
+ */
+export async function bajaDeOrganizacion(db: TenantDbSession, accion: keyof typeof SQL_BAJA_ORGANIZACION, organizationId: string, telefono: string, origen?: string): Promise<boolean | null> {
+  const hash = hashearContacto("telefono", telefono);
+  if (hash === null) return null;
+  return runWithSavepointFallback<boolean | null>({
+    session: db,
+    primary: async () => {
+      const { rows } = await db.query<{ r: boolean }>(SQL_BAJA_ORGANIZACION[accion], accion === "registrar" ? [organizationId, hash, origen ?? "whatsapp"] : [organizationId, hash]);
+      return rows[0]?.r === true;
+    },
+    isRecoverable: esSupresionNoMigrada,
+    fallback: async () => {
+      avisarSupresionNoMigrada(`baja_organizacion_${accion}`);
+      return null;
+    },
+  });
 }

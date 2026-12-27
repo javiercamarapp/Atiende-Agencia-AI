@@ -91,7 +91,7 @@ export function restaurantesConversacionesRetomarRoutes(deps: AppDeps): Hono<Cor
         if (!(await plantillasAprobadas(deps, a.organizationId, [PLANTILLA_RETOMAR.name], db)).has(PLANTILLA_RETOMAR.name)) return no("sin_plantilla");
         let suprimido: boolean;
         try {
-          suprimido = await crearGuardTelefono(db)(contexto.telefono);
+          suprimido = await crearGuardTelefono(db)(contexto.telefono, a.organizationId);
         } catch {
           // Fail-closed, como el despachador: sin poder comprobar la baja no se contacta.
           throw Errors.serviceUnavailable("No se pudo comprobar si el cliente acepta mensajes. Intenta de nuevo en unos minutos.");

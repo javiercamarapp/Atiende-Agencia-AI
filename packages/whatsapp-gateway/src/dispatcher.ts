@@ -161,9 +161,9 @@ export interface CatalogoPlantillas {
 /** Motivo con que un mensaje suprimido se marca no enviado (`error_class` del outbox). Sin reintento. */
 export const SUPPRESSED_ERROR_CLASS = "suprimido";
 
-/** SA-L-46: decide si un telefono esta en la lista de supresion de plataforma (`true` = NO contactar). FAIL-CLOSED: si no
+/** SA-L-46: decide si un telefono esta en la lista de supresion de plataforma o en la de la organizacion que envia (`true` = NO contactar). FAIL-CLOSED: si no
  *  puede verificarlo debe LANZAR; el dispatcher entonces no envia y deja el mensaje para la siguiente corrida. */
-export type SuppressionGuard = (phone: string) => Promise<boolean>;
+export type SuppressionGuard = (phone: string, organizationId?: string) => Promise<boolean>;
 
 /** Contexto de un mensaje para el medidor mensual de mensajes por plan (PL-16). */
 export interface ContextoMedicion {
@@ -326,7 +326,7 @@ export class WhatsAppOutboundDispatcher {
     if (suppression && !payload.transaccional) {
       let suprimido: boolean;
       try {
-        suprimido = await suppression(payload.to);
+        suprimido = await suppression(payload.to, item.organizationId);
       } catch (supErr) {
         // Diagnostico sin PII: solo SQLSTATE y clase del error (nunca el destino).
         console.error("whatsapp-dispatcher: lectura de la lista de supresion fallo (fail-closed)", (supErr as { code?: unknown })?.code ?? null, supErr instanceof Error ? supErr.name : typeof supErr);

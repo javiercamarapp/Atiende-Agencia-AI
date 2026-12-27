@@ -24,7 +24,7 @@ import type { AppDeps } from "../../../deps.ts";
 import { CupoPorClave } from "../../../cupo-por-clave.ts";
 import { silencioRafagaAsincronaMs, waitUntilDeVercel } from "../../../en-segundo-plano.ts";
 import { barrerTurnosHuerfanosWhatsApp } from "./whatsapp-turnos-huerfanos.ts";
-import { ALTA_CONFIRMADA_TEXTO, BAJA_CONFIRMADA_TEXTO, esPalabraBaja, procesarBajaOAlta } from "../../../supresion/index.ts";
+import { ALTA_CONFIRMADA_TEXTO, BAJA_CONFIRMADA_TEXTO, BAJA_DE_ORGANIZACION_TEXTO, esPalabraBaja, procesarBajaOAlta } from "../../../supresion/index.ts";
 import { procesarWebhookDeCuenta } from "../../../mensajeria/alta-plantillas.ts";
 import { autorizarWebhookMeta, numeroAutorizado } from "../../../whatsapp-credenciales/index.ts";
 import type { PuertoNotasDeVoz } from "@atiende/domain-restaurantes";
@@ -282,8 +282,10 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
             texto: message.body,
             origen: "whatsapp.restaurantes",
             organizationId,
-            confirmarBaja: () =>
-              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.baja_confirmada", `baja-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: BAJA_CONFIRMADA_TEXTO, transaccional: true }),
+            // Lo que firma la app propia de una organizacion solo cambia las bajas de ESA organizacion, nunca la lista de la plataforma.
+            alcance: quienFirmo.tipo === "credencial" ? "organizacion" : "plataforma",
+            confirmarBaja: (alcance) =>
+              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.baja_confirmada", `baja-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: alcance === "organizacion" ? BAJA_DE_ORGANIZACION_TEXTO : BAJA_CONFIRMADA_TEXTO, transaccional: true }),
             confirmarAlta: () =>
               repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.alta_confirmada", `alta-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: ALTA_CONFIRMADA_TEXTO, transaccional: true }),
           });

@@ -125,7 +125,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
   }
 
   /** Corre en la sesion de SISTEMA (la del agente), en su propia transaccion ya confirmada al volver. La persona ya fue autorizada en la suya. */
-  function enSistema<T>(fn: (d: { repo: RestaurantesRepository; panel: OperacionPanelRepository; auto: ReturnType<NonNullable<AppDeps["autopilotoRepo"]>> | null; estaDeBaja: (telefono: string) => Promise<boolean> }) => Promise<T>): Promise<T> {
+  function enSistema<T>(fn: (d: { repo: RestaurantesRepository; panel: OperacionPanelRepository; auto: ReturnType<NonNullable<AppDeps["autopilotoRepo"]>> | null; estaDeBaja: (telefono: string, organizationId: string) => Promise<boolean> }) => Promise<T>): Promise<T> {
     return deps.engine.withAppSession({ userId: null }, (db) => fn({ repo: deps.restaurantesRepo(db), panel: deps.operacionPanelRepo!(db), auto: deps.autopilotoRepo?.(db) ?? null, estaDeBaja: crearGuardTelefono(db) }));
   }
 
@@ -199,7 +199,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const recientes = entrada.forzarDuplicado === true ? [] : await pedidosRecientesDelCliente(panel, alcance, entrada.cliente.telefono);
     const creada = await enSistema(async (d) => {
       // Quien ya pidio BAJA no recibe avisos aunque el personal marque que acepto: solo el propio cliente la quita (ALTA).
-      const dadoDeBaja = entrada.consentimientoWhatsapp.otorgado && (await d.estaDeBaja(entrada.cliente.telefono));
+      const dadoDeBaja = entrada.consentimientoWhatsapp.otorgado && (await d.estaDeBaja(entrada.cliente.telefono, alcance.organizationId));
       const r = await crearCaptura(d, alcance, actor, entrada, llave, recientes, dadoDeBaja);
       return dadoDeBaja ? { ...r, bloqueadoPorBaja: true } : r;
     });
