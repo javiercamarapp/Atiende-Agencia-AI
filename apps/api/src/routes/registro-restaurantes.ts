@@ -36,7 +36,7 @@ import {
   signOAuthState,
 } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { correoEnlaceRegistro, correoYaTienesCuenta } from "@atiende/core-email";
+import { correoEnlaceRegistro, correoYaTienesCuenta, pareceEnlace } from "@atiende/core-email";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { correoConFormaValida, emitirNotificacion, RegistroAutoservicioError, RegistroAutoservicioNoDisponibleError } from "@atiende/db";
 import type { RegistroCompletado } from "@atiende/db";
@@ -129,7 +129,7 @@ function zonaHorariaExiste(zona: string): boolean {
 
 /** El nombre va en un correo que sale ANTES de confirmar la dirección: con algo que el lector del correo pueda volver enlace se usa un genérico. */
 export function nombreParaCorreo(nombre: string): string {
-  return /[\p{L}\p{N}_-][.。．｡]\p{L}[\p{L}\p{N}-]+|[\p{L}\p{N}]\/[\p{L}\p{N}]|@/u.test(nombre) ? "tu restaurante" : nombre;
+  return pareceEnlace(nombre) ? "tu restaurante" : nombre;
 }
 
 export function validarCapturaRegistro(body: IniciarBody): CapturaRegistroValidada {

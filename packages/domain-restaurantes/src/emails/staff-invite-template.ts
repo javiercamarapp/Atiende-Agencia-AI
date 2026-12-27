@@ -4,7 +4,7 @@
 // El correo electrónico del invitado (`c.email`, ver CreateInviteBody de esa
 // ruta) ya pasó por `EMAIL_RE` ahí mismo antes de llegar aquí — nunca se
 // revalida dos veces.
-import { componerCorreo, escapeHtml } from "./layout.ts";
+import { componerCorreo, escapeHtml, pareceEnlace } from "./layout.ts";
 import type { CorreoListo } from "./layout.ts";
 
 export type StaffInviteVerticalRole = "owner" | "admin" | "staff" | "repartidor";
@@ -45,10 +45,12 @@ export type Correo = CorreoListo;
 
 export function correoInvitacionStaff(c: StaffInviteCorreo): Correo {
   const rol = ROLE_LABEL[c.verticalRole];
-  const donde = c.restaurante ? escapeHtml(c.restaurante) : null;
-  const sucursales = c.sucursales ?? [];
-  return componerCorreo(c.restaurante ? `Te invitaron a ${c.restaurante} · ${rol}` : `Te invitaron a unirte a atiende · ${rol}`, {
-    titulo: c.restaurante ? `Te invitaron a ${c.restaurante}` : "Te invitaron al equipo",
+  // Cualquiera puede abrir una cuenta, ponerle nombre e invitar a quien sea: un nombre que el lector del correo volvería enlace se omite.
+  const restaurante = c.restaurante && !pareceEnlace(c.restaurante) ? c.restaurante : null;
+  const donde = restaurante ? escapeHtml(restaurante) : null;
+  const sucursales = (c.sucursales ?? []).filter((s) => !pareceEnlace(s));
+  return componerCorreo(restaurante ? `Te invitaron a ${restaurante} · ${rol}` : `Te invitaron a unirte a atiende · ${rol}`, {
+    titulo: restaurante ? `Te invitaron a ${restaurante}` : "Te invitaron al equipo",
     preheader: `Activa tu cuenta antes del ${c.expiresAtTexto}.`,
     imagen: IMAGEN[c.verticalRole],
     parrafosHtml: [`Te invitaron ${donde ? `al panel de <strong>${donde}</strong>` : "al panel del restaurante"} en atiende con el rol <strong>${escapeHtml(rol)}</strong>. ${PODRAS[c.verticalRole]}`, "Activa tu cuenta para entrar; si ya tienes una con este correo, entra con ella y acepta."],

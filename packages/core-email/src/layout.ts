@@ -42,6 +42,12 @@ const ALT_IMAGEN: Readonly<Record<ImagenCorreo, string>> = {
   "correo-prueba": "Prueba de atiende",
 };
 
+/** ¿El lector del correo podría volver enlace este texto (un dominio, una ruta o una dirección)? Un nombre que escribió otra persona y que lo parezca no se
+ *  pone en un correo que sale con el remitente de Atiende hacia alguien de fuera de la cuenta. */
+export function pareceEnlace(texto: string): boolean {
+  return /[\p{L}\p{N}_-][.。．｡]\p{L}[\p{L}\p{N}-]+|[\p{L}\p{N}]\/[\p{L}\p{N}]|@/u.test(texto);
+}
+
 export function escapeHtml(t: string): string {
   return t
     .replace(/&/g, "&amp;")
