@@ -129,6 +129,9 @@ const cerca = (a: Punto, b: Punto, km: number): boolean => haversineKmExact(a.la
 /** Lugares que se nombran para ubicarse («frente a Plaza Altabrisa»): su nombre no es la colonia de la entrega. */
 const REFERENCIA_EN_DIRECCION = /\b(?:frente a|cerca de|junto a|al lado de|a un lado de|atr[aá]s de|detr[aá]s de|a espaldas de|plaza|hospital|cl[ií]nica|escuela|colegio|parque|glorieta|centro comercial)\s[^,.;\n]*/gi;
 
+/** «Mérida, Yucatán, México» cierra una direccion copiada del mapa: ahi México es el pais, no la colonia del mismo nombre. */
+const PAIS_EN_DIRECCION = /\b(?:m[eé]rida|yucat[aá]n|yuc)\.?\s*,?\s*m[eé]xico\b(?!\s+(?:norte|oriente|poniente))/gi;
+
 /**
  * ¿La ubicacion compartida queda donde dicen la colonia y la direccion escritas? `sin_dato` = ninguna de las dos nombra una colonia conocida con coordenadas. En la
  * direccion basta que UNA de las colonias que nombra quede cerca.
@@ -140,7 +143,7 @@ export function ubicacionConcuerda(a: { readonly ubicacion: Punto; readonly colo
   const mejor = colonia ? matchKnownZone(conPunto.map((z) => zonaComoKnownZone(z, "")), colonia) : null;
   // Puede haber dos colonias con el mismo nombre: vale cualquiera de ellas.
   const deLaColonia = mejor ? conPunto.filter((z) => nombre(z) === normalizeZoneText(mejor.name)) : [];
-  const escrita = normalizeZoneText((a.direccion ?? "").replace(REFERENCIA_EN_DIRECCION, " "));
+  const escrita = normalizeZoneText((a.direccion ?? "").replace(REFERENCIA_EN_DIRECCION, " ").replace(PAIS_EN_DIRECCION, " "));
   const deLaDireccion = escrita ? conPunto.filter((z) => nombre(z).length >= 5 && escrita.includes(nombre(z))) : [];
   const grupos = [deLaColonia, deLaDireccion].filter((g) => g.length > 0);
   if (grupos.length === 0) return "sin_dato";

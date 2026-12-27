@@ -127,6 +127,20 @@ describe("cotizacion de una sucursal CON tarifa", () => {
     expect(ubicacionConcuerda({ ubicacion: junto, colonia: "Montebello", direccion: "Calle 7 #210, cerca de Altabrisa", zonas })).toBe("si");
   });
 
+  it("«Mérida, Yucatán, México» al final de la direccion es el pais, no la colonia México", async () => {
+    const fx = await conTarifa();
+    fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "México", ...alNorte(1) });
+    fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "Altabrisa", ...alNorte(9) });
+    const zonas = (await fx.repo.listColoniasReferencia(fx.organizationId)).zonas;
+    const con = (ubicacion: { lat: number; lng: number }, direccion: string) => ubicacionConcuerda({ ubicacion, direccion, zonas });
+    // No contradice a un pin lejano en una colonia sin registrar, ni respalda uno que no concuerda con la colonia escrita.
+    expect(con(alNorte(9), "Calle 10 #5, Residencial sin registrar, 97000 Mérida, Yuc., México")).toBe("sin_dato");
+    expect(con(alNorte(1), "Calle 10 #5, Altabrisa, Mérida, Yucatán, México")).toBe("no");
+    // La colonia México sigue contando.
+    expect(con(alNorte(1), "Calle 10 #5, Col. México, Mérida, Yucatán, México")).toBe("si");
+    expect(con(alNorte(9), "Calle 10 #5, Colonia México")).toBe("no");
+  });
+
   it("la ubicacion de un pedido anterior solo mide si concuerda; si no, manda la colonia", async () => {
     const fx = await conTarifa();
     fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "Altabrisa", ...alNorte(7.3) });
