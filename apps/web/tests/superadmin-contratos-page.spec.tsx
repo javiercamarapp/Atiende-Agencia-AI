@@ -77,7 +77,10 @@ const dialogForm = () => document.body.querySelector('[role="dialog"] form') as 
 async function llenarAlta(parche: Record<string, string> = {}) {
   const v: Record<string, string> = { "Vigente desde": "2026-11-01", "Mensualidad": "5900", "Por sucursal adicional": "4000", "Sucursales incluidas": "1", "Minutos de voz incluidos": "10000", "Minuto extra": "3", "Motivo": "Alta del contrato segun la propuesta firmada.", ...parche };
   for (const [etiqueta, valor] of Object.entries(v)) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) await elegirFechas(campo(etiqueta), valor);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      // La fecha que ya tiene el campo no se vuelve a elegir.
+      if (campo(etiqueta).dataset.valor !== valor) await elegirFechas(campo(etiqueta), valor);
+    }
     else changeValue(campo(etiqueta), valor);
   }
 }
