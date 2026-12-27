@@ -11,7 +11,7 @@ describe("costo lineal", () => {
   it("ningun patron tarda mas de un segundo con 60 mil caracteres repetidos", () => {
     for (const e of [...entradas, `cvv${relleno(" ")}x`, `token${relleno(" ")}x`]) {
       const t = performance.now();
-      for (const [p, r] of PATRONES_SCRUB) typeof r === "string" ? e.replace(p, r) : e.replace(p, r);
+      for (const [p, r] of PATRONES_SCRUB) e.replace(p, r as string);
       redactarDatosDePago(e);
       expect(performance.now() - t, e.slice(0, 12)).toBeLessThan(1_000);
     }

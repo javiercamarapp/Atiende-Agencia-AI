@@ -63,7 +63,7 @@ describe("la sesion no se queda sin quien la cierre", () => {
   it("el respaldo del TTS que abre tarde tambien se cierra", async () => {
     let listo!: (s: SesionTts) => void;
     const cerrar = vi.fn(async () => undefined);
-    const roto = { abrir: async () => ({ async *sintetizar(): AsyncIterable<Uint8Array> { throw new Error("caido"); }, cerrar: async () => undefined }) as unknown as SesionTts };
+    const roto = { abrir: async () => ({ sintetizar: (): AsyncIterable<Uint8Array> => ({ [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(new Error("caido")) }) }), cerrar: async () => undefined }) as unknown as SesionTts };
     const lento = { abrir: () => new Promise<SesionTts>((r) => (listo = r)) };
     const tts = await ttsConRespaldo(roto, lento, "voz").abrir({ voz: "v", hzSalida: 24_000 });
     const sonido = (async () => {
