@@ -50,10 +50,8 @@ Ningún código de servidor lee `SUPABASE_URL`, `SUPABASE_ANON_KEY` ni `SUPABASE
 | `WHATSAPP_CREDENTIALS_KEY` | `openssl rand -base64 32`, guardada en un gestor de secretos con respaldo | Sí | Cifra (AES-256-GCM) el token y el secreto de app de cada organización que usa su propia app de Meta (migración 0090, `apps/api/src/whatsapp-credenciales/`). El envío elige el token por número remitente y el webhook verifica contra la app dueña del número | Todo sigue con las credenciales de plataforma; la pantalla del superadmin dice "no disponible aún". Perderla vuelve ilegibles las credenciales guardadas (se recapturan) | No |
 | `WHATSAPP_CREDENTIALS_KEY_VERSION` | entero, default 1 | No | Versión de la llave escrita en cada sobre cifrado | Usa 1 | No |
 
-**Pendiente antes de conectar el primer número (decide el dueño):** `vercel.json` manda `Cross-Origin-Opener-Policy: same-origin`, que separa la página de las
-ventanas emergentes de otro origen. El alta con Meta abre una y espera su respuesta, así que con ese valor lo esperable es que el panel nunca reciba el resultado.
-El cambio es ese valor por `same-origin-allow-popups` en `vercel.json` y en `apps/api/tests/vercel-headers.spec.ts`: conserva el aislamiento ante páginas que abran
-el panel y solo permite hablar con las ventanas que el panel abre. Sin probar todavía con una cuenta real.
+**Ventana de Meta:** `vercel.json` manda `Cross-Origin-Opener-Policy: same-origin-allow-popups` (decisión del dueño, 27-dic-2026) para que el panel reciba la respuesta
+de la ventana del alta. Conserva el aislamiento ante páginas que abran el panel. Sin probar todavía con una cuenta real.
 
 Campos del webhook a los que la app de Meta debe estar suscrita (todos llegan al mismo webhook firmado, `/v1/restaurantes/whatsapp/webhook`):
 
