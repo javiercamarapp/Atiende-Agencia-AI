@@ -3739,7 +3739,9 @@ async function evaluarPedidoGrandeDelPedido(
   if (!config || config.perfil !== "taqueria_pm" || (config.escalationReasonsOff ?? []).includes("pedido_grande")) return null;
   const telefono = normalizePhone(prepared.payload.customerPhone);
   const pesoKg = pesoTotalKg(prepared.orderItems);
-  const cliente = await repo.findCustomerByPhone(prepared.payload.organizationId, telefono);
+  // Un número solo dictado no aporta historial (el umbral queda como el de un cliente nuevo); lo ya pedido con él sí suma al acumulado.
+  const dictado = prepared.payload.telefonoSinVerificar === true;
+  const cliente = dictado ? null : await repo.findCustomerByPhone(prepared.payload.organizationId, telefono);
   const memoria = await cargarMemoria(repo, prepared.payload.organizationId, telefono);
   const deMemoria = memoria ? acumuladoReciente(memoria.orders, Date.now()) : { total: 0, pesoKg: 0, cuantos: 0 };
   // Ids de los pedidos que ya sumaron al acumulado: si `create_order_idempotent` devuelve uno de ellos, fue una deduplicacion (no un pedido nuevo).
@@ -3753,7 +3755,7 @@ async function evaluarPedidoGrandeDelPedido(
   const total = Math.round((prepared.total + previos.total) * 100) / 100;
   const pesoAcumulado = pesoKg + previos.pesoKg;
   const pagaEfectivo = prepared.payload.paymentMethod === "efectivo";
-  const sinHistorial = memoria ? pedidosPrevios <= previos.cuantos : !cliente || cliente.orderCount - (sesionPrevia?.pedidos ?? 0) <= 0;
+  const sinHistorial = dictado ? true : memoria ? pedidosPrevios <= previos.cuantos : !cliente || cliente.orderCount - (sesionPrevia?.pedidos ?? 0) <= 0;
   if (aviso) {
     aviso.motivo = motivoAvisoPedidoGrande({ total, pesoKg: pesoAcumulado, pagaEfectivo, sinHistorial });
     aviso.total = total;
