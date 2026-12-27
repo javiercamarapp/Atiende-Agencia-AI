@@ -133,7 +133,7 @@ describe("Copiloto en ingles", () => {
     const cliente = { listar: vi.fn(async () => ({ disponible: true, fijados: [] })) } as unknown as FijadosCliente;
     montado = montar(<SeccionFijadosCopiloto cliente={cliente} rutaCopiloto="/copiloto" />);
     await act(async () => undefined);
-    expect(montado.container.textContent).toContain("Copilot pins");
+    expect(montado.container.textContent).toContain("Pinned answers");
     expect(montado.container.textContent).toContain("You haven't pinned anything yet.");
     expect(montado.container.querySelector("a")?.textContent).toBe("Open the Copilot");
   });
