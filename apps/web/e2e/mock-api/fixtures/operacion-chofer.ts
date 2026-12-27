@@ -107,8 +107,9 @@ export const rutasOperacionChofer: readonly Ruta[] = [
   { metodo: "GET", patron: RUTAS_OPERACION.hoyChofer.patron, manejador: (p) => {
       if (!habilitado(p)) return respuestaNoImplementada();
       const todas = entregas(p);
-      const hechas = todas.filter((e) => e.estado === "entregado").length;
-      return conContrato(esquemaHoyChoferSalida, { entregasHoy: 4 + hechas, enCamino: todas.filter((e) => e.estado === "en_camino").length, efectivoPorEntregar: null });
+      const hechas = todas.filter((e) => e.estado === "entregado");
+      const efectivo = hechas.reduce((n, e) => n + (e.pago.forma === "efectivo" ? e.total : 0), 0);
+      return conContrato(esquemaHoyChoferSalida, { entregasHoy: 4 + hechas.length, enCamino: todas.filter((e) => e.estado === "en_camino").length, efectivoPorEntregar: 450 + efectivo });
     } },
 ];
 

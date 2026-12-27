@@ -83,7 +83,7 @@ describe("lista de entregas", () => {
     const f = montar((url) => (url.endsWith("/status") ? json(200, { order: {} }) : url.endsWith("/hoy") ? json(200, { entregasHoy: 3, enCamino: 0, efectivoPorEntregar: 450 }) : json(200, { entregas: [{ ...ENTREGA, estado: "por_salir", salioAt: null }], actualizadoEn: "2026-10-21T20:00:00.000Z" })));
     await esperar();
     expect(document.body.textContent).toContain("Por salir");
-    expect(document.body.textContent).toContain("Hoy: 3 entregadas · efectivo por entregar $450.00");
+    expect(document.body.textContent).toContain("Efectivo que traesDe 3 entregas de hoy, solo lo cobrado en efectivo$450.00");
     expect(document.querySelector('[aria-label="Entregado, pedido 145"]')).toBeNull();
     click(document.querySelector('[aria-label="Ya salí con el pedido 145"]')!);
     await esperar();

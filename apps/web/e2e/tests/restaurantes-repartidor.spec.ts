@@ -9,17 +9,17 @@ test.describe("restaurantes repartidor", () => {
     await expect(page.getByRole("heading", { name: "Mis entregas" })).toBeVisible();
     await expect(page.getByText("Marisol Pech")).toBeVisible();
     // Abierta solo la que ya va en camino; la que sigue en cocina, en un renglón que se abre al tocarlo.
-    await expect(page.getByRole("button", { name: "Marcar entregado" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Entregado, pedido/ })).toBeVisible();
     await page.getByTestId(/^entrega-cerrada-/).click();
-    await expect(page.getByRole("button", { name: "Marcar en camino" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Ya salí con el pedido/ })).toBeVisible();
 
-    const incidencia = page.getByRole("button", { name: "Reportar incidencia" }).first();
-    await afirmarCancelarNoEscribe(page, mock, incidencia, { nombre: /Reportar incidencia/, botonCancelar: "Volver", verificarFoco: false });
+    const incidencia = page.getByRole("button", { name: /^No pude entregar el pedido/ }).first();
+    await afirmarCancelarNoEscribe(page, mock, incidencia, { nombre: /No pude entregar/, botonCancelar: "Volver" });
 
     await incidencia.click();
-    const d = dialogo(page, /Reportar incidencia/);
+    const d = dialogo(page, /No pude entregar/);
     await d.getByLabel("Nota para administración").fill("El cliente no contesta el teléfono.");
-    await d.getByRole("button", { name: "Reportar incidencia" }).click();
+    await d.getByRole("button", { name: "Reportar problema" }).click();
     await expect.poll(async () => (await mock.buscar({ metodo: "PATCH", ruta: "/repartidor/orders/" })).length).toBe(1);
     const [patch] = await mock.buscar({ metodo: "PATCH", ruta: "/repartidor/orders/" });
     expect(patch?.cuerpo).toMatchObject({ status: "problema", incidentNote: "El cliente no contesta el teléfono." });

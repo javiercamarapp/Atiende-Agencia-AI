@@ -5,6 +5,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RepartidorPedidosView } from "../src/verticals/restaurantes/pages/Repartidor.tsx";
+import { EfectivoQueTraes } from "../src/verticals/restaurantes/components/chofer/AccionesEntrega.tsx";
 import { click, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -62,5 +63,23 @@ describe("RepartidorPedidosView: Llamar", () => {
     rendered = renderComponent(<RepartidorPedidosView apiBaseUrl={API} token="t" propertyId="prop-1" />);
     await settle();
     expect([...document.querySelectorAll("button")].some((b) => b.textContent?.includes("Llamar"))).toBe(false);
+  });
+
+  it("mismo orden y palabras que la pantalla nueva: navegar y llamar, Entregado, No pude entregar; y el efectivo del día", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === LISTA) return res(200, { orders: [{ ...pedido, orderNumber: 145 }] });
+      if (url.endsWith("/historial-dia")) return res(200, { fecha: "2026-10-24", zonaHoraria: "America/Merida", entregas: [], totales: { pedidos: 2, totalCentavos: 42_500, efectivoCentavos: 24_550, efectivoPedidos: 1, tarjetaCentavos: 17_950, sinMetodoPedidos: 0 } });
+      throw new Error(`fetch inesperado: ${url}`);
+    }));
+    rendered = renderComponent(<RepartidorPedidosView apiBaseUrl={API} token="t" propertyId="prop-1" />);
+    await settle();
+    const acciones = [...document.querySelectorAll<HTMLElement>("a[aria-label], button[aria-label]")].filter((b) => b.getAttribute("aria-label")!.includes("145")).map((b) => b.textContent);
+    expect(acciones).toEqual(["Google Maps", "Waze", "Llamar", "Entregado", "No pude entregar"]);
+    expect(document.querySelector('[data-testid="efectivo-que-traes"]')!.textContent).toBe("Efectivo que traesDe 2 entregas de hoy, solo lo cobrado en efectivo$245.50");
+  });
+
+  it("si el servidor no sabe el efectivo, lo dice y no pone $0", () => {
+    rendered = renderComponent(<EfectivoQueTraes entregas={1} efectivo={null} />);
+    expect(document.body.textContent).toBe("Efectivo que traesDe 1 entrega de hoy, solo lo cobrado en efectivoSin dato");
   });
 });
