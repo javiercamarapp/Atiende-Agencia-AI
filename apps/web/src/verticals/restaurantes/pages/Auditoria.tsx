@@ -84,8 +84,11 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
     };
   }, [apiBaseUrl, token, orgSlug, puedeLeer]);
 
+  const alReves = desde !== "" && hasta !== "" && hasta < desde;
+
   useEffect(() => {
-    if (!puedeLeer) return;
+    // Un rango imposible daria una lista vacia que se lee como «no hubo cambios».
+    if (!puedeLeer || alReves) return;
     let cancelado = false;
     generacionRef.current += 1;
     setItems(null);
@@ -155,13 +158,19 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
               </Label>
               <Label className={`${LABEL_CLASES} min-w-[160px]`}>
                 {t("restaurantes.auditoria.desde")}
-                <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+                <Input type="date" value={desde} max={hasta || undefined} aria-invalid={alReves || undefined} onChange={(e) => setDesde(e.target.value)} />
               </Label>
               <Label className={`${LABEL_CLASES} min-w-[160px]`}>
                 {t("restaurantes.auditoria.hasta")}
-                <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+                <Input type="date" value={hasta} min={desde || undefined} aria-invalid={alReves || undefined} onChange={(e) => setHasta(e.target.value)} />
               </Label>
           </div>
+
+          {alReves && (
+            <p role="alert" className="m-0 text-sm text-destructive">
+              {t("restaurantes.auditoria.error.fechas")}
+            </p>
+          )}
 
           {error && (
             <EstadoError
