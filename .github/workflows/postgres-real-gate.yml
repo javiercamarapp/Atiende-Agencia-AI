@@ -480,6 +480,11 @@ jobs:
       - name: scripts/verify-restaurantes-agente-preview-rate-limit/run.sh
         run: bash scripts/verify-restaurantes-agente-preview-rate-limit/run.sh
 
+      # Mismo patron: el webhook de WhatsApp real contra Postgres real, con y sin la 217. Vigila que ninguna conexion quede tomada mientras el modelo piensa.
+      - name: scripts/verify-restaurantes-whatsapp-turno-por-tramos/run.sh
+        if: always()
+        run: bash scripts/verify-restaurantes-whatsapp-turno-por-tramos/run.sh
+
   restaurantes-whatsapp-concurrencia-gate:
     name: WhatsApp y pedidos de restaurantes con 2+ conexiones simultaneas (scripts/verify-restaurantes-whatsapp-concurrencia)
     needs: cambios
