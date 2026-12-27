@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { Mail, RefreshCw, Sparkles } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Rejilla, StatusBadge, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminResumen } from "@atiende/ui/i18n/superadmin/resumen";
@@ -62,7 +63,6 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   return res.json() as Promise<T>;
 }
 
-const FECHA_HORA = { dateStyle: "medium", timeStyle: "short" } as const;
 
 function moneda(microUsd: number | null): string {
   if (microUsd === null) return tr("superadmin.comun.noDisponible");
@@ -136,7 +136,7 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="sec-t">{fechaLegible(resumen.fecha)}</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t("superadmin.resumen.actualizado", { fecha: new Date(resumen.actualizadoEn).toLocaleString(localeActivo(), FECHA_HORA) })}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t("superadmin.resumen.actualizado", { fecha: fechaHoraEsMx(resumen.actualizadoEn) })}</p>
             </div>
             <EstadoDelDia alertas={a.salud.alertas} />
           </div>
@@ -271,7 +271,7 @@ export function SuperAdminResumenPage({ apiBaseUrl, token }: { readonly apiBaseU
     { id: "alertas", encabezado: t("superadmin.resumen.col.alertas"), alinear: "right", valorOrden: (r) => r.agregados.salud.alertas.length, celda: (r) => <span className={r.agregados.salud.alertas.length > 0 ? "font-medium text-destructive" : "text-muted-foreground"}>{r.agregados.salud.alertas.length}</span> },
     { id: "texto", encabezado: t("superadmin.resumen.col.generadoPor"), celda: (r) => <BadgeGeneradoPor generadoPor={r.generadoPor} /> },
     { id: "correo", encabezado: t("superadmin.resumen.col.correo"), celda: (r) => <span className="text-muted-foreground">{r.correoEnviadoEn ? t("superadmin.resumen.enviado") : t("superadmin.resumen.noEnviado")}</span> },
-    { id: "actualizado", encabezado: t("superadmin.resumen.col.actualizado"), valorOrden: (r) => r.actualizadoEn, celda: (r) => <span className="text-muted-foreground">{new Date(r.actualizadoEn).toLocaleString(localeActivo(), FECHA_HORA)}</span> },
+    { id: "actualizado", encabezado: t("superadmin.resumen.col.actualizado"), valorOrden: (r) => r.actualizadoEn, celda: (r) => <span className="text-muted-foreground">{fechaHoraEsMx(r.actualizadoEn)}</span> },
   ];
 
   return (
