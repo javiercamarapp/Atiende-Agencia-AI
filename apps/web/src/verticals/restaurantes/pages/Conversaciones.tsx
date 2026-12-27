@@ -55,6 +55,11 @@ const SONDEO_HILO_MS = 10_000;
 
 const claveItem = (i: Pick<BandejaItemWire, "canal" | "conversationId">): string => `${i.canal}:${i.conversationId}`;
 
+interface Borrador {
+  readonly respuesta: string;
+  readonly nota: string;
+}
+
 /** Une paginas de la bandeja: cada conversacion una sola vez y nunca una que ya esta en `yaVisibles`. */
 export function sinRepetir(items: readonly BandejaItemWire[], yaVisibles: readonly BandejaItemWire[]): BandejaItemWire[] {
   const vistas = new Set(yaVisibles.map(claveItem));
@@ -86,6 +91,8 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
   // Conversaciones con actividad posterior a la que la persona ya vio. Lo que estaba en la primera lista no cuenta como nuevo.
   const actividadVista = useRef<Map<string, string>>(new Map());
   const [conNuevos, setConNuevos] = useState<ReadonlySet<string>>(new Set());
+  /** Lo que se estaba escribiendo en cada conversacion: sobrevive a abrir otra o cambiar de pestaña. */
+  const borradores = useRef<Map<string, Borrador>>(new Map());
   const primeraRef = useRef<BandejaWire | null>(null);
   const seleccionRef = useRef(seleccion);
   seleccionRef.current = seleccion;
@@ -281,7 +288,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
                   <Button type="button" variant="outline" size="sm" className="self-start min-[1001px]:hidden" onClick={() => setSeleccion(null)} iconLeft={<ArrowLeft aria-hidden="true" />}>
                     {t("restaurantes.conversaciones.volverLista")}
                   </Button>
-                  <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} />
+                  <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} borradores={borradores.current} />
                 </div>
               ) : (
                 <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.elige")} mensaje={t("restaurantes.conversaciones.eligeAyuda")} />
@@ -326,15 +333,20 @@ function FilaConversacion({ item, activa, nueva, onElegir }: { item: BandejaItem
   );
 }
 
-function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: RestaurantesShellContext; canal: ConversacionCanal; conversationId: string; onCambio: () => void }) {
+function DetalleConversacion({ ctx, canal, conversationId, onCambio, borradores }: { ctx: RestaurantesShellContext; canal: ConversacionCanal; conversationId: string; onCambio: () => void; borradores: Map<string, Borrador> }) {
   const { apiBaseUrl, token, propertyId, staffEmail } = ctx;
   const t = useT(restaurantesConversaciones);
   const [d, setD] = useState<DetalleWire | null>(null);
   const [error, setError] = useState<string | null>(null);
   // El resultado de una accion: un exito se anuncia como estado y un fallo como alerta con estilo de error (QA-restaurantes-R1-botones-04).
   const [aviso, setAviso] = useState<{ readonly tipo: "ok" | "error"; readonly texto: string } | null>(null);
-  const [nota, setNota] = useState("");
-  const [respuesta, setRespuesta] = useState("");
+  const claveBorrador = `${canal}:${conversationId}`;
+  const [nota, setNota] = useState(() => borradores.get(claveBorrador)?.nota ?? "");
+  const [respuesta, setRespuesta] = useState(() => borradores.get(claveBorrador)?.respuesta ?? "");
+  useEffect(() => {
+    if (nota === "" && respuesta === "") borradores.delete(claveBorrador);
+    else borradores.set(claveBorrador, { nota, respuesta });
+  }, [borradores, claveBorrador, nota, respuesta]);
   const [ocupado, setOcupado] = useState(false);
   const [version, setVersion] = useState(0);
   // «Retomar» (más de 24 h sin mensajes del cliente): `null` = consultando o sin respuesta; entonces queda el formulario de siempre y el servidor decide.
