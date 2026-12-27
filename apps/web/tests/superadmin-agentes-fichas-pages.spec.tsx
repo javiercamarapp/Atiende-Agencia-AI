@@ -185,10 +185,11 @@ describe("Model Ops", () => {
     expect(sinLlamadas.querySelector('span[title^="Sin llamadas"]')).toBeTruthy();
   });
 
-  it("incluye la dona por agente, las barras por modelo y la nota 'solo muestra los modelos'", async () => {
+  it("sin dona ni barras que repitan la tabla: el costo lleva su barra en la celda, y sigue la nota 'solo muestra los modelos'", async () => {
     stubApi(modelOps());
     rendered = await montar(modelOpsPage());
-    expect(texto()).toContain("Costo por función");
+    expect(rendered.container.querySelector('[data-testid="dona"], [data-testid="hbars"]')).toBeNull();
+    expect(rendered.container.querySelectorAll('[data-testid="celda-con-barra"]').length).toBeGreaterThan(0);
     expect(texto()).toContain("Costo por modelo");
     expect(texto()).toContain("solo muestra los modelos");
   });

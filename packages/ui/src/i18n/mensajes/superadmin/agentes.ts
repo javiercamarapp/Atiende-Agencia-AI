@@ -57,7 +57,6 @@ export const superadminAgentes = {
   "superadmin.agentes.sinCorridas": "Sin ejecuciones",
   "superadmin.agentes.sinTope": "Sin tope",
   "superadmin.agentes.noDisponible": "No disponible aún",
-  "superadmin.agentes.exitoDe": "{ok} de {total} ejecuciones",
   "superadmin.agentes.detenido": "Detenido",
   "superadmin.agentes.detener": "Detener",
   "superadmin.agentes.reactivar": "Reactivar",
@@ -151,4 +150,5 @@ export const superadminAgentes = {
   "superadmin.agentes.mo.respaldo": "Respaldo: {modelos}",
   "superadmin.agentes.mo.sinUso": "Sin uso en 30 días.",
   "superadmin.agentes.mo.nota": "Esta pantalla solo muestra los modelos; se cambian en la configuración del servidor.",
+  "superadmin.agentes.exitoBase": "{ok} de {total}",
 } as const satisfies ModuloEs;
