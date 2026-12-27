@@ -74,4 +74,13 @@ export const restaurantesCampanas = {
   "restaurantes.campanas.creadaNota": "Preparada el {fecha} · Nada se envía sin tu aprobación",
   "restaurantes.campanas.decididas": "Campañas ya decididas",
   "restaurantes.campanas.res.porcentajes": "{con} con mensaje, {sin} sin mensaje",
+  "restaurantes.campanas.publico.con": "con mensaje",
+  "restaurantes.campanas.publico.sin": "sin mensaje, para comparar",
+  "restaurantes.campanas.publico.aria": "{con} clientes reciben el mensaje y {sin} quedan sin mensaje para comparar",
+  "restaurantes.campanas.publico.ayuda": "El grupo sin mensaje es 1 de cada 10, al azar: si los que sí lo recibieron vuelven más que ellos, la campaña funcionó.",
+  "restaurantes.campanas.preparadaHace": "Preparada hace {n} días · Nada se envía sin tu aprobación",
+  "restaurantes.campanas.enCurso.titulo": "Campaña en curso: {segmento}",
+  "restaurantes.campanas.enCurso.enviados": "En curso, {enviados} de {total} enviados",
+  "restaurantes.campanas.enCurso.salieron": "Enviados",
+  "restaurantes.campanas.enCurso.porSalir": "Por salir",
 } as const satisfies ModuloEs;

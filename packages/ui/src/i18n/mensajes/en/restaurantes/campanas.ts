@@ -74,4 +74,13 @@ export const restaurantesCampanasEn: Traduccion<typeof restaurantesCampanas> = {
   "restaurantes.campanas.creadaNota": "Prepared on {fecha} · Nothing is sent without your approval",
   "restaurantes.campanas.decididas": "Past campaigns",
   "restaurantes.campanas.res.porcentajes": "{con} with message, {sin} without",
+  "restaurantes.campanas.publico.con": "with a message",
+  "restaurantes.campanas.publico.sin": "without a message, to compare",
+  "restaurantes.campanas.publico.aria": "{con} customers get the message and {sin} are left without it to compare",
+  "restaurantes.campanas.publico.ayuda": "The group without a message is 1 in 10, at random: if those who got it come back more than they do, the campaign worked.",
+  "restaurantes.campanas.preparadaHace": "Prepared {n} days ago · Nothing is sent without your approval",
+  "restaurantes.campanas.enCurso.titulo": "Campaign under way: {segmento}",
+  "restaurantes.campanas.enCurso.enviados": "Under way, {enviados} of {total} sent",
+  "restaurantes.campanas.enCurso.salieron": "Sent",
+  "restaurantes.campanas.enCurso.porSalir": "Waiting to go out",
 };
