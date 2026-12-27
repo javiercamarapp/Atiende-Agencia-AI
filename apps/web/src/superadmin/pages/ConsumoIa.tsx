@@ -139,7 +139,7 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
     <PageContainer padding="none" className="[&>*]:min-w-0">
       {!incrustada && <EncabezadoPagina incrustada={false} titulo="Consumo de IA" descripcion={t("superadmin.costos.consumo.descripcion")} />}
 
-      {consumo.estado === "cargando" && <EstadoCargando className="min-h-[560px] content-start" etiqueta="Cargando consumo por rol…" />}
+      {consumo.estado === "cargando" && <EstadoCargando className="min-h-[240px] content-start" etiqueta="Cargando consumo por rol…" />}
       {consumo.estado === "error" && <EstadoError mensaje={consumo.mensaje} onReintentar={recargarConsumo} />}
       {consumo.estado === "ok" && (
         <>
