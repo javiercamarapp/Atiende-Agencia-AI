@@ -17,6 +17,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
+import { resolverTls } from "./tls-conexion.ts";
 
 /**
  * P0 de disponibilidad (PM, cuenta real): no hubo conexion del pool disponible para abrir la sesion dentro del tiempo de
@@ -134,22 +135,13 @@ export interface ManagedPostgresConfig {
   database?: string;
   user?: string;
   password?: string;
-  /** `true` (default) exige TLS pero SIN validar la cadena de certificado completa
-   *  (`rejectUnauthorized: false`) — verificado en producción real: el pooler de
-   *  Supabase (Supavisor, tanto "Session" como "Transaction") presenta un certificado
-   *  autofirmado/sin cadena completa por diseño (multiplexa muchos proyectos detrás de
-   *  un solo proceso), así que `rejectUnauthorized: true` falla SIEMPRE contra él con
-   *  `SELF_SIGNED_CERT_IN_CHAIN` -- no es una conexión mal configurada, es el
-   *  comportamiento documentado del pooler. La conexión sigue siendo TLS real
-   *  (cifrado en tránsito genuino), solo no se valida el certificado del servidor
-   *  contra una CA pública -- mismo patrón que la documentación/tutoriales oficiales
-   *  de Supabase recomiendan para conexiones serverless a través del pooler. Poner en
-   *  `false` (deshabilita TLS por completo) únicamente para un túnel local de un solo
-   *  uso (nunca en producción real). */
+  /** `true` (default) exige TLS; con que se comprueba al servidor lo decide `resolverTls` (`./tls-conexion.ts`): un anfitrion de Supabase se comprueba
+   *  siempre con sus raices publicas; otro, solo si llega `sslCa`. `false` deshabilita TLS: unicamente para un tunel o una base de esta maquina. */
   ssl?: boolean;
-  /** Certificado(s) PEM de la autoridad del proveedor (Supabase: Project Settings → Database → SSL). Con el se VERIFICA que el servidor es quien dice ser
-   *  (cadena y nombre de host); sin el se cifra pero no se autentica al servidor (ver `ssl`). */
+  /** Certificado(s) PEM de la autoridad del proveedor; sustituyen a los de fabrica. */
   sslCa?: string;
+  /** Interruptor de emergencia (`DATABASE_TLS_SIN_VERIFICAR=1`): cifra sin comprobar al servidor. Ver docs/runbooks/CERTIFICADO-DE-LA-BASE.md. */
+  sslSinVerificar?: boolean;
   poolMax?: number;
   /** Espera maxima (ms) por un cupo de admision antes de lanzar `DatabaseBusyError`. Default 10 000: cabe en `maxDuration` (30 s) junto a un turno. */
   admissionTimeoutMs?: number;
@@ -198,8 +190,10 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
     );
   }
 
+  // Un certificado mal pegado lanza aqui: no degrada en silencio a una conexion sin verificar.
+  const tls = resolverTls({ connectionString: config.connectionString, host: config.host, sslCa: config.sslCa, sinVerificar: config.sslSinVerificar });
   const poolConfig: pg.PoolConfig = config.connectionString
-    ? { connectionString: config.connectionString }
+    ? { connectionString: config.ssl === false ? config.connectionString : tls.connectionString }
     : {
         host: config.host,
         port: config.port ?? 5432,
@@ -207,11 +201,6 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
         user: config.user,
         password: config.password,
       };
-
-  if (config.sslCa !== undefined && !/-----BEGIN CERTIFICATE-----/.test(config.sslCa)) {
-    // Un certificado mal pegado no degrada en silencio a una conexion sin verificar.
-    throw new Error("openManagedPostgres: sslCa no es un certificado PEM.");
-  }
 
   const poolMax = config.poolMax ?? 10;
   const limits = admissionLimits(poolMax);
@@ -224,7 +213,7 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
     max: poolMax,
     connectionTimeoutMillis: config.connectionTimeoutMs ?? 5000,
     statement_timeout: config.statementTimeoutMs ?? 30_000,
-    ssl: config.ssl === false ? undefined : config.sslCa ? { ca: config.sslCa, rejectUnauthorized: true } : { rejectUnauthorized: false },
+    ssl: config.ssl === false ? undefined : tls.ssl,
   });
 
   let poolErrorCount = 0;

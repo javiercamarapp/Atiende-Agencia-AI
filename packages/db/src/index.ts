@@ -329,3 +329,4 @@ export type {
   RegistroCompletado,
   SolicitudRegistroInput,
 } from "./registro-autoservicio-repository.ts";
+export { anfitrionDeConexion, esAnfitrionSupabase, resolverTls, SUPABASE_ROOT_CAS } from "./tls-conexion.ts";

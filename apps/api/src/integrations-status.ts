@@ -273,8 +273,10 @@ export const OPERATIONAL_ENV_VARS: readonly string[] = [
   "OPENROUTER_ZDR",
   // Tope diario de mediciones de ruta de pago (cifra; sin definir, 1,000).
   "GOOGLE_ROUTES_MAX_DIA",
-  // Certificado de la autoridad del proveedor de Postgres (publico): con el se comprueba el servidor al conectar. Opcional.
+  // Certificado de la autoridad del proveedor de Postgres (publico): sustituye a las raices de Supabase que ya van en el codigo. Opcional.
   "DATABASE_CA_CERT",
+  // Emergencia: "1" cifra sin comprobar al servidor (docs/runbooks/CERTIFICADO-DE-LA-BASE.md). Vacia en operacion normal.
+  "DATABASE_TLS_SIN_VERIFICAR",
   // Overrides de test/desarrollo únicamente (apuntan a un servidor OAuth falso
   // local en tests/support/fakeGoogleOAuth.ts) — con default a las URLs reales
   // de Google si se dejan vacías, ver apps/api/src/env.ts.
