@@ -17,10 +17,11 @@
 // prosa cuándo algo bloquea el arranque) solo se usa si la integración no tiene su
 // frase corta en el catálogo (`superadmin.operacion.inte.uso.<id>`).
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, PlugZap, RefreshCw } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatCard, StatusBadge, useT } from "@atiende/ui";
+import { CheckCircle2, RefreshCw } from "lucide-react";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { LineaDatos } from "../components/CifraConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 
 interface Integracion {
@@ -50,21 +51,24 @@ function usoDe(t: Traductor, i: Integracion): string {
 function FilaIntegracion({ integracion }: { readonly integracion: Integracion }) {
   const t = useT(superadminOperacion);
   return (
-    <li className="li">
+    <li className="li items-start">
       <div className="sp">
         <p className="li-t">{integracion.nombre}</p>
         <p className="li-s">{usoDe(t, integracion)}</p>
         {integracion.faltantes.length > 0 && (
-          <p className="mt-1 flex flex-wrap gap-1.5">
-            {integracion.faltantes.map((nombre) => (
-              <code key={nombre} className="break-all text-xs">
-                {nombre}
-              </code>
-            ))}
-          </p>
+          <details className="mt-1 text-xs text-muted-foreground">
+            <summary className="w-fit cursor-pointer py-1 font-medium text-foreground">{t("superadmin.operacion.inte.variables", { count: integracion.faltantes.length, n: integracion.faltantes.length })}</summary>
+            <span className="mt-1 flex flex-wrap gap-1.5">
+              {integracion.faltantes.map((nombre) => (
+                <code key={nombre} className="break-all">
+                  {nombre}
+                </code>
+              ))}
+            </span>
+          </details>
         )}
       </div>
-      <StatusBadge tone={integracion.configurada ? "success" : "warning"} className="shrink-0">{t(integracion.configurada ? "superadmin.operacion.inte.configurada" : "superadmin.operacion.inte.faltan")}</StatusBadge>
+      <StatusBadge tone={integracion.configurada ? "neutral" : "warning"} className="shrink-0">{t(integracion.configurada ? "superadmin.operacion.inte.configurada" : "superadmin.operacion.inte.faltan")}</StatusBadge>
     </li>
   );
 }
@@ -118,12 +122,15 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard icon={PlugZap} label={t("superadmin.operacion.inte.kpi.listas")} value={t("superadmin.operacion.inte.kpi.valor", { listas: listas.length, total: integraciones.length })} />
-        <StatCard icon={AlertTriangle} label={t("superadmin.operacion.inte.faltan")} value={String(faltantes.length)} />
-      </div>
+      <LineaDatos
+        aria={t("superadmin.operacion.inte.kpi.listas")}
+        datos={[
+          { id: "faltan", etiqueta: t("superadmin.operacion.inte.faltan"), valor: String(faltantes.length) },
+          { id: "listas", etiqueta: t("superadmin.operacion.inte.kpi.listas"), valor: t("superadmin.operacion.inte.kpi.valor", { listas: listas.length, total: integraciones.length }) },
+        ]}
+      />
 
-      <div className="grid items-start gap-3 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t("superadmin.operacion.inte.faltan")}</CardTitle>

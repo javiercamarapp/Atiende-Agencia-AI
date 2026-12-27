@@ -7,11 +7,13 @@
 // apps/api/src/salud/motor.ts (nunca un LLM opinando). Mismo patrón que
 // GastoApi.tsx/Facturacion.tsx: sin librerías de gráficas/fecha nuevas.
 import { useEffect, useState } from "react";
-import { Clock, Inbox, Send } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, PageContainer, StatCard, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { CircleCheck } from "lucide-react";
+import { AvisoFila, Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, PageContainer, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
 import { formatoRelativo } from "../../lib/notificaciones-presentacion.ts";
+import { CifraConsola } from "../components/CifraConsola.tsx";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { MensajesSinEntregar } from "../components/MensajesSinEntregar.tsx";
 import { fmtEntero } from "../lib/fichas-client.ts";
 import { nombreCanal, nombreTarea, textoAlerta } from "../lib/nombres-plataforma.ts";
@@ -27,6 +29,7 @@ interface Alerta {
 }
 
 type EstadoCron = "ok" | "vencido" | "sin_latido" | "error";
+const ORDEN_CRON: Readonly<Record<EstadoCron, number>> = { error: 0, vencido: 1, sin_latido: 2, ok: 3 };
 
 interface CronHeartbeat {
   readonly cronName: string;
@@ -125,13 +128,22 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
   const mensajes = resumen.resumen.colas;
   const sinLectura = t("superadmin.operacion.salud.kpi.sinLectura");
 
+  // Lo roto primero en las dos tablas; dentro de cada grupo, el orden del servidor.
+  const tareasOrdenadas = [...crons].sort((a, b) => ORDEN_CRON[a.estado] - ORDEN_CRON[b.estado]);
+  const canalesOrdenados = [...colas].sort((a, b) => b.deadCount - a.deadCount || b.failedCount - a.failedCount);
+  const estadoTarea = (c: CronConEstado) => <StatusBadge tone={statusTone(CRON_ESTADO_TONES, c.estado)}>{t(`superadmin.operacion.salud.estado.${c.estado}`)}</StatusBadge>;
+
   const colsTareas: readonly DataTableColumna<CronConEstado>[] = [
-    { id: "tarea", encabezado: t("superadmin.operacion.salud.col.tarea"), principal: true, celda: (c) => <span className="font-medium text-foreground" title={c.cronName}>{nombreTarea(t, c.cronName)}</span> },
-    { id: "estado", encabezado: t("superadmin.operacion.salud.col.estado"), celda: (c) => <StatusBadge tone={statusTone(CRON_ESTADO_TONES, c.estado)}>{t(`superadmin.operacion.salud.estado.${c.estado}`)}</StatusBadge> },
+    { id: "tarea", encabezado: t("superadmin.operacion.salud.col.tarea"), principal: true, celda: (c) => (
+      <span className="block min-w-0">
+        <span className="block font-medium text-foreground" title={c.cronName}>{nombreTarea(t, c.cronName)}</span>
+        {c.heartbeat?.lastError ? <span className="line-clamp-2 block max-w-[420px] text-xs text-muted-foreground" title={c.heartbeat.lastError}>{c.heartbeat.lastError}</span> : null}
+      </span>
+    ) },
+    { id: "estado", encabezado: t("superadmin.operacion.salud.col.estado"), celda: estadoTarea },
     { id: "ultima", encabezado: t("superadmin.operacion.salud.col.ultima"), celda: (c) => tiempoRelativo(c.heartbeat?.lastFinishedAt ?? null) },
     { id: "duracion", encabezado: t("superadmin.operacion.salud.col.duracion"), alinear: "right", celda: (c) => duracion(c.heartbeat?.lastDurationMs ?? null) },
     { id: "fallos", encabezado: t("superadmin.operacion.salud.col.fallos"), alinear: "right", celda: (c) => <span className={c.heartbeat && c.heartbeat.consecutiveFailures > 0 ? "font-medium text-destructive" : undefined}>{c.heartbeat?.consecutiveFailures ?? "—"}</span> },
-    { id: "error", encabezado: t("superadmin.operacion.salud.col.error"), celda: (c) => <span className="line-clamp-2 max-w-[320px] text-xs text-muted-foreground" title={c.heartbeat?.lastError ?? undefined}>{c.heartbeat?.lastError ?? "—"}</span> },
   ];
   const colsMensajes: readonly DataTableColumna<Cola>[] = [
     { id: "canal", encabezado: t("superadmin.operacion.salud.col.canal"), principal: true, celda: (q) => <span className="font-medium text-foreground" title={q.queueName}>{nombreCanal(t, q.queueName)}</span> },
@@ -184,27 +196,25 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
           {t("superadmin.operacion.salud.sinCorrer")}
         </Callout>
       ) : (
-        <Callout tone="success" titulo={t("superadmin.operacion.salud.todoBien")}>
-          {t("superadmin.operacion.salud.sinAlertas")}
-        </Callout>
+        <AvisoFila icono={CircleCheck}>
+          {t("superadmin.operacion.salud.todoBien")}. <span className="font-normal">{t("superadmin.operacion.salud.sinAlertas")}</span>
+        </AvisoFila>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard
-          icon={Clock}
-          label={t("superadmin.operacion.salud.kpi.tareas")}
-          value={tareas ? t("superadmin.operacion.salud.kpi.tareasValor", { ok: tareas.ok, total: tareas.total }) : "—"}
-          sinDato={tareas ? undefined : sinLectura}
+      <div className="kpis k3">
+        <CifraConsola
+          etiqueta={t("superadmin.operacion.salud.kpi.tareas")}
+          valor={tareas ? t("superadmin.operacion.salud.kpi.tareasValor", { ok: tareas.ok, total: tareas.total }) : null}
+          sinDato={sinLectura}
           nota={tareas ? t("superadmin.operacion.salud.kpi.tareasNota", { error: tareas.error, vencido: tareas.vencido, sin: tareas.sinLatido }) : undefined}
         />
-        <StatCard icon={Send} label={t("superadmin.operacion.salud.kpi.pendientes")} value={mensajes ? fmtEntero(mensajes.pendientes) : "—"} sinDato={mensajes ? undefined : sinLectura} />
-        <StatCard
-          icon={Inbox}
-          label={t("superadmin.operacion.salud.kpi.muertos")}
-          value={mensajes ? fmtEntero(mensajes.muertos) : "—"}
-          sinDato={mensajes ? undefined : sinLectura}
+        <CifraConsola
+          etiqueta={t("superadmin.operacion.salud.kpi.muertos")}
+          valor={mensajes ? fmtEntero(mensajes.muertos) : null}
+          sinDato={sinLectura}
           nota={mensajes ? t(mensajes.muertos > 0 ? "superadmin.operacion.salud.kpi.muertosNota" : "superadmin.operacion.salud.kpi.muertosCero") : undefined}
         />
+        <CifraConsola etiqueta={t("superadmin.operacion.salud.kpi.pendientes")} valor={mensajes ? fmtEntero(mensajes.pendientes) : null} sinDato={sinLectura} />
       </div>
 
       <Card id="salud-tareas" className="scroll-mt-24">
@@ -212,7 +222,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
           <CardTitle>{t("superadmin.operacion.salud.tareas")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.operacion.salud.tareas")} columnas={colsTareas} filas={crons} obtenerId={(c) => c.cronName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.tareasVacio") }} />
+          <TablaConsola telefono={(c) => ({ titulo: nombreTarea(t, c.cronName), marca: c.estado === "ok" ? null : estadoTarea(c), sub: [tiempoRelativo(c.heartbeat?.lastFinishedAt ?? null), c.heartbeat?.lastError].filter(Boolean).join(" · "), fin: duracion(c.heartbeat?.lastDurationMs ?? null) })} etiqueta={t("superadmin.operacion.salud.tareas")} columnas={colsTareas} filas={tareasOrdenadas} obtenerId={(c) => c.cronName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.tareasVacio") }} />
         </CardContent>
       </Card>
 
@@ -221,7 +231,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
           <CardTitle>{t("superadmin.operacion.salud.mensajes")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.operacion.salud.mensajes")} columnas={colsMensajes} filas={colas} obtenerId={(q) => q.queueName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.mensajesVacio") }} />
+          <TablaConsola telefono={(q) => ({ titulo: nombreCanal(t, q.queueName), marca: q.deadCount > 0 ? <StatusBadge tone="danger">{`${t("superadmin.operacion.salud.col.muertos")}: ${fmtEntero(q.deadCount)}`}</StatusBadge> : null, sub: `${t("superadmin.operacion.salud.col.espera")}: ${fmtEntero(q.pendingCount)} · ${t("superadmin.operacion.salud.col.enviados")}: ${fmtEntero(q.sentCount)} · ${t("superadmin.operacion.salud.col.fallidos")}: ${fmtEntero(q.failedCount)}`, fin: q.lastSentAt ? tiempoRelativo(q.lastSentAt) : "—" })} etiqueta={t("superadmin.operacion.salud.mensajes")} columnas={colsMensajes} filas={canalesOrdenados} obtenerId={(q) => q.queueName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.mensajesVacio") }} />
           <p className="mt-3 text-xs text-muted-foreground">{t("superadmin.operacion.salud.meta")}</p>
         </CardContent>
       </Card>

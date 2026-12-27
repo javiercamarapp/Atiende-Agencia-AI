@@ -155,4 +155,5 @@ export const superadminOperacion = {
   "superadmin.operacion.inte.uso.llm-openrouter": "Da la IA a los agentes y al Copiloto. Sin ella, los agentes no contestan.",
   "superadmin.operacion.inte.uso.llm-openai": "Conexión anterior. Ya no se usa.",
   "superadmin.operacion.inte.uso.redis-ratelimit": "Limita el exceso de solicitudes en todo el sistema.",
+  "superadmin.operacion.inte.variables": { one: "Ver la variable que falta", other: "Ver las {n} variables que faltan" },
 } as const satisfies ModuloEs;
