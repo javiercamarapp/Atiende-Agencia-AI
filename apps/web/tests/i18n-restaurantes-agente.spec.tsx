@@ -90,7 +90,7 @@ describe("Indicadores del agente de WhatsApp ES/EN", () => {
   it("en ingles sale en ingles, sin claves crudas", async () => {
     const c = await montar(<IdiomaProvider idiomaInicial="en">{indicadores()}</IdiomaProvider>);
     const texto = c.textContent ?? "";
-    for (const en of ["WhatsApp agent", "Ended in an order", "4 of 10", "40% of new conversations", "By day", "A new conversation is"]) expect(texto, en).toContain(en);
+    for (const en of ["WhatsApp agent", "4 of 10 conversations ended in an order", "40% of new conversations", "By day", "A new conversation is"]) expect(texto, en).toContain(en);
     for (const es of ["Agente de WhatsApp", "Conversaciones nuevas", "Terminaron en pedido", "Por día", "Una conversación nueva"]) expect(texto, es).not.toContain(es);
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });
