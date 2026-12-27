@@ -124,7 +124,7 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.llegada.prometida": "Promised {hora}",
   "restaurantes.enVivo.llegada.sinDato": "No arrival time",
   "restaurantes.enVivo.llegada.explica": "Estimated from the distance by road and their speed over the last few minutes.",
-  "restaurantes.enVivo.tarjeta.orden": "Deliveries, from next to last",
+  "restaurantes.enVivo.tarjeta.orden": "Deliveries in the suggested order",
   "restaurantes.enVivo.seguir": "Follow on the map",
   "restaurantes.enVivo.dejarDeSeguir": "Stop following",
   "restaurantes.enVivo.verRecorridoDe": "View route of order #{numero}",

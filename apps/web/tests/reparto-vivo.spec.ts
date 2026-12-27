@@ -25,6 +25,11 @@ describe("orden y líneas", () => {
     expect(entregasAntes(datos([B, A]), "r", "b").map((p) => p.id)).toEqual(["a"]);
     expect(entregasAntes(datos([B, A]), "r", "a")).toEqual([]);
   });
+  it("con sucursal, el mismo orden por cercanía que sugiere el teléfono del repartidor", () => {
+    const lejos = pedido("lejos", { estimatedDeliveryAt: en(1), destino: { lat: 21.02, lng: -89.61, fuente: "cliente_ubicacion" } });
+    const sin = pedido("sin", { estimatedDeliveryAt: en(0), destino: null });
+    expect(pedidosQueLleva([lejos, sin, A], "r", { lat: 20.97, lng: -89.62 }).map((p) => p.id)).toEqual(["a", "lejos", "sin"]);
+  });
   it("una sola línea que pasa por todas sus entregas; sin destino no hay parada y sin ubicación no hay línea", () => {
     const [l] = lineasDeReparto(datos([B, pedido("z", { destino: null, estimatedDeliveryAt: en(1) }), A]));
     expect(l!.via).toHaveLength(1);

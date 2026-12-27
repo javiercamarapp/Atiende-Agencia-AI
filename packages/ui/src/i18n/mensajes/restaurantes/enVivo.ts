@@ -124,7 +124,7 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.llegada.prometida": "Prometido {hora}",
   "restaurantes.enVivo.llegada.sinDato": "Sin hora de llegada",
   "restaurantes.enVivo.llegada.explica": "Estimado con la distancia por calle y su velocidad de los últimos minutos.",
-  "restaurantes.enVivo.tarjeta.orden": "Entregas, de la más próxima a la última",
+  "restaurantes.enVivo.tarjeta.orden": "Entregas en el orden sugerido",
   "restaurantes.enVivo.seguir": "Seguir en el mapa",
   "restaurantes.enVivo.dejarDeSeguir": "Dejar de seguir",
   "restaurantes.enVivo.verRecorridoDe": "Ver recorrido del pedido #{numero}",

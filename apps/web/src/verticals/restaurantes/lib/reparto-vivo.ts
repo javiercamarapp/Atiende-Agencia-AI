@@ -1,7 +1,8 @@
 // Reparto en vivo (puro, con prueba): qué lleva cada repartidor y en qué orden, por dónde va y a qué hora llega. La llegada solo es una estimación
 // cuando hay distancia real por calle, un destino exacto y velocidad reciente; si falta algo se dice la hora prometida, y si tampoco la hay, nada.
 import { metrosRestantes, segundosParaLlegar, type LineaMapa, type RutaViva } from "@atiende/ui/mapa-rutas";
-import type { EnVivo, PedidoVivo, RepartidorVivo } from "../mapas-client.ts";
+import { ordenarPorCercania } from "./paradas-client.ts";
+import type { Coordenada, EnVivo, PedidoVivo, RepartidorVivo } from "../mapas-client.ts";
 
 /** Igual que el servidor (migración 112): más de 5 minutos sin aviso ya no es «reciente». */
 const RECIENTE_S = 300;
@@ -22,11 +23,16 @@ const ms = (iso: string | null) => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** Pedidos en camino de un repartidor: primero el que se prometió antes; sin hora prometida, el que salió antes. */
-export function pedidosQueLleva(pedidos: readonly PedidoVivo[], userId: string): PedidoVivo[] {
-  return pedidos
+/**
+ * Pedidos en camino de un repartidor en el orden que su teléfono le sugiere: por cercanía desde la sucursal (desde ahí y no desde donde va, para que
+ * el orden no cambie a medio camino). Sin destinos o sin sucursal: primero el que se prometió antes.
+ */
+export function pedidosQueLleva(pedidos: readonly PedidoVivo[], userId: string, sucursal: Coordenada | null = null): PedidoVivo[] {
+  const suyos = pedidos
     .filter((p) => p.estado === "en_camino" && p.repartidor?.userId === userId)
-    .sort((a, b) => (ms(a.estimatedDeliveryAt) ?? Infinity) - (ms(b.estimatedDeliveryAt) ?? Infinity) || (ms(a.salioAt) ?? 0) - (ms(b.salioAt) ?? 0) || a.numero - b.numero || 0);
+    .sort((a, b) => (ms(a.estimatedDeliveryAt) ?? Infinity) - (ms(b.estimatedDeliveryAt) ?? Infinity) || (ms(a.salioAt) ?? 0) - (ms(b.salioAt) ?? 0) || a.numero - b.numero);
+  const porId = new Map(suyos.map((p) => [p.id, p]));
+  return ordenarPorCercania(suyos.map((p) => p.id), suyos.map((p) => ({ orderId: p.id, destino: p.destino, sucursal })), sucursal).ids.map((id) => porId.get(id)!);
 }
 
 export const idPedido = (id: string) => `pedido:${id}`;
@@ -49,7 +55,7 @@ export function repartidoresDe(d: EnVivo): RepartidorVivo[] {
 export function lineasDeReparto(d: EnVivo, entra: (p: PedidoVivo) => boolean = () => true): LineaMapa[] {
   return repartidoresDe(d).flatMap((r) => {
     if (!r.ubicacion) return [];
-    const con = pedidosQueLleva(d.pedidos, r.userId).filter((p) => p.destino && entra(p));
+    const con = pedidosQueLleva(d.pedidos, r.userId, d.sucursal).filter((p) => p.destino && entra(p));
     const paradas = con.map((p) => ({ lat: p.destino!.lat, lng: p.destino!.lng }));
     const ultima = paradas.pop();
     if (!ultima) return [];
@@ -84,7 +90,7 @@ function avanceDe(r: RepartidorVivo, destino: PedidoVivo["destino"], prometidaIs
 export function entregasDe(d: EnVivo, r: RepartidorVivo, ruta: RutaViva | undefined, ahoraMs: number): Entrega[] {
   const restan = ruta ? metrosRestantes(ruta) : [];
   let parada = 0;
-  return pedidosQueLleva(d.pedidos, r.userId).map((pedido, i): Entrega => {
+  return pedidosQueLleva(d.pedidos, r.userId, d.sucursal).map((pedido, i): Entrega => {
     const metros = pedido.destino && r.ubicacion ? restan[parada++] ?? null : null;
     return { pedido, ...avanceDe(r, pedido.destino, pedido.estimatedDeliveryAt, ruta, metros, i === 0, ahoraMs) };
   });
@@ -92,7 +98,7 @@ export function entregasDe(d: EnVivo, r: RepartidorVivo, ruta: RutaViva | undefi
 
 /** Entregas que hace antes de llegar a un pedido (solo las que tienen destino). */
 export function entregasAntes(d: EnVivo, userId: string, orderId: string): PedidoVivo[] {
-  const lleva = pedidosQueLleva(d.pedidos, userId);
+  const lleva = pedidosQueLleva(d.pedidos, userId, d.sucursal);
   const i = lleva.findIndex((p) => p.id === orderId);
   return i <= 0 ? [] : lleva.slice(0, i).filter((p) => p.destino);
 }
