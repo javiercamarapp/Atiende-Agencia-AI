@@ -202,10 +202,14 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await expect(main(page).getByText("El correo para nuevo.staff@example.test no pudo salir")).toBeVisible();
 
     await mock.limpiarRegistro();
+    await page.locator("[data-persona]", { hasText: "Lucia Xool" }).click();
     await elegirValor(page.getByLabel("Rol de Lucia Xool"), "admin");
     await page.getByRole("alertdialog").getByRole("button", { name: "Cambiar rol" }).click();
     const [rol] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/staff/miembros/usr-1" });
     expect(cuerpoDe(rol)).toEqual({ verticalRole: "admin" });
+    await expect(page.getByRole("alertdialog")).toBeHidden();
+    await page.getByTestId("hoja-persona").getByRole("button", { name: "Cerrar" }).click();
+    await expect(page.getByTestId("hoja-persona")).toBeHidden();
 
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Revocar" }).click();

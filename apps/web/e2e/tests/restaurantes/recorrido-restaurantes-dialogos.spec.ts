@@ -30,14 +30,15 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
 
   test("Staff > Dar de baja a Ramon Uc: Cancelar y Escape no escriben; confirmar hace un DELETE", async ({ page, mock, vigilante }) => {
     await ir(page, "/staff");
-    // «Dar de baja» vive en el menú «Más acciones» de la persona.
+    // «Dar de baja» vive en la hoja de la persona; al cancelar, la hoja sigue abierta.
+    const boton = page.getByTestId("hoja-persona").getByRole("button", { name: "Dar de baja" });
     const baja = {
       click: async () => {
-        await page.getByRole("button", { name: "Más acciones de Ramon Uc" }).click();
-        await page.getByRole("menuitem", { name: "Dar de baja" }).click();
+        if (!(await boton.isVisible())) await page.locator("[data-persona]", { hasText: "Ramon Uc" }).click();
+        await boton.click();
       },
     };
-    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, foco: page.getByRole("button", { name: "Más acciones de Ramon Uc" }) });
+    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, foco: boton });
     await baja.click();
     await dialogo(page, /Dar de baja a/).getByRole("button", { name: "Dar de baja" }).click();
     await esperarEscrituras(mock, { metodo: "DELETE", ruta: "/staff/miembros/usr-2" });

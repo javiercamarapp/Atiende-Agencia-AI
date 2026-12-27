@@ -32,15 +32,16 @@ test.describe("restaurantes @humo", () => {
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/staff`);
     const fila = page.getByText("Lucia Xool").first();
     await expect(fila).toBeVisible();
-    // La baja vive en el menu «Más acciones» de cada persona.
+    // «Dar de baja» vive en la hoja de la persona; al cancelar, la hoja sigue abierta.
+    const boton = page.getByTestId("hoja-persona").getByRole("button", { name: "Dar de baja" });
     const baja = {
       click: async () => {
-        await page.getByRole("button", { name: "Más acciones de Lucia Xool" }).click();
-        await page.getByRole("menuitem", { name: "Dar de baja" }).click();
+        if (!(await boton.isVisible())) await page.locator("[data-persona]", { hasText: "Lucia Xool" }).click();
+        await boton.click();
       },
     };
 
-    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, foco: page.getByRole("button", { name: "Más acciones de Lucia Xool" }) });
+    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, foco: boton });
 
     // Confirmar si dispara exactamente una escritura DELETE.
     await baja.click();
@@ -53,13 +54,17 @@ test.describe("restaurantes @humo", () => {
   test("el foco vuelve al boton que abrio el confirm (BUG-E2E-001)", async ({ page, iniciarSesion, mock }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/staff`);
-    const menu = page.getByRole("button", { name: "Más acciones de Lucia Xool" });
+    const persona = page.locator("[data-persona]", { hasText: "Lucia Xool" });
+    await persona.click();
+    const menu = page.getByTestId("hoja-persona").getByRole("button", { name: "Dar de baja" });
     await menu.click();
-    await page.getByRole("menuitem", { name: "Dar de baja" }).click();
     const dialogo = page.getByRole("alertdialog", { name: /Dar de baja a/ });
     await dialogo.getByRole("button", { name: "Cancelar" }).click();
     await expect(dialogo).toBeHidden();
     expect(await mock.buscar({ metodo: "DELETE", ruta: "/staff/miembros/" })).toHaveLength(0);
     await expect(menu).toBeFocused();
+    // Y al cerrar la hoja, a la persona que se tocó.
+    await page.keyboard.press("Escape");
+    await expect(persona).toBeFocused();
   });
 });
