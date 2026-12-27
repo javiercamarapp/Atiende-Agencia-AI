@@ -63,8 +63,8 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
   const [previa, setPrevia] = useState<VistaPreviaWire | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  // Tono del aviso: exito (guardado, restablecido) o fallo; antes se deducia del texto en espanol.
-  const [avisoExito, setAvisoExito] = useState(false);
+  // Tono del aviso: exito (guardado, restablecido), informativo (version cargada, aun sin guardar) o fallo; antes se deducia del texto en espanol.
+  const [avisoTono, setAvisoTono] = useState<"success" | "info" | "danger">("danger");
   const [conflicto, setConflicto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [recarga, setRecarga] = useState(0);
@@ -162,7 +162,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
     const texto = mensaje(err, porDefecto);
     setError(null);
     setAviso(texto);
-    setAvisoExito(false);
+    setAvisoTono("danger");
     setConflicto(/cambió mientras|otra versión|conflict/i.test(texto));
   }
 
@@ -184,7 +184,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
     try {
       await guardarAgenteWhatsapp(fetch, apiBaseUrl, token, propertyId, form, alcance, versionVista);
       setAviso(t("restaurantes.agenteWhatsapp.guardado"));
-      setAvisoExito(true);
+      setAvisoTono("success");
       setConflicto(false);
       setRecarga((n) => n + 1);
     } catch (err) {
@@ -207,7 +207,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
     try {
       await restablecerAgente(fetch, apiBaseUrl, token, propertyId, alcance, versionVista);
       setAviso(t("restaurantes.agenteWhatsapp.restablecido"));
-      setAvisoExito(true);
+      setAvisoTono("success");
       setRecarga((n) => n + 1);
     } catch (err) {
       falloDeEscritura(err, t("restaurantes.agenteWhatsapp.errorRestablecer"));
@@ -317,7 +317,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
             </div>
 
             {aviso && (
-              <Callout tone={conflicto ? "warning" : avisoExito ? "success" : "danger"}>
+              <Callout tone={conflicto ? "warning" : avisoTono}>
                 {aviso}
                 {conflicto && (
                   <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => setRecarga((n) => n + 1)}>
@@ -405,7 +405,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                         setForm(formDesdeFoto(h.nuevo));
                         setPrevia(null);
                         setAviso(t("restaurantes.agenteWhatsapp.versionCargada", { version: h.version }));
-                        setAvisoExito(false);
+                        setAvisoTono("info");
                         setConflicto(false);
                       }}
                     >
