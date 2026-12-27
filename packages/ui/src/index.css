@@ -372,6 +372,8 @@ html:not([data-arranque="suelto"]) #arranque[hidden] { opacity: 1; visibility: v
 .at-arranque-texto { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 @media (prefers-reduced-motion: no-preference) { .at-arranque-logo { animation: sk-respira 1.6s ease-in-out infinite; } }
 html:not([data-arranque="suelto"]) .carga-logo { visibility: hidden; }
+/* Lo que entra animado espera a que se quite el logo: si no, corría tapado y al abrir el panel nadie lo veía. */
+html:has(#arranque):not([data-arranque="suelto"]) main * { animation-play-state: paused !important; }
 /* El logo respira (carga y «pensando»); la fase llega por --carga-fase para que un remonte no la reinicie. Solo opacity y transform. */
 @keyframes atiende-respira {
   0%, 100% { opacity: 0.35; transform: scale(0.985); }

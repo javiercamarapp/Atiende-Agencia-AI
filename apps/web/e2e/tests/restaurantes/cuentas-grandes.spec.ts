@@ -46,3 +46,18 @@ test("Sucursales en el teléfono: el mapa que queda abajo no deja el logo tapand
   await expect(page.locator("html")).toHaveAttribute("data-arranque", "suelto");
   await expect(page.getByText("Chicxulub Puerto, junto al faro").filter({ visible: true }).first()).toBeVisible();
 });
+
+test("al abrir el panel los pedidos entran animados después de que se quita el logo", async ({ page, iniciarSesion }) => {
+  await iniciarSesion("siete");
+  await page.evaluate(() => window.sessionStorage.removeItem("atiende.entradas"));
+  await page.goto(SIETE);
+  const avance = page.getByTestId("riel-avance").first();
+  await avance.waitFor({ state: "attached" });
+  // Mientras el logo tapa la pantalla la animación está detenida en su primer cuadro; al soltarse, corre y termina.
+  await expect
+    .poll(() => avance.evaluate((el) => (document.documentElement.dataset.arranque === "suelto" ? "sin logo" : (el.getAnimations()[0]?.playState ?? "sin animación"))), { intervals: [20] })
+    .toMatch(/^(paused|sin logo)$/);
+  await expect(page.locator("html")).toHaveAttribute("data-arranque", "suelto");
+  await expect.poll(() => avance.evaluate((el) => el.getAnimations().every((a) => a.playState === "finished"))).toBe(true);
+  await expect(page.getByTestId("riel-tiempo")).toHaveCount(6);
+});
