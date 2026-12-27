@@ -133,6 +133,10 @@ secreto de voz, ese secreto deja de servir sin ventana de gracia y se avisa a ow
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.
 Rollback: `drop index concurrently if exists <esquema>.<nombre>;` por índice.
 
+**Velocidad de propuestas y Estadísticas (migraciones 224, 225 y 226).** Mismas firmas y mismos resultados; el código funciona con y sin ellas. En producción, **antes** de
+`supabase db push`: `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/224_propuestas_sin_recorrer_pedidos.sql` (dos índices parciales chicos). La 225 depende de
+la 224. Verificación: `scripts/verify-restaurantes-velocidad`. Rollback: en la cabecera de cada archivo.
+
 **¿La base va por detrás? (migración 0101).** `core.migraciones_aplicadas()` devuelve, solo a sesión de sistema, las versiones que registró
 la CLI. El detalle de `GET /health` (con el secreto interno) las trae; el `/health` público no. A mano:
 `SMOKE_INTERNAL_SECRET=<secreto interno> npm run smoke:post-deploy -- https://<dominio> --detalle` (`--estricto` hace fallar el smoke si
