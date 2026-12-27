@@ -1,7 +1,6 @@
 // Panel movil del encargado: Viajes contra la API simulada. «Salió» es UN solo POST de despacho (nunca PATCH) con confirmacion;
 // el pedido pasa a «En camino» con el chofer; el pedido de mas de 90 min se ve en rojo con alerta.
 import { dialogo } from "../helpers/dialogos.ts";
-import { elegirEtiqueta } from "../helpers/listas.ts";
 import { expect, test } from "../helpers/fixtures.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
@@ -16,7 +15,7 @@ test.describe("operacion encargado: viajes", () => {
     const camino = page.getByTestId("en-camino-141");
     await expect(camino).toHaveAttribute("data-semaforo", "rojo");
     await expect(camino).toContainText("Atrasado");
-    await expect(page.getByRole("alert")).toContainText("más de 90 minutos");
+    await expect(page.getByRole("alert")).toContainText("Más de 90 min en camino. Llama al chofer.");
     await expect(page.getByRole("button", { name: /^Salió/ })).toBeDisabled();
     vigilante.verificar();
   });
@@ -49,7 +48,7 @@ test.describe("operacion encargado: viajes", () => {
     await iniciarSesion("restaurantes", "staff");
     await page.goto(VIAJES);
     await page.getByTestId("viaje-pedido-146").click();
-    await elegirEtiqueta(page.getByRole("combobox", { name: /Chofer/ }), "Pedro (prueba) (0 activos) · fuera de turno");
+    await page.getByRole("radiogroup", { name: "Chofer" }).getByText("Pedro (prueba)").click();
     await page.getByRole("button", { name: "Salió (1 pedido)" }).click();
     await dialogo(page, /Salió|Salieron/).getByRole("button", { name: "Sí, salió" }).click();
     await dialogo(page, "Chofer fuera de turno").getByRole("button", { name: "Sí, despachar" }).click();
