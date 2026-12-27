@@ -18,13 +18,16 @@
 // si el fallo fue "no existe el correo" o "Resend no está configurado", mismo
 // criterio anti-enumeración) pero lo registra como error de servidor.
 import { Hono, type Context } from "hono";
-import { generateInviteToken, hashInviteToken } from "@atiende/core-auth";
+import { hashInviteToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { correoEnlaceAcceso } from "@atiende/core-email";
 import { rateLimit } from "@atiende/core-ratelimit";
+import { generarTokenDeCuenta, tokenAnteriorAlCorte } from "../corte-sesiones.ts";
 import { Errors } from "../errors.ts";
 import { requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
+import { destinatarioConCupo, limitarCorreosPorIp } from "../topes-correo-acceso.ts";
+import { trasResponder } from "../tras-responder.ts";
 import { EXCHANGE_CODE_TTL_MS } from "./auth.ts";
 import type { AppDeps } from "../deps.ts";
 
@@ -103,16 +106,24 @@ export function authMagicLinkRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     });
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
-    const staff = await deps.coreRepo.findStaffByEmail(email);
-    if (staff) {
-      const { tokenPlain, tokenHash } = generateInviteToken();
-      const expiresAt = new Date(Date.now() + MAGIC_LINK_TTL_MS).toISOString();
-      await deps.coreRepo.createMagicLinkToken({ staffId: staff.id, tokenHash, expiresAt });
-      const verifyUrl = new URL(`/auth/magic-link/verify`, deps.env.appBaseUrl);
-      verifyUrl.searchParams.set("token", tokenPlain);
-      verifyUrl.searchParams.set("vertical", vertical);
-      await enviarCorreoMagicLink(deps, c, staff.email, verifyUrl.toString(), vertical);
-    }
+    await limitarCorreosPorIp(c);
+
+    // Fuera de la respuesta: escribir el enlace y mandar el correo solo pasa si la cuenta existe, y ese tiempo la delataría.
+    await trasResponder(async () => {
+      try {
+        const staff = await deps.coreRepo.findStaffByEmail(email);
+        if (!staff) return;
+        if (!(await destinatarioConCupo("enlace", email))) return logEvent(c, "warn", "magic_link_tope_destinatario");
+        const { tokenPlain, tokenHash } = generarTokenDeCuenta(staff);
+        await deps.coreRepo.createMagicLinkToken({ staffId: staff.id, tokenHash, expiresAt: new Date(Date.now() + MAGIC_LINK_TTL_MS).toISOString() });
+        const verifyUrl = new URL(`/auth/magic-link/verify`, deps.env.appBaseUrl);
+        verifyUrl.searchParams.set("token", tokenPlain);
+        verifyUrl.searchParams.set("vertical", vertical);
+        await enviarCorreoMagicLink(deps, c, staff.email, verifyUrl.toString(), vertical);
+      } catch (err) {
+        logEvent(c, "error", "magic_link_no_emitido", { message: err instanceof Error ? err.message : String(err) });
+      }
+    }, deps.enSegundoPlano);
 
     // SIEMPRE el mismo 200 genérico, exista o no ese correo — anti-enumeración,
     // mismo criterio que /auth/login (401 idéntico para ambos casos).
@@ -134,7 +145,8 @@ export function authMagicLinkRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (!rateOk) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
     const staff = await deps.coreRepo.consumeMagicLinkToken(hashInviteToken(tokenPlain));
-    if (!staff) {
+    // Enlace pedido antes de cambiar la contraseña o de cerrar todas las sesiones: ya no abre nada.
+    if (!staff || tokenAnteriorAlCorte(tokenPlain, staff)) {
       const url = new URL(`/${vertical}/login`, deps.env.appBaseUrl);
       url.searchParams.set("magic_link_error", "invalido_o_expirado");
       return c.redirect(url.toString(), 302);
@@ -147,7 +159,7 @@ export function authMagicLinkRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     // un solo uso y 60s de vida, que `GoogleCallback.tsx` (el mismo puente
     // compartido que ya usa Google, ver comentario de cabecera del archivo)
     // canjea de inmediato vía `POST /auth/exchange-code`.
-    const { tokenPlain: exchangeCode, tokenHash: exchangeCodeHash } = generateInviteToken();
+    const { tokenPlain: exchangeCode, tokenHash: exchangeCodeHash } = generarTokenDeCuenta(staff);
     await deps.coreRepo.createAuthExchangeCode({
       staffId: staff.id,
       codeHash: exchangeCodeHash,

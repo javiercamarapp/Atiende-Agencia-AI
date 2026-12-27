@@ -93,6 +93,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
   // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — jti -> revocado. Solo el `jti` se guarda, nunca el JWT completo
   // (mismo criterio que un password/token de invitación); ver `revokeRefreshToken`.
   private readonly revokedRefreshTokenJtis = new Set<string>();
+  private readonly consumidosEn = new Map<string, number>();
   // Hallazgo de auditoría (rubro 2, severidad ALTA, "no hay forma de invalidar
   // sesiones activas de un usuario") — userId -> ISO 8601 del corte de
   // `revokeAllRefreshTokens`. Mapa aparte en vez de mutar el `StaffUserRow` guardado
@@ -494,6 +495,18 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
 
   async revokeRefreshToken(input: RevokeRefreshTokenInput): Promise<void> {
     this.revokedRefreshTokenJtis.add(input.jti);
+  }
+
+  async consumirRefreshToken(input: RevokeRefreshTokenInput & { readonly familia: string | null }): Promise<"ok" | "reciente" | "repetido"> {
+    if (input.familia !== null && this.revokedRefreshTokenJtis.has(input.familia)) return "repetido";
+    if (!this.revokedRefreshTokenJtis.has(input.jti)) {
+      this.revokedRefreshTokenJtis.add(input.jti);
+      this.consumidosEn.set(input.jti, Date.now());
+      return "ok";
+    }
+    if (Date.now() - (this.consumidosEn.get(input.jti) ?? 0) < 30_000) return "reciente";
+    if (input.familia !== null) this.revokedRefreshTokenJtis.add(input.familia);
+    return "repetido";
   }
 
   async isRefreshTokenRevoked(jti: string): Promise<boolean> {

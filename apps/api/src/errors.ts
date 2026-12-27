@@ -17,6 +17,11 @@ export const Errors = {
     new ApiError(429, "too_many_requests", "Demasiados intentos de inicio de sesión. Intenta de nuevo en unos minutos.", {
       "Retry-After": String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
     }),
+  /** La cuenta recibió demasiadas contraseñas malas desde lugares distintos: se pausa SOLO la contraseña; el enlace por correo y Google siguen. */
+  loginConContrasenaPausado: (retryAfterMs: number) =>
+    new ApiError(429, "too_many_requests", "Por seguridad, la entrada con contraseña está en pausa unos minutos. Entra con el enlace por correo o intenta más tarde.", {
+      "Retry-After": String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
+    }),
   payloadTooLarge: (message = "Payload demasiado grande.") => new ApiError(413, "payload_too_large", message),
   serviceUnavailable: (message = "Servicio no configurado.") => new ApiError(503, "service_unavailable", message),
   // ---- segundo factor / step-up / contrasena (L-01, L-02) ----

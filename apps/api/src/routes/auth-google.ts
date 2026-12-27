@@ -26,7 +26,6 @@ import {
   computeCodeChallenge,
   exchangeAuthorizationCode,
   generateCodeVerifier,
-  generateInviteToken,
   generateNonce,
   GoogleOAuthError,
   authMiddleware,
@@ -35,8 +34,12 @@ import {
   verifyOAuthState,
 } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
+import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
+import { generarTokenDeCuenta } from "../corte-sesiones.ts";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
+import { atarNavegador, esElMismoNavegador } from "../navegador-oauth.ts";
+import { exigirContrasenaActual } from "../reautenticacion.ts";
 import { EXCHANGE_CODE_TTL_MS } from "./auth.ts";
 import { completarRegistroConGoogle } from "./registro-restaurantes.ts";
 import type { AppDeps } from "../deps.ts";
@@ -89,12 +92,22 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const vertical = c.req.query("vertical");
     if (!isVertical(vertical)) throw Errors.validation("vertical inválida o ausente.");
 
+    // La cookie que ata el flujo a este navegador debe quedar en el mismo dominio al que regresa Google.
+    const canonico = new URL(google.redirectBaseUrl);
+    const host = c.req.header("host");
+    if (host && host !== canonico.host && c.req.query("canonico") === undefined) {
+      const url = new URL("/auth/google/iniciar", canonico);
+      url.searchParams.set("vertical", vertical);
+      url.searchParams.set("canonico", "1");
+      return c.redirect(url.toString(), 302);
+    }
+
     const codeVerifier = generateCodeVerifier();
     const codeChallenge = computeCodeChallenge(codeVerifier);
     const nonce = generateNonce();
     const redirectUri = `${google.redirectBaseUrl}${CALLBACK_PATH}`;
 
-    const state = await signOAuthState({ purpose: "login", vertical, nonce, codeVerifier, redirectUri }, deps.env.jwtSecret);
+    const state = await signOAuthState({ purpose: "login", vertical, nonce, codeVerifier, redirectUri, navegador: atarNavegador(c, google.redirectBaseUrl) }, deps.env.jwtSecret);
 
     const authorizationUrl = buildAuthorizationUrl({
       authBaseUrl: deps.env.googleStaffAuth.authBaseUrl,
@@ -116,7 +129,7 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.post("/auth/google/vincular/iniciar", async (c) => {
     const google = deps.env.googleOAuth;
     if (!google) throw noConfigurado();
-    const body = await readJsonCapped<{ orgSlug?: unknown; vertical?: unknown }>(c.req.raw, 1024);
+    const body = await readJsonCapped<{ orgSlug?: unknown; vertical?: unknown; password?: unknown }>(c.req.raw, 2 * 1024);
     if (typeof body.orgSlug !== "string" || !SLUG_RE.test(body.orgSlug)) throw Errors.validation("orgSlug inválido o ausente.");
     // Se vincula desde "Seguridad de la cuenta" de restaurantes; sin `vertical` se asume restaurantes.
     if (body.vertical !== undefined && !isVertical(body.vertical)) throw Errors.validation("vertical inválida.");
@@ -127,10 +140,13 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const memberships = await deps.coreRepo.findMembershipsByUserId(userId);
     if (!memberships.some((m) => m.vertical === vertical && m.organizationSlug === body.orgSlug)) throw Errors.forbidden("No perteneces a esa organización.");
 
+    // Vincular agrega otra forma de entrar que sobrevive a cambiar la contraseña: se pide la actual, igual que para quitarla.
+    await exigirContrasenaActual(deps, c, body.password);
+
     const codeVerifier = generateCodeVerifier();
     const nonce = generateNonce();
     const redirectUri = `${google.redirectBaseUrl}${CALLBACK_PATH}`;
-    const state = await signOAuthState({ purpose: "link", vertical, nonce, codeVerifier, redirectUri, staffId: userId, orgSlug: body.orgSlug }, deps.env.jwtSecret);
+    const state = await signOAuthState({ purpose: "link", vertical, nonce, codeVerifier, redirectUri, staffId: userId, orgSlug: body.orgSlug, navegador: atarNavegador(c, google.redirectBaseUrl) }, deps.env.jwtSecret);
     const url = buildAuthorizationUrl({
       authBaseUrl: deps.env.googleStaffAuth.authBaseUrl,
       clientId: google.clientId,
@@ -174,6 +190,9 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const verticalVinculo: Vertical = isVertical(vertical) ? vertical : "restaurantes";
 
     try {
+      // El `state` demuestra que el flujo lo inició este servidor; la cookie, que lo inició ESTE navegador.
+      if (!esElMismoNavegador(c, oauthState.navegador)) throw new GoogleOAuthError("state_invalido", "El flujo de Google se inició en otro navegador.");
+
       const { idToken } = await exchangeAuthorizationCode({
         tokenUrl: deps.env.googleStaffAuth.tokenUrl,
         clientId: google.clientId,
@@ -198,7 +217,10 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
         const owner = await deps.coreRepo.findStaffByGoogleSub(claims.sub);
         // Ya vinculada a OTRA cuenta: no se reasigna ni se revela de quien es.
         if (owner && owner.id !== staffId) return c.redirect(vincularRetornoUrl(deps.env.appBaseUrl, verticalVinculo, orgSlug, "google_ya_vinculada").toString(), 302);
-        if (!owner) await deps.coreRepo.linkGoogleIdentity({ staffId, sub: claims.sub, email: claims.email.toLowerCase() });
+        if (!owner) {
+          await deps.coreRepo.linkGoogleIdentity({ staffId, sub: claims.sub, email: claims.email.toLowerCase() });
+          await avisarCambioDeCuenta(deps, c, { cambio: "google_vinculada", userId: staffId });
+        }
         return c.redirect(vincularRetornoUrl(deps.env.appBaseUrl, verticalVinculo, orgSlug, "ok").toString(), 302);
       }
 
@@ -241,7 +263,7 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       // solo un código de intercambio opaco de un solo uso y 60s de vida, que
       // `GoogleCallback.tsx` canjea de inmediato vía `POST /auth/exchange-code`
       // por `{token, refreshToken}` en el BODY de una respuesta JSON.
-      const { tokenPlain: exchangeCode, tokenHash: exchangeCodeHash } = generateInviteToken();
+      const { tokenPlain: exchangeCode, tokenHash: exchangeCodeHash } = generarTokenDeCuenta(staff);
       await deps.coreRepo.createAuthExchangeCode({
         staffId: staff.id,
         codeHash: exchangeCodeHash,

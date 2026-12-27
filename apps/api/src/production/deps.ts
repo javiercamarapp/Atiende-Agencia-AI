@@ -49,6 +49,7 @@ import type { SaludMetaDeps } from "../salud/salud-meta.ts";
 import { loadApiEnv } from "../env.ts";
 import type { AppDeps } from "../deps.ts";
 import { ProductionCoreRepository } from "./core-repository.ts";
+import { registrarLimitesCompartidos } from "./limites-compartidos.ts";
 import { encolarComandaParaPedido } from "@atiende/domain-restaurantes/softrestaurant";
 import { crearPuertoNotasDeVoz } from "../routes/verticals/restaurantes/transcripcion-voz.ts";
 import { construirWhatsAppMeta } from "../whatsapp-credenciales/produccion.ts";
@@ -210,6 +211,7 @@ export function buildProductionDeps(): AppDeps {
   // Con el certificado de la autoridad del proveedor la conexion verifica al servidor; sin la variable, se cifra sin autenticarlo (como siempre).
   const sslCa = process.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n").trim() || undefined;
   const engine = openManagedPostgres({ connectionString: databaseUrl, ...(sslCa ? { sslCa } : {}) });
+  registrarLimitesCompartidos(engine);
 
   // Gateway LLM real — `undefined` si NINGÚN proveedor (Anthropic/OpenAI/
   // OpenRouter) tiene API key configurada, ver ./llm-gateway.ts. Se construye UNA

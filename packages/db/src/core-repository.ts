@@ -378,6 +378,14 @@ export interface CoreRepository {
    *  navegador que lo pidió, sin impedir que ESE MISMO refresh token (ya copiado o
    *  interceptado) siga sirviendo para sacar access tokens nuevos. */
   isRefreshTokenRevoked(jti: string): Promise<boolean>;
+
+  /**
+   * Gasta un refresh token en un solo paso: de dos peticiones con el mismo token solo una recibe `ok`.
+   * - `reciente`: ya se gastó hace segundos (dos pestañas renovando a la vez). No se emite sesión, pero tampoco se trata como robo.
+   * - `repetido`: se gastó antes o su inicio de sesión fue cortado. Con `familia`, deja sin efecto todo lo que descienda de ese inicio de sesión.
+   * Base sin la migración 0120: mismas comprobaciones de siempre (consultar y revocar), sin `reciente` ni familias.
+   */
+  consumirRefreshToken(input: RevokeRefreshTokenInput & { readonly familia: string | null }): Promise<"ok" | "reciente" | "repetido">;
   /** POST /auth/revoke-sessions — hallazgo de auditoría (rubro 2, severidad ALTA: "no
    *  hay forma de invalidar sesiones activas de un usuario", ej. tras cambio de
    *  contraseña o sospecha de compromiso). Marca `core.staff_user.sessions_revoked_at

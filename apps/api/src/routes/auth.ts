@@ -11,11 +11,12 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { avisarAceptacionInvitacionSuperadmin } from "./superadmin-organizaciones-equipo.ts";
 import { authMiddleware, generateInviteToken, hashInviteToken, signAccessToken, signRefreshToken, verifyAccessToken, verifyRefreshToken } from "@atiende/core-auth";
-import type { CoreAuthHonoEnv } from "@atiende/core-auth";
+import type { CoreAuthHonoEnv, RefreshTokenClaims } from "@atiende/core-auth";
 import type { Vertical } from "@atiende/core-tenancy";
 import type { InvitacionPendiente, MembershipRow, StaffUserRow } from "@atiende/db";
 import { hashPassword, verifyPassword, StaffInviteCuentaError, StaffInviteInvalidError, StaffInviteYaMiembroError, StaffSecurityUnavailableError } from "@atiende/db";
-import { getDefaultLoginLockout, rateLimit } from "@atiende/core-ratelimit";
+import { getAccountLoginLockout, getDefaultLoginLockout, rateLimit } from "@atiende/core-ratelimit";
+import { corteDeSesiones, refreshVigente, tokenAnteriorAlCorte } from "../corte-sesiones.ts";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
@@ -40,6 +41,8 @@ import { enmascararCorreoInvitado } from "./verticals/restaurantes/admin-staff.t
 // identidad (un atacante no debe poder rotar de IP para evadirlo sin límite --
 // ambos ejes cuentan).
 const LOGIN_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
+/** Por IP, con cualquier correo: holgado para un local entero que entra desde el mismo wifi. */
+const LOGIN_IP_RATE_LIMIT = { max: 100, windowMs: 5 * 60_000 } as const;
 const REFRESH_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 const ACCEPT_INVITE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
 /** Tope por IP sola: el token lo pone quien llama, así que una llave que lo incluye no acota el total de intentos. Holgado para un equipo entero
@@ -74,6 +77,8 @@ interface LoginBody {
 
 interface SelectOrgBody {
   readonly organizationId?: unknown;
+  /** Refresh token de la sesión que cambia de organización; no se gasta. */
+  readonly refreshToken?: unknown;
 }
 
 interface AcceptInviteBody {
@@ -140,6 +145,10 @@ async function registrarSesionBestEffort(deps: AppDeps, ctx: IssueSessionContext
 export interface IssueSessionContext {
   readonly c: Context;
   readonly replacesJti?: string | null;
+  /** Corte de sesiones que tenía la cuenta cuando se comprobó su identidad (ver `corte-sesiones.ts`). Sin él se lee el vigente. */
+  readonly corte?: number;
+  /** Inicio de sesión del que desciende (rotación). Sin él empieza uno nuevo. */
+  readonly familia?: string;
 }
 
 /**
@@ -207,7 +216,8 @@ export async function issueSession(deps: AppDeps, staffId: string, email: string
     deps.env.jwtSecret,
     deps.env.accessTokenTtlSeconds,
   );
-  const refreshToken = await signRefreshToken(staffId, deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds);
+  const corte = ctx?.corte ?? corteDeSesiones((await deps.coreRepo.findStaffById(staffId)) ?? {});
+  const refreshToken = await signRefreshToken(staffId, deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds, { corte, familia: ctx?.familia });
   if (ctx) await registrarSesionBestEffort(deps, ctx, staffId, refreshToken);
   // Auditoria de INICIOS de sesion del personal de restaurantes (migracion 098): solo un login nuevo, no la rotacion de /auth/refresh.
   if (ctx && !ctx.replacesJti && first?.vertical === "restaurantes") await registrarInicioSesionBestEffort(deps, ctx, staffId, first.organizationId);
@@ -234,7 +244,7 @@ export async function issueSession(deps: AppDeps, staffId: string, email: string
  * - Lo que ya nace de una sesión (refresh, select-org, cambiar contraseña, cerrar las demás) sigue usando `issueSession`: no vuelve a pedir el código.
  */
 export async function sesionOReto(deps: AppDeps, c: Context, staff: StaffUserRow): Promise<Response> {
-  if (staff.segundoFactorActivo !== true) return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
+  if (staff.segundoFactorActivo !== true) return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c, corte: corteDeSesiones(staff) }), 200);
   const repo = requireSecurityRepo(deps);
   const { tokenPlain, tokenHash } = generateInviteToken();
   const venceEn = await orUnavailable(() => repo.crearRetoAcceso(staff.id, tokenHash));
@@ -257,6 +267,13 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       category: "auth:login",
     });
     if (!loginAllowed) throw Errors.tooManyRequests("Demasiados intentos de inicio de sesión. Intenta de nuevo en unos minutos.");
+    // La llave de arriba es IP+correo: estos dos cierran las otras dos direcciones, una IP que prueba muchos correos y muchas IP contra una cuenta.
+    if (!(await rateLimit(`auth:login-ip:${requestActor(c.req.raw)}`, LOGIN_IP_RATE_LIMIT.max, LOGIN_IP_RATE_LIMIT.windowMs, { category: "auth:login" }))) {
+      throw Errors.tooManyRequests("Demasiados intentos de inicio de sesión. Intenta de nuevo en unos minutos.");
+    }
+    const porCuenta = getAccountLoginLockout();
+    const cuentaBloqueada = await porCuenta.status(email);
+    if (cuentaBloqueada.locked) throw Errors.loginConContrasenaPausado(cuentaBloqueada.retryAfterMs);
 
     // PL-09: bloqueo temporal con backoff por intentos FALLIDOS, llave IP+correo (la misma que el rate
     // limit). Se consulta ANTES de tocar la base o scrypt, y aplica igual a correos inexistentes: el
@@ -269,14 +286,16 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
     const invalidCredentials = () => Errors.unauthorized("Correo o contraseña incorrectos.");
     const staff = await deps.coreRepo.findStaffByEmail(email);
-    // Correo inexistente: se verifica contra un hash señuelo para que el costo (scrypt) y por tanto el
-    // tiempo de respuesta no delaten si la cuenta existe.
-    const valid = await verifyPassword(password, staff ? staff.passwordHash : await decoyPasswordHash());
-    if (!staff || !valid) {
+    // Correo inexistente o cuenta sin contraseña: se verifica contra un hash señuelo para que el costo (scrypt) y por tanto el
+    // tiempo de respuesta no delaten si la cuenta existe. El señuelo nunca deja entrar.
+    const valid = await verifyPassword(password, staff?.passwordHash ?? (await decoyPasswordHash()));
+    if (!staff || staff.passwordHash === null || !valid) {
       await lockout.recordFailure(lockKey);
+      await porCuenta.recordFailure(email);
       throw invalidCredentials();
     }
     await lockout.recordSuccess(lockKey);
+    await porCuenta.recordSuccess(email);
 
     if (staff.createdVia === "registro_autoservicio" && !staff.emailVerifiedAt) {
       throw Errors.forbidden("Todavía no confirmas tu correo. Revisa tu bandeja o pide que te reenvíen el enlace de verificación.");
@@ -321,32 +340,14 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     });
     if (!refreshAllowed) throw Errors.tooManyRequests("Demasiados intentos de refresco de sesión. Intenta de nuevo en unos minutos.");
 
-    let sub: string;
-    let jti: string;
-    let iat: number;
-    let exp: number;
+    let claims: RefreshTokenClaims;
     try {
-      const claims = await verifyRefreshToken(body.refreshToken, deps.env.jwtSecret);
-      sub = claims.sub;
-      jti = claims.jti;
-      iat = claims.iat;
-      exp = claims.exp;
+      claims = await verifyRefreshToken(body.refreshToken, deps.env.jwtSecret);
     } catch {
       throw Errors.unauthorized("Refresh token inválido o expirado.");
     }
 
-    // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel"): un refresh token cuyo `jti` ya fue revocado (el staff cerró sesión
-    // con él vía POST /auth/logout, O el propio uso de este mismo token vía rotación
-    // más abajo) no puede reemitir sesión, aunque el JWT en sí siga siendo
-    // criptográficamente válido y no haya expirado todavía — sin este chequeo,
-    // /auth/logout solo habría limpiado el localStorage de QUIEN pidió logout, sin
-    // impedir que ese mismo refresh token (copiado o interceptado antes) siguiera
-    // sirviendo para sacar access tokens nuevos indefinidamente.
-    if (await deps.coreRepo.isRefreshTokenRevoked(jti)) {
-      throw Errors.unauthorized("Refresh token inválido o expirado.");
-    }
-
-    const staff = await deps.coreRepo.findStaffById(sub);
+    const staff = await deps.coreRepo.findStaffById(claims.sub);
     if (!staff) throw Errors.unauthorized();
 
     // Hallazgo de auditoría (rubro 2, severidad ALTA, "no hay forma de invalidar
@@ -354,22 +355,25 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     // sessions.sql`. Un refresh token emitido ANTES del corte que fijó POST
     // /auth/revoke-sessions se rechaza aquí, aunque su `jti` individual nunca haya
     // sido revocado uno por uno (no hay forma de enumerarlos todos).
-    if (staff.sessionsRevokedAt && iat * 1000 < new Date(staff.sessionsRevokedAt).getTime()) {
+    if (!refreshVigente(claims, staff)) {
       throw Errors.unauthorized("Refresh token inválido o expirado.");
     }
 
     // BAJA DE EMPLEADO: NO se rechaza por "cero membresias" de forma global (eso dejaria sin sesion a usuarios legitimos que aun no tienen
     // membresia: registro autoservicio, invitado antes de aceptar, flujos de Google/select-org). La baja corta la reemision
     // por el corte `sessionsRevokedAt` de arriba: restaurantes/admin-staff.ts lo fija al quedar la persona sin membresias.
-    // Hallazgo de auditoría (rubro 2, severidad ALTA, "el refresh token vive 30 días
-    // sin rotación"): se revoca el refresh token PRESENTADO antes de emitir uno nuevo
-    // — cada uso es de un solo tiro. Un replay del mismo refresh token (robado o
-    // interceptado) después de este punto encuentra su `jti` ya en
-    // `core.revoked_refresh_token` y es rechazado por el chequeo de arriba, igual que
-    // si el staff hubiera hecho logout explícito con él.
-    await deps.coreRepo.revokeRefreshToken({ jti, userId: sub, expiresAt: new Date(exp * 1000).toISOString() });
+    // El refresh token PRESENTADO se gasta aquí, en un solo paso: cada uno sirve una vez, y uno ya gastado (por una renovación, por /auth/logout o al
+    // cerrar esa sesión) no vuelve a emitir nada.
+    const uso = await deps.coreRepo.consumirRefreshToken({ jti: claims.jti, userId: claims.sub, expiresAt: new Date(claims.exp * 1000).toISOString(), familia: claims.fam ?? null });
+    // Dos pestañas renovando a la vez: la otra ya tiene la sesión nueva. 429 = «ahora no», la web conserva la sesión y usa la que guardó la otra.
+    if (uso === "reciente") throw Errors.tooManyRequests("Tu sesión se está renovando en otra pestaña. Intenta de nuevo.");
+    if (uso === "repetido") {
+      logEvent(c, "warn", "refresh_token_repetido", { userId: claims.sub });
+      throw Errors.unauthorized("Refresh token inválido o expirado.");
+    }
 
-    return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c, replacesJti: jti }), 200);
+    // La sesión nueva lleva el corte leído ANTES de gastar el token: si en medio hubo otro corte, nace sin efecto.
+    return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c, replacesJti: claims.jti, corte: corteDeSesiones(staff), familia: claims.fam }), 200);
   });
 
   // Hallazgo de auditoría (P2, "tokens de sesión completos en query params de
@@ -403,7 +407,7 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     // `null` si el código no existe, ya se usó, o venció; nunca se distingue
     // cuál de los tres casos fue (mismo criterio que magic-link/refresh).
     const staff = await deps.coreRepo.consumeAuthExchangeCode(hashInviteToken(raw.code));
-    if (!staff) throw Errors.unauthorized("Código de intercambio inválido, ya usado, o expirado.");
+    if (!staff || tokenAnteriorAlCorte(raw.code, staff)) throw Errors.unauthorized("Código de intercambio inválido, ya usado, o expirado.");
 
     return sesionOReto(deps, c, staff);
   });
@@ -449,6 +453,10 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
         userId: claims.sub,
         expiresAt: new Date(claims.exp * 1000).toISOString(),
       });
+      // También lo que descienda de ese inicio de sesión: quien cierra puede traer un token que ya se renovó en otra pestaña.
+      if (claims.fam) {
+        await deps.coreRepo.revokeRefreshToken({ jti: claims.fam, userId: claims.sub, expiresAt: new Date((claims.exp + deps.env.refreshTokenTtlSeconds) * 1000).toISOString() });
+      }
     }
 
     return c.json({ ok: true }, 200);
@@ -502,7 +510,16 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const body = (await c.req.json().catch(() => ({}))) as SelectOrgBody;
     if (typeof body.organizationId !== "string" || !body.organizationId) throw Errors.validation("organizationId requerido");
 
-    const memberships = await deps.coreRepo.findMembershipsByUserId(c.get("userId"));
+    // El par nuevo es una sesión más de la cuenta: nace de una sesión viva (su refresh token), nunca solo del token de acceso, que sigue siendo válido
+    // unos minutos después de cerrar sesión o de cambiar la contraseña.
+    const userId = c.get("userId");
+    const vigente = typeof body.refreshToken === "string" ? await verifyRefreshToken(body.refreshToken, deps.env.jwtSecret).catch(() => null) : null;
+    const staff = vigente?.sub === userId ? await deps.coreRepo.findStaffById(userId) : null;
+    if (!vigente || !staff || !refreshVigente(vigente, staff) || (await deps.coreRepo.isRefreshTokenRevoked(vigente.jti)) || (vigente.fam !== undefined && (await deps.coreRepo.isRefreshTokenRevoked(vigente.fam)))) {
+      throw Errors.unauthorized("Tu sesión venció. Inicia sesión de nuevo.");
+    }
+
+    const memberships = await deps.coreRepo.findMembershipsByUserId(userId);
     const membership = memberships.find((m) => m.organizationId === body.organizationId);
     if (!membership) throw Errors.forbidden("No perteneces a esa organización.");
 
@@ -517,7 +534,8 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       deps.env.jwtSecret,
       deps.env.accessTokenTtlSeconds,
     );
-    const refreshToken = await signRefreshToken(c.get("userId"), deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds);
+    const refreshToken = await signRefreshToken(userId, deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds, { corte: corteDeSesiones(staff) });
+    await registrarSesionBestEffort(deps, { c }, userId, refreshToken);
     return c.json({ token, refreshToken }, 200);
   });
 

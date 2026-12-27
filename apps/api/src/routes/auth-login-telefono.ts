@@ -37,6 +37,8 @@ const BODY_MAX_BYTES = 1024;
 const CUERPO_FIJO_SIN_CODIGO = "Código de acceso de atiende";
 /** Piso de tiempo de una solicitud EXITOSA: la misma duracion exista o no la cuenta (el envio a Meta solo ocurre si existe). */
 export const PISO_RESPUESTA_MS = 1500;
+/** Piso de tiempo de un codigo rechazado. */
+const PISO_RECHAZO_MS = 600;
 /** Tope de espera al despacho post-commit; si Meta tarda mas, el envio sigue en el cron y la respuesta no se retrasa. */
 const TOPE_DESPACHO_MS = 1200;
 const SAL_SENUELO = "0".repeat(32);
@@ -152,6 +154,7 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   app.post("/auth/login-telefono/verificar", async (c) => {
+    const inicio = Date.now();
     if (!(await habilitado(deps))) throw Errors.serviceUnavailable(MENSAJE_NO_DISPONIBLE);
     const raw = await readJsonCapped<{ telefono?: unknown; codigo?: unknown }>(c.req.raw, BODY_MAX_BYTES).catch(() => ({}) as { telefono?: unknown; codigo?: unknown });
     const telefono = normalizarTelefonoMx(raw.telefono);
@@ -193,6 +196,8 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (staff === "no_disponible") throw Errors.serviceUnavailable(MENSAJE_NO_DISPONIBLE);
     if (!staff) {
       await lockout.recordFailure(lockKey);
+      // Con un código vivo se hacen más consultas que sin él: el rechazo tarda lo mismo en los dos casos.
+      await dormir(Math.max(0, inicio + Math.min(piso, PISO_RECHAZO_MS) - Date.now()));
       throw Errors.unauthorized(MENSAJE_CODIGO_MALO);
     }
     await lockout.recordSuccess(lockKey);

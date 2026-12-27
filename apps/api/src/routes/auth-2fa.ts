@@ -23,6 +23,7 @@ import { rateLimit } from "@atiende/core-ratelimit";
 import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
+import { exigirContrasenaActual } from "../reautenticacion.ts";
 import { checkSecondFactor, leerSegundoFactor, orUnavailable, requireSecurityRepo, throwForSecondFactor } from "../second-factor.ts";
 import type { AppDeps } from "../deps.ts";
 
@@ -66,6 +67,8 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const repo = requireSecurityRepo(deps);
     await throttle(c);
     if (!(await protegeLaEntrada(c.get("userId")))) throw Errors.twoFactorUnavailable();
+    // Quien activa el factor decide quién puede volver a entrar: una sesión abierta no basta.
+    await exigirContrasenaActual(deps, c, (await readJsonCapped<CodeBody>(c.req.raw, 2 * 1024)).password);
     const secret = generateTotpSecret();
     try {
       await orUnavailable(() => repo.beginTotpEnrollment(c.get("userId"), encryptStaffTotpSecret(secret, deps.env.jwtSecret)));
