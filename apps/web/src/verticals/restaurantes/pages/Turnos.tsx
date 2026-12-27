@@ -231,7 +231,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
                 </Button>
               )}
               {turnos.length === 0 && (
-                <Button variant="outline" onClick={() => setTurnos(TURNOS_SUGERIDOS)}>
+                <Button variant="outline" onClick={() => editar(() => TURNOS_SUGERIDOS)}>
                   {t("restaurantes.turnos.usarDoble")}
                 </Button>
               )}

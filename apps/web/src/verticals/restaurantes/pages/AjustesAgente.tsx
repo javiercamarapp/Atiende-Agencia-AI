@@ -227,6 +227,60 @@ function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, cap
                       {t("restaurantes.ajustesAgente.noDisponibleAun")}
                     </StatusBadge>
                   ) : null}
+                </div>
+                <CardDescription>{t("restaurantes.ajustesAgente.preset.descripcion")}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {!ambienteListo ? (
+                  <p role="status" data-testid="preset-no-disponible" className="text-xs text-muted-foreground">
+                    {t("restaurantes.ajustesAgente.preset.noDisponible")}
+                  </p>
+                ) : null}
+                <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground" data-testid="preset-valores">
+                  <li>
+                    {t("restaurantes.ajustesAgente.preset.ritmo", {
+                      ritmo: RITMOS.find((r) => r.id === presetHumano.ritmo)?.rotulo ?? presetHumano.ritmo,
+                      estilo: ESTILOS.find((e) => e.id === presetHumano.estilo)?.rotulo ?? presetHumano.estilo,
+                      temperatura: presetHumano.temperatura.toFixed(1),
+                    })}
+                  </li>
+                  <li>
+                    {t("restaurantes.ajustesAgente.preset.ambiente", {
+                      ambiente: PRESETS_AMBIENTE.find((p) => p.id === presetHumano.fondo.preset)?.rotulo ?? presetHumano.fondo.preset,
+                      fondo: String(presetHumano.fondo.volumen),
+                      tecleo: String(presetHumano.tecleo.volumen),
+                    })}
+                  </li>
+                  <li>{t("restaurantes.ajustesAgente.preset.naturalidad")}</li>
+                </ul>
+                <div data-testid="preset-voces">
+                  <p className="text-sm font-medium text-foreground mb-1">{t("restaurantes.ajustesAgente.preset.vozSugerida")}</p>
+                  <ul className="space-y-0.5 text-xs text-muted-foreground">
+                    {[presetHumano.voz.principal, ...presetHumano.voz.alternativas].map((v, i) => (
+                      <li key={v}>
+                        <span className="font-medium text-foreground">{v}</span> · {presetHumano.voz.descripciones[v] ?? "—"}
+                        {t(i === 0 ? "restaurantes.ajustesAgente.preset.sugerida" : "restaurantes.ajustesAgente.preset.alternativa")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {presetHumano.vozPorMotor ? (
+                  <p className="text-xs text-muted-foreground" data-testid="preset-voz-motores">
+                    {t("restaurantes.ajustesAgente.preset.porMotor", { gemini: presetHumano.vozPorMotor["gemini-live"].principal, cascada: presetHumano.vozPorMotor.cascada.principal })}
+                  </p>
+                ) : null}
+                <p className="text-xs text-muted-foreground" data-testid="preset-acento">
+                  {presetHumano.acento}
+                </p>
+                <div>
+                  <Button type="button" variant="outline" onClick={aplicarPresetHumano} disabled={!ambienteListo}>
+                    {t("restaurantes.ajustesAgente.preset.aplicar")}
+                  </Button>
+                  <p className="mt-1.5 text-xs text-muted-foreground">{t("restaurantes.ajustesAgente.preset.aplicarNota")}</p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
           {conVoz && (
           <Card className="max-[1000px]:order-5" data-testid="seccion-tecleo">
             <CardHeader>
