@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { ColoniaApi, PatronesVista } from "@atiende/domain-restaurantes/cfo";
 import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, Plegado, StatusBadge, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
+import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { restaurantesCfoPatrones } from "@atiende/ui/i18n/restaurantes/cfoPatrones";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { fetchPatrones } from "./cfo-client.ts";
@@ -43,8 +44,17 @@ export function agruparColoniasChicas(colonias: readonly ColoniaApi[], k = K_COL
   return [...grandes, ...otras.values()];
 }
 
+const CLAVE_DIA = ["restaurantes.cfo.dia.1", "restaurantes.cfo.dia.2", "restaurantes.cfo.dia.3", "restaurantes.cfo.dia.4", "restaurantes.cfo.dia.5", "restaurantes.cfo.dia.6", "restaurantes.cfo.dia.7"] as const;
+
 function Semanal({ d }: { readonly d: PatronesVista }) {
-  const filas = d.estacionalidadSemanal;
+  const td = useT(restaurantesCfo);
+  // El servidor manda el dia en español; la pantalla lo dice en su idioma.
+  const nombre = (dow: number, respaldo: string): string => {
+    const clave = CLAVE_DIA[dow - 1];
+    const dia = clave ? td(clave) : respaldo;
+    return dia.charAt(0).toUpperCase() + dia.slice(1);
+  };
+  const filas = d.estacionalidadSemanal.map((f) => ({ ...f, etiqueta: nombre(f.dow, f.etiqueta) }));
   const conDato = filas.filter((f) => f.promedioDiaCentavos !== null);
   const media = conDato.length > 0 ? conDato.reduce((s, f) => s + (f.promedioDiaCentavos ?? 0), 0) / conDato.length : 0;
   const picos = conDato.filter((f) => media > 0 && (f.promedioDiaCentavos ?? 0) >= media * UMBRAL_PICO);

@@ -122,8 +122,8 @@ export function TablaODosLineas({ tabla, filas, aria, barra, pie }: { readonly t
   if (filas.length === 0) return <>{tabla}</>;
   return (
     <>
-      <div className="hidden md:block">{tabla}</div>
-      <div className="md:hidden">
+      <div className="hidden lg:block">{tabla}</div>
+      <div className="lg:hidden">
         <RenglonesCfo filas={filas} aria={aria} {...(barra ? { barra } : {})} />
         {pie}
       </div>

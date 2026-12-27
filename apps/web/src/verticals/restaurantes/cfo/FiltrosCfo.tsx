@@ -224,7 +224,7 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar, po
             </SheetContent>
           </Sheet>
         </div>
-        <div className="hidden min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex">
+        <div className="hidden w-full min-w-0 flex-wrap items-center gap-2 sm:flex xl:w-auto xl:flex-1">
           <FiltrosSecundarios en="barra" {...secundarios} />
         </div>
       </div>
