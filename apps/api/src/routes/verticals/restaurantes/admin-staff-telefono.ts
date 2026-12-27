@@ -9,6 +9,7 @@
 // `core.chofer_login_telefono_guardar/quitar/listar` (security definer, exigen auth.uid() con autoridad y un repartidor elegible).
 // La bitacora NO guarda el telefono.
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { assertVerticalRole, authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import type { TenantDbSession } from "@atiende/core-tenancy";
@@ -19,6 +20,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { normalizarTelefonoMx } from "../../../login-telefono/telefono.ts";
+import { dentroDelAlcance, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 const MENSAJE_NO_DISPONIBLE = "El acceso con celular todavía no está disponible: requiere activar LOGIN_CHOFER_WHATSAPP y aplicar la migración 0059.";
 
@@ -47,16 +49,27 @@ export function restaurantesAdminStaffTelefonoRoutes(deps: AppDeps): Hono<CoreAu
   app.get(listaPath, async (c) => {
     assertVerticalRole(c, MANAGER_ROLES);
     try {
+      const alcance = await resolveEffectivePropertyIds(deps, c, c.get("organizationId"), null);
       const filas = await repo(c.get("db")).listarTelefonos(c.get("organizationId"));
+      if (alcance !== null) {
+        const propios = new Set((await repartidores(c)).filter((m) => dentroDelAlcance(alcance, m.propertyIds)).map((m) => m.userId));
+        return c.json({ telefonos: filas.filter((f) => propios.has(f.userId)).map((f) => ({ userId: f.userId, telefonoEnmascarado: f.telefonoEnmascarado })) });
+      }
       return c.json({ telefonos: filas.map((f) => ({ userId: f.userId, telefonoEnmascarado: f.telefonoEnmascarado })) });
     } catch (err) {
       return traducir(err);
     }
   });
 
-  async function objetivoRepartidor(c: Parameters<typeof assertVerticalRole>[0], userId: string): Promise<void> {
-    const miembros = await deps.coreStaffRepo(c.get("db")).listMembersByVerticalRole(c.get("organizationId"), "repartidor");
-    if (!miembros.some((m) => m.userId === userId)) throw Errors.notFound("Ese repartidor no pertenece a esta organización.");
+  function repartidores(c: Context<CoreAuthHonoEnv>) {
+    return deps.coreStaffRepo(c.get("db")).listMembersByVerticalRole(c.get("organizationId"), "repartidor");
+  }
+
+  /** El celular ES la credencial del repartidor: solo la toca quien gobierna todas sus sucursales. Fuera de alcance = 404, igual que inexistente. */
+  async function objetivoRepartidor(c: Context<CoreAuthHonoEnv>, userId: string): Promise<void> {
+    const alcance = await resolveEffectivePropertyIds(deps, c, c.get("organizationId"), null);
+    const objetivo = (await repartidores(c)).find((m) => m.userId === userId);
+    if (!objetivo || !dentroDelAlcance(alcance, objetivo.propertyIds)) throw Errors.notFound("Ese repartidor no pertenece a esta organización.");
   }
 
   app.put(itemPath, async (c) => {
@@ -83,6 +96,8 @@ export function restaurantesAdminStaffTelefonoRoutes(deps: AppDeps): Hono<CoreAu
     assertVerticalRole(c, MANAGER_ROLES);
     const organizationId = c.get("organizationId");
     const userId = c.req.param("userId");
+    repo(c.get("db"));
+    await objetivoRepartidor(c, userId);
     let borrado: boolean;
     try {
       borrado = await repo(c.get("db")).quitarTelefono(organizationId, userId);
