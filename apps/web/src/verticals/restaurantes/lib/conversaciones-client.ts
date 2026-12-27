@@ -34,6 +34,8 @@ export const CALLBACK_RESULTADO_LABEL: Readonly<Record<CallbackResultado, string
 export interface EscalacionWire {
   readonly nivel: 0 | 1 | 2;
   readonly minutosEspera: number;
+  /** Minutos con los que se avisa a administración: ahí el arco de espera queda lleno. Un API anterior no lo manda. */
+  readonly topeMin?: number;
   readonly sinCobertura: boolean;
   readonly avisarAdministracion: boolean;
   readonly destinatarios: readonly { readonly userId: string; readonly nombre: string | null; readonly orden: number }[];
@@ -83,6 +85,7 @@ export interface DetalleWire {
     readonly solicitadaEn: string;
     readonly tomadaPor: string | null;
     readonly tomadaPorNombre: string | null;
+    readonly tomadaEn?: string | null;
   } | null;
   readonly notas: readonly { readonly id: string; readonly autor: string | null; readonly texto: string; readonly creadoEn: string }[];
 }

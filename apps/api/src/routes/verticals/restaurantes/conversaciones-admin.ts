@@ -23,6 +23,7 @@ import {
   CALLBACK_ESTADOS,
   CALLBACK_RESULTADOS,
   CONVERSACION_CANALES,
+  ESCALACION_ADMIN_MIN,
   ConversacionesNoDisponibleError,
   ConversacionesConflictoError,
   ConversacionesRechazadaError,
@@ -141,7 +142,7 @@ export function restaurantesConversacionesAdminRoutes(deps: AppDeps): Hono<CoreA
       tomadaEn: i.tomadaAt,
       resultadoVoz: i.resultadoVoz,
       escalacion: escalacion
-        ? { nivel: escalacion.nivel, minutosEspera: escalacion.minutosEspera, sinCobertura: escalacion.sinCobertura, avisarAdministracion: escalacion.avisarAdministracion, destinatarios: escalacion.destinatarios.map((d) => ({ userId: d.userId, nombre: d.nombre, orden: d.orden })) }
+        ? { nivel: escalacion.nivel, minutosEspera: escalacion.minutosEspera, topeMin: ESCALACION_ADMIN_MIN, sinCobertura: escalacion.sinCobertura, avisarAdministracion: escalacion.avisarAdministracion, destinatarios: escalacion.destinatarios.map((d) => ({ userId: d.userId, nombre: d.nombre, orden: d.orden })) }
         : null,
     };
   }

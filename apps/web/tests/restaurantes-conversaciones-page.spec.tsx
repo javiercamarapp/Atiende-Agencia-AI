@@ -57,7 +57,7 @@ describe("ConversacionesPage (restaurantes)", () => {
     const texto = rendered.container.textContent ?? "";
     expect(/llamadas/i.test(texto)).toBe(visibles);
     expect(texto).toContain(visibles ? "Llamadas por devolver" : "Clientes por contactar");
-    expect(texto).toContain("Esperando a una persona");
+    expect(texto).toContain("Te esperan");
   });
 
   it("«Ver más» trae la página siguiente sin repetir y desaparece al llegar al final; lo escrito se conserva al cambiar de conversación", async () => {
@@ -98,9 +98,9 @@ describe("ConversacionesPage (restaurantes)", () => {
     rendered = renderComponent(<ConversacionesPage {...CTX} />);
     await esperar();
     const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("Esperando a una persona");
+    expect(texto).toContain("Te esperan");
     expect(texto).toContain("6 min sin respuesta: avisar al respaldo");
-    expect(texto).toContain("Ana — Turno 1 (principal)");
+    expect(texto).toContain("Ana, Turno 1 (principal)");
   });
 
   it("al elegir la conversacion y tomarla manda POST .../tomar y recarga la bandeja", async () => {
@@ -151,13 +151,19 @@ describe("ConversacionesPage (restaurantes)", () => {
     await esperar();
     const lineas = Array.from(rendered.container.querySelectorAll("section[aria-label='Mensajes'] .msg")).map((p) => p.textContent ?? "");
     expect(lineas).toHaveLength(6);
-    const horaEsperada = (iso: string) => new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
-    expect(lineas[0]).toBe(`Quiero cambiar mi pedidoCliente · ${horaEsperada("2026-10-30T18:00:00.000Z")}`);
-    expect(lineas[1]).toMatch(/^Claro, le paso con una personaAgente/);
-    expect(lineas[2]).toBe(`Soy Ana, le ayudoPersona (Ana Pérez) · ${horaEsperada("2026-10-30T18:05:00.000Z")}`);
-    expect(lineas[3]).toMatch(/^Respuesta sin nombrePersona del equipo/);
-    expect(lineas[4]).toBe(`Ya va su pedidoPersonal (app) · ${horaEsperada("2026-10-30T18:09:00.000Z")}`);
-    expect(lineas[5]).toBe("Mensaje viejo sin horaCliente");
+    const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { timeStyle: "short", timeZone: "America/Mexico_City" });
+    expect(lineas).toEqual([
+      `Quiero cambiar mi pedido${hora("2026-10-30T18:00:00.000Z")}`,
+      `Claro, le paso con una persona${hora("2026-10-30T18:00:05.000Z")}`,
+      `Soy Ana, le ayudo${hora("2026-10-30T18:05:00.000Z")}`,
+      `Respuesta sin nombre${hora("2026-10-30T18:06:00.000Z")}`,
+      `Ya va su pedido${hora("2026-10-30T18:09:00.000Z")}`,
+      "Mensaje viejo sin hora",
+    ]);
+    const voces = Array.from(rendered.container.querySelectorAll<HTMLElement>("[data-testid=hilo-voz]")).map((v) => [v.dataset.voz, v.querySelector("span")?.textContent]);
+    expect(voces).toEqual([["cliente", "Cliente"], ["agente", "Agente"], ["persona", "Ana Pérez"], ["persona", "Persona del equipo"], ["persona", "Personal (app)"], ["cliente", "Cliente"]]);
+    expect(rendered.container.querySelectorAll("[data-testid=hilo-dia]")).toHaveLength(1);
+    expect(rendered.container.querySelector("[data-testid=hilo-hito]")).toBeNull();
     expect(rendered.container.textContent).toContain("El personal atiende desde la app de WhatsApp Business");
     expect(rendered.container.textContent).not.toContain("Motivo: personal_app");
   });

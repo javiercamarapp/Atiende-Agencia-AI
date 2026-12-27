@@ -36,6 +36,7 @@ import type { SentStaffInvite, OrgMember, PerfilOperativo, RepartidorMember, Sta
 import { PerfilRepartidorDialogo } from "../components/PerfilRepartidorDialogo.tsx";
 import { TelefonoAccesoDialogo } from "../components/TelefonoAccesoDialogo.tsx";
 import { fetchTelefonosAcceso } from "../lib/login-telefono-client.ts";
+import { iniciales } from "../lib/iniciales.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const STAFF_INVITE_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -57,11 +58,7 @@ const ROLE_OPTIONS: readonly StaffVerticalRole[] = ["admin", "staff", "repartido
 /** Orden del directorio: de quien más puede a quien menos. */
 const GRUPOS = ["owner", "admin", "staff", "repartidor"] as const;
 
-/** «Lucía Xool» -> «LX»; un solo nombre, su primera letra. */
-export function iniciales(nombre: string): string {
-  const partes = nombre.trim().split(/\s+/).filter(Boolean);
-  return `${partes[0]?.[0] ?? ""}${partes.length > 1 ? partes[partes.length - 1]![0] : ""}`.toUpperCase();
-}
+export { iniciales };
 
 const INVITE_STATUS_TONE: Readonly<Record<string, StatusTone>> = {
   pending: "warning",
