@@ -8,11 +8,12 @@
 // GastoApi.tsx/Facturacion.tsx: sin librerías de gráficas/fecha nuevas.
 import { useEffect, useState } from "react";
 import { CircleCheck } from "lucide-react";
-import { AvisoFila, Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, PageContainer, StatusBadge, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { AvisoFila, Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, PageContainer, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { TareaEsperada } from "@atiende/ui/plan/TareaEsperada";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
 import { mensajeAviso } from "../lib/avisos.ts";
+import { fechaCortaEsMx, horaEsMx } from "../../lib/formato-fecha.ts";
 import { formatoRelativo } from "../../lib/notificaciones-presentacion.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
@@ -73,12 +74,7 @@ interface Resumen {
 }
 
 /** «11:45 a.m.» si fue hoy; con su día si no. */
-function hora(iso: string, ahora: number): string {
-  const dia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
-  const d = new Date(iso);
-  if (dia(d) !== dia(new Date(ahora))) return fechaHoraCorta(iso) ?? "—";
-  return d.toLocaleTimeString(localeActivo(), { timeZone: "America/Mexico_City", hour: "numeric", minute: "2-digit" });
-}
+const hora = (iso: string, ahora: number): string => (fechaCortaEsMx(new Date(iso)) === fechaCortaEsMx(new Date(ahora)) ? horaEsMx(iso) : (fechaHoraCorta(iso) ?? "—"));
 
 /** Alerta de una tarea que ya sale dibujada con su hora: no se repite como renglón. */
 const esAlertaDeTarea = (a: Alerta) => /^Cron (vencido|con error|con \d+ fallos)/.test(a.titulo);

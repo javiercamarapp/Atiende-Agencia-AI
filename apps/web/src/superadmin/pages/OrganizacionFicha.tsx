@@ -11,7 +11,7 @@ import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminFicha } from "@atiende/ui/i18n/superadmin/ficha";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
-import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
+import { fechaCortaEsMx, fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 import { mensajeDeCarga } from "../lib/use-carga.ts";
@@ -44,8 +44,6 @@ function mesLegible(mes: string): string {
   const d = new Date(`${mes}-15T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? mes : d.toLocaleDateString(localeActivo(), { month: "short", year: "numeric", timeZone: "UTC" });
 }
-
-const fechaSola = (iso: string): string => new Date(iso).toLocaleDateString(localeActivo(), { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 
 /** El servidor manda «owner / staff» (rol de plataforma / rol en el restaurante): el dueño es dueño; los demas, por su rol en el restaurante. */
 function nombreAcceso(rol: string): string {
@@ -117,7 +115,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
         <>
           <StatusBadge tone={statusTone(ORG_STATUS_TONES, org.estado)}>{NOMBRE_ESTADO_ORG[org.estado] ?? org.estado}</StatusBadge>
           {f.disponible ? <span>{f.facturacion.plan ? f.facturacion.plan.nombre : t("superadmin.ficha.sinPlan")}</span> : null}
-          {cobro?.periodoHasta ? <span>{t(cobro.estado === "activa" ? "superadmin.ficha.proximoCobro" : "superadmin.ficha.periodoHastaEl", { fecha: fechaSola(cobro.periodoHasta) })}</span> : null}
+          {cobro?.periodoHasta ? <span>{t(cobro.estado === "activa" ? "superadmin.ficha.proximoCobro" : "superadmin.ficha.periodoHastaEl", { fecha: fechaCortaEsMx(new Date(cobro.periodoHasta)) })}</span> : null}
         </>
       }
       acciones={
