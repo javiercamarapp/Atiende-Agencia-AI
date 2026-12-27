@@ -44,7 +44,8 @@ detalle del pedido («Copiar enlace de seguimiento»); **nada se manda solo**.
 
 Solo en una organización con marca en `restaurantes.demo_organization` (037). El servidor calcula la posición como función de la hora sobre pedidos
 ficticios de esa cuenta (`packages/domain-restaurantes/src/mapas/demostracion.ts`), sin escribir en la base. `en-vivo`, `resumen`, `linea-de-tiempo` y
-el seguimiento llevan entonces `demostracion: true` y la pantalla dice «Recorrido de demostración». Una cuenta real nunca los recibe.
+el seguimiento llevan entonces `demostracion: true` y la pantalla dice «Recorrido de demostración». Las tres lecturas del panel solo lo mandan a quien
+lo pide con `?demostracion=1`: es la pantalla que pinta la etiqueta. Una cuenta real nunca los recibe.
 
 ## Endpoints
 
@@ -162,6 +163,21 @@ Buscador global (Ctrl K; el frontend espera 250 ms de pausa entre teclas). `q` d
 - Clientes: por nombre, o por los últimos 4 dígitos del teléfono si `q` son exactamente 4 dígitos. El teléfono sale **enmascarado**.
 - Pedidos: número exacto si `q` es numérico, o nombre del cliente; solo de las sucursales visibles para el rol.
 - Productos: por nombre. Los comodines del usuario (`%`, `_`) se escapan.
+
+## Repartidores en movimiento (frontend)
+
+`packages/ui/src/components/mapa/`: `flota.ts` (motos y cámara), `movimiento.ts` (cuentas puras), `rutas.ts` (recorridos vivos, se importa como
+`@atiende/ui/mapa-rutas` sin cargar maplibre), `calles.ts` + `calles.obrero.ts` (red de calles en un hilo aparte) y `estilo.ts` (estilo propio).
+
+- Entre dos avisos del GPS la moto recorre la calle durante el tiempo que pasó entre ellos y se detiene en el último: siempre va detrás del dato, nunca
+  delante. Con más de 150 s sin aviso, o un salto imposible, aparece en el nuevo punto y no se dibuja por dónde fue.
+- Un movimiento menor a 12–30 m (según la precisión) y sin velocidad se toma como temblor del GPS.
+- Lo «recorrido» es solo lo que se vio pasar desde que se abrió la pantalla. La API no entrega el historial de avisos.
+- La llegada **estimada** exige ruta por calle, destino exacto (no el centro de la colonia), GPS de 5 min o menos y al menos 30 s y 80 m de movimiento
+  visto; solo para la próxima entrega. Si falta algo se muestra la hora prometida, y sin ella ninguna.
+- Imágenes: `apps/web/public/mapa/` (`moto-0..3.webp`, `local`, `casa`, `bolsa`, `imagenes.json`). Si no bajan, la moto se dibuja en el navegador.
+- Con `UBICACION_AUTORIZADA = false` (`components/chofer/CompartirUbicacion.tsx`) y la cabecera `Permissions-Policy` de `vercel.json`, ningún teléfono
+  envía su posición: el mapa no tendrá motos hasta que el dueño lo autorice.
 
 ## Retención
 
