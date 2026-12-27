@@ -83,8 +83,8 @@ if (cmd === "conn-env") {
   for (const [k, v] of Object.entries(out)) process.stdout.write(v === "" ? `unset ${k}\n` : `export ${k}=${comillas(v)}\n`);
 } else if (cmd === "tls-env") {
   const { sslmode, rootcert } = resolverTls(process.env.PGHOST, process.env.PGSSLMODE, process.env.PGSSLROOTCERT);
-  if (sslmode !== "") console.log(`export PGSSLMODE=${comillas(sslmode)}`);
-  console.log(rootcert === "" ? "unset PGSSLROOTCERT" : `export PGSSLROOTCERT=${comillas(rootcert)}`);
+  if (sslmode !== "") process.stdout.write(`export PGSSLMODE=${comillas(sslmode)}\n`);
+  process.stdout.write(rootcert === "" ? "unset PGSSLROOTCERT\n" : `export PGSSLROOTCERT=${comillas(rootcert)}\n`);
 } else if (cmd === "check-target") {
   // El destino viaja por entorno (PGHOST), nunca por argv (se vería en ps).
   const raw = process.env.PGHOST;
