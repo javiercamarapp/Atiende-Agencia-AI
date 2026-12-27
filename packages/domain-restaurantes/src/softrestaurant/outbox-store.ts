@@ -36,6 +36,11 @@ export interface FilaComandaOutbox {
   readonly actualizadoEn: string;
 }
 
+/** Comanda tomada para UN intento de envio. `reclamo` identifica al dueno: solo con el se puede cerrar el intento. */
+export interface ComandaReclamada extends FilaComandaOutbox {
+  readonly reclamo: string;
+}
+
 export interface EntradaEncolar {
   readonly organizationId: string;
   readonly propertyId: string;
@@ -112,12 +117,15 @@ export interface ComandaOutboxStore {
 
   /** Solo sistema. Idempotente por pedido: reencolar devuelve la fila existente. */
   encolar(entrada: EntradaEncolar): Promise<ResultadoEncolar>;
-  /** Solo sistema. Reclama (pasa a `enviada`, intentos+1) UNA fila concreta si esta lista; null si no. */
-  reclamarPorId(id: string, ahora: Date, leaseMs: number): Promise<FilaComandaOutbox | null>;
+  /** Solo sistema (migracion 218; sin ella nunca hay nada que reclamar). Reclama (pasa a `enviada`, intentos+1, con dueno y vencimiento) UNA fila concreta si esta lista; null si no.
+   *  Una fila `enviada` no se reclama nunca, ni vencida: ver `vencerEnvios`. */
+  reclamarPorId(id: string, ahora: Date, leaseMs: number): Promise<ComandaReclamada | null>;
   /** Solo sistema. Reclama hasta `limite` filas listas de cualquier organizacion con modo != apagado. */
-  reclamarLote(limite: number, ahora: Date, leaseMs: number): Promise<readonly FilaComandaOutbox[]>;
-  /** Solo sistema. Cierra un intento; false si la fila ya no estaba `enviada`. */
-  completar(id: string, decision: DecisionTransicion): Promise<boolean>;
+  reclamarLote(limite: number, ahora: Date, leaseMs: number): Promise<readonly ComandaReclamada[]>;
+  /** Solo sistema. Cierra el intento de ese dueno; false si ya no es suyo (vencio y paso a revision, o ya se cerro). */
+  completar(id: string, reclamo: string, decision: DecisionTransicion): Promise<boolean>;
+  /** Solo sistema. Envios vencidos (el proceso murio a la mitad): pasan a «por confirmar» y se devuelven para avisar al staff. [] sin la migracion 218. */
+  vencerEnvios(ahora: Date): Promise<readonly FilaComandaOutbox[]>;
 
   listar(organizationId: string, filtro: FiltroListarComandas): Promise<ResultadoListar>;
   /** Una fila por id dentro de la organizacion (null si no existe, es de otra organizacion o no hay migracion). */

@@ -211,7 +211,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const { order: final, aviso } = await confirmarYAvisar(c, repo, order, confirmarYa, creada.avisoWhatsapp, creada.bloqueadoPorBaja);
     // La comanda al POS (si la cuenta lo usa) sale igual que la de un pedido del agente; idempotente por pedido y sin efecto en la respuesta.
     c.get("postCommitTasks").push(async () => {
-      await deps.engine.withAppSession({ userId: null }, (db) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, deps.restaurantesRepo(db)), [{ ...creada.order, status: final.status }], { cualquierEstadoVivo: true }));
+      await deps.engine.withAppSession({ userId: null }, (db) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), [{ ...creada.order, status: final.status }], { cualquierEstadoVivo: true }));
     });
     logEvent(c, "info", "restaurantes_pedido_capturado", { actorUserId: actor, organizationId: alcance.organizationId, orderId: order.id, canalCaptura: entrada.canalCaptura, aviso: aviso.estado });
     return c.json(
