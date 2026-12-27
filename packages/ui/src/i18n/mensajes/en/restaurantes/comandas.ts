@@ -73,6 +73,7 @@ export const restaurantesComandasEn: Traduccion<typeof restaurantesComandas> = {
   "restaurantes.comandas.motivoCodigo.producto": "a product has no SoftRestaurant code",
   "restaurantes.comandas.motivoCodigo.sucursal": "the location has no SoftRestaurant code",
   "restaurantes.comandas.motivoCodigo.rechazada": "SoftRestaurant rejected the ticket",
+  "restaurantes.comandas.motivoCodigo.porConfirmar": "we don't know if it reached SoftRestaurant; look for it there before entering it",
   "restaurantes.comandas.motivoCodigo.sinRespuesta": "it couldn't be delivered to SoftRestaurant",
   "restaurantes.comandas.vacioAyuda": "When one is waiting to be entered, it shows up here.",
   "restaurantes.comandas.forma.transferencia": "Bank transfer",

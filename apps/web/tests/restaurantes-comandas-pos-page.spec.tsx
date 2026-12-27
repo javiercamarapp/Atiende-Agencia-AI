@@ -145,6 +145,13 @@ describe("ComandasPosPage -- estado del POS", () => {
 });
 
 describe("ComandasPosPage -- cola", () => {
+  it("una comanda por confirmar pide buscarla en SoftRestaurant antes de capturarla", async () => {
+    stub({ comandas: json({ disponible: true, comandas: [{ ...COMANDA, ultimoError: "por_confirmar:sin_respuesta" }], resumen: {}, requierenAtencion: 1 }) });
+    rendered = renderComponent(<ComandasPosPage {...CTX} />);
+    await esperar();
+    expect(q("[data-testid='comanda-c1']")!.textContent).toContain("búscala ahí antes de capturarla");
+  });
+
   it("lista la comanda con folio de referencia, telefono enmascarado, codigos POS, total y antiguedad; por defecto pide los 4 estados por atender", async () => {
     stub();
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
