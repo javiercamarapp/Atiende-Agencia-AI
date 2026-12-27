@@ -25,8 +25,9 @@
 //      esta corrida diaria, nunca se pierde en silencio).
 //   2. `triggerRestaurantesWhatsAppDispatchInline` (exportado abajo) -- disparo
 //      INLINE best-effort, mismo `repo`/transacción del caller, para intentar
-//      enviar YA en vez de esperar al cron. Lo llama el webhook de restaurantes
-//      (sesión de SISTEMA, ahí SÍ logra despachar) Y también `verticals/restaurantes/{admin-orders,repartidor-orders}.ts`
+//      enviar YA en vez de esperar al cron. (El webhook de WhatsApp ya no lo usa: su
+//      turno confirma primero y después llama a `dispatchWhatsAppVertical`, sin transacción
+//      abierta mientras Meta contesta; ver verticals/restaurantes/whatsapp-tramos.ts.) Lo llaman `verticals/restaurantes/{admin-orders,repartidor-orders}.ts`
 //      (sesión de STAFF -- desactualizado hasta la revisión de PR #169: este
 //      comentario decía "cada webhook" cuando Fase 8 ya había agregado esos 2
 //      call sites de staff sin actualizarlo). En sesión de staff
@@ -71,7 +72,7 @@ import { createRestaurantesMessagingOutboxPort } from "@atiende/domain-restauran
 import type { RestaurantesRepository } from "@atiende/domain-restaurantes";
 import type { DispatchItemResult, DispatchSummary, MessagingOutboxItem, MessagingOutboxPort } from "@atiende/whatsapp-gateway";
 import type { TenantDbSession } from "@atiende/core-tenancy";
-import { emitirNotificacion } from "@atiende/db";
+import { conSesionPorTramos, emitirNotificacion } from "@atiende/db";
 import { emitirAlertasProveedor, evaluarSaludProveedor } from "@atiende/domain-restaurantes";
 import type { ItemDespachoOrg } from "@atiende/domain-restaurantes";
 import { Errors } from "../../errors.ts";
@@ -92,7 +93,7 @@ const MAX_LIMIT = 200;
  *  generó una respuesta) casi siempre hay 0-1 filas pendientes que drenar. Un
  *  límite chico acota el peor caso de latencia añadida al webhook sin dejar de
  *  intentar el envío real inmediato; cualquier remanente lo recoge el cron. */
-const INLINE_LIMIT = 5;
+export const INLINE_LIMIT = 5;
 
 export type WhatsAppMessagingVertical = "restaurantes";
 export type WhatsAppVerticalDispatchResult = (DispatchSummary & { readonly errores?: number; readonly ultimoError?: string | null }) | { readonly ok: false; readonly error: string };
@@ -125,7 +126,7 @@ export async function dispatchWhatsAppVertical(deps: AppDeps, vertical: WhatsApp
   // un error SQL (o la muerte de la funcion serverless) a mitad de lote haria ROLLBACK de `sent` ya entregados y la
   // siguiente corrida los mandaria otra vez. Aqui cada paso confirma antes del siguiente:
   //   1. sesion A: reclama 1 mensaje (queda `processing` con lease; COMMIT);
-  //   2. sesion B: lo envia y lo cierra (`sent`/reintento/`dead`; COMMIT).
+  //   2. sesion B, por tramos: comprueba bajas, cuota y plantilla; SUELTA la conexion mientras Meta contesta (hasta 10 s); y lo cierra (`sent`/reintento/`dead`; COMMIT).
   // Un fallo de B solo afecta a ESE mensaje (su lease vencido lo reabre); lo ya cerrado queda cerrado. Hueco residual
   // honesto: una caida entre el 2xx de Meta y el COMMIT de B todavia puede duplicar UNA respuesta.
   // Hueco conocido (documentado, sin cambio de comportamiento): el claim no incrementa `attempts`, asi que un mensaje cuyo envio
@@ -153,8 +154,13 @@ export async function dispatchWhatsAppVertical(deps: AppDeps, vertical: WhatsApp
     }
     if (reclamados.length === 0) break;
     try {
-      const r = await deps.engine.withAppSession({ userId: null }, async (db) =>
-        dispatcher.dispatchClaimed(construirPuerto(db), reclamados, { suppression: crearGuardTelefono(db), medidor: crearMedidorMensajes(db, vertical), plantillas: crearCatalogoPlantillas(db) }),
+      const r = await conSesionPorTramos(deps.engine, { userId: null }, ({ db, soltar }) =>
+        dispatcher.dispatchClaimed(construirPuerto(db), reclamados, {
+          suppression: crearGuardTelefono(db),
+          medidor: crearMedidorMensajes(db, vertical),
+          plantillas: crearCatalogoPlantillas(db),
+          antesDeEnviar: soltar,
+        }),
       );
       if (vertical === "restaurantes") {
         await avisarMensajesMuertosBestEffort(deps, reclamados, r.items);
