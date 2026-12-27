@@ -65,12 +65,9 @@ export const restaurantesAgregadosEn: Traduccion<typeof restaurantesAgregados> =
   "restaurantes.agregados.tarjeta.llamada": "Phone call",
   "restaurantes.agregados.tarjeta.pedidoOriginal": "Original order",
   "restaurantes.agregados.tarjeta.sinRenglones": "No items",
-  "restaurantes.agregados.tarjeta.total": "Total: ${total}",
   "restaurantes.agregados.tarjeta.yaEnCocina": "Already in the kitchen: they may not leave together. If you accept, tell the kitchen; the ticket isn't reprinted.",
   "restaurantes.agregados.tarjeta.quiereAgregar": "What they want to add",
   "restaurantes.agregados.tarjeta.notaCliente": "Customer note: {nota}",
-  "restaurantes.agregados.tarjeta.nuevoTotal": "New total: ${total} ",
-  "restaurantes.agregados.tarjeta.antes": "(was ${total})",
   "restaurantes.agregados.tarjeta.llamarA": "Call {nombre}",
   "restaurantes.agregados.tarjeta.llamar": "Call",
   "restaurantes.agregados.tarjeta.whatsappA": "Message {nombre} on WhatsApp",
@@ -79,4 +76,5 @@ export const restaurantesAgregadosEn: Traduccion<typeof restaurantesAgregados> =
   "restaurantes.agregados.tarjeta.aceptar": "Accept add-on",
   "restaurantes.agregados.tarjeta.rechazarAria": "Reject add-on to order {folio}",
   "restaurantes.agregados.tarjeta.rechazar": "Reject",
+  "restaurantes.agregados.tarjeta.cambio": "The total goes from {antes} to {ahora}",
 };

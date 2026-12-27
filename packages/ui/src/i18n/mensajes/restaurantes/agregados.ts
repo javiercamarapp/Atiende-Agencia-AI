@@ -65,12 +65,9 @@ export const restaurantesAgregados = {
   "restaurantes.agregados.tarjeta.llamada": "Llamada",
   "restaurantes.agregados.tarjeta.pedidoOriginal": "Pedido original",
   "restaurantes.agregados.tarjeta.sinRenglones": "Sin renglones",
-  "restaurantes.agregados.tarjeta.total": "Total ${total}",
   "restaurantes.agregados.tarjeta.yaEnCocina": "Ya está en cocina: quizá no salgan juntos. Si aceptas, avisa a cocina; la comanda no se reimprime.",
   "restaurantes.agregados.tarjeta.quiereAgregar": "Lo que quiere agregar",
   "restaurantes.agregados.tarjeta.notaCliente": "Nota del cliente: {nota}",
-  "restaurantes.agregados.tarjeta.nuevoTotal": "Nuevo total: ${total} ",
-  "restaurantes.agregados.tarjeta.antes": "(antes ${total})",
   "restaurantes.agregados.tarjeta.llamarA": "Llamar a {nombre}",
   "restaurantes.agregados.tarjeta.llamar": "Llamar",
   "restaurantes.agregados.tarjeta.whatsappA": "Escribir por WhatsApp a {nombre}",
@@ -79,4 +76,5 @@ export const restaurantesAgregados = {
   "restaurantes.agregados.tarjeta.aceptar": "Aceptar agregado",
   "restaurantes.agregados.tarjeta.rechazarAria": "Rechazar agregado al pedido {folio}",
   "restaurantes.agregados.tarjeta.rechazar": "Rechazar",
+  "restaurantes.agregados.tarjeta.cambio": "El total pasa de {antes} a {ahora}",
 } as const satisfies ModuloEs;
