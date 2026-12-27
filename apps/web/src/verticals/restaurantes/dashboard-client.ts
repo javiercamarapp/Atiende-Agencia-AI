@@ -149,7 +149,7 @@ async function fetchJson<T>(fetchImpl: typeof fetch, url: string, token: string,
   const res = await withAuthRefresh(fetchImpl, apiBaseUrlFromRequestUrl(url), authCtx, token, (t) => fetchImpl(url, { headers: { authorization: `Bearer ${t}` } }));
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new DashboardError(body?.message ?? `No se pudo cargar ${url} (${res.status}).`);
+    throw new DashboardError(body?.message ?? `No se pudo cargar la información (${res.status}).`);
   }
   return (await res.json()) as T;
 }
