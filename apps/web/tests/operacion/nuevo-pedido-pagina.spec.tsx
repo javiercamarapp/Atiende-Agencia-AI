@@ -152,8 +152,9 @@ describe("Nuevo pedido", () => {
     expect(cotizaciones()).toHaveLength(0);
     const faltan = () => document.querySelector('[data-testid="faltantes"]')?.textContent ?? "";
     expect(faltan()).toContain("Tortilla de Tacos al pastor");
-    expect(faltan()).toContain("mayoría de edad");
+    expect(faltan()).toContain("Faltan ");
     click(boton("Mixta"));
+    expect(faltan()).toContain("mayoría de edad"); // en el teléfono la barra dice el siguiente faltante
     click(document.getElementById("mayor-de-edad")!);
     click(boton("No"));
     await esperar(700);

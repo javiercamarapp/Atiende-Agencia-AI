@@ -1,5 +1,5 @@
 // Buscador de productos y lineas del pedido (cantidad, tortilla, nota) para la captura rapida. Presentacional: el catalogo lo trae la pagina.
-import { Button, Input, formatMoney, useT } from "@atiende/ui";
+import { Button, FotoPlatillo, Input, formatMoney, useT } from "@atiende/ui";
 import { restaurantesCaptura } from "@atiende/ui/i18n/restaurantes/captura";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -50,12 +50,13 @@ export function SelectorProductos({
   return (
     <div className="space-y-3">
       <Input type="search" inputMode="search" aria-label={t("restaurantes.captura.buscar")} placeholder={t("restaurantes.captura.buscarPlaceholder")} value={consulta} onChange={(e) => setConsulta(e.target.value)} className="h-12 text-base" />
-      <ul className="space-y-2" aria-label={t("restaurantes.captura.resultados")}>
+      <ul className="grid gap-2 sm:grid-cols-2" aria-label={t("restaurantes.captura.resultados")}>
         {resultados.map((p) => (
           <li key={p.id}>
-            <Button type="button" variant="outline" className="h-12 w-full justify-between text-base" onClick={() => agregar(p)} aria-label={t("restaurantes.captura.agregar", { nombre: p.name })}>
-              <span className="truncate text-left">{p.name}</span>
-              <span className="shrink-0">${formatMoney(precioDe(p))}</span>
+            <Button type="button" variant="outline" className="h-14 w-full justify-start gap-3 rounded-2xl px-2 pr-4 text-base" onClick={() => agregar(p)} aria-label={t("restaurantes.captura.agregar", { nombre: p.name })}>
+              <FotoPlatillo src={p.imageUrl ?? null} />
+              <span className="min-w-0 flex-1 truncate text-left">{p.name}</span>
+              <span className="shrink-0 font-normal tabular-nums">${formatMoney(precioDe(p))}</span>
             </Button>
           </li>
         ))}
@@ -83,7 +84,7 @@ export function SelectorProductos({
                   <Trash2 className="size-5" aria-hidden="true" />
                 </Button>
               </div>
-              {l.eligeTortilla !== false && <div role="group" aria-label={t("restaurantes.captura.tortillaDe", { nombre: l.nombre })} className="flex gap-2">
+              {l.eligeTortilla !== false && <div role="group" data-campo={l.eligeTortilla && l.tortilla === null ? "tortilla" : undefined} aria-label={t("restaurantes.captura.tortillaDe", { nombre: l.nombre })} className="flex gap-2">
                 {(["maiz", "harina", "mixta"] as const).map((tipo) => (
                   <Button key={tipo} type="button" className="h-11 flex-1" variant={l.tortilla === tipo ? "default" : "outline"} aria-pressed={l.tortilla === tipo} onClick={() => cambiar(i, { tortilla: l.tortilla === tipo ? null : tipo })}>
                     {t(tipo === "maiz" ? "restaurantes.captura.tortillaMaiz" : tipo === "harina" ? "restaurantes.captura.tortillaHarina" : "restaurantes.captura.tortillaMixta")}

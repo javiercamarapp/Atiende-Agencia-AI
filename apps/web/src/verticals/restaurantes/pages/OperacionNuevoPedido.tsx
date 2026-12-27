@@ -3,20 +3,27 @@
 // (`cotizar`), y consentimiento de WhatsApp obligatorio y explicito. Privacidad: de un cliente existente solo se indica que existe y se muestran las COLONIAS guardadas
 // (en llamadas no hay remitente que valide el numero): nombre y direccion completa los captura el encargado a mano, nunca se leen ni se precargan.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, ConfirmDialog, EstadoCargando, EstadoError, FormField, Input, PageContainer, PageHeader, StatusBadge, Switch, Textarea, formatMoney, notify, useT } from "@atiende/ui";
+import { Button, ConfirmDialog, EstadoCargando, EstadoError, FormField, Input, PageContainer, PageHeader, Switch, Tarjeta, Textarea, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesCaptura } from "@atiende/ui/i18n/restaurantes/captura";
 import type { RespuestaCotizar, RespuestaCrearPedido } from "@atiende/domain-restaurantes/operacion";
 import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { ConsentimientoWhatsapp } from "../components/operacion/ConsentimientoWhatsapp.tsx";
-import { SelectorProductos } from "../components/operacion/SelectorProductos.tsx";
+import { SelectorProductos, precioDe } from "../components/operacion/SelectorProductos.tsx";
+import { useEscritorio } from "../components/operacion/useEscritorio.ts";
 import { fetchProducts } from "../lib/catalog-client.ts";
 import type { Product } from "../lib/catalog-client.ts";
-import { ETIQUETA_CANAL_CAPTURA, entradaCotizar, entradaCrear, faltantes, formularioVacio, llevaAlcohol, normalizarTelefono, textoAviso } from "../lib/captura-pedido.ts";
-import type { FormularioCaptura } from "../lib/captura-pedido.ts";
+import { ETIQUETA_CANAL_CAPTURA, camposFaltantes, entradaCotizar, entradaCrear, formularioVacio, llevaAlcohol, normalizarTelefono, textoAviso } from "../lib/captura-pedido.ts";
+import type { CampoCaptura, FormularioCaptura } from "../lib/captura-pedido.ts";
 import { capturarPedido, cotizarPedido, ErrorOperacion, fetchClientePorTelefono, nuevaLlave } from "../lib/operacion-client.ts";
-import { aplicarTemaAutomatico } from "../lib/tema-nocturno.ts";
+
+/** Lleva al campo que falta y le deja el foco. */
+function irAlCampo(campo: CampoCaptura): void {
+  const caja = document.querySelector<HTMLElement>(`[data-campo="${campo}"]`);
+  caja?.querySelector<HTMLElement>("input, button, textarea")?.focus({ preventScroll: true });
+  caja?.scrollIntoView({ block: "center" });
+}
 
 const CANALES_CAPTURA = ["llamada", "mostrador", "whatsapp_manual"] as const;
 
@@ -40,7 +47,7 @@ function useSinTaparElFoco(activa: boolean) {
     const destapar = () => {
       const campo = document.activeElement;
       const b = barra.current;
-      if (!b || !(campo instanceof HTMLElement) || b.contains(campo) || !b.parentElement?.contains(campo)) return;
+      if (!b || !(campo instanceof HTMLElement) || b.contains(campo) || !b.closest("main")?.contains(campo)) return;
       const tapado = campo.getBoundingClientRect().bottom + 12 - b.getBoundingClientRect().top;
       if (tapado > 0) window.scrollBy({ top: tapado });
     };
@@ -57,6 +64,7 @@ function useSinTaparElFoco(activa: boolean) {
 
 export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlug }: RestaurantesShellContext) {
   const t = useT(restaurantesCaptura);
+  const conComandaAlLado = useEscritorio();
   const [form, setForm] = useState<FormularioCaptura>(() => formularioVacio(propertyId));
   const [productos, setProductos] = useState<readonly Product[] | null>(null);
   const [errorProductos, setErrorProductos] = useState<string | null>(null);
@@ -74,7 +82,6 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
   const intento = useRef<{ cuerpo: string; llave: string } | null>(null);
   const fetchImpl = useMemo<typeof fetch>(() => (input, init) => globalThis.fetch(input, init), []);
 
-  useEffect(() => aplicarTemaAutomatico(), []);
   // El «Sí» al aviso por WhatsApp es de ESE numero y de ESA via: si cambia el telefono o como entro el pedido, la pregunta se vuelve a hacer.
   const cambiar = useCallback(
     (parche: Partial<FormularioCaptura>) =>
@@ -152,7 +159,8 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
   const total = cotizacion?.cotizacion.total ?? null;
   const tiempo = cotizacion?.cotizacion.tiempoEstimadoMin ?? null;
   const dentro = cotizacion ? cotizacion.cobertura.dentro : fueraCobertura ? false : null;
-  const falta = faltantes(form, total, dentro);
+  const falta = camposFaltantes(form, total, dentro);
+  const precios = useMemo(() => new Map((productos ?? []).map((p) => [p.id, precioDe(p)])), [productos]);
 
   async function guardar(forzar = false) {
     const f = forzar ? { ...form, forzarDuplicado: true } : form;
@@ -180,7 +188,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
     }
   }
 
-  const barra = useSinTaparElFoco(resultado === null);
+  const barra = useSinTaparElFoco(resultado === null && !conComandaAlLado);
 
   function reiniciar() {
     intento.current = null;
@@ -212,10 +220,13 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
   }
 
   const esDomicilio = form.canal === "domicilio";
+  const textoGuardar = t(form.consentimiento === false ? "restaurantes.captura.guardarSinAviso" : "restaurantes.captura.guardarYAvisar");
+  const botonGuardar = { disabled: falta.length > 0 || enviando, loading: enviando, onClick: () => void guardar() };
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.captura.titulo")} />
-      <div className="mx-auto w-full max-w-3xl space-y-4 pb-4">
+      <div className={conComandaAlLado ? "grid w-full grid-cols-[minmax(0,1fr)_380px] items-start gap-6 pb-4" : "mx-auto w-full max-w-3xl space-y-4 pb-4"}>
+      <div className="min-w-0 space-y-4">
         <FormField label={t("restaurantes.captura.comoEntro")}>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("restaurantes.captura.comoEntro")}>
             {CANALES_CAPTURA.map((c) => (
@@ -226,9 +237,11 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
           </div>
         </FormField>
 
-        <FormField label={t("restaurantes.captura.telefono")} required hint={t("restaurantes.captura.telefonoAyuda")}>
-          <Input type="tel" inputMode="tel" autoComplete="off" className="h-12 text-lg" value={form.telefono} onChange={(e) => cambiar({ telefono: e.target.value })} />
-        </FormField>
+        <div data-campo="telefono">
+          <FormField label={t("restaurantes.captura.telefono")} required hint={t("restaurantes.captura.telefonoAyuda")}>
+            <Input type="tel" inputMode="tel" autoComplete="off" className="h-12 text-lg" value={form.telefono} onChange={(e) => cambiar({ telefono: e.target.value })} />
+          </FormField>
+        </div>
         {cliente && (
           <div role="status" className="space-y-2 card p-3 text-base" data-testid="cliente-existente">
             <p className="font-medium text-foreground">{t("restaurantes.captura.clienteExistente")}</p>
@@ -249,17 +262,21 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
         )}
         {busquedaFallo && <p className="text-sm text-muted-foreground">{t("restaurantes.captura.busquedaFallo")}</p>}
 
-        <FormField label={t("restaurantes.captura.nombre")} required>
-          <Input autoComplete="off" className="h-12 text-lg" value={form.nombre} maxLength={120} onChange={(e) => cambiar({ nombre: e.target.value })} />
-        </FormField>
+        <div data-campo="nombre">
+          <FormField label={t("restaurantes.captura.nombre")} required>
+            <Input autoComplete="off" className="h-12 text-lg" value={form.nombre} maxLength={120} onChange={(e) => cambiar({ nombre: e.target.value })} />
+          </FormField>
+        </div>
 
         <Opciones etiqueta={t("restaurantes.captura.entrega")} valor={form.canal} opciones={[{ valor: "domicilio", texto: t("restaurantes.captura.domicilio") }, { valor: "recoger", texto: t("restaurantes.captura.recoger") }]} alCambiar={(canal) => cambiar({ canal })} />
 
         {esDomicilio && (
           <>
-            <FormField label={t("restaurantes.captura.direccion")} required>
-              <Input autoComplete="off" className="h-12 text-lg" value={form.direccion} maxLength={240} onChange={(e) => cambiar({ direccion: e.target.value })} />
-            </FormField>
+            <div data-campo="direccion">
+              <FormField label={t("restaurantes.captura.direccion")} required>
+                <Input autoComplete="off" className="h-12 text-lg" value={form.direccion} maxLength={240} onChange={(e) => cambiar({ direccion: e.target.value })} />
+              </FormField>
+            </div>
             <FormField label={t("restaurantes.captura.colonia")}>
               <Input autoComplete="off" className="h-12 text-lg" value={form.colonia} maxLength={120} onChange={(e) => cambiar({ colonia: e.target.value })} />
             </FormField>
@@ -269,7 +286,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
           </>
         )}
 
-        <section aria-label={t("restaurantes.captura.productos")} className="space-y-2">
+        <section aria-label={t("restaurantes.captura.productos")} className="space-y-2" data-campo="productos">
           <h2 className="sec-t">{t("restaurantes.captura.productos")}</h2>
           {productos === null && errorProductos === null && <EstadoCargando variante="tarjeta" etiqueta={t("restaurantes.captura.cargandoMenu")} />}
           {errorProductos !== null && <EstadoError compacto mensaje={errorProductos} onReintentar={cargarProductos} />}
@@ -277,7 +294,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
         </section>
 
         {llevaAlcohol(form) && (
-          <label htmlFor="mayor-de-edad" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 card p-3 text-base text-foreground">
+          <label htmlFor="mayor-de-edad" data-campo="mayorDeEdad" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 card p-3 text-base text-foreground">
             <span>
               {t("restaurantes.captura.alcohol")}
               <span className="block text-sm text-muted-foreground">{t("restaurantes.captura.alcoholAyuda")}</span>
@@ -290,30 +307,75 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
           <h2 className="sec-t">{t("restaurantes.captura.pago")}</h2>
           <Opciones etiqueta={t("restaurantes.captura.formaPago")} valor={form.forma} opciones={[{ valor: "efectivo", texto: t("restaurantes.captura.efectivo") }, { valor: "tarjeta", texto: t("restaurantes.captura.tarjeta") }]} alCambiar={(forma) => cambiar({ forma })} />
           {form.forma === "efectivo" && (
-            <FormField label={t("restaurantes.captura.pagaCon")} hint={t("restaurantes.captura.pagaConAyuda")}>
-              <Input inputMode="decimal" className="h-12 text-lg" value={form.pagaCon} onChange={(e) => cambiar({ pagaCon: e.target.value.replace(/[^0-9.,]/g, "") })} />
-            </FormField>
+            <div data-campo="pagaCon">
+              <FormField label={t("restaurantes.captura.pagaCon")} hint={t("restaurantes.captura.pagaConAyuda")}>
+                <Input inputMode="decimal" className="h-12 text-lg" value={form.pagaCon} onChange={(e) => cambiar({ pagaCon: e.target.value.replace(/[^0-9.,]/g, "") })} />
+              </FormField>
+            </div>
           )}
         </section>
 
-        <div aria-live="polite" className="space-y-2" data-testid="resumen-total">
-          {cotizando && <p className="text-base text-muted-foreground">{t("restaurantes.captura.calculando")}</p>}
-          {cotizacion && cotizacion.cobertura.dentro && (
-            <div className="card p-3">
-              <p className="text-2xl font-bold text-foreground">{t("restaurantes.captura.total", { total: formatMoney(cotizacion.cotizacion.total) })}</p>
-              <p className="text-base text-muted-foreground">
-                {t("restaurantes.captura.subtotal", { subtotal: formatMoney(cotizacion.cotizacion.subtotal) })}
-                {(cotizacion.cotizacion.descuento ?? 0) > 0 ? t("restaurantes.captura.descuento", { descuento: formatMoney(cotizacion.cotizacion.descuento ?? 0) }) : ""}
-                {cotizacion.cotizacion.envio > 0 ? t("restaurantes.captura.envio", { envio: formatMoney(cotizacion.cotizacion.envio) }) : ""}
-              </p>
-              {cotizacion.cotizacion.promocion && <p className="text-base text-foreground">{t("restaurantes.captura.promocion", { nombre: cotizacion.cotizacion.promocion })}</p>}
-              {cotizacion.cotizacion.envioPorConfirmar && <p className="text-base font-medium text-warning">{t("restaurantes.captura.envioPorConfirmar")}</p>}
-              {(tiempo || cotizacion.cotizacion.tiempoTexto) && <p className="mt-1 flex items-center gap-1.5 text-base text-foreground">
-                <Clock className="size-4" aria-hidden="true" />
-                {tiempo ? t("restaurantes.captura.tiempoEstimado", { min: String(tiempo[0] ?? ""), max: String(tiempo[1] ?? "") }) : t("restaurantes.captura.tiempoTexto", { texto: cotizacion.cotizacion.tiempoTexto ?? "" })}
-              </p>}
-            </div>
+        <div data-campo="consentimiento">
+          <ConsentimientoWhatsapp valor={form.consentimiento} alCambiar={(consentimiento) => cambiar({ consentimiento })} />
+        </div>
+
+        {/* Toda la fila es el objetivo tactil (>= 56 dp): el interruptor solo mide 24x40 px y el panel se usa con el pulgar. */}
+        <label htmlFor="confirmar-ya" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 card p-3 text-base text-foreground">
+          <span>{t("restaurantes.captura.confirmarYa")}</span>
+          <Switch id="confirmar-ya" checked={form.confirmarYa} onCheckedChange={(confirmarYa) => cambiar({ confirmarYa })} />
+        </label>
+
+      </div>
+
+      <div className={conComandaAlLado ? "sticky top-[84px] max-h-[calc(100dvh-100px)] min-w-0 space-y-3 overflow-y-auto rounded-[var(--radius-c)]" : "contents"}>
+        <Tarjeta variante="dark" titulo={t("restaurantes.captura.comanda")} className={conComandaAlLado ? undefined : "mt-4"}>
+          {form.lineas.length === 0 ? (
+            <p className="muted">{t("restaurantes.captura.comandaVacia")}</p>
+          ) : (
+            <ul className="space-y-2" aria-label={t("restaurantes.captura.comanda")} data-testid="comanda-lineas">
+              {form.lineas.map((l, i) => (
+                <li key={`${l.productId}-${i}`} className="flex items-baseline justify-between gap-3 text-base">
+                  <span className="min-w-0">
+                    <b className="tabular-nums">{l.cantidad}×</b> {l.nombre}
+                    {l.tortilla || l.nota.trim() ? (
+                      <span className="muted block text-sm">
+                        {[l.tortilla ? t(l.tortilla === "maiz" ? "restaurantes.captura.tortillaMaiz" : l.tortilla === "harina" ? "restaurantes.captura.tortillaHarina" : "restaurantes.captura.tortillaMixta") : null, l.nota.trim() || null].filter(Boolean).join(" · ")}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 tabular-nums">${formatMoney((precios.get(l.productId) ?? 0) * l.cantidad)}</span>
+                </li>
+              ))}
+            </ul>
           )}
+          <div aria-live="polite" className="mt-3 space-y-1.5 border-t border-[var(--oscuro-line)] pt-3" data-testid="resumen-total">
+            {cotizando ? (
+              <p className="muted text-base">{t("restaurantes.captura.calculando")}</p>
+            ) : cotizacion && cotizacion.cobertura.dentro ? (
+              <>
+                <p className="text-2xl font-bold"><b>{t("restaurantes.captura.total", { total: formatMoney(cotizacion.cotizacion.total) })}</b></p>
+                <p className="muted text-base">
+                  {t("restaurantes.captura.subtotal", { subtotal: formatMoney(cotizacion.cotizacion.subtotal) })}
+                  {(cotizacion.cotizacion.descuento ?? 0) > 0 ? t("restaurantes.captura.descuento", { descuento: formatMoney(cotizacion.cotizacion.descuento ?? 0) }) : ""}
+                  {cotizacion.cotizacion.envio > 0 ? t("restaurantes.captura.envio", { envio: formatMoney(cotizacion.cotizacion.envio) }) : ""}
+                </p>
+                {cotizacion.cotizacion.promocion && <p className="text-base">{t("restaurantes.captura.promocion", { nombre: cotizacion.cotizacion.promocion })}</p>}
+                {cotizacion.cotizacion.envioPorConfirmar && (
+                  <p className="flex items-center gap-1.5 text-base">
+                    <AlertTriangle className="size-4" aria-hidden="true" />
+                    <b>{t("restaurantes.captura.envioPorConfirmar")}</b>
+                  </p>
+                )}
+                {(tiempo || cotizacion.cotizacion.tiempoTexto) && (
+                  <p className="flex items-center gap-1.5 text-base">
+                    <Clock className="size-4" aria-hidden="true" />
+                    {tiempo ? t("restaurantes.captura.tiempoEstimado", { min: String(tiempo[0] ?? ""), max: String(tiempo[1] ?? "") }) : t("restaurantes.captura.tiempoTexto", { texto: cotizacion.cotizacion.tiempoTexto ?? "" })}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="muted text-base">{t("restaurantes.captura.totalPendiente")}</p>
+            )}
           {fueraCobertura && (
             <div role="alert" className="rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
               <p className="flex items-center gap-1.5 font-semibold">
@@ -330,29 +392,45 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
             </div>
           )}
           {errorCotizar && !fueraCobertura && <EstadoError compacto mensaje={errorCotizar} onReintentar={() => setReCotizar((n) => n + 1)} />}
-        </div>
+          </div>
+          {conComandaAlLado ? (
+            <div className="mt-3 space-y-3 border-t border-[var(--oscuro-line)] pt-3">
+              {falta.length > 0 ? (
+                <div data-testid="faltantes">
+                  <p className="muted text-sm">{t("restaurantes.captura.falta")}</p>
+                  <ul>
+                    {falta.map((x) => (
+                      <li key={x.texto}>
+                        <button type="button" className="min-h-8 text-left text-base underline underline-offset-4" onClick={() => irAlCampo(x.campo)}>
+                          {x.texto}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {/* Sobre el azul oscuro el botón lleno es el blanco. */}
+              <Button type="button" variant="outline" className="h-14 w-full text-lg" {...botonGuardar}>
+                {textoGuardar}
+              </Button>
+            </div>
+          ) : null}
+        </Tarjeta>
 
-        <ConsentimientoWhatsapp valor={form.consentimiento} alCambiar={(consentimiento) => cambiar({ consentimiento })} />
-
-        {/* Toda la fila es el objetivo tactil (>= 56 dp): el interruptor solo mide 24x40 px y el panel se usa con el pulgar. */}
-        <label htmlFor="confirmar-ya" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 card p-3 text-base text-foreground">
-          <span>{t("restaurantes.captura.confirmarYa")}</span>
-          <Switch id="confirmar-ya" checked={form.confirmarYa} onCheckedChange={(confirmarYa) => cambiar({ confirmarYa })} />
-        </label>
-
-        <div ref={barra} data-barra-guardar className="sticky bottom-0 z-10 -mx-1 space-y-2 border-t border-border bg-background p-2 max-[860px]:bottom-[84px]">
-          {falta.length > 0 && (
-            <p className="text-sm text-muted-foreground" data-testid="faltantes">
-              <StatusBadge tone="warning" dot={false} className="mr-1.5 text-sm">
-                {t("restaurantes.captura.falta")}
-              </StatusBadge>
-              {falta.join(" · ")}
-            </p>
-          )}
-          <Button type="button" className="h-14 w-full text-lg" disabled={falta.length > 0 || enviando} loading={enviando} onClick={() => void guardar()}>
-            {t(form.consentimiento === false ? "restaurantes.captura.guardarSinAviso" : "restaurantes.captura.guardarYAvisar")}
-          </Button>
-        </div>
+        {conComandaAlLado ? null : (
+          <div ref={barra} data-barra-guardar className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center gap-3 border-t border-border bg-background p-2 max-[860px]:bottom-[84px]">
+            {falta.length > 0 ? (
+              <button type="button" className="min-h-14 min-w-0 flex-1 text-left text-sm text-muted-foreground" data-testid="faltantes" onClick={() => irAlCampo(falta[0]!.campo)}>
+                <b className="block text-foreground">{t("restaurantes.captura.faltan", { count: falta.length, n: falta.length })}</b>
+                <span className="line-clamp-2 underline underline-offset-4">{falta[0]!.texto}</span>
+              </button>
+            ) : null}
+            <Button type="button" className={falta.length > 0 ? "h-14 shrink-0 text-base" : "h-14 w-full text-lg"} {...botonGuardar}>
+              {textoGuardar}
+            </Button>
+          </div>
+        )}
+      </div>
       </div>
 
       <ConfirmDialog
