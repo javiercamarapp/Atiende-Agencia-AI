@@ -80,6 +80,12 @@ function diasRestantes(iso: string, ahora: number): number | null {
   return Number.isNaN(vence.getTime()) ? null : dia(vence) - dia(new Date(ahora));
 }
 
+/** El plazo que dice el servidor, salvo que la fecha ya haya pasado desde que se cargó la lista: «Venció» y su etiqueta nunca se contradicen. */
+function plazoVigente(s: SolicitudArcoVista, ahora: number): SolicitudArcoPlazo {
+  const iso = limite(s);
+  return iso !== null && Date.parse(iso) < ahora ? "vencida" : s.plazo;
+}
+
 export interface SolicitudesArcoPanelProps {
   readonly solicitudes: readonly SolicitudArcoVista[];
   /** `false` cuando la migración todavía no está aplicada: nunca se muestra como una lista vacía real. */
@@ -111,9 +117,10 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
     );
   }
 
+  const ahora = Date.now();
   const abiertas = solicitudes.filter((s) => s.estado === "recibida" || s.estado === "en_proceso" || s.estado === "bloqueada");
-  const porVencer = abiertas.filter((s) => s.plazo === "por_vencer").length;
-  const vencidas = abiertas.filter((s) => s.plazo === "vencida").length;
+  const porVencer = abiertas.filter((s) => plazoVigente(s, ahora) === "por_vencer").length;
+  const vencidas = abiertas.filter((s) => plazoVigente(s, ahora) === "vencida").length;
 
   async function confirmar() {
     if (!accionando) return;
@@ -193,16 +200,16 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
     );
   }
 
-  const ahora = Date.now();
   function celdaPlazo(s: SolicitudArcoVista) {
     const iso = limite(s);
+    const plazo = plazoVigente(s, ahora);
     const dias = iso === null ? null : diasRestantes(iso, ahora);
     if (iso === null || dias === null) return <span className="text-xs text-muted-foreground">{t("datos.arco.sinPlazo")}</span>;
     const texto = dias < 0 ? t("datos.arco.vencio", { count: -dias }) : dias === 0 ? t(Date.parse(iso) < ahora ? "datos.arco.vencioHoy" : "datos.arco.hoy") : t("datos.arco.faltan", { count: dias });
     return (
       <div className="flex flex-col items-start gap-1 whitespace-nowrap">
         <b>{texto}</b>
-        {s.plazo === "vencida" || s.plazo === "por_vencer" ? <Badge variant={s.plazo === "vencida" ? "destructive" : "warning"}>{t(`datos.arco.plazo.${s.plazo}`)}</Badge> : null}
+        {plazo === "vencida" || plazo === "por_vencer" ? <Badge variant={plazo === "vencida" ? "destructive" : "warning"}>{t(`datos.arco.plazo.${plazo}`)}</Badge> : null}
         <span className="text-xs text-muted-foreground">{t(s.estado === "recibida" ? "datos.arco.responder" : "datos.arco.cumplir", { fecha: f.fecha(iso) })}</span>
       </div>
     );
