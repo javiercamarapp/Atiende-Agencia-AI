@@ -95,17 +95,26 @@ describe("estado del widget", () => {
     expect((await t.json(await t.app.request(`${BASE}/estado`))).sucursal_predeterminada).toBeNull();
   });
 
-  it("sin proveedor LLM: estado honesto 'requiere OPENROUTER_API_KEY' (no es una respuesta simulada)", async () => {
+  it("sin proveedor LLM: estado honesto en su motivo (no es una respuesta simulada) y sin nombrar variables del servidor", async () => {
     const s = await setup({ agente: false });
     const body = await s.json(await s.app.request(`${BASE}/estado`));
     expect(body).toMatchObject({ disponible: false, motivo: "sin_agente" });
-    expect(body.mensaje).toContain("OPENROUTER_API_KEY");
+    expect(body.mensaje).not.toContain("OPENROUTER_API_KEY");
   });
 
-  it("organizacion real (sin marca demo): no disponible y no revela sucursales ni nombre", async () => {
+  it("organizacion real (sin marca demo): la misma respuesta que una que no existe", async () => {
     const s = await setup({ demo: "ninguna" });
-    const body = await s.json(await s.app.request(`${BASE}/estado`));
-    expect(body).toMatchObject({ disponible: false, motivo: "no_es_demo", restaurante: null, sucursales: [] });
+    const real = await s.app.request(`${BASE}/estado`);
+    const inexistente = await s.app.request(`/v1/restaurantes/demo/no-existe/estado`);
+    expect([real.status, inexistente.status]).toEqual([404, 404]);
+    expect(await real.json()).toEqual(await inexistente.json());
+  });
+
+  it("las busquedas fallidas tambien gastan el tope por IP", async () => {
+    const s = await setup();
+    const h = { headers: { "x-forwarded-for": "203.0.113.9" } };
+    for (let i = 0; i < 120; i += 1) await s.app.request(`/v1/restaurantes/demo/no-existe-${i}/estado`, h);
+    expect((await s.app.request(`${BASE}/estado`, h)).status).toBe(429);
   });
 
   it("demo apagada por el operador: apagada", async () => {
@@ -174,7 +183,7 @@ describe("POST mensaje: solo demos, agente real, sin Meta", () => {
     expect(res.status).toBe(503);
     const body = await s.json(res);
     expect(body).toMatchObject({ code: "demo_no_disponible", motivo: "sin_agente" });
-    expect(body.message).toContain("OPENROUTER_API_KEY");
+    expect(body.message).not.toContain("OPENROUTER_API_KEY");
     expect(s.calls()).toBe(0);
   });
 
@@ -250,6 +259,46 @@ describe("topes de tasa y de costo", () => {
     expect(emision!.params[2]).toBe("restaurantes.demo.tope_diario_alcanzado");
     expect(String(emision!.params[10])).toMatch(/^restaurantes\.demo\.tope_diario_alcanzado:\d{4}-\d{2}-\d{2}$/);
     expect(String(emision!.params[5])).toContain("tope diario");
+  });
+});
+
+describe("la demo publica no acapara recursos compartidos", () => {
+  it("una peticion rechazada por el tope de su sesion no gasta el cupo de la organizacion", async () => {
+    const s = await setup();
+    const spy = vi.spyOn(s.restaurantesRepo, "consumeRateLimit");
+    for (let i = 0; i <= DEMO_WIDGET_LIMITS.perSessionPerDay; i += 1) await s.post({ session_id: SESSION, mensaje: "Hola" }, { ...ORIGIN, "x-forwarded-for": `198.51.100.${i + 1}` });
+    expect(spy.mock.calls.filter((c) => c[0] === "demo-widget-org")).toHaveLength(DEMO_WIDGET_LIMITS.perSessionPerDay);
+  });
+
+  it("como mucho dos turnos a la vez, y ninguno retiene la sesion que cobro los topes", async () => {
+    let abiertas = 0;
+    let enTurno = 0;
+    let maximo = 0;
+    const s = await setup();
+    const turnHandler: AppDeps["turnHandler"] = {
+      handleInboundMessage: async () => {
+        enTurno += 1;
+        maximo = Math.max(maximo, enTurno);
+        expect(abiertas).toBeLessThanOrEqual(2);
+        await new Promise((r) => setTimeout(r, 20));
+        enTurno -= 1;
+        return { reply: "ok", orderId: null, propertyId: null };
+      },
+    };
+    const engine: AppDeps["engine"] = {
+      withAppSession: async (claims, fn) => {
+        abiertas += 1;
+        try {
+          return await s.deps.engine.withAppSession(claims, fn);
+        } finally {
+          abiertas -= 1;
+        }
+      },
+    };
+    const app = buildApp({ ...s.deps, engine, demoRepo: () => s.demoRepo, turnHandler, llmGateway: {} as AppDeps["llmGateway"] });
+    const res = await Promise.all(Array.from({ length: 6 }, (_, i) => app.request(`${BASE}/mensaje`, jsonRequestInit({ session_id: `sesion-paralela-000000${i}`, mensaje: "Hola" }, ORIGIN))));
+    expect(res.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    expect(maximo).toBe(2);
   });
 });
 
