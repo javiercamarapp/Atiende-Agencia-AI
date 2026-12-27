@@ -13,6 +13,8 @@ export const restaurantesCampanasEn: Traduccion<typeof restaurantesCampanas> = {
   "restaurantes.campanas.aprobarTitulo": "Approve campaign",
   "restaurantes.campanas.aprobarDesc": "{codigo} will be sent on WhatsApp to about {conteo} customers who gave permission, during business hours. Estimated Meta cost: {costo}.",
   "restaurantes.campanas.aprobarEnviar": "Approve and send",
+  "restaurantes.campanas.rechazarTitulo": "Reject campaign",
+  "restaurantes.campanas.rechazarDesc": "The “{segmento}” campaign won't be sent. This decision can't be undone.",
   "restaurantes.campanas.volver": "Back",
   "restaurantes.campanas.aprobada": "Campaign approved: {n} messages on their way.",
   "restaurantes.campanas.rechazada": "Campaign rejected: nothing was sent.",

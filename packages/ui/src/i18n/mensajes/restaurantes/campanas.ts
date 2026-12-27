@@ -13,6 +13,8 @@ export const restaurantesCampanas = {
   "restaurantes.campanas.aprobarTitulo": "Aprobar campaña",
   "restaurantes.campanas.aprobarDesc": "Se enviará {codigo} por WhatsApp a unos {conteo} clientes que dieron permiso, en horario de atención. Costo estimado de Meta: {costo}.",
   "restaurantes.campanas.aprobarEnviar": "Aprobar y enviar",
+  "restaurantes.campanas.rechazarTitulo": "Rechazar campaña",
+  "restaurantes.campanas.rechazarDesc": "La campaña «{segmento}» no se enviará. Esta decisión no se puede deshacer.",
   "restaurantes.campanas.volver": "Volver",
   "restaurantes.campanas.aprobada": "Campaña aprobada: {n} mensajes por salir.",
   "restaurantes.campanas.rechazada": "Campaña rechazada: no se envió nada.",

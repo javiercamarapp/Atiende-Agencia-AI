@@ -3,7 +3,7 @@
 // estimado de Meta); NADA se envia hasta que la persona aprueba con un clic. Rechazar o ignorar no envia nada. Estado honesto cuando falta un
 // requisito (tarifa, plantilla aprobada de Meta, WhatsApp conectado, promocion vigente): se dice "requiere X", jamas se finge que funciona.
 // Todo viene del API real; sin datos inventados. Sin telefonos ni nombres de clientes en pantalla.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleCheck, CircleX, Megaphone } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesCampanas } from "@atiende/ui/i18n/restaurantes/campanas";
@@ -42,6 +42,7 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
   const puedeVer = ROLES_CAMPANAS.has(role);
   const f = fetchImpl ?? fetch;
   const [datos, setDatos] = useState<Carga<PanelMarketing>>({ estado: "cargando" });
+  const sucursalLeida = useRef<string | null>(null);
   const [version, setVersion] = useState(0);
   const [decidiendo, setDecidiendo] = useState<string | null>(null);
   const { confirmar, dialogo } = useConfirm();
@@ -50,11 +51,14 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
   useEffect(() => {
     if (!puedeVer) return;
     let cancelado = false;
-    setDatos({ estado: "cargando" });
+    // Al recargar tras una accion se conserva lo pintado: volver a «cargando» desmontaba la configuracion y borraba lo escrito sin guardar.
+    setDatos((d) => (d.estado === "listo" && sucursalLeida.current === propertyId ? d : { estado: "cargando" }));
     (async () => {
       try {
         const panel = await fetchMarketing(f, apiBaseUrl, token, propertyId);
-        if (!cancelado) setDatos({ estado: "listo", datos: panel });
+        if (cancelado) return;
+        sucursalLeida.current = propertyId;
+        setDatos({ estado: "listo", datos: panel });
       } catch (err) {
         if (!cancelado) setDatos(desdeError(err, t("restaurantes.campanas.error.cargar")));
       }
@@ -71,6 +75,15 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
         titulo: t("restaurantes.campanas.aprobarTitulo"),
         descripcion: t("restaurantes.campanas.aprobarDesc", { codigo: c.promoCodigo, conteo: c.conteo, costo: formatoMxn(c.costoEstimadoCentavos) }),
         confirmar: t("restaurantes.campanas.aprobarEnviar"),
+        cancelar: t("restaurantes.campanas.volver"),
+      });
+      if (!ok) return;
+    } else {
+      const ok = await confirmar({
+        titulo: t("restaurantes.campanas.rechazarTitulo"),
+        descripcion: t("restaurantes.campanas.rechazarDesc", { segmento: ETIQUETA_SEGMENTO[c.segmento] }),
+        tono: "danger",
+        confirmar: t("restaurantes.campanas.rechazar"),
         cancelar: t("restaurantes.campanas.volver"),
       });
       if (!ok) return;
