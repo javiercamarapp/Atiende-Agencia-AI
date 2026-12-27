@@ -222,7 +222,7 @@ function DialogoAlta({ secret, otpauthUrl, ocupado, error, onCerrar, onConfirmar
       <svg role="img" aria-label={t("restaurantes.dosPasos.alta.qr")} viewBox={`0 0 ${qr.lado} ${qr.lado}`} shapeRendering="crispEdges" className="mx-auto size-44 rounded-lg bg-white">
         <path d={qr.d} fill="#000" />
       </svg>
-      <a href={otpauthUrl} className="mx-auto text-ui text-primary underline md:hidden">
+      <a href={otpauthUrl} className="toque mx-auto text-ui text-primary underline md:hidden">
         {t("restaurantes.dosPasos.alta.abrir")}
       </a>
       <div>
