@@ -435,6 +435,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
       organizationId: org.id,
       organizationName: org.name,
       verticalRole: invite.verticalRole,
+      propertyIds: invite.propertyIds,
       cuentaId: cuenta?.id ?? null,
       yaMiembro: this.memberships.some((m) => m.userId === cuenta?.id && m.organizationId === org.id),
     };

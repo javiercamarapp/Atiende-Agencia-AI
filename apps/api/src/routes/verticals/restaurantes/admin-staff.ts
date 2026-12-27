@@ -177,11 +177,26 @@ function serializeMemberWithRole(member: OrganizationMemberWithRoleRow) {
   };
 }
 
+/** Nombres de las sucursales a las que da acceso una invitación. Best-effort en su propio SAVEPOINT: sin nombres, el correo y la pantalla lo omiten. */
+export async function sucursalesDeInvitacion(repo: RestaurantesRepository, organizationId: string, propertyIds: readonly string[] | null): Promise<readonly string[]> {
+  try {
+    const activas = await repo.runWithRowSavepoint(() => repo.listBranchesForOrganization(organizationId));
+    if (propertyIds === null) return activas.length > 1 ? ["Todas"] : activas.map((b) => b.name);
+    return activas.filter((b) => propertyIds.includes(b.propertyId)).map((b) => b.name);
+  } catch (err) {
+    console.error("admin-staff: invitación sin nombre de sucursal:", err instanceof Error ? err.name : typeof err);
+    return [];
+  }
+}
+
 /** Arma y encola el correo de una invitación recién creada o reenviada. Es la ÚNICA vía por la que viaja el token: nunca vuelve a quien invita.
  *  `false` = no se pudo encolar o la plataforma no tiene correo configurado; la pantalla lo dice y ofrece reenviar. */
-async function enviarInvitacion(deps: AppDeps, repo: RestaurantesRepository, invite: StaffInviteRow, token: { readonly tokenPlain: string; readonly tokenHash: string }): Promise<boolean> {
+async function enviarInvitacion(deps: AppDeps, repo: RestaurantesRepository, quienInvita: string, invite: StaffInviteRow, token: { readonly tokenPlain: string; readonly tokenHash: string }): Promise<boolean> {
+  const restaurante = (await deps.coreRepo.findMembershipsByUserId(quienInvita).catch(() => [])).find((m) => m.organizationId === invite.organizationId)?.organizationName ?? null;
   const correo = correoInvitacionStaff({
     email: invite.email,
+    restaurante,
+    sucursales: await sucursalesDeInvitacion(repo, invite.organizationId, invite.propertyIds),
     verticalRole: isRestaurantesRole(invite.verticalRole) ? invite.verticalRole : "staff",
     acceptUrl: `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(token.tokenPlain)}`,
     expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(invite.expiresAt)),
@@ -304,7 +319,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     });
 
     // Best-effort: un fallo al encolar NUNCA revierte la invitación; la respuesta dice si el correo salió, sin el token.
-    const correoEncolado = await enviarInvitacion(deps, deps.restaurantesRepo(c.get("db")), invite, { tokenPlain, tokenHash });
+    const correoEncolado = await enviarInvitacion(deps, deps.restaurantesRepo(c.get("db")), staffId, invite, { tokenPlain, tokenHash });
 
     // Hallazgo de auditoría (observabilidad) — trazabilidad de acciones
     // administrativas de staff: quién (actorUserId), qué (evento), sobre qué
@@ -371,7 +386,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     const token = generateInviteToken();
     const invite = await deps.coreStaffRepo(c.get("db")).reenviarStaffInvite({ id, organizationId, tokenHash: token.tokenHash, invitedBy: staffId, expiresAt: new Date(Date.now() + STAFF_INVITE_TTL_MS).toISOString() });
     if (!invite) throw Errors.notFound(INVITACION_NO_ENCONTRADA);
-    const correoEncolado = await enviarInvitacion(deps, deps.restaurantesRepo(c.get("db")), invite, token);
+    const correoEncolado = await enviarInvitacion(deps, deps.restaurantesRepo(c.get("db")), staffId, invite, token);
     logEvent(c, "info", "restaurantes_admin_staff_invitacion_reenviada", { actorUserId: staffId, organizationId, inviteId: id });
     return c.json({ ...serializeInvite(invite), puedeGestionar: true, correoEncolado });
   });

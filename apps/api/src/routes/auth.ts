@@ -22,7 +22,7 @@ import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import { checkSecondFactor, leerSegundoFactor, orUnavailable, requireSecurityRepo, throwForSecondFactor } from "../second-factor.ts";
 import type { AppDeps } from "../deps.ts";
-import { enmascararCorreoInvitado } from "./verticals/restaurantes/admin-staff.ts";
+import { enmascararCorreoInvitado, sucursalesDeInvitacion } from "./verticals/restaurantes/admin-staff.ts";
 
 // Hallazgo de auditoría (rubro 2, autenticación y sesión, severidad ALTA: "sin
 // rate-limit en /auth/login, /auth/refresh, accept-invite -- un token robado o fuerza
@@ -587,7 +587,10 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     await limitarInvitacion(c, token);
     const invitacion = await deps.coreRepo.consultarInvitacionPendiente(hashInviteToken(token));
     if (!invitacion) throw Errors.staffInviteTokenInvalido();
-    return c.json({ cuenta: invitacion.cuentaId === null ? "nueva" : "existente", correo: enmascararCorreoInvitado(invitacion.email), organizacion: invitacion.organizationName }, 200);
+    const { organizationId, propertyIds } = invitacion;
+    // `null` = todas las sucursales; lista vacía = no se pudo leer (la pantalla lo omite).
+    const sucursales = propertyIds === undefined ? [] : propertyIds === null ? null : await deps.engine.withAppSession({ userId: null }, (db) => sucursalesDeInvitacion(deps.restaurantesRepo(db), organizationId, propertyIds)).catch(() => []);
+    return c.json({ cuenta: invitacion.cuentaId === null ? "nueva" : "existente", correo: enmascararCorreoInvitado(invitacion.email), organizacion: invitacion.organizationName, rol: invitacion.verticalRole, sucursales }, 200);
   });
 
   app.post("/auth/accept-invite", async (c) => {
