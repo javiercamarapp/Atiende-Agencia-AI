@@ -217,16 +217,28 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
     }
   }
 
-  async function handlePriceChange(product: Product, rawPrice: string) {
-    const price = Number(rawPrice);
-    if (!Number.isFinite(price) || price < 0) return;
+  async function handlePriceChange(product: Product, campo: HTMLInputElement) {
+    const anterior = product.branch?.price ?? product.price;
+    const texto = campo.value.trim();
+    const price = Number(texto);
+    // Vacio no es 0: se avisa y se vuelve al precio de antes, sin guardar nada.
+    if (texto === "" || !Number.isFinite(price) || price < 0) {
+      campo.value = String(anterior);
+      notify.error(t("restaurantes.productos.error.precioInvalido", { producto: product.name }));
+      return;
+    }
+    // Solo pasar por el campo no es un cambio.
+    if (price === anterior) return;
     setSavingId(product.id);
-    setError(null);
     try {
-      await setBranchAvailability(fetch, apiBaseUrl, token, propertyId, product.id, { price, isAvailable: product.branch?.isAvailable ?? true });
+      // Solo el precio: mandar tambien la disponibilidad cancelaba la reposicion de lo agotado por hoy. Sin alta en la sucursal se crea apagado,
+      // para que ponerle precio no lo ponga a la venta.
+      await setBranchAvailability(fetch, apiBaseUrl, token, propertyId, product.id, product.branch === null ? { price, isAvailable: false } : { price });
+      notify.success(t("restaurantes.productos.precioGuardado", { producto: product.name, precio: `$${formatMoney(price)}` }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.precio"));
+      campo.value = String(anterior);
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.precio"));
     } finally {
       setSavingId(null);
     }
@@ -317,7 +329,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                           step="0.01"
                           aria-label={t("restaurantes.productos.precioAria", { nombre: p.name })}
                           defaultValue={p.branch?.price ?? p.price}
-                          onBlur={(e) => void handlePriceChange(p, e.target.value)}
+                          onBlur={(e) => void handlePriceChange(p, e.currentTarget)}
                           disabled={savingId === p.id}
                           className="w-[100px]"
                         />

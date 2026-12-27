@@ -13,6 +13,8 @@ export const restaurantesProductos = {
   "restaurantes.productos.error.crearProducto": "No se pudo crear el producto.",
   "restaurantes.productos.error.disponibilidad": "No se pudo actualizar la disponibilidad.",
   "restaurantes.productos.agotadoToast": "{producto} queda agotado y se repone solo el {fecha}.",
+  "restaurantes.productos.precioGuardado": "{producto} ahora cuesta {precio} en esta sucursal.",
+  "restaurantes.productos.error.precioInvalido": "Escribe un precio para {producto} (0 o más). Se dejó el anterior.",
   "restaurantes.productos.error.agotado": "No se pudo marcar el producto como agotado.",
   "restaurantes.productos.error.precio": "No se pudo actualizar el precio.",
   "restaurantes.productos.error.domicilio": "No se pudo actualizar la regla de domicilio.",

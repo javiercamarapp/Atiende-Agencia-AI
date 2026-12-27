@@ -13,6 +13,8 @@ export const restaurantesProductosEn: Traduccion<typeof restaurantesProductos> =
   "restaurantes.productos.error.crearProducto": "Couldn't create the product.",
   "restaurantes.productos.error.disponibilidad": "Couldn't update availability.",
   "restaurantes.productos.agotadoToast": "{producto} is sold out and comes back automatically on {fecha}.",
+  "restaurantes.productos.precioGuardado": "{producto} now costs {precio} at this location.",
+  "restaurantes.productos.error.precioInvalido": "Enter a price for {producto} (0 or more). The previous one was kept.",
   "restaurantes.productos.error.agotado": "Couldn't mark the product as sold out.",
   "restaurantes.productos.error.precio": "Couldn't update the price.",
   "restaurantes.productos.error.domicilio": "Couldn't update the delivery rule.",

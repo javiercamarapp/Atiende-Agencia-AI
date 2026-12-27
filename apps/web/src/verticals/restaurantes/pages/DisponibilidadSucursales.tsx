@@ -131,7 +131,10 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
               await marcarAgotadoHastaManana(fetchImpl, apiBaseUrl, token, edicion.sucursal.id, edicion.producto.id);
               notify.success(t("restaurantes.reportesOps.disp.agotadoManana"));
             } else {
-              await setBranchAvailability(fetchImpl, apiBaseUrl, token, edicion.sucursal.id, edicion.producto.id, { price: cambio.precio, isAvailable: cambio.disponible });
+              await setBranchAvailability(fetchImpl, apiBaseUrl, token, edicion.sucursal.id, edicion.producto.id, {
+                ...(cambio.precio !== undefined ? { price: cambio.precio } : {}),
+                ...(cambio.disponible !== undefined ? { isAvailable: cambio.disponible } : {}),
+              });
               notify.success(t("restaurantes.reportesOps.disp.guardado"));
             }
             setEdicion(null);
@@ -143,7 +146,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
   );
 }
 
-type Cambio = { readonly tipo: "agotar" } | { readonly tipo: "guardar"; readonly precio: number; readonly disponible: boolean };
+type Cambio = { readonly tipo: "agotar" } | { readonly tipo: "guardar"; readonly precio?: number; readonly disponible?: boolean };
 
 function DialogoCelda({ edicion, onCerrar, onGuardar }: { readonly edicion: Edicion; readonly onCerrar: () => void; readonly onGuardar: (c: Cambio) => Promise<void> }) {
   const t = useT(restaurantesReportesOps);
@@ -165,13 +168,25 @@ function DialogoCelda({ edicion, onCerrar, onGuardar }: { readonly edicion: Edic
     }
   };
 
+  // Solo viaja lo que cambio: repetir «no disponible» cancelaba la reposicion automatica de lo agotado por hoy.
+  function guardar() {
+    if (!precioValido) return;
+    const cambio: Cambio = {
+      tipo: "guardar",
+      ...(!celda || precio !== celda.precio ? { precio } : {}),
+      ...(!celda || disponible !== celda.disponible ? { disponible } : {}),
+    };
+    if (cambio.precio === undefined && cambio.disponible === undefined) onCerrar();
+    else void ejecutar(cambio);
+  }
+
   return (
     <FormDialog
       open
       onOpenChange={(abierto) => (abierto ? undefined : onCerrar())}
       titulo={producto.nombre}
       subtitulo={sucursal.nombre}
-      onGuardar={() => (precioValido ? void ejecutar({ tipo: "guardar", precio, disponible }) : undefined)}
+      onGuardar={guardar}
       guardando={guardando}
       guardarDeshabilitado={!precioValido}
       textoBotonGuardar={t("restaurantes.reportesOps.disp.guardar")}
