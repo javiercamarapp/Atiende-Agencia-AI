@@ -122,7 +122,7 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId, orgSlug }: Con
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <p className="m-0 text-sm font-semibold text-foreground">{d.titulo}</p>
                     {DONDE[d.tipo] ? (
-                      <Link to={`/restaurantes/${orgSlug}/${DONDE[d.tipo]!.ruta}`} className="inline-flex items-center text-sm font-semibold text-primary hover:underline max-md:min-h-11">
+                      <Link to={`/restaurantes/${orgSlug}/${DONDE[d.tipo]!.ruta}`} className="inline-flex items-center text-sm font-semibold text-primary hover:underline max-[860px]:min-h-11">
                         {t(DONDE[d.tipo]!.clave)}
                       </Link>
                     ) : null}
