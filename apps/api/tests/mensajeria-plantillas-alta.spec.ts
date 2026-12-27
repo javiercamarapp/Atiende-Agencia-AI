@@ -143,6 +143,7 @@ describe("PL-32: ALTA de la lista de supresion", () => {
   it("procesarBajaOAlta: BAJA primero, ALTA despues, texto normal ni una ni otra", async () => {
     const session = new AbortAwareFakeSession([
       { match: /core\.registrar_supresion/, respond: () => [{ nueva: true }] },
+      { match: /baja_organizacion_/, respond: () => [{ r: false }] },
       { match: /core\.reactivar_supresion_baja/, respond: () => [{ quitada: true }] },
       { match: /core\.esta_suprimido/, respond: () => [{ suprimido: false }] },
     ]);
