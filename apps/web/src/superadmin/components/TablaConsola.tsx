@@ -49,7 +49,7 @@ export function TablaConsola<T>({ telefono, ...tabla }: TablaConsolaProps<T>) {
           const texto = (
             <span className="sp block text-left">
               <span className="li-t flex flex-wrap items-center gap-x-2 gap-y-1">
-                {r.titulo}
+                <span>{r.titulo}</span>
                 {r.marca}
               </span>
               {r.sub ? <span className="li-s block">{r.sub}</span> : null}
