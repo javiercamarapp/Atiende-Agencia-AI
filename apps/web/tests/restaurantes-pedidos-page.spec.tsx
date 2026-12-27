@@ -3,7 +3,7 @@
 // <MemoryRouter><PedidosPage /></MemoryRouter> (UNI-R1): el tablero de despacho del repo suelto sobre las llamadas REALES del monorepo. `fetch` global mockeado por ruta contra
 // orders-client.ts/staff-client.ts/branches-client.ts (nunca se mockea el modulo completo); reloj fijo (solo `Date`) para las horas, el ETA y
 // «Demorado». Se afirma la peticion exacta (metodo, ruta, cuerpo) y el efecto en pantalla.
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -466,6 +466,26 @@ describe("PedidosPage: enviadas", () => {
     expect(cuerpoDe(llamadas("PATCH", "/orders/ord-7/status")[0]!)).toEqual({ status: "entregado" });
   });
 
+  it("si otra persona ya lo entregó, el rechazo del servidor recarga la lista y la fila sale", async () => {
+    const enCamino: Partial<Record<string, readonly OrderSummary[]>> = { en_camino: [{ ...PEDIDO_PENDING, status: "en_camino", assignedRepartidorId: "rep-1" }] };
+    stubFetch({ byStatus: enCamino, repartidores: [REPARTIDOR] });
+    rendered = renderPage();
+    await esperarCarga();
+    click(pestana("Enviadas"));
+    await esperarCarga();
+    const normal = fetchMock.getMockImplementation() as (u: string, i?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method !== "PATCH") return normal(url, init);
+      enCamino["en_camino"] = [];
+      return jsonResponse({ message: "No se puede pasar de entregado a entregado." }, false, 409);
+    });
+    click(boton("Marcar entregado")!);
+    await esperarCarga();
+    expect(document.querySelector('[data-testid="pedido-ord-1"]')).toBeNull();
+    expect(rendered.container.textContent).toContain("No hay pedidos en camino");
+    expect(rendered.container.textContent).toContain("No se puede pasar de entregado a entregado.");
+  });
+
   it("vacio de enviadas: «No hay pedidos en camino»", async () => {
     stubFetch({ byStatus: {} });
     rendered = renderPage();
@@ -579,6 +599,33 @@ describe("PedidosPage: mapa y detalle", () => {
     expect(rendered.container.querySelector('[data-testid="pedido-ord-1"]')).not.toBeNull();
     // Foco: «Volver» devuelve el foco a la fila que abrio el detalle (no cae a <body>).
     expect(rendered.container.querySelector('[data-testid="pedido-ord-1"]')!.contains(document.activeElement)).toBe(true);
+  });
+
+  it("«Atrás» del navegador cierra el detalle y regresa a la lista, sin salir de Pedidos", async () => {
+    stubFetch({ byStatus: { pending: [PEDIDO_PENDING] }, porId: PEDIDO_PENDING });
+    let atras = () => {};
+    let ruta = "";
+    const Espia = () => {
+      const navegar = useNavigate();
+      const { pathname, search } = useLocation();
+      atras = () => navegar(-1);
+      ruta = pathname + search;
+      return null;
+    };
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/inicio", "/pedidos"]} initialIndex={1}>
+        <Espia />
+        <PedidosPage {...CTX} />
+      </MemoryRouter>,
+    );
+    await esperarCarga();
+    click(document.querySelector('[data-testid="pedido-ord-1"] button')!);
+    await esperarCarga();
+    expect(ruta).toBe("/pedidos?pedido=ord-1");
+    await act(async () => atras());
+    await esperarCarga();
+    expect(ruta).toBe("/pedidos");
+    expect(document.querySelector('[data-testid="pedido-ord-1"]')).not.toBeNull();
   });
 
   it("al abrir el detalle el foco pasa al encabezado del pedido", async () => {

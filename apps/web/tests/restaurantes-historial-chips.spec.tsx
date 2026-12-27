@@ -2,6 +2,7 @@
 //
 // Historial (paridad con el original): chips de periodo, sucursal, «Incidencias / no entregados» y busqueda por cliente o telefono. Cada chip
 // manda su parametro real al API (periodo = dateFrom, sucursal = branchId, incidencias=1, q) y conserva Estado/Desde/Hasta.
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { HistorialPage } from "../src/verticals/restaurantes/pages/Historial.tsx";
@@ -34,7 +35,7 @@ function montar(sucursales: unknown = SUCURSALES) {
       return json({ orders: [], nextCursor: null });
     }),
   );
-  rendered = renderComponent(<HistorialPage {...CTX} />);
+  rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
   return urls;
 }
 const porEtiqueta = (e: string) => rendered!.container.querySelector(`[aria-label="${e}"]`) as HTMLElement;
