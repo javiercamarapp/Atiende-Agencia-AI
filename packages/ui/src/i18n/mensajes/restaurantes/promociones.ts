@@ -17,6 +17,7 @@ export const restaurantesPromociones = {
   "restaurantes.promociones.error.cortesia": "Elige los productos que activan el combo, los de cortesía y cuántas piezas.",
   "restaurantes.promociones.error.crear": "No se pudo crear la promoción.",
   "restaurantes.promociones.error.vigencia": "No se pudo actualizar la vigencia.",
+  "restaurantes.promociones.error.fechas": "La fecha de fin no puede ser anterior a la de inicio.",
   "restaurantes.promociones.error.vigenciaTitulo": "No se pudo actualizar la vigencia",
   "restaurantes.promociones.error.estado": "No se pudo cambiar el estado de la promoción.",
   "restaurantes.promociones.crearNuevo": "Nueva promoción",

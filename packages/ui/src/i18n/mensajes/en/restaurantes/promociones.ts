@@ -17,6 +17,7 @@ export const restaurantesPromocionesEn: Traduccion<typeof restaurantesPromocione
   "restaurantes.promociones.error.cortesia": "Choose the products that trigger the combo, the free ones and how many.",
   "restaurantes.promociones.error.crear": "Couldn't create the promotion.",
   "restaurantes.promociones.error.vigencia": "Couldn't update the validity dates.",
+  "restaurantes.promociones.error.fechas": "The end date can't be before the start date.",
   "restaurantes.promociones.error.vigenciaTitulo": "Couldn't update the validity dates",
   "restaurantes.promociones.error.estado": "Couldn't change the promotion status.",
   "restaurantes.promociones.crearNuevo": "New promotion",
