@@ -32,6 +32,8 @@ const MAX_BODY_BYTES = 256 * 1024;
 /** Turnos del agente a la vez POR numero / organizacion en esta instancia. El pool admite pocas sesiones y las comparten todas las cuentas: una rafaga de un solo
  *  restaurante hace fila sin conexion tomada en vez de dejar sin lugar a los demas. Sin lugar a tiempo: 503 y Meta reintenta (o lo retoma el barredor). */
 const TURNOS_A_LA_VEZ = 3;
+/** Recepcion y respuesta JUNTAS por numero: la base atiende 5 trabajos a la vez por instancia y un solo numero siempre deja al menos uno libre. */
+const TRABAJOS_POR_NUMERO = TURNOS_A_LA_VEZ + 1;
 const ESPERA_DE_LUGAR_MS = 8_000;
 const ESPERA_DE_LUGAR_ASINCRONA_MS = 20_000;
 /** El webhook solo barre un turno huerfano si a su funcion le quedan al menos esto (un turno del agente + cierre). */
@@ -60,7 +62,7 @@ const EVENTOS_ENTREGA_FALLIDA = [
 
 export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
   const app = new Hono();
-  const cupoRecepcion = new CupoPorClave({ porClave: TURNOS_A_LA_VEZ });
+  const cupoNumero = new CupoPorClave({ porClave: TRABAJOS_POR_NUMERO });
   const cupoRespuesta = new CupoPorClave({ porClave: TURNOS_A_LA_VEZ });
 
   // Handshake de verificación real de Meta: GET con
@@ -167,7 +169,7 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       return puerto;
     };
 
-    const fase1 = await cupoRecepcion.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => deps.engine.withAppSession({ userId: null }, async (db) => {
+    const fase1 = await cupoNumero.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => deps.engine.withAppSession({ userId: null }, async (db) => {
       const repo = deps.restaurantesRepo(db);
       // Modelo PM: un numero de WhatsApp por sucursal. `resolveWhatsAppChannel` devuelve la
       // organizacion y, si el numero pertenece a una sucursal, esa sucursal; contra una base
@@ -405,7 +407,8 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
         await esperar(esperaMs);
       }
       try {
-        return await cupoRespuesta.usar(lista[0]!.organizationId, turnoAsincrono ? ESPERA_DE_LUGAR_ASINCRONA_MS : ESPERA_DE_LUGAR_MS, () => deps.engine.withAppSession({ userId: null }, async (db) => {
+        const esperaDeLugarMs = turnoAsincrono ? ESPERA_DE_LUGAR_ASINCRONA_MS : ESPERA_DE_LUGAR_MS;
+        return await cupoRespuesta.usar(lista[0]!.organizationId, esperaDeLugarMs, () => cupoNumero.usar(phoneNumberId ?? "sin-numero", esperaDeLugarMs, () => deps.engine.withAppSession({ userId: null }, async (db) => {
           const repo = deps.restaurantesRepo(db);
           let hayReintento = false;
           for (const d of lista) {
@@ -427,7 +430,7 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
           await triggerRestaurantesWhatsAppDispatchInline(deps, db, repo);
           await triggerRestaurantesEmailDispatchInline(deps, db, repo);
           return hayReintento;
-        }));
+        })));
       } catch (err) {
         logEvent(c, "error", "restaurantes_whatsapp_fase_b_fallida", { mensajes: lista.length, asincrono: turnoAsincrono, error: descripcionSeguraDeError(err) });
         // La transaccion de la fase B no pudo confirmar (su `failed` se revirtio con ella): se suelta el turno que confirmo la fase A para que
