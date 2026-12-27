@@ -78,6 +78,7 @@ export const restaurantesComandas = {
   "restaurantes.comandas.forma.transferencia": "Transferencia",
   "restaurantes.comandas.forma.sinDato": "Forma de pago sin registrar",
   "restaurantes.comandas.noConectado.linea": "Captura a mano: SoftRestaurant aún no está conectado.",
+  "restaurantes.comandas.esperando": "Esperando",
   "restaurantes.comandas.pasoDe": "Pasó de {min} min",
   "restaurantes.comandas.ajustes": "Ajustes",
   "restaurantes.comandas.quitarFiltros": "Quitar filtros",

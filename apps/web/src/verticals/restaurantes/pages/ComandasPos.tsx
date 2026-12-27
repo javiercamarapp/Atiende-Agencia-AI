@@ -8,8 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Button,
   Callout,
-  Card,
-  CardContent,
+  ComandaPapel,
   EstadoCargando,
   EstadoError,
   EstadoVacio,
@@ -32,7 +31,7 @@ import { restaurantesComandas } from "@atiende/ui/i18n/restaurantes/comandas";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { ClipboardCopy, Clock, Info, RefreshCw } from "lucide-react";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
-import { minutosDesde } from "../lib/semaforo.ts";
+import { minutosDesde, textoMinutos } from "../lib/semaforo.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
 import {
@@ -330,51 +329,47 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
           {comandas.map((c) => {
             const p = c.comanda;
             const umbral = CAPTURABLES.has(c.estado) ? umbralDe(c.propertyId) : null;
-            const tarde = umbral !== null && minutosDesde(c.creadoEn, ahoraMs) > umbral;
+            const porCapturar = CAPTURABLES.has(c.estado);
+            const espera = minutosDesde(c.creadoEn, ahoraMs);
+            const tarde = umbral !== null && espera > umbral;
             return (
-              <Card key={c.id} data-testid={`comanda-${c.id}`}>
-                <CardContent className="p-[18px]">
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <div>
-                      <p className="m-0 font-semibold text-foreground">
-                        {t("restaurantes.comandas.pedido", { ref: folioVisible(c), cliente: p.cliente.nombre })}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {telefonoEnmascarado(p.cliente.telefono)} · {nombreSucursal(c.propertyId)} (POS {p.sucursal}) · {antiguedadTexto(c.creadoEn, ahoraMs)}{/* // i18n-ignorar: «POS» es sigla, igual en ingles */}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-start gap-1.5 self-start">
-                      <StatusBadge tone="neutral" dot={false}>
-                        {t(p.tipo === "domicilio" ? "restaurantes.canal.domicilio" : "restaurantes.canal.recoger")}
-                      </StatusBadge>
+              <div key={c.id} data-testid={`comanda-${c.id}`}>
+                {/* La clave es lo que se teclea: va en grande; el nombre solo confirma. */}
+                <ComandaPapel
+                  titulo={folioVisible(c)}
+                  sub={`${p.cliente.nombre} · ${telefonoEnmascarado(p.cliente.telefono)}`}
+                  tiempo={porCapturar ? textoMinutos(espera) : ETIQUETA_ESTADO_COMANDA[c.estado]}
+                  tiempoNota={
+                    tarde ? (
+                      <span data-testid={`tarde-${c.id}`}>
+                        <Clock aria-hidden="true" />
+                        {t("restaurantes.comandas.pasoDe", { min: umbral })}
+                      </span>
+                    ) : porCapturar ? (
+                      t("restaurantes.comandas.esperando")
+                    ) : (
+                      antiguedadTexto(c.creadoEn, ahoraMs)
+                    )
+                  }
+                  tono={tarde ? "tarde" : "normal"}
+                  renglonesAria={t("restaurantes.comandas.pedido", { ref: folioVisible(c), cliente: p.cliente.nombre })}
+                  renglones={p.items.map((it) => ({
+                    cantidad: `${it.cantidad}×`,
+                    texto: it.codigo,
+                    nota: `${it.nombre ?? ""}${it.modificadores.length > 0 ? ` · ${it.modificadores.map((m) => m.nombre ?? m.codigo).join(", ")}` : ""}${it.nota ? t("restaurantes.comandas.nota", { nota: it.nota }) : ""}`,
+                  }))}
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge tone="neutral" dot={false}>
+                      {t(p.tipo === "domicilio" ? "restaurantes.canal.domicilio" : "restaurantes.canal.recoger")}
+                    </StatusBadge>
+                    {porCapturar ? (
                       <StatusBadge tone={c.estado === "captura_manual" ? "neutral" : TONO_ESTADO_COMANDA[c.estado]} dot={c.estado !== "captura_manual"} data-testid={`estado-${c.id}`}>
                         {ETIQUETA_ESTADO_COMANDA[c.estado]}
                       </StatusBadge>
-                      {tarde ? (
-                        <StatusBadge tone="warning" dot={false} data-testid={`tarde-${c.id}`}>
-                          <Clock className="size-3.5" aria-hidden="true" />
-                          {t("restaurantes.comandas.pasoDe", { min: umbral })}
-                        </StatusBadge>
-                      ) : null}
-                    </div>
+                    ) : null}
+                    <span className="text-xs text-muted-foreground">{nombreSucursal(c.propertyId)} (POS {p.sucursal}){/* // i18n-ignorar: «POS» es sigla, igual en ingles */}</span>
                   </div>
-
-                  {/* La clave es lo que se teclea: va en grande; el nombre solo confirma. */}
-                  <ul className="m-0 mt-3 list-none space-y-2 p-0">
-                    {p.items.map((it, i) => (
-                      <li key={i} className="flex items-baseline gap-2">
-                        <span className="min-w-7 shrink-0 text-lg tabular-nums text-foreground">{it.cantidad}×</span>
-                        <span className="min-w-0">
-                          <b className="block text-lg font-bold leading-tight text-foreground [overflow-wrap:anywhere]">{it.codigo}</b>
-                          <span className="text-ui text-muted-foreground">
-                            {it.nombre ?? ""}
-                            {it.modificadores.length > 0 ? ` · ${it.modificadores.map((m) => m.nombre ?? m.codigo).join(", ")}` : ""}
-                            {it.nota ? t("restaurantes.comandas.nota", { nota: it.nota }) : ""}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
                   {p.notas && <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.comandas.notas", { notas: p.notas })}</p>}
                   <p className="mt-3 text-xs text-muted-foreground">
                     {c.totalPedido !== null ? t("restaurantes.comandas.totalPedido", { total: formatMoney(c.totalPedido) }) : t("restaurantes.comandas.totalNoDisponible")}
@@ -405,8 +400,8 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                       </Button>
                     )}
                   </div>
-                </CardContent>
-              </Card>
+                </ComandaPapel>
+              </div>
             );
           })}
         </div>

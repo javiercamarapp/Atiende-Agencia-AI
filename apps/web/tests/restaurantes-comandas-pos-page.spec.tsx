@@ -152,13 +152,13 @@ describe("ComandasPosPage -- cola", () => {
     const url = String(llamadas("GET", "/comandas?")[0]![0]);
     expect(decodeURIComponent(url)).toContain("estado=captura_manual,fallida,pendiente,enviada");
     const tarjeta = q("[data-testid='comanda-c1']")!;
-    expect(tarjeta.textContent).toContain("Pedido 6129984C");
+    expect(tarjeta.textContent).toContain("6129984C");
     expect(tarjeta.textContent).toContain("Ana Torres");
     expect(tarjeta.textContent).toContain("******2222");
     expect(tarjeta.textContent).not.toContain("9991112222");
     expect(tarjeta.textContent).toContain("TAQ-001");
     expect(tarjeta.textContent).toContain("Total del pedido $345.50");
-    expect(tarjeta.textContent).toContain("hace 12 min");
+    expect(tarjeta.textContent).toContain("12 minPasó de 5 min");
     expect(tarjeta.textContent).toContain("un producto no tiene clave de SoftRestaurant");
     expect(q("[data-testid='estado-c1']")!.textContent).toBe("Capturar a mano");
   });

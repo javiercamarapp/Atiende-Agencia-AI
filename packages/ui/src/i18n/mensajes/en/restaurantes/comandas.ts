@@ -78,6 +78,7 @@ export const restaurantesComandasEn: Traduccion<typeof restaurantesComandas> = {
   "restaurantes.comandas.forma.transferencia": "Bank transfer",
   "restaurantes.comandas.forma.sinDato": "Payment method not recorded",
   "restaurantes.comandas.noConectado.linea": "Manual entry: SoftRestaurant is not connected yet.",
+  "restaurantes.comandas.esperando": "Waiting",
   "restaurantes.comandas.pasoDe": "Over {min} min",
   "restaurantes.comandas.ajustes": "Settings",
   "restaurantes.comandas.quitarFiltros": "Clear filters",
