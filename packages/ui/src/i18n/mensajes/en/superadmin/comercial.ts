@@ -168,7 +168,6 @@ export const superadminComercialEn: Traduccion<typeof superadminComercial> = {
   "superadmin.comercial.fact.errCarga": "Billing couldn't be loaded.",
   "superadmin.comercial.fact.cargando": "Loading billing…",
   "superadmin.comercial.copiado": "Copied",
-  "superadmin.comercial.copiar": "Copy",
   "superadmin.comercial.fact.titulo": "Billing",
   "superadmin.comercial.actualizando": "Refreshing…",
   "superadmin.comercial.actualizar": "Refresh",

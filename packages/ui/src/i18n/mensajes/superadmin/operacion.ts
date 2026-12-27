@@ -170,7 +170,6 @@ export const superadminOperacion = {
   "superadmin.operacion.int.efecto.pruebas": "Las cuentas en prueba dejan de recibir el aviso de que termina.",
 
   "superadmin.operacion.inte.descripcion": "Servicios conectados a Atiende. Aquí solo se ve qué falta, nunca las llaves.",
-  "superadmin.operacion.inte.listas": "Conectadas",
   "superadmin.operacion.inte.faltan": "Falta configurar",
   "superadmin.operacion.inte.kpi.listas": "Integraciones conectadas",
   "superadmin.operacion.inte.kpi.valor": "{listas} de {total}",

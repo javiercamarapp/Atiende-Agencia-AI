@@ -170,7 +170,6 @@ export const superadminOperacionEn: Traduccion<typeof superadminOperacion> = {
   "superadmin.operacion.int.efecto.pruebas": "Trial accounts no longer get the end-of-trial notice.",
 
   "superadmin.operacion.inte.descripcion": "Services connected to Atiende. This only shows what is missing, never the keys.",
-  "superadmin.operacion.inte.listas": "Connected",
   "superadmin.operacion.inte.faltan": "Needs setup",
   "superadmin.operacion.inte.kpi.listas": "Connected integrations",
   "superadmin.operacion.inte.kpi.valor": "{listas} of {total}",

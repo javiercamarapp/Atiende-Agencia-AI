@@ -168,7 +168,6 @@ export const superadminComercial = {
   "superadmin.comercial.fact.errCarga": "No se pudo cargar la facturación.",
   "superadmin.comercial.fact.cargando": "Cargando facturación…",
   "superadmin.comercial.copiado": "Copiado",
-  "superadmin.comercial.copiar": "Copiar",
   "superadmin.comercial.fact.titulo": "Facturación",
   "superadmin.comercial.actualizando": "Actualizando…",
   "superadmin.comercial.actualizar": "Actualizar",

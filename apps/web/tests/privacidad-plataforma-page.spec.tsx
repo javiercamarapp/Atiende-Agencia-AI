@@ -223,7 +223,7 @@ describe("SuperAdminPrivacidadPage", () => {
     disponible: true,
     plazos: { respuestaDias: 20, ejecucionDias: 15, porVencerDias: 5 },
     total: 2,
-    solicitudes: [solicitud("cccccccc-1111-4111-8111-111111111111", "vencida", { organizacion: "Org Uno" }), solicitud("dddddddd-2222-4222-8222-222222222222", "en_plazo", { organizacion: "Org Dos" })],
+    solicitudes: [solicitud("cccccccc-1111-4111-8111-111111111111", "vencida", { organizacion: "Org Uno", abiertaEnMs: Date.now() - 23 * 86_400_000, plazo: { estado: "vencida", diasRestantes: -3, venceEnMs: Date.now() - 3 * 86_400_000 } }), solicitud("dddddddd-2222-4222-8222-222222222222", "en_plazo", { organizacion: "Org Dos", abiertaEnMs: Date.now() - 8 * 86_400_000, plazo: { estado: "en_plazo", diasRestantes: 12, venceEnMs: Date.now() + 12 * 86_400_000 } })],
   };
   const PURGAS_SA = { disponible: true, purgas: [{ seq: 5, organizacionId: "o1", organizacion: "Org Uno", claseDato: "restaurantes_voz_transcripciones", estado: "ok", retencionDias: 30, corteEnMs: null, filasAfectadas: 4, filasAnonimizadas: 1, filasProtegidas: 2, motivoBloqueo: null, ocurrioEnMs: Date.UTC(2026, 8, 3) }] };
 
