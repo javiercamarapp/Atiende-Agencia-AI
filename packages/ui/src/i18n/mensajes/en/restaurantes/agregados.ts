@@ -78,4 +78,5 @@ export const restaurantesAgregadosEn: Traduccion<typeof restaurantesAgregados> =
   "restaurantes.agregados.tarjeta.rechazarAria": "Reject add-on to order {folio}",
   "restaurantes.agregados.tarjeta.rechazar": "Reject",
   "restaurantes.agregados.tarjeta.cambio": "The total goes from {antes} to {ahora}",
+  "restaurantes.agregados.masAntiguo": "The oldest has waited {tiempo}",
 };

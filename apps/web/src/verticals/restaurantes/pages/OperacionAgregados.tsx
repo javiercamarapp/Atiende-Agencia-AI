@@ -15,6 +15,7 @@ import { aceptarAgregado, fetchAgregados, marcarAgregadoVisto, rechazarAgregado 
 import type { EstadoLista } from "../lib/agregados-client.ts";
 import { OPCIONES_RECHAZO, ordenarAgregados, segundosVivos, textoPendientes, tituloConPendientes } from "../lib/agregados-presentacion.ts";
 import { SILENCIO_MS, crearAlertaRepetida, vibrarAviso } from "../lib/alerta-pedido-nuevo.ts";
+import { useFotosCatalogo } from "../lib/use-fotos-catalogo.ts";
 import { ErrorOperacion, nuevaLlave } from "../lib/operacion-client.ts";
 import { etiquetaActualizado, guardarSonido, leerSonido, reproducirAviso } from "../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
@@ -22,6 +23,9 @@ import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 const SONDEO_MS = 15_000;
 /** El sonido se repite cada 60 s mientras siga pendiente (el banner visual no se puede silenciar). */
 export const REPETICION_SONIDO_MS = 60_000;
+
+const SALIDA_MS = 250;
+const conMovimiento = (): boolean => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
 
 function almacenamiento(): Storage | null {
   try {
@@ -46,6 +50,9 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
   const [rechazando, setRechazando] = useState<TarjetaAgregadoDato | null>(null);
   const [errorDialogo, setErrorDialogo] = useState<string | null>(null);
   const [parpadeo, setParpadeo] = useState(false);
+  const fotos = useFotosCatalogo(apiBaseUrl, token, propertyId);
+  /** Decisiones que el servidor ya confirmó y cuya tarjeta se está yendo. */
+  const [saliendo, setSaliendo] = useState<Readonly<Record<string, "aceptar" | "rechazar">>>({});
   const vistos = useRef(new Set<string>());
   /** Candado SINCRONO contra el doble toque (el estado `ocupados` se actualiza despues del render). */
   const enCurso = useRef(new Set<string>());
@@ -149,6 +156,12 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
     try {
       const r = accion === "aceptar" ? await aceptarAgregado(fetchImpl, apiBaseUrl, token, propertyId, t.id, version, nuevaLlave()) : await rechazarAgregado(fetchImpl, apiBaseUrl, token, propertyId, t.id, version, entrada!, nuevaLlave());
       avisarResultado(r, accion);
+      // Solo una decisión que sí se aplicó se despide; en «Recientes» la tarjeta se queda con su resultado.
+      if (r.resultado === "aplicado" && pestana === "pendientes" && conMovimiento()) {
+        setSaliendo((s) => ({ ...s, [t.id]: accion }));
+        await new Promise((listo) => setTimeout(listo, SALIDA_MS));
+        setLista((l) => (l ? { ...l, agregados: l.agregados.filter((x) => x.id !== t.id), pendientes: Math.max(0, l.pendientes - 1) } : l));
+      }
       return true;
     } catch (e) {
       // 409 de la carrera (la solicitud cambio o ya vencio): NO es un fallo de red. Nada se decidio; se muestra el mensaje del servidor, se cierra el dialogo y se recarga
@@ -281,6 +294,8 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
                       tarjeta={t}
                       segundos={segundosVivos(t, consultadoEnMs, ahoraMs)}
                       ocupado={ocupados.has(t.id)}
+                      fotos={fotos}
+                      saliendo={saliendo[t.id]}
                       alAceptar={(x) => void alAceptar(x)}
                       alRechazar={(x) => {
                         setErrorDialogo(null);

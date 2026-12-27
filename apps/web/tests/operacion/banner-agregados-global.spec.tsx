@@ -18,7 +18,7 @@ afterEach(() => {
 
 describe("BannerAgregados", () => {
   it("con pendientes: avisa cuántos hay y «Validar ahora» lleva a la pantalla", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json(200, { disponible: true, agregados: [], pendientes: 2, ahora: new Date().toISOString() })));
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { disponible: true, agregados: [130, 725].map((segundosEspera) => ({ estado: "pendiente", sla: { segundosEspera } })), pendientes: 2, ahora: new Date().toISOString() })));
     await act(async () => {
       rendered = renderComponent(
         <MemoryRouter initialEntries={["/restaurantes/demo/pedidos"]}>
@@ -32,6 +32,7 @@ describe("BannerAgregados", () => {
     });
     const banner = document.querySelector<HTMLElement>('[data-testid="banner-agregados-global"]')!;
     expect(banner.textContent).toContain("2 agregados por validar");
+    expect(banner.textContent).toContain("El más antiguo espera 12 min");
     const enlace = [...banner.querySelectorAll("a")].find((a) => a.textContent === "Validar ahora")!;
     expect(enlace.getAttribute("href")).toBe("/restaurantes/demo/operacion/agregados");
   });

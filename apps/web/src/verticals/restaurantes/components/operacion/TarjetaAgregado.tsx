@@ -1,15 +1,15 @@
-// Tarjeta de un agregado por validar (panel movil del operador): pedido original + lo que el cliente quiere agregar + cronometro con color + Aceptar / Rechazar.
+// Tarjeta de un agregado por validar: si ya está en cocina, qué quiere agregar (con su foto), cómo cambia el total y los dos botones; lo que ya tenía, después.
 // Presentacional: no hace red. Botones >= 56 dp (h-14), desactivados mientras se procesa. El color del cronometro nunca es la unica senal (icono + texto).
-import { Button, Card, CardContent, StatusBadge, cn, formatMoney, useT } from "@atiende/ui";
+import { Button, Card, CardContent, FotoPlatillo, StatusBadge, cn, formatMoney, useT } from "@atiende/ui";
 import { restaurantesAgregados } from "@atiende/ui/i18n/restaurantes/agregados";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import type { StatusTone } from "@atiende/ui";
 import type { TarjetaAgregado as TarjetaAgregadoDato } from "@atiende/domain-restaurantes/operacion";
 import { AlertTriangle, ArrowRight, Clock, MessageCircle, PhoneCall, Store } from "lucide-react";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";
-import { ETIQUETA_ESTADO, ETIQUETA_ESTADO_PEDIDO, ETIQUETA_MOTIVO, TEXTO_NIVEL, colorCronometro, enlaceLlamar, enlaceWhatsapp, nivelDeSegundos, textoCronometro } from "../../lib/agregados-presentacion.ts";
+import { ETIQUETA_ESTADO, ETIQUETA_ESTADO_PEDIDO, ETIQUETA_MOTIVO, SLA_VENCIMIENTO_SEG, TEXTO_NIVEL, colorCronometro, enlaceLlamar, enlaceWhatsapp, nivelDeSegundos, textoCronometro } from "../../lib/agregados-presentacion.ts";
 
-const TONO_COLOR: Readonly<Record<ReturnType<typeof colorCronometro>, StatusTone>> = { verde: "neutral", ambar: "warning", rojo: "danger" };
+const TONO_COLOR: Readonly<Record<ReturnType<typeof colorCronometro>, StatusTone>> = { verde: "neutral", ambar: "neutral", rojo: "warning" };
 const ICONO_COLOR = { verde: Clock, ambar: Clock, rojo: AlertTriangle } as const;
 const TONO_ESTADO: Readonly<Record<TarjetaAgregadoDato["estado"], StatusTone>> = { pendiente: "warning", aceptado: "success", rechazado: "danger", vencido: "danger", cancelado_por_cliente: "neutral", no_aplicable: "neutral" };
 
@@ -18,11 +18,15 @@ export interface TarjetaAgregadoProps {
   /** Segundos de espera ya ajustados al reloj de este telefono. */
   readonly segundos: number;
   readonly ocupado: boolean;
+  /** Fotos del catálogo por id de producto. */
+  readonly fotos?: Readonly<Record<string, string>>;
+  /** El servidor ya confirmó la decisión: lo aceptado baja hacia su pedido y la tarjeta se va. */
+  readonly saliendo?: "aceptar" | "rechazar" | undefined;
   readonly alAceptar: (t: TarjetaAgregadoDato) => void;
   readonly alRechazar: (t: TarjetaAgregadoDato) => void;
 }
 
-export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRechazar }: TarjetaAgregadoProps) {
+export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, fotos = {}, saliendo, alAceptar, alRechazar }: TarjetaAgregadoProps) {
   const tr = useT(restaurantesComun, restaurantesAgregados);
   const abierta = t.estado === "pendiente";
   // Pasados 20 min la solicitud YA es terminal aunque el tick de 5 min no la haya cerrado en la base (el servidor tambien la cerraria al intentar decidir): no se puede aceptar ni rechazar.
@@ -34,7 +38,13 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
   const whatsapp = enlaceWhatsapp(t.cliente.telefono);
   const folio = t.pedido.numero !== null ? `#${t.pedido.numero}` : "";
   return (
-    <Card data-testid={`tarjeta-agregado-${t.id}`} data-estado={t.estado} data-color={abierta ? color : undefined} className="sube">
+    <Card data-testid={`tarjeta-agregado-${t.id}`} data-estado={t.estado} data-color={abierta ? color : undefined} className={cn("sube relative overflow-hidden", saliendo && "opacity-0 motion-safe:transition-opacity motion-safe:duration-[250ms]")}>
+      {abierta ? (
+        // Lo que queda de los 20 min antes de que venza. El texto del cronómetro dice lo mismo.
+        <span aria-hidden="true" data-testid="plazo-agregado" className="absolute inset-x-0 top-0 h-1 bg-muted">
+          <PlazoRestante fraccion={1 - segundos / SLA_VENCIMIENTO_SEG} tarde={nivel !== "en_tiempo"} />
+        </span>
+      ) : null}
       <CardContent className="space-y-3 p-[18px]">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
@@ -47,7 +57,7 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
             </p>
           </div>
           {abierta ? (
-            <StatusBadge tone={TONO_COLOR[color]} dot={false} data-testid="cronometro" data-nivel={nivel} >
+            <StatusBadge tone={vencida ? "danger" : TONO_COLOR[color]} dot={false} data-testid="cronometro" data-nivel={nivel} >
               <Icono className="size-4" aria-hidden="true" />
               <span>{textoCronometro(segundos)}</span>
             </StatusBadge>
@@ -64,15 +74,21 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
           </p>
         )}
 
-        <section aria-label={tr("restaurantes.agregados.tarjeta.quiereAgregar")} className="space-y-1 rounded-2xl bg-secondary p-3.5">
-          <h4 className="text-sm font-semibold text-primary">{tr("restaurantes.agregados.tarjeta.quiereAgregar")}</h4>
-          <ul className="space-y-0.5">
+        {abierta && t.pedido.yaEnCocina && (
+          <p role="note" className="rounded-xl bg-warning-tint px-3 py-2 text-ui text-warning">
+            {tr("restaurantes.agregados.tarjeta.yaEnCocina")}
+          </p>
+        )}
+
+        <section aria-label={tr("restaurantes.agregados.tarjeta.quiereAgregar")} className={cn("space-y-2", saliendo === "aceptar" && "translate-y-3 motion-safe:transition-transform motion-safe:duration-[250ms]")}>
+          <ul className="space-y-2">
             {t.agregado.renglones.map((r, i) => (
-              <li key={`${r.nombre}-${i}`} className="flex items-baseline justify-between gap-2 text-ui text-foreground">
-                <span>
-                  {r.cantidad}× {r.nombre}
+              <li key={`${r.nombre}-${i}`} className="flex items-center gap-3 text-foreground">
+                <FotoPlatillo src={(r.productoId && fotos[r.productoId]) || null} tamano={56} nombre={r.nombre} />
+                <span className="min-w-0 flex-1 text-base font-semibold leading-snug">
+                  +{r.cantidad} {r.nombre}
                 </span>
-                <span className="tabular-nums">${formatMoney(r.subtotal)}</span>
+                <span className="text-ui tabular-nums text-muted-foreground">${formatMoney(r.subtotal)}</span>
               </li>
             ))}
           </ul>
@@ -85,6 +101,28 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
           </p>
         </section>
 
+        {vencida ? (
+          <p role="status" data-testid="agregado-vencido" className="rounded-xl bg-destructive-tint px-3 py-2 text-ui font-medium text-destructive">
+            {tr("restaurantes.agregados.tarjeta.vencida")}
+          </p>
+        ) : abierta ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" className="h-14" disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.rechazarAria", { folio })} onClick={() => alRechazar(t)}>
+              {tr("restaurantes.agregados.tarjeta.rechazar")}
+            </Button>
+            <Button type="button" className="h-14" loading={ocupado} disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.aceptarAria", { folio })} onClick={() => alAceptar(t)}>
+              {tr("restaurantes.agregados.tarjeta.aceptar")}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground" data-testid="resolucion">
+            {ETIQUETA_ESTADO[t.estado]}
+            {t.motivoRechazo ? `: ${ETIQUETA_MOTIVO[t.motivoRechazo]}${t.notaRechazo ? ` (${t.notaRechazo})` : ""}` : ""}
+            {t.resueltoPor ? ` · ${t.resueltoPor}` : ""}
+            {t.resueltoEn ? ` · ${horaEsMx(t.resueltoEn)}` : ""}
+          </p>
+        )}
+
         <section aria-label={tr("restaurantes.agregados.tarjeta.pedidoOriginal")} className="space-y-1 border-t border-border pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold text-muted-foreground">{tr("restaurantes.agregados.tarjeta.pedidoOriginal")}</h4>
@@ -92,12 +130,7 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
               {ETIQUETA_ESTADO_PEDIDO[t.pedido.estado] ?? t.pedido.estado} · {horaEsMx(t.pedido.creadoEn)}
             </StatusBadge>
           </div>
-          <p className="text-ui text-foreground">{t.pedido.renglones.map((r) => `${r.cantidad}× ${r.nombre}`).join(", ") || tr("restaurantes.agregados.tarjeta.sinRenglones")}</p>
-          {abierta && t.pedido.yaEnCocina && (
-            <p role="note" className="rounded-xl bg-warning-tint px-3 py-2 text-ui text-warning">
-              {tr("restaurantes.agregados.tarjeta.yaEnCocina")}
-            </p>
-          )}
+          <p className="text-ui text-muted-foreground">{t.pedido.renglones.map((r) => `${r.cantidad}× ${r.nombre}`).join(", ") || tr("restaurantes.agregados.tarjeta.sinRenglones")}</p>
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -123,29 +156,16 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
             </div>
           )}
         </div>
-
-        {vencida ? (
-          <p role="status" data-testid="agregado-vencido" className="rounded-xl bg-destructive-tint px-3 py-2 text-ui font-medium text-destructive">
-            {tr("restaurantes.agregados.tarjeta.vencida")}
-          </p>
-        ) : abierta ? (
-          <div className="grid grid-cols-2 gap-2 bg-card max-[700px]:sticky max-[700px]:bottom-[84px] max-[700px]:z-10 max-[700px]:py-2">
-            <Button type="button" variant="outline" className="h-14" disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.rechazarAria", { folio })} onClick={() => alRechazar(t)}>
-              {tr("restaurantes.agregados.tarjeta.rechazar")}
-            </Button>
-            <Button type="button" className="h-14" loading={ocupado} disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.aceptarAria", { folio })} onClick={() => alAceptar(t)}>
-              {tr("restaurantes.agregados.tarjeta.aceptar")}
-            </Button>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground" data-testid="resolucion">
-            {ETIQUETA_ESTADO[t.estado]}
-            {t.motivoRechazo ? `: ${ETIQUETA_MOTIVO[t.motivoRechazo]}${t.notaRechazo ? ` (${t.notaRechazo})` : ""}` : ""}
-            {t.resueltoPor ? ` · ${t.resueltoPor}` : ""}
-            {t.resueltoEn ? ` · ${horaEsMx(t.resueltoEn)}` : ""}
-          </p>
-        )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Ancho en porcentaje sin `style`: en `apps/web` los estilos en línea no se usan. */
+function PlazoRestante({ fraccion, tarde }: { readonly fraccion: number; readonly tarde: boolean }) {
+  return (
+    <svg viewBox="0 0 100 1" preserveAspectRatio="none" className="block h-full w-full">
+      <rect width={Math.max(0, Math.min(1, fraccion)) * 100} height={1} className={tarde ? "fill-warning" : "fill-chart-2"} />
+    </svg>
   );
 }
