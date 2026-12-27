@@ -11,20 +11,22 @@ export interface Reciente {
   readonly tipo: (typeof TIPOS)[number];
   readonly id: string;
 }
+/** Un enlace puede traer cualquier texto en la dirección: lo que no tenga forma de identificador ni se guarda ni se pide al servidor. */
+const ID_RE = /^[\w-]{1,64}$/;
 const claveDe = (orgSlug: string, propertyId: string): string => `${PREFIJO}${orgSlug}:${propertyId}`;
 
 /** Qué se está viendo según la dirección; `null` = nada que recordar. */
 export function recienteDeRuta(orgSlug: string, pathname: string, search: string): Reciente | null {
   const pedido = new URLSearchParams(search).get("pedido");
-  if (pedido) return { tipo: "pedido", id: pedido };
-  const cliente = pathname.startsWith(`/restaurantes/${orgSlug}/clientes/`) ? decodeURIComponent(pathname.split("/")[4] ?? "") : "";
-  return cliente ? { tipo: "cliente", id: cliente } : null;
+  if (pedido) return ID_RE.test(pedido) ? { tipo: "pedido", id: pedido } : null;
+  const cliente = pathname.startsWith(`/restaurantes/${orgSlug}/clientes/`) ? (pathname.split("/")[4] ?? "") : "";
+  return ID_RE.test(cliente) ? { tipo: "cliente", id: cliente } : null;
 }
 
 export function leerRecientes(storage: Storage, orgSlug: string, propertyId: string): readonly Reciente[] {
   try {
     const v: unknown = JSON.parse(storage.getItem(claveDe(orgSlug, propertyId)) ?? "[]");
-    return Array.isArray(v) ? v.filter((r): r is Reciente => TIPOS.includes(r?.tipo) && typeof r?.id === "string").slice(0, MAX_RECIENTES) : [];
+    return Array.isArray(v) ? v.filter((r): r is Reciente => TIPOS.includes(r?.tipo) && typeof r?.id === "string" && ID_RE.test(r.id)).slice(0, MAX_RECIENTES) : [];
   } catch {
     return [];
   }

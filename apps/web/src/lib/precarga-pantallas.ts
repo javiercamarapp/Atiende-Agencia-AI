@@ -11,7 +11,8 @@ const PANEL = /^\/restaurantes\/([^/]+)(\/.*)?$/;
 export function piezasDeRuta(tabla: TablaPantallas, pathname: string): readonly Precargable[] {
   const m = PANEL.exec(pathname);
   if (!m) return [];
-  let resto = (m[2] ?? "").replace(/\/+$/, "");
+  let resto = m[2] ?? "";
+  while (resto.endsWith("/")) resto = resto.slice(0, -1);
   if (resto === "") return Object.hasOwn(tabla, "") ? tabla[""]! : [];
   while (resto !== "") {
     if (Object.hasOwn(tabla, resto)) return tabla[resto]!;

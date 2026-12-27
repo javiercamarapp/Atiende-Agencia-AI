@@ -72,7 +72,7 @@ function plano(campo: string | null, v: string | null, sucursales: ReadonlyMap<s
   const unico = campo !== null && !campo.includes(",") ? campo : "";
   // Primero los pares «clave=valor» y luego el identificador de la sucursal.
   const legible = /^\w+=/.test(v)
-    ? v.replace(/(\w+)=(\S+)/g, (_, k: string, x: string) => `${nombreCampo(k)}: ${escalar(k, x)},`).replace(/,(\s*\(|$)/g, "$1")
+    ? v.replace(/\S+/g, (trozo) => { const p = /^(\w+)=(.+)$/s.exec(trozo); return p ? `${nombreCampo(p[1]!)}: ${escalar(p[1]!, p[2]!)},` : trozo; }).replace(/,(\s*\(|$)/g, "$1")
     : /^(sin registro previo)/.test(v)
       ? v.replace(/^sin registro previo/, tr("restaurantes.auditoria.valor.sinRegistro"))
       : escalar(unico, v);
@@ -119,8 +119,16 @@ export function productoDe(item: Pick<ItemCambio, "action" | "entityType" | "ent
 
 /** «price=90 isAvailable=true (sucursal <id>)» en pares; `null` si no tiene esa forma. */
 function pares(v: string | null): { readonly valores: ReadonlyMap<string, string>; readonly sucursal: string | null } | null {
-  const m = /^((?:\w+=\S+ ?)+)(?:\(sucursal ([0-9a-f-]{36})\))?$/i.exec(v ?? "");
-  return m ? { valores: new Map(m[1]!.trim().split(" ").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)] as const)), sucursal: m[2] ?? null } : null;
+  if (!v) return null;
+  // Palabra por palabra y no con una sola expresión: el texto lo escribió otra persona (un nombre de platillo) y su costo tiene que crecer con su largo.
+  const fin = /\(sucursal ([0-9a-f-]{36})\)$/i.exec(v);
+  const valores = new Map<string, string>();
+  for (const palabra of (fin ? v.slice(0, fin.index) : v).trimEnd().split(" ")) {
+    const igual = palabra.indexOf("=");
+    if (igual < 1 || igual === palabra.length - 1 || /\W/.test(palabra.slice(0, igual)) || /\s/.test(palabra)) return null;
+    valores.set(palabra.slice(0, igual), palabra.slice(igual + 1));
+  }
+  return { valores, sucursal: fin?.[1] ?? null };
 }
 
 /** El cambio en renglones: «Precio de Cochinita pibil en Centro: $90.00 → $95.00». De varios valores juntos solo salen los que cambiaron. */

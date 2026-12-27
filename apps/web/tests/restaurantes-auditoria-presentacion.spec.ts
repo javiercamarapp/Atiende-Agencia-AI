@@ -67,4 +67,13 @@ describe("el cambio de un producto dice cuál", () => {
     expect(lineasCambio(item({ action: "staff.rol_actualizado", entityType: "staff", campo: "verticalRole", antes: "staff", despues: "admin" }), SUCURSALES, MENU)).toEqual(["Rol: Personal → Administrador"]);
     expect(lineasCambio(item({ action: "sesion.login", entityType: "acceso", campo: null, antes: null, despues: null }), SUCURSALES, MENU)).toEqual([]);
   });
+
+  it("un texto largo escrito por otra persona no detiene la pantalla", () => {
+    const nombre = "a=".repeat(80);
+    const antes = performance.now();
+    const [linea] = lineasCambio(item({ action: "producto.foto_actualizada", campo: "imageUrl", antes: "con foto", despues: `${nombre}b: foto nueva` }), SUCURSALES, MENU);
+    expect(linea).toContain("foto nueva");
+    lineasCambio(item({ action: "producto.foto_actualizada", campo: "imageUrl", antes: `${"x".repeat(200_000)} y`, despues: `${"x=1 ".repeat(20_000)}y` }), SUCURSALES, MENU);
+    expect(performance.now() - antes).toBeLessThan(1_000);
+  });
 });

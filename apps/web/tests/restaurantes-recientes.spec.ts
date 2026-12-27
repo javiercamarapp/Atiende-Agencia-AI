@@ -22,9 +22,19 @@ function almacen(): Storage {
 describe("lo último que abriste", () => {
   it("sale de la dirección: un pedido abierto o la ficha de un cliente", () => {
     expect(recienteDeRuta("demo", "/restaurantes/demo/pedidos", "?pedido=o1")).toEqual({ tipo: "pedido", id: "o1" });
-    expect(recienteDeRuta("demo", "/restaurantes/demo/clientes/c%201", "")).toEqual({ tipo: "cliente", id: "c 1" });
+    expect(recienteDeRuta("demo", "/restaurantes/demo/clientes/c1", "")).toEqual({ tipo: "cliente", id: "c1" });
     expect(recienteDeRuta("demo", "/restaurantes/demo/clientes", "")).toBeNull();
     expect(recienteDeRuta("demo", "/restaurantes/otra/clientes/c1", "")).toBeNull();
+  });
+
+  it("un texto en la dirección que no es un identificador no se guarda ni se pide", () => {
+    for (const malo of ["..%2F..%2Fotra", "a/b", "%E0%A4%A", "x".repeat(65), "Ana López"]) {
+      expect(recienteDeRuta("demo", "/restaurantes/demo/pedidos", `?${new URLSearchParams({ pedido: malo }).toString()}`)).toBeNull();
+    }
+    for (const malo of ["%E0%A4%A", "..%2Fx"]) expect(recienteDeRuta("demo", `/restaurantes/demo/clientes/${malo}`, "")).toBeNull();
+    const s = almacen();
+    s.setItem("atiende.recientes:demo:p1", JSON.stringify([{ tipo: "pedido", id: "../../otra" }, { tipo: "pedido", id: "o1" }]));
+    expect(leerRecientes(s, "demo", "p1")).toEqual([{ tipo: "pedido", id: "o1" }]);
   });
 
   it("guarda solo tipo e identificador, los cinco más nuevos sin repetir, por sucursal; al salir no queda nada", () => {
