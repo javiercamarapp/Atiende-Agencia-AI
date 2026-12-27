@@ -10,7 +10,7 @@
 // Privacidad: este modulo no recibe ni guarda el telefono del destinatario ni el texto del mensaje; solo wamid, estado y codigo de error.
 // Las notificaciones llevan unicamente un codigo de motivo (sin PII). El correo de respaldo usa el correo que el cliente dejo en SU pedido.
 import { correoRespaldoEstadoPedido } from "../emails/order-templates.ts";
-import { esEstadoNotificadoAlCliente, frasePedidoParaEstado } from "../order-notifications.ts";
+import { esEstadoNotificadoAlCliente, frasePedidoParaEstado, logoDeSucursal } from "../order-notifications.ts";
 import type { EstadoEntregaEntrante, RegistroEstadoEntrega, RestaurantesRepository } from "../repository.ts";
 
 /** Mas de este numero de entregas fallidas en una hora de la misma organizacion se agrupan en un solo aviso. */
@@ -60,7 +60,7 @@ async function respaldoPorCorreo(repo: RestaurantesRepository, organizationId: s
   // puede leer `orders` (RLS solo de staff).
   const frase = frasePedidoParaEstado({ customerName: datos.clienteNombre, branch: datos.sucursal, total: datos.total, status: orderStatus });
   if (!frase) return false;
-  const correo = correoRespaldoEstadoPedido({ clienteNombre: datos.clienteNombre, branch: datos.sucursal, mensaje: frase, total: datos.total });
+  const correo = correoRespaldoEstadoPedido({ clienteNombre: datos.clienteNombre, branch: datos.sucursal, logoUrl: await logoDeSucursal(repo, organizationId, { nombre: datos.sucursal }), mensaje: frase, total: datos.total });
   return repo.runWithRowSavepoint(async () => {
     await repo.enqueueMessagingOutbox(organizationId, "email", "order.status.whatsapp_fallido.email", `order-status-email:${orderId}:${orderStatus}`, {
       to: datos.to,

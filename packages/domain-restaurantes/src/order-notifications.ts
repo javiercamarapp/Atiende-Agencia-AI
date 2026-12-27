@@ -385,6 +385,18 @@ export async function tryNotifyStaffRepartidorAssigned(repo: RestaurantesReposit
 // aplica para ellos, la confirmación por WhatsApp (arriba) ya los cubre.
 // ============================================================================
 
+/** Logo de la sucursal para el encabezado del correo. Best-effort en su propio SAVEPOINT: sin logo (o si la lectura falla) el correo sale con el
+ *  nombre en grande; nunca se pierde el aviso por una imagen. */
+export async function logoDeSucursal(repo: RestaurantesRepository, organizationId: string, sucursal: { readonly propertyId?: string; readonly nombre?: string | null }): Promise<string | null> {
+  try {
+    const todas = await repo.runWithRowSavepoint(() => repo.listBranchesForOrganization(organizationId));
+    return todas.find((b) => (sucursal.propertyId ? b.propertyId === sucursal.propertyId : b.name === sucursal.nombre))?.logoUrl ?? null;
+  } catch (err) {
+    console.error("order-notifications: sin logo de sucursal para el correo:", descripcionSeguraDeError(err));
+    return null;
+  }
+}
+
 export interface CustomerOrderConfirmationEmailResult {
   readonly enqueued: boolean;
   readonly reason?: "no_email";
@@ -406,6 +418,7 @@ export async function notifyCustomerOrderConfirmationEmailCore(repo: Restaurante
   const correo = correoConfirmacionPedido({
     clienteNombre: order.customerName,
     branch: order.branch,
+    logoUrl: await logoDeSucursal(repo, order.organizationId, { propertyId: order.propertyId }),
     items: order.items,
     total: order.total,
     customerAddress: order.customerAddress,
