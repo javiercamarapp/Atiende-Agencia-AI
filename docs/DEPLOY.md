@@ -118,6 +118,10 @@ dos pasos piden la contraseña actual, y quien tenga una pestaña abierta con la
 **Barridos con reparto justo (migración 215).** Cualquier orden es seguro: mismas firmas y columnas. Reparte entre organizaciones el tope de los barridos de avisos, tomas y
 propuestas, conserva los últimos 2,000 mensajes por conversación y corta la calle de la colonia que va al grupo de repartidores. Verificación: `scripts/verify-barridos-reparto-justo`.
 
+**Secreto de voz ligado a quien lo generó (migración 216).** Cualquier orden es seguro: mismas firmas. Al dar de baja, degradar o quitar la sucursal a quien generó el
+secreto de voz, ese secreto deja de servir sin ventana de gracia y se avisa a owner/admin; al aplicarla revoca los que ya estén en ese caso. Se restablece generando otro
+(`POST …/voz/secreto`) y poniéndolo en el host del worker. Verificación: `scripts/verify-secreto-voz-autor`.
+
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.

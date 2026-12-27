@@ -52,7 +52,7 @@ Ningún valor real vive en el repo. Nombres, de dónde sale cada uno y dónde se
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | Proyecto de LiveKit Cloud | Host del worker | Recibir el SIP y entrar a las salas. Las lee `apps/voice-worker` |
 | `ATIENDE_API_URL`, `INTERNAL_SECRET`, `VOICE_DNIS_MAP`, `VOICE_TOPE_MENSUAL_USD` | URL de la API; el mismo secreto interno de la API; JSON número marcado → sucursal | Host del worker | Tabla DNIS, registrador de conversaciones y costos, tope mensual (ver `apps/voice-worker/README.md`) |
 | Twilio: SIP trunk + número mexicano | Consola de Twilio (Elastic SIP Trunking) | Twilio y LiveKit (inbound trunk + dispatch rule) | Un número por sucursal (DNIS -> sucursal) |
-| Secreto por sucursal | `POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto` (se muestra una vez) | Host del worker | Emitir el token de llamada de esa sucursal |
+| Secreto por sucursal | `POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto` (se muestra una vez) | Host del worker | Emitir el token de llamada de esa sucursal. Deja de servir si quien lo generó se da de baja o pierde el permiso (migración 216): llega un aviso y hay que generar otro |
 | Tope mensual (US$) | Lo fija el operador de la plataforma | `VOICE_TOPE_MENSUAL_USD` (plataforma) y `topeMensualUsd` en `VOICE_DNIS_MAP` (por organización) | Argumento `topeMensualMicroUsd` de `evaluarInicioLlamada`; el gasto sale de la base (migración 067) |
 
 El número y la sucursal de cada llamada salen de la telefonía (DNIS y SIP From), nunca del modelo: `extraerTelefonoSipFrom` convierte el From
