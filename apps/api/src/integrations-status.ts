@@ -271,6 +271,10 @@ export const OPERATIONAL_ENV_VARS: readonly string[] = [
   // Gateway LLM: modelos por rol (JSON); OPENROUTER_ZDR ya no apaga nada (ZDR obligatorio en todas las rutas). Ver docs/LLM-GATEWAY.md.
   "LLM_MODELS_JSON",
   "OPENROUTER_ZDR",
+  // Tope diario de mediciones de ruta de pago (cifra; sin definir, 1,000).
+  "GOOGLE_ROUTES_MAX_DIA",
+  // Certificado de la autoridad del proveedor de Postgres (publico): con el se comprueba el servidor al conectar. Opcional.
+  "DATABASE_CA_CERT",
   // Overrides de test/desarrollo únicamente (apuntan a un servidor OAuth falso
   // local en tests/support/fakeGoogleOAuth.ts) — con default a las URLs reales
   // de Google si se dejan vacías, ver apps/api/src/env.ts.
