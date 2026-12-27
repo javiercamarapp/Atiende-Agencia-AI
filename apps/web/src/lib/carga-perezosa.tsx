@@ -9,7 +9,7 @@
 // Vite, p. ej. en tests). Pasada la ventana, un chunk que falla de forma persistente (sin conexión) puede provocar una
 // recarga por navegación: no hay bucle. Si ni así carga, el ErrorBoundary de la raíz pinta un error con "Recargar".
 // Limitación conocida: ErrorBoundaryRaiz no reinicia su estado al navegar; el botón recarga la página.
-// Nada de las paginas publicas debe precargar chunks con import() especulativo: el mismo evento recargaría con un formulario abierto.
+// Bajar una pantalla por adelantado (`precargar`) nunca recarga: si falla, se olvida y la navegación real decide.
 import { Component, lazy } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { EstadoError } from "@atiende/ui/arranque";
@@ -102,15 +102,53 @@ export async function importarConRecuperacion<T>(cargarCrudo: () => Promise<T>, 
   }
 }
 
+/** Descargas por adelantado en vuelo: mientras haya una, `vite:preloadError` no recarga la página. */
+let adelantadas = 0;
+
+/** Una pantalla que se puede bajar antes de abrirla. */
+export interface Precargable {
+  readonly precargar: () => void;
+}
+
 /** Como React.lazy sobre un export con nombre, con recuperación ante fallo de chunk. Conserva el tipo del componente. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function cargaPerezosa<M extends Record<string, any>, K extends keyof M & string>(cargar: () => Promise<M>, nombre: K) {
-  return lazy(async () => ({ default: (await importarConRecuperacion(cargar))[nombre] as M[K] }));
+  let pedida = false;
+  const precargar = (): void => {
+    if (pedida) return;
+    pedida = true;
+    adelantadas += 1;
+    cargar()
+      .then(
+        // Un fallo cancelado por el manejador de abajo llega como `undefined`: se podrá volver a intentar.
+        (m: M | undefined) => {
+          if (m === undefined) pedida = false;
+        },
+        () => {
+          pedida = false;
+        },
+      )
+      .finally(() => {
+        adelantadas -= 1;
+      });
+  };
+  return Object.assign(
+    lazy(async () => {
+      pedida = true;
+      return { default: (await importarConRecuperacion(cargar))[nombre] as M[K] };
+    }),
+    { precargar } satisfies Precargable,
+  );
 }
 
 /** Vite emite `vite:preloadError` cuando falla la precarga de un chunk (p. ej. tras un despliegue): recarga protegida. */
 export function instalarManejadorPreloadError(destino: Window = window): () => void {
   const manejador = (evento: Event) => {
+    // Descarga por adelantado: nadie la está esperando. Si la pantalla se abre, `importarConRecuperacion` reintenta y, si hace falta, recarga.
+    if (adelantadas > 0) {
+      evento.preventDefault();
+      return;
+    }
     // Saliendo: el chunk lo abortó la navegación misma; ni recarga ni error (preventDefault evita que Vite lo relance).
     if (!saliendo) reportarErrorNavegador("carga", (evento as Event & { payload?: unknown }).payload);
     if (saliendo || recargarUnaVez()) evento.preventDefault();

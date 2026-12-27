@@ -51,6 +51,8 @@ export function useNotifications(apiBaseUrl: string, token: string): UseNotifica
   const tokenRef = useRef(token);
   tokenRef.current = token;
   const refrescarRef = useRef<() => void>(() => {});
+  /** Vuelve a sondear si un 401 lo detuvo (el marco sigue montado entre pantallas: la renovación del token no lo reinicia). */
+  const reanudarRef = useRef<() => void>(() => {});
   // null = aun no se leyo ni una vez: la primera lectura nunca cuenta como "llego algo nuevo".
   const conocidoRef = useRef<number | null>(null);
 
@@ -130,6 +132,11 @@ export function useNotifications(apiBaseUrl: string, token: string): UseNotifica
     };
 
     refrescarRef.current = () => void sondear();
+    reanudarRef.current = () => {
+      if (!detenido) return;
+      detenido = false;
+      void sondear();
+    };
     document.addEventListener("visibilitychange", alMostrar);
     window.addEventListener("focus", alMostrar);
     window.addEventListener(NOTIFICACIONES_CAMBIO_EVENTO, alCambiar);
@@ -143,8 +150,10 @@ export function useNotifications(apiBaseUrl: string, token: string): UseNotifica
       window.removeEventListener("focus", alMostrar);
       window.removeEventListener(NOTIFICACIONES_CAMBIO_EVENTO, alCambiar);
       refrescarRef.current = () => {};
+      reanudarRef.current = () => {};
     };
   }, [apiBaseUrl, hayToken]);
+  useEffect(() => reanudarRef.current(), [token]);
 
   const refetch = useCallback(() => refrescarRef.current(), []);
   return { unreadCount, hayNoLeidas: unreadCount > 0, refetch };

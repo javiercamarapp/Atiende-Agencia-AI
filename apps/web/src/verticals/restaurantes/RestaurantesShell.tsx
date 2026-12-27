@@ -222,7 +222,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   const navigate = useNavigate();
   const { pathname } = useLocation();
   useDocumentTitle(t("consola.vertical.restaurantes"), orgSlug);
-  const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin });
+  const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin, ruta: pathname });
   // Medidor de carga de cocina del riel (114): cuenta pedidos, no ventas, asi que lo ve todo el que opera pedidos; sin dato real no se dibuja.
   const medidor = useMedidorCocina(
     s.fase === "listo" && s.session && puedeEn(s.role, "pedidos.gestionar")
