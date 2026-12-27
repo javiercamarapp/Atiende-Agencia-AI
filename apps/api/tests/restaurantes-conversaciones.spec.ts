@@ -224,7 +224,7 @@ describe("callbacks", () => {
 describe("teléfono de una llamada pendiente", () => {
   it("el mostrador lo ve completo mientras está abierta y enmascarado al resolverse; el dueño, siempre", async () => {
     const { ctx, app, base, store } = await construir();
-    const cb = { organizationId: ctx.organizationId, propertyId: ctx.propertyIdA, customerName: "Cliente", customerPhone: "+529991234567", reason: "queja", message: null, source: "voice", createdAt: new Date().toISOString(), intentos: [] };
+    const cb = { organizationId: ctx.organizationId, propertyId: ctx.propertyIdA, customerName: "Cliente", customerPhone: "+529991234567", reason: "queja", message: null, source: "voice" as const, createdAt: new Date().toISOString(), intentos: [] };
     store.callbacks.push({ ...cb, id: randomUUID(), resolved: false }, { ...cb, id: randomUUID(), resolved: true });
     const telefonos = async (token: string) => {
       const { items } = (await (await app.request(`${base}/callbacks`, authedGet(token))).json()) as { items: { resuelto: boolean; telefono: string }[] };
