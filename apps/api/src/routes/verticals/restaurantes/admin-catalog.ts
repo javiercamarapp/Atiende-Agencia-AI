@@ -19,10 +19,11 @@
 import { Hono } from "hono";
 import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { requiresAdultConfirmation, requiresTortillaChoice, puedeEjecutar, sinAcentos } from "@atiende/domain-restaurantes";
+import { RUTA_FOTO_PRODUCTO, requiresAdultConfirmation, requiresTortillaChoice, puedeEjecutar, sinAcentos } from "@atiende/domain-restaurantes";
 import type { Category, Product } from "@atiende/domain-restaurantes";
 import { assertAccion } from "./permisos-accion.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
+import { montarFotosProducto } from "./fotos-producto.ts";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
@@ -52,6 +53,15 @@ function optionalNullableString(value: unknown, field: string, maxLength: number
     throw Errors.validation(`${field}: se esperaba un texto de hasta ${maxLength} caracteres.`);
   }
   return value;
+}
+
+/** Foto del platillo: la que sirve esta API (223), una https o ninguna. Nunca otro esquema: la interfaz la usa como `src`. */
+function optionalImageUrl(value: unknown): string | null | undefined {
+  const url = optionalNullableString(value, "imageUrl", 2000);
+  if (typeof url === "string" && !/^https:\/\/[^\s]+$/.test(url) && !(url.startsWith(RUTA_FOTO_PRODUCTO) && /^[0-9a-f-]{36}$/i.test(url.slice(RUTA_FOTO_PRODUCTO.length)))) {
+    throw Errors.validation("imageUrl: se esperaba una dirección https.");
+  }
+  return url;
 }
 
 function requirePrice(value: unknown, field = "price"): number {
@@ -236,7 +246,7 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
     const name = requireNonEmptyString(raw.name, "name", 160);
     const price = requirePrice(raw.price);
     const description = optionalNullableString(raw.description, "description", 2000);
-    const imageUrl = optionalNullableString(raw.imageUrl, "imageUrl", 2000);
+    const imageUrl = optionalImageUrl(raw.imageUrl);
     const categoryId = optionalCategoryId(raw.categoryId, raw.categoryId !== undefined);
     const isPopular = raw.isPopular === undefined ? undefined : requireBoolean(raw.isPopular, "isPopular");
     const isAvailable = raw.isAvailable === undefined ? undefined : requireBoolean(raw.isAvailable, "isAvailable");
@@ -287,7 +297,7 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
       name: raw.name !== undefined ? requireNonEmptyString(raw.name, "name", 160) : undefined,
       price: raw.price !== undefined ? requirePrice(raw.price) : undefined,
       description: optionalNullableString(raw.description, "description", 2000),
-      imageUrl: optionalNullableString(raw.imageUrl, "imageUrl", 2000),
+      imageUrl: optionalImageUrl(raw.imageUrl),
       categoryId: optionalCategoryId(raw.categoryId, raw.categoryId !== undefined),
       isPopular: raw.isPopular === undefined ? undefined : requireBoolean(raw.isPopular, "isPopular"),
       isAvailable: raw.isAvailable === undefined ? undefined : requireBoolean(raw.isAvailable, "isAvailable"),
@@ -325,6 +335,19 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
         campo: "isAvailable",
         antes: String(antes.isAvailable),
         despues: String(updated.isAvailable),
+      });
+    }
+
+    if (patch.imageUrl !== undefined && antes && antes.imageUrl !== updated.imageUrl) {
+      await repo.registrarAuditoria({
+        organizationId,
+        actorUserId: c.get("userId"),
+        action: updated.imageUrl === null ? "producto.foto_quitada" : "producto.foto_actualizada",
+        entityType: "producto",
+        entityId: updated.id,
+        campo: "imageUrl",
+        antes: antes.imageUrl === null ? "sin foto" : "con foto",
+        despues: updated.imageUrl === null ? `${updated.name}: sin foto` : `${updated.name}: foto nueva`,
       });
     }
 
@@ -408,5 +431,6 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
     return c.json({ branch: state });
   });
 
+  montarFotosProducto(app, deps);
   return app;
 }

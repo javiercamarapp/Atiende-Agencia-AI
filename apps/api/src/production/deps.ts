@@ -15,7 +15,7 @@ import { createHmac } from "node:crypto";
 import { OPCIONES_LOGS, scrubValor } from "@atiende/core-pii";
 import type { ObservabilidadTurno, WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository, WhatsAppLlmAgentOptions } from "@atiende/domain-restaurantes";
-import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresOperacionPanelRepository, PostgresReportesOpsRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository } from "@atiende/domain-restaurantes";
+import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresOperacionPanelRepository, PostgresReportesOpsRepository, PostgresFotosProductoRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository } from "@atiende/domain-restaurantes";
 import { PostgresCfoRepository as PostgresCfoRestaurantesRepository } from "@atiende/domain-restaurantes/cfo/postgres";
 import {
   openManagedPostgres,
@@ -316,6 +316,7 @@ export function buildProductionDeps(): AppDeps {
     mapasRepo: (db) => new PostgresMapasRepository(db),
     operacionPanelRepo: (db) => new PostgresOperacionPanelRepository(db),
     reportesOpsRepo: (db) => new PostgresReportesOpsRepository(db),
+    fotosProductoRepo: (db) => new PostgresFotosProductoRepository(db),
     cobrosRepo: (db) => new PostgresCobrosRepository(db),
     propuestasRepo: (db) => new PostgresPropuestasRepository(db),
     repartidorPerfilRepo: (db) => new PostgresRepartidorPerfilRepository(db),

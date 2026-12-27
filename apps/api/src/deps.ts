@@ -31,7 +31,7 @@ import type {
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
 import type { AuditSink } from "@atiende/core-authz";
 import type { DataChatDeps } from "./data-chat/deps.ts";
-import type { AgregadosRepository, MapasRepository, OperacionPanelRepository, ReportesOpsRepository, AutopilotoRepository, CierreRepository, ResultadoAlertasVozSistema, ConversacionesRepository, RepartidorPerfilRepository, DemoRepository, HandoffAgentGate, PrivacidadRepository, PuertoNotasDeVoz, RestaurantesRepository, VoiceAgentProvider, VozKpiRepository, VozLlamadaRepository, VozRepository, WhatsAppTurnHandler, WhatsappKpiRepository, AjustesAgenteRepository, TurnoHuerfano, CobrosRepository, PropuestasRepository } from "@atiende/domain-restaurantes";
+import type { AgregadosRepository, FotosProductoRepository, MapasRepository, OperacionPanelRepository, ReportesOpsRepository, AutopilotoRepository, CierreRepository, ResultadoAlertasVozSistema, ConversacionesRepository, RepartidorPerfilRepository, DemoRepository, HandoffAgentGate, PrivacidadRepository, PuertoNotasDeVoz, RestaurantesRepository, VoiceAgentProvider, VozKpiRepository, VozLlamadaRepository, VozRepository, WhatsAppTurnHandler, WhatsappKpiRepository, AjustesAgenteRepository, TurnoHuerfano, CobrosRepository, PropuestasRepository } from "@atiende/domain-restaurantes";
 import type { CfoRepository as CfoRestaurantesRepository } from "@atiende/domain-restaurantes/cfo";
 import type { ComandaOutboxStore, ResolverCodigosPos, ResolverSucursalPos, SoftRestaurantPort } from "@atiende/domain-restaurantes/softrestaurant";
 import type { LlmGateway } from "@atiende/agent-core";
@@ -186,6 +186,8 @@ export interface AppDeps {
   /** Indicadores de operacion, Solicitudes y Disponibilidad por sucursal (migracion 116). OPCIONAL: sin el las rutas responden 503 honesto. En produccion es
    * `(db) => new PostgresReportesOpsRepository(db)` (degrada con SAVEPOINT a "no disponible" contra la base sin migrar). */
   readonly reportesOpsRepo?: (db: TenantDbSession) => ReportesOpsRepository;
+  /** Foto de cada platillo (migracion 223). OPCIONAL: sin el, subir responde 503 honesto. En produccion es `(db) => new PostgresFotosProductoRepository(db)`. */
+  readonly fotosProductoRepo?: (db: TenantDbSession) => FotosProductoRepository;
   /** Cobros y liquidaciones de plataformas (migración 117). OPCIONAL: sin él las rutas de cobros responden 503 honesto. En producción es
    * `(db) => new PostgresCobrosRepository(db)` (degrada con SAVEPOINT a "no disponible" contra la base sin migrar). */
   readonly cobrosRepo?: (db: TenantDbSession) => CobrosRepository;

@@ -52,6 +52,7 @@ import { superadminSupresionRoutes } from "./routes/superadmin-supresion.ts";
 import { privacidadOrgRoutes } from "./routes/privacidad-org.ts";
 import { notificationsRoutes } from "./routes/notifications.ts";
 import { billingRoutes } from "./routes/billing.ts";
+import { restaurantesFotosPublicasRoutes } from "./routes/verticals/restaurantes/fotos-producto.ts";
 import { restaurantesPublicRoutes } from "./routes/verticals/restaurantes/public.ts";
 import { restaurantesDemoWidgetRoutes } from "./routes/verticals/restaurantes/demo-widget.ts";
 import { restaurantesVoiceToolsRoutes } from "./routes/verticals/restaurantes/voice-tools.ts";
@@ -153,6 +154,7 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/", notificationsRoutes(deps));
   // ds3 «Guía»: progreso del recorrido guiado por persona (comun a las verticales y a la consola de plataforma).
   app.route("/", billingRoutes(deps));
+  app.route("/", restaurantesFotosPublicasRoutes(deps));
   app.route("/", restaurantesPublicRoutes(deps));
   // R-19: widget de chat WhatsApp para demos (sin Meta), solo organizaciones marcadas como demo.
   app.route("/", restaurantesDemoWidgetRoutes(deps));
