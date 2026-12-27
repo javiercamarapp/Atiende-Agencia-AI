@@ -83,10 +83,24 @@ interface RespuestaEstimacion {
   readonly insumos?: { readonly sucursalesActivas: number; readonly minutosVoz: number | null; readonly eventosVoz: number };
 }
 
+/** Solicitud pendiente de adelantar el fin de un contrato (migración 0124). */
+interface SolicitudFin {
+  readonly id: string;
+  readonly vigenteHasta: string;
+  readonly motivo: string;
+  readonly creadoPorCorreo: string | null;
+  readonly creadoEnMs: number;
+  readonly disponibleEnMs: number;
+  readonly requiereSegundaPersona: boolean;
+  readonly esSolicitante: boolean;
+  readonly pideContrasena: boolean;
+}
+
 interface RespuestaVersiones {
   readonly disponible: boolean;
   readonly mensaje?: string;
   readonly versiones: readonly Version[];
+  readonly solicitudes?: readonly SolicitudFin[];
 }
 
 interface Formulario {
@@ -131,6 +145,10 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
   const [form, setForm] = useState<Formulario | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const [aprobando, setAprobando] = useState<SolicitudFin | null>(null);
+  const [contrasena, setContrasena] = useState("");
+  const [resolviendo, setResolviendo] = useState<string | null>(null);
 
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
@@ -247,8 +265,8 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
         await fetchJson(apiBaseUrl, token, "/superadmin/contratos", { method: "POST", body: JSON.stringify({ organizationId: orgId, ...cuerpo }) });
         setAviso(t("superadmin.comercial.con.registrado"));
       } else {
-        await fetchJson(apiBaseUrl, token, `/superadmin/contratos/${form.contractId}/enmiendas`, { method: "POST", body: JSON.stringify(cuerpo) });
-        setAviso(t("superadmin.comercial.con.cambiado"));
+        const r = await fetchJson<{ solicitudId?: string }>(apiBaseUrl, token, `/superadmin/contratos/${form.contractId}/enmiendas`, { method: "POST", body: JSON.stringify(cuerpo) });
+        setAviso(t(r.solicitudId ? "superadmin.comercial.con.cambioPendiente" : "superadmin.comercial.con.cambiado"));
       }
       setForm(null);
       await cargarContrato();
@@ -259,6 +277,25 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
     }
   }
 
+  async function resolver(s: SolicitudFin, accion: "aprobar" | "cancelar") {
+    setResolviendo(s.id);
+    setFormError(null);
+    setError(null);
+    try {
+      await fetchJson(apiBaseUrl, token, `/superadmin/contratos/solicitudes/${s.id}/${accion}`, { method: "POST", body: JSON.stringify(accion === "aprobar" && s.pideContrasena ? { password: contrasena } : {}) });
+      setAviso(t(accion === "aprobar" ? "superadmin.comercial.con.finAprobada" : "superadmin.comercial.con.finCancelada"));
+      setAprobando(null);
+      await cargarContrato();
+    } catch (err) {
+      const mensaje = err instanceof Error ? err.message : t("superadmin.comercial.con.errGuardar");
+      if (accion === "aprobar") setFormError(mensaje);
+      else setError(mensaje);
+    } finally {
+      setContrasena("");
+      setResolviendo(null);
+    }
+  }
+
   if (error && !orgs) return <EstadoError mensaje={error} onReintentar={() => void cargarOrgs()} />;
   if (!orgs) return <EstadoCargando etiqueta={t("superadmin.comercial.con.cargando")} />;
 
@@ -266,6 +303,9 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
   // Lo acordado hoy: la ultima version de cada contrato de la cuenta (casi siempre una).
   const vigentes = [...ultimas.values()];
   const sinContrato = versiones !== null && versiones.versiones.length === 0;
+  const solicitudes = versiones?.solicitudes ?? [];
+  const enmendada = form?.contractId ? ultimas.get(form.contractId) : undefined;
+  const acorta = enmendada !== undefined && hasta !== "" && (enmendada.vigenteHasta === null || hasta < enmendada.vigenteHasta);
   const vigencia = (v: Version) => `${fechaIsoATexto(v.vigenteDesde)} → ${v.vigenteHasta === null ? t("superadmin.comercial.con.sinFin") : fechaIsoATexto(v.vigenteHasta)}`;
   const descuento = (v: Version) => [v.descuentoBp === 0 && v.descuentoFijoCentavos > 0 ? null : bpATexto(v.descuentoBp), v.descuentoFijoCentavos > 0 ? t("superadmin.comercial.con.descFijo", { monto: centavosAPesos(v.descuentoFijoCentavos) }) : null].filter(Boolean).join(" · ");
 
@@ -386,6 +426,39 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
         />
       )}
 
+      {solicitudes.map((s) => {
+        const enEspera = s.esSolicitante && !s.requiereSegundaPersona && s.disponibleEnMs > Date.now();
+        const puedeAprobar = s.esSolicitante ? !s.requiereSegundaPersona && !enEspera : true;
+        return (
+          <Callout key={s.id} tone="warning" titulo={t("superadmin.comercial.con.finTitulo", { fecha: fechaIsoATexto(s.vigenteHasta) })}>
+            <p className="m-0">{t("superadmin.comercial.con.finDe", { quien: s.creadoPorCorreo ?? "—", cuando: fechaHora(s.creadoEnMs), motivo: s.motivo })}</p>
+            {s.esSolicitante && (
+              <p className="m-0 mt-1">
+                {s.requiereSegundaPersona ? t("superadmin.comercial.con.finEsperaOtro") : enEspera ? t("superadmin.comercial.con.finEsperaTiempo", { cuando: fechaHora(s.disponibleEnMs) }) : t("superadmin.comercial.con.finListo")}
+              </p>
+            )}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {puedeAprobar && (
+                <Button
+                  size="sm"
+                  disabled={resolviendo !== null}
+                  onClick={() => {
+                    setFormError(null);
+                    setContrasena("");
+                    setAprobando(s);
+                  }}
+                >
+                  {t("superadmin.comercial.con.finAprobar")}
+                </Button>
+              )}
+              <Button variant="outline" size="sm" loading={resolviendo === s.id && aprobando === null} disabled={resolviendo !== null} onClick={() => void resolver(s, "cancelar")}>
+                {t("superadmin.comercial.con.finCancelar")}
+              </Button>
+            </div>
+          </Callout>
+        );
+      })}
+
       {disponible && org && !sinContrato && (
         <Rejilla cols="g2">
           {vigentes.map((v) => (
@@ -492,7 +565,7 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
           <FormField label={t("superadmin.comercial.con.fDesde")} required>
             <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
           </FormField>
-          <FormField label={t("superadmin.comercial.con.fHasta")} hint={t("superadmin.comercial.con.fHastaNota")}>
+          <FormField label={t("superadmin.comercial.con.fHasta")} hint={t(acorta ? "superadmin.comercial.con.fHastaAcorta" : "superadmin.comercial.con.fHastaNota")}>
             <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </FormField>
           <FormField label={t("superadmin.comercial.mensualidad")} required>
@@ -523,6 +596,28 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
         <FormField label={t("superadmin.comercial.fMotivo")} required className="mt-3">
           <Textarea value={motivo} rows={3} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
         </FormField>
+        {formError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {formError}
+          </p>
+        )}
+      </FormDialog>
+
+      <FormDialog
+        open={aprobando !== null}
+        onOpenChange={(open) => !open && resolviendo === null && setAprobando(null)}
+        titulo={t("superadmin.comercial.con.finConfirmar", { fecha: aprobando ? fechaIsoATexto(aprobando.vigenteHasta) : "" })}
+        subtitulo={t("superadmin.comercial.con.finConfirmarNota")}
+        onGuardar={() => aprobando && void resolver(aprobando, "aprobar")}
+        guardando={resolviendo !== null}
+        textoBotonGuardar={t("superadmin.comercial.con.finAprobar")}
+        bloquearCierre={resolviendo !== null}
+      >
+        {aprobando?.pideContrasena && (
+          <FormField label={t("superadmin.comercial.con.finContrasena")} required>
+            <Input type="password" autoComplete="current-password" value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
+          </FormField>
+        )}
         {formError && (
           <p role="alert" className="mt-3 text-sm text-destructive">
             {formError}
