@@ -39,6 +39,7 @@ import type {
   BillingWebhookLogPage,
   CoreRepository,
   CreateProspectoInput,
+  InvitacionPendiente,
   ListNotificationsOptions,
   MembershipRow,
   NotificationRow,
@@ -98,6 +99,10 @@ export class ProductionCoreRepository implements CoreRepository {
     return this.engine.withAppSession({ userId: null }, (session) =>
       new PostgresCoreRepository(session).findStaffInviteByTokenHash(tokenHash),
     );
+  }
+
+  consultarInvitacionPendiente(tokenHash: string): Promise<InvitacionPendiente | null> {
+    return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).consultarInvitacionPendiente(tokenHash));
   }
 
   acceptStaffInvite(input: AcceptStaffInviteInput): Promise<AcceptStaffInviteResult> {

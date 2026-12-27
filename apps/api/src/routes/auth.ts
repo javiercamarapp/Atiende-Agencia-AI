@@ -10,17 +10,18 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { avisarAceptacionInvitacionSuperadmin } from "./superadmin-organizaciones-equipo.ts";
-import { authMiddleware, generateInviteToken, hashInviteToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "@atiende/core-auth";
+import { authMiddleware, generateInviteToken, hashInviteToken, signAccessToken, signRefreshToken, verifyAccessToken, verifyRefreshToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import type { Vertical } from "@atiende/core-tenancy";
-import type { MembershipRow, StaffUserRow } from "@atiende/db";
-import { hashPassword, verifyPassword, StaffInviteInvalidError, StaffSecurityUnavailableError } from "@atiende/db";
+import type { InvitacionPendiente, MembershipRow, StaffUserRow } from "@atiende/db";
+import { hashPassword, verifyPassword, StaffInviteCuentaError, StaffInviteInvalidError, StaffInviteYaMiembroError, StaffSecurityUnavailableError } from "@atiende/db";
 import { getDefaultLoginLockout, rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import { checkSecondFactor, leerSegundoFactor, orUnavailable, requireSecurityRepo, throwForSecondFactor } from "../second-factor.ts";
 import type { AppDeps } from "../deps.ts";
+import { enmascararCorreoInvitado } from "./verticals/restaurantes/admin-staff.ts";
 
 // Hallazgo de auditoría (rubro 2, autenticación y sesión, severidad ALTA: "sin
 // rate-limit en /auth/login, /auth/refresh, accept-invite -- un token robado o fuerza
@@ -41,6 +42,9 @@ import type { AppDeps } from "../deps.ts";
 const LOGIN_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
 const REFRESH_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 const ACCEPT_INVITE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
+/** Tope por IP sola: el token lo pone quien llama, así que una llave que lo incluye no acota el total de intentos. Holgado para un equipo entero
+ *  aceptando desde el mismo wifi (abrir la pantalla y aceptar son dos llamadas). */
+const INVITE_IP_RATE_LIMIT = { max: 60, windowMs: 5 * 60_000 } as const;
 // Hallazgo de auditoría (P2, "tokens de sesión completos en query params de URL")
 // — ver el comentario de cabecera de `packages/db/migrations/0008_auth_exchange_
 // code.sql`. Límite generoso (mismo orden que REFRESH_RATE_LIMIT): un login
@@ -78,13 +82,17 @@ interface AcceptInviteBody {
   readonly password?: unknown;
 }
 
-function validateAcceptInviteBody(body: AcceptInviteBody): { token: string; fullName: string; password: string } {
-  if (typeof body.token !== "string" || body.token.length === 0) throw Errors.validation("token requerido");
+function leerTokenInvitacion(body: AcceptInviteBody): string {
+  if (typeof body.token !== "string" || body.token.length === 0 || body.token.length > 200) throw Errors.validation("token requerido");
+  return body.token;
+}
+
+function validateCuentaNueva(body: AcceptInviteBody): { fullName: string; password: string } {
   if (typeof body.fullName !== "string" || body.fullName.trim().length === 0 || body.fullName.length > 200) {
     throw Errors.validation("fullName requerido (máx 200 caracteres)");
   }
   if (typeof body.password !== "string" || body.password.length < 8) throw Errors.validation("password: mínimo 8 caracteres");
-  return { token: body.token, fullName: body.fullName.trim(), password: body.password };
+  return { fullName: body.fullName.trim(), password: body.password };
 }
 
 function validateLoginBody(body: LoginBody): { email: string; password: string } {
@@ -523,39 +531,76 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // pasada y vive en `routes/verticals/restaurantes/admin-staff.ts` — ver el
   // comentario de cabecera de ese archivo para la decisión de diseño completa
   // (por qué esta mitad es genérica y esa otra, por ahora, no).
+  //
+  // El token demuestra que la persona recibió el correo de la invitación, nada más. Alcanza para CREAR la cuenta de ese correo; si la cuenta ya
+  // existe, además hay que haber entrado con ella (con su segundo factor, si lo tiene): el token nunca abre sesión de una cuenta existente.
+  async function limitarInvitacion(c: Context, token: string): Promise<void> {
+    const opciones = { category: "auth:accept-invite" } as const;
+    const permitido =
+      (await rateLimit(`auth:accept-invite-ip:${requestActor(c.req.raw)}`, INVITE_IP_RATE_LIMIT.max, INVITE_IP_RATE_LIMIT.windowMs, opciones)) &&
+      (await rateLimit(`auth:accept-invite:${requestActor(c.req.raw, hashInviteToken(token))}`, ACCEPT_INVITE_RATE_LIMIT.max, ACCEPT_INVITE_RATE_LIMIT.windowMs, opciones));
+    if (!permitido) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
+  }
+
+  /** Quién llama, si mandó sesión; `null` sin encabezado. Una sesión inválida o vencida es 401 (la web la renueva y reintenta), nunca "sin sesión". */
+  async function sesionOpcional(c: Context): Promise<string | null> {
+    const header = c.req.header("authorization");
+    if (header === undefined) return null;
+    if (!header.startsWith("Bearer ")) throw Errors.unauthorized();
+    try {
+      return (await verifyAccessToken(header.slice("Bearer ".length).trim(), deps.env.jwtSecret)).sub;
+    } catch {
+      throw Errors.unauthorized("Tu sesión venció. Inicia sesión de nuevo.");
+    }
+  }
+
+  /** Para que la pantalla de aceptar pida lo correcto: crear la cuenta o entrar con la que ya existe. Solo responde a quien trae un token vigente. */
+  app.post("/auth/accept-invite/consultar", async (c) => {
+    const token = leerTokenInvitacion(await readJsonCapped<AcceptInviteBody>(c.req.raw, 1024));
+    await limitarInvitacion(c, token);
+    const invitacion = await deps.coreRepo.consultarInvitacionPendiente(hashInviteToken(token));
+    if (!invitacion) throw Errors.staffInviteTokenInvalido();
+    return c.json({ cuenta: invitacion.cuentaId === null ? "nueva" : "existente", correo: enmascararCorreoInvitado(invitacion.email), organizacion: invitacion.organizationName }, 200);
+  });
+
   app.post("/auth/accept-invite", async (c) => {
     const raw = await readJsonCapped<AcceptInviteBody>(c.req.raw, 4 * 1024);
-    const { token, fullName, password } = validateAcceptInviteBody(raw);
+    const token = leerTokenInvitacion(raw);
+    await limitarInvitacion(c, token);
+    const tokenHash = hashInviteToken(token);
+    const llamador = await sesionOpcional(c);
 
-    // Hallazgo de auditoría (rubro 2, severidad ALTA) — ver comentario de cabecera del
-    // archivo. Llave por IP + token (nunca el token completo se loguea/expone más
-    // allá de esta llave interna del rate limiter — mismo criterio que el resto del
-    // monorepo de nunca persistir un secreto en texto plano más de lo necesario).
-    const acceptInviteAllowed = await rateLimit(
-      `auth:accept-invite:${requestActor(c.req.raw, token)}`,
-      ACCEPT_INVITE_RATE_LIMIT.max,
-      ACCEPT_INVITE_RATE_LIMIT.windowMs,
-      { category: "auth:accept-invite" },
-    );
-    if (!acceptInviteAllowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
+    // Antes de cualquier hash: un token que no existe no cuesta un scrypt.
+    const invitacion: InvitacionPendiente | null = await deps.coreRepo.consultarInvitacionPendiente(tokenHash);
+    if (!invitacion) throw Errors.staffInviteTokenInvalido();
 
-    const passwordHash = await hashPassword(password);
-    let result;
+    const { cuentaId } = invitacion;
+    if (cuentaId !== null) {
+      if (llamador === null) throw Errors.staffInviteRequiereSesion();
+      if (llamador !== cuentaId) throw Errors.staffInviteOtraCuenta(enmascararCorreoInvitado(invitacion.email));
+      if (invitacion.yaMiembro) throw Errors.staffInviteYaMiembro();
+    }
+    // Con cuenta existente, nombre y contraseña no se usan (la persona conserva los suyos): la función SQL solo exige que no vengan vacíos.
+    const { fullName, password } = cuentaId === null ? validateCuentaNueva(raw) : { fullName: "cuenta existente", password: null };
+    const passwordHash = password === null ? "sin-uso" : await hashPassword(password);
+
+    let staffId: string;
     try {
-      result = await deps.coreRepo.acceptStaffInvite({ tokenHash: hashInviteToken(token), fullName, passwordHash });
+      ({ staffId } = await deps.coreRepo.acceptStaffInvite({ tokenHash, fullName, passwordHash, cuentaId }));
     } catch (err) {
       if (err instanceof StaffInviteInvalidError) throw Errors.staffInviteTokenInvalido();
+      if (err instanceof StaffInviteCuentaError) throw Errors.staffInviteRequiereSesion();
+      if (err instanceof StaffInviteYaMiembroError) throw Errors.staffInviteYaMiembro();
       throw err;
     }
 
     // Aviso in-app al superadmin si la invitación la creó un superadmin (best-effort, sesión propia; nunca rompe el alta).
-    await avisarAceptacionInvitacionSuperadmin(deps, hashInviteToken(token));
+    await avisarAceptacionInvitacionSuperadmin(deps, tokenHash);
 
-    // Sesión inmediata (mismo `issueSession` que login/refresh) — el invitado queda
-    // "vinculado" Y autenticado en una sola llamada, sin un paso extra de login.
-    // La invitación puede ser para una cuenta que ya existía y tiene segundo factor: también pasa por la puerta.
-    const staff = await deps.coreRepo.findStaffById(result.staffId);
+    const staff = await deps.coreRepo.findStaffById(staffId);
     if (!staff) throw Errors.unauthorized();
+    // Cuenta existente: ya venía con sesión propia; se le entrega una al día con la organización nueva (mismo criterio que select-org).
+    if (cuentaId !== null) return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
     return sesionOReto(deps, c, staff);
   });
 
