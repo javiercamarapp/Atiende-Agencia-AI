@@ -20,7 +20,7 @@ describe("SinPermiso", () => {
         </MemoryRouter>,
       ),
     );
-    expect(caja.querySelector("h1")?.textContent).toBe("Solo para dueño o administrador");
+    expect(caja.querySelector('[role="heading"][aria-level="1"]')?.textContent).toBe("Solo para dueño o administrador");
     expect(caja.querySelector("a")?.getAttribute("href")).toBe("/restaurantes/la-ermita");
     expect(caja.querySelector("a")?.textContent).toBe("Ir al Inicio");
     await act(async () => raiz.unmount());
