@@ -43,12 +43,13 @@ describe("iniciales", () => {
 
 describe("DemoWhatsAppPage", () => {
   it("sin agente: muestra el estado honesto y NO muestra el chat", async () => {
-    fetchMock.mockResolvedValue(json({ ...ESTADO_OK, disponible: false, motivo: "sin_agente", mensaje: "La demostración no está disponible por ahora. Inténtalo más tarde." }));
+    fetchMock.mockResolvedValue(json({ ...ESTADO_OK, disponible: false, motivo: "sin_agente", mensaje: "OPENROUTER_API_KEY ausente (0049)" }));
     rendered = renderComponent(<DemoWhatsAppPage apiBaseUrl="https://api.test" orgSlug="los-taquitos-de-pm" />);
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Demo no disponible");
     expect(t).toContain("La demostración no está disponible por ahora.");
+    expect(t).not.toContain("OPENROUTER_API_KEY"); // el texto del servidor puede ser tecnico: no se pinta
     expect(campo()).toBeNull();
   });
 
@@ -84,7 +85,8 @@ describe("DemoWhatsAppPage", () => {
     fetchMock.mockRejectedValue(new Error("sin conexion"));
     rendered = renderComponent(<DemoWhatsAppPage apiBaseUrl="https://api.test" orgSlug="x" />);
     await esperar();
-    expect(rendered.container.textContent).toContain("sin conexion");
+    expect(rendered.container.textContent).toContain("No pudimos abrir la demostración");
+    expect(boton("Reintentar")).toBeTruthy();
   });
 
   it("chat: envia el mensaje, muestra la respuesta del agente, el pedido registrado y el aviso de handoff", async () => {
@@ -106,11 +108,25 @@ describe("DemoWhatsAppPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Quiero 2 coca colas");
     expect(t).toContain("Listo, su pedido ya está en cocina.");
-    expect(t).toContain("Pedido registrado por");
+    expect(rendered.container.querySelector('[data-testid="ticket-demo"]')!.textContent).toContain("$90.00");
     expect(t).toContain("Se avisó a una persona del equipo");
     expect(t).toContain("Mensajes restantes en esta conversación: 39.");
     const envio = fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/mensaje"))!;
     expect(JSON.parse(String((envio[1] as RequestInit).body))).toMatchObject({ mensaje: "Quiero 2 coca colas" });
+  });
+
+  it("los ejemplos llenan el cuadro y no envian nada; sin pedido no hay ticket", async () => {
+    fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/estado") ? json(ESTADO_OK) : json({ tipo: "respuesta", respuesta: "Con gusto.", escalado: false, pedido: null })));
+    rendered = renderComponent(<DemoWhatsAppPage apiBaseUrl="https://api.test" orgSlug="los-taquitos-de-pm" />);
+    await esperar();
+    await act(async () => click(boton("¿Me comparte el menú?")!));
+    expect(campo().value).toBe("¿Me comparte el menú?");
+    expect(document.activeElement).toBe(campo());
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("/mensaje"))).toBe(false);
+    await act(async () => click(boton("Enviar")!));
+    await esperar();
+    expect(rendered.container.textContent).toContain("Con gusto.");
+    expect(rendered.container.querySelector('[data-testid="ticket-demo"]')).toBeNull();
   });
 
   it("error del servidor: muestra el aviso y devuelve el mensaje al cuadro para reenviarlo (no se pierde)", async () => {
