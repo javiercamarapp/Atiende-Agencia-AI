@@ -25,6 +25,7 @@ export const restaurantesConversaciones = {
   "restaurantes.conversaciones.sla.sin_dato": "Sin dato",
   "restaurantes.conversaciones.sla.faltan": "{sla}: faltan {min} min (objetivo {objetivo} min)",
   "restaurantes.conversaciones.sla.hace": "{sla}: hace {min} min (objetivo {objetivo} min)",
+  "restaurantes.conversaciones.verMas": "Ver más conversaciones",
   "restaurantes.conversaciones.motivo.evento": "Evento o catering",
   "restaurantes.conversaciones.motivo.agregadoRechazado": "Devolver llamada: agregado rechazado",
   "restaurantes.conversaciones.motivo.agregadoVencido": "Devolver llamada: agregado sin respuesta",

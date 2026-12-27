@@ -4,7 +4,7 @@
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
-import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, notify, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
 import {
   CANAL_LABEL,
@@ -55,6 +55,12 @@ const SONDEO_HILO_MS = 10_000;
 
 const claveItem = (i: Pick<BandejaItemWire, "canal" | "conversationId">): string => `${i.canal}:${i.conversationId}`;
 
+/** Une paginas de la bandeja: cada conversacion una sola vez y nunca una que ya esta en `yaVisibles`. */
+export function sinRepetir(items: readonly BandejaItemWire[], yaVisibles: readonly BandejaItemWire[]): BandejaItemWire[] {
+  const vistas = new Set(yaVisibles.map(claveItem));
+  return items.filter((i) => !vistas.has(claveItem(i)) && Boolean(vistas.add(claveItem(i))));
+}
+
 /** Los avisos de llamadas por devolver abren directo esa pestaña (`?ver=llamadas`). */
 function pestanaDeEnlace(): "bandeja" | "callbacks" {
   return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("ver") === "llamadas" ? "callbacks" : "bandeja";
@@ -69,6 +75,9 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
   const [error, setError] = useState<string | null>(null);
   const [reintento, setReintento] = useState(0);
   const [seleccion, setSeleccion] = useState<{ canal: ConversacionCanal; id: string } | null>(null);
+  /** Paginas pedidas con «Ver más»: la lista se arma con la primera pagina (la que se refresca sola) y estas, sin repetir. */
+  const [mas, setMas] = useState<{ readonly items: readonly BandejaItemWire[]; readonly siguiente: number | null } | null>(null);
+  const [cargandoMas, setCargandoMas] = useState(false);
 
   // Pestaña: la del enlace al entrar y cada vez que el enlace cambia (un aviso tocado estando ya aquí).
   const pestanaEnlace = pestanaDeEnlace();
@@ -77,6 +86,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
   // Conversaciones con actividad posterior a la que la persona ya vio. Lo que estaba en la primera lista no cuenta como nuevo.
   const actividadVista = useRef<Map<string, string>>(new Map());
   const [conNuevos, setConNuevos] = useState<ReadonlySet<string>>(new Set());
+  const primeraRef = useRef<BandejaWire | null>(null);
   const seleccionRef = useRef(seleccion);
   seleccionRef.current = seleccion;
 
@@ -103,14 +113,41 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
 
   // Al cambiar un filtro se muestra el esqueleto; al RECARGAR tras una accion (tomar/devolver...) se conserva la lista
   // para no desmontar el detalle abierto (perderia su aviso y el texto en curso).
-  const filtroActual = `${estado}|${canal}`;
+  const filtroActual = `${propertyId}|${estado}|${canal}`;
   const ultimoFiltro = useRef(filtroActual);
+
+  /** Primera pagina recien leida. Con mas paginas a la vista, lo que un mensaje nuevo empujo fuera de la primera no desaparece: pasa a las agregadas. */
+  const recibirPrimera = useCallback((b: BandejaWire) => {
+    const antes = primeraRef.current;
+    primeraRef.current = b;
+    setData(b);
+    if (antes) setMas((m) => (m ? { ...m, items: sinRepetir([...antes.items, ...m.items], b.items) } : m));
+  }, []);
+
+  async function verMas() {
+    const offset = mas ? mas.siguiente : (data?.nextOffset ?? null);
+    if (offset === null) return;
+    const filtro = filtroActual;
+    setCargandoMas(true);
+    try {
+      const b = await fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado, canal, offset });
+      if (ultimoFiltro.current !== filtro) return;
+      marcarNuevos(b.items, false);
+      setMas((m) => ({ items: sinRepetir([...(m?.items ?? []), ...b.items], primeraRef.current?.items ?? []), siguiente: b.nextOffset }));
+    } catch (err) {
+      notify.error(mensaje(err, t("restaurantes.conversaciones.error.bandeja")));
+    } finally {
+      setCargandoMas(false);
+    }
+  }
 
   useEffect(() => {
     let cancelado = false;
     if (ultimoFiltro.current !== filtroActual) {
       ultimoFiltro.current = filtroActual;
+      primeraRef.current = null;
       setData(null);
+      setMas(null);
       // Otro filtro es otra lista: lo que aparezca en ella no es «nuevo».
       setConNuevos(new Set());
     }
@@ -119,7 +156,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
       try {
         const b = await fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado, canal });
         if (cancelado) return;
-        setData(b);
+        recibirPrimera(b);
         marcarNuevos(b.items, false);
         const primera = b.items[0];
         // En escritorio la primera conversacion se abre sola (solo lectura); en el movil la lista va primero.
@@ -140,9 +177,9 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
     baseMs: SONDEO_LISTA_MS,
     consulta: async () => {
       const b = await fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado, canal });
-      if (ultimoFiltro.current !== `${estado}|${canal}`) return;
+      if (ultimoFiltro.current !== filtroActual) return;
       marcarNuevos(b.items, true);
-      setData(b);
+      recibirPrimera(b);
       setError(null);
     },
   });
@@ -217,10 +254,17 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
             <div className="conv">
               <section className="card conv-l" aria-label={t("restaurantes.conversaciones.lista")}>
                 <ul>
-                  {data.items.map((i) => (
+                  {[...data.items, ...(mas?.items ?? [])].map((i) => (
                     <FilaConversacion key={claveItem(i)} item={i} activa={seleccion?.id === i.conversationId} nueva={conNuevos.has(claveItem(i))} onElegir={() => elegir(i)} />
                   ))}
                 </ul>
+                {(mas ? mas.siguiente : data.nextOffset) !== null && (
+                  <div className="flex justify-center p-3">
+                    <Button type="button" size="sm" variant="outline" loading={cargandoMas} onClick={() => void verMas()}>
+                      {t("restaurantes.conversaciones.verMas")}
+                    </Button>
+                  </div>
+                )}
               </section>
               {seleccion ? (
                 <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} />
