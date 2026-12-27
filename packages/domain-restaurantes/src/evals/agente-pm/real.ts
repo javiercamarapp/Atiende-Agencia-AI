@@ -314,6 +314,9 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
   };
   for (let turno = 0; turno < MAX_TURNOS; turno++) {
     const hilo: MensajeDelHilo[] = agente.flatMap((m) => ((m.role === "user" || m.role === "assistant") && m.content.trim() !== "" ? [{ role: m.role, content: m.content }] : []));
+    // El cliente simulado que solo repite la misma despedida ya termino: seguir gasta sin probar nada.
+    const dichos = mundo.eventos.filter((e) => e.tipo === "cliente").slice(-2).map((e) => (e.tipo === "cliente" ? e.texto.trim() : ""));
+    if (dichos.length === 2 && dichos.every((x) => x === siguienteCliente.trim()) && /^(muchas )?(gracias|buen(as|os) (noches|tardes|d[ií]as)|hasta luego|adi[oó]s)[.!]*$/i.test(siguienteCliente.trim())) break;
     mundo.cliente(siguienteCliente);
     agente.push({ role: "user", content: siguienteCliente });
     cliente.push({ role: "assistant", content: siguienteCliente });
