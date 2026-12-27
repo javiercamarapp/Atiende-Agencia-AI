@@ -102,7 +102,7 @@ export function FilaPedido(props: FilaPedidoProps) {
           </StatusBadge>
           <InsigniaTransferencia order={order} />
           {comandaEstado ? (
-            <Link to={`/restaurantes/${props.orgSlug}/comandas-pos`} onClick={detener} title={t("restaurantes.pedidos.fila.comandaPos", { estado: ETIQUETA_ESTADO_COMANDA[comandaEstado] })} data-testid={`comanda-pos-${order.id}`}>
+            <Link to={`/restaurantes/${props.orgSlug}/comandas-pos`} onClick={detener} className="toque inline-flex min-h-6 items-center" title={t("restaurantes.pedidos.fila.comandaPos", { estado: ETIQUETA_ESTADO_COMANDA[comandaEstado] })} data-testid={`comanda-pos-${order.id}`}>
               <StatusBadge tone={comandaEstado === "fallida" ? "danger" : "neutral"} dot={comandaEstado === "fallida"}>{etiquetaInsigniaPedido(comandaEstado)}</StatusBadge>
             </Link>
           ) : null}
