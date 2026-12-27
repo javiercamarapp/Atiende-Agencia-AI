@@ -7,7 +7,6 @@ export const restaurantesHistorial = {
   "restaurantes.historial.periodo.7": "Últimos 7 días",
   "restaurantes.historial.periodo.30": "Últimos 30 días",
   "restaurantes.historial.periodo.90": "Últimos 90 días",
-  "restaurantes.historial.periodo.personalizado": "Personalizado",
   "restaurantes.historial.errorCargar": "No se pudo cargar el historial.",
   "restaurantes.historial.errorCerrar": "No se pudo cerrar el pedido.",
   "restaurantes.historial.errorIncidencia": "No se pudo registrar la incidencia.",
@@ -42,8 +41,9 @@ export const restaurantesHistorial = {
   "restaurantes.historial.col.sucursal": "Sucursal",
   "restaurantes.historial.col.monto": "Monto",
   "restaurantes.historial.col.estado": "Estado",
-  "restaurantes.historial.col.fecha": "Fecha",
   "restaurantes.historial.col.acciones": "Acciones",
   "restaurantes.historial.cerrar": "Cerrar (completado)",
   "restaurantes.historial.cargarMas": "Cargar más",
+  "restaurantes.historial.periodo.elegir": "Elegir fechas",
+  "restaurantes.historial.col.hora": "Hora",
 } as const satisfies ModuloEs;

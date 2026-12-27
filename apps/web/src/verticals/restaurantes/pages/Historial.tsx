@@ -16,7 +16,9 @@ import {
   CardTitle,
   DataTable,
   EstadoError,
+  EstadoVacio,
   Input,
+  ListaPorDia,
   cn,
   Selector,
   PageContainer,
@@ -26,7 +28,7 @@ import {
   useConfirm,
   useT,
 } from "@atiende/ui";
-import type { Clave } from "@atiende/ui";
+import type { Clave, DataTableColumna } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesHistorial } from "@atiende/ui/i18n/restaurantes/historial";
 import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "lucide-react";
@@ -38,10 +40,11 @@ import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarHistorial } from "../lib/exportar-client.ts";
 import { fetchAdminBranches } from "../lib/branches-client.ts";
 import type { BranchDetail } from "../lib/branches-client.ts";
-import { fechaAnioHoraEsMx, hoyFechaSolo, medianocheLocalUTC, sumarDiasFechaSolo } from "../../../lib/formato-fecha.ts";
+import { hora24EsMx, hoyFechaSolo, medianocheLocalUTC, sumarDiasFechaSolo } from "../../../lib/formato-fecha.ts";
 import { PedidoDetalle } from "../components/pedidos/PedidoDetalle.tsx";
 import { HistorialPedidoDialogo } from "../components/HistorialPedidoDialogo.tsx";
-import { montoFila } from "../components/pedidos/formato.ts";
+import { useTelefono } from "../components/operacion/useEscritorio.ts";
+import { diaDePedido, montoFila, telefonoLegible, tituloDia } from "../components/pedidos/formato.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 /** Periodos rapidos (chip «Periodo» del original): fijan «Desde» y vacian «Hasta»; editar las fechas a mano pasa a «Personalizado». */
@@ -58,6 +61,7 @@ const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_pa
 
 export function HistorialPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesHistorial);
+  const enTelefono = useTelefono();
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "">("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -101,6 +105,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
 
   function elegirPeriodo(id: string) {
     setPeriodo(id);
+    if (id === "custom") return; // abre «Desde» y «Hasta» con lo que ya estaba filtrado
     const p = PERIODOS.find((x) => x.id === id);
     if (!p || p.dias === null) { setDateFrom(""); setDateTo(""); return; }
     setDateFrom(p.dias === 0 ? hoyFechaSolo() : sumarDiasFechaSolo(hoyFechaSolo(), -p.dias));
@@ -217,6 +222,41 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     );
   }
 
+  const porDia = [...orders.reduce((m, o) => {
+    const dia = diaDePedido(o.createdAt);
+    return m.set(dia, [...(m.get(dia) ?? []), o]);
+  }, new Map<string, OrderSummary[]>())];
+  const acciones = (o: OrderSummary) => (
+    <span className="inline-flex flex-wrap gap-1.5 min-[701px]:justify-end">
+      <Button type="button" size="sm" variant="outline" loading={accionId === o.id} onClick={() => void cerrarPedido(o)}>
+        {t("restaurantes.historial.cerrar")}
+      </Button>
+      <Button type="button" size="sm" variant="outline" disabled={accionId === o.id} onClick={() => void registrarIncidencia(o)}>
+        {t("restaurantes.historial.incidencia.confirmar")}
+      </Button>
+    </span>
+  );
+  const columnas: readonly DataTableColumna<OrderSummary>[] = [
+    { id: "fecha", encabezado: t("restaurantes.historial.col.hora"), className: "w-[88px] whitespace-nowrap tabular-nums text-muted-foreground", celda: (o) => hora24EsMx(o.createdAt) },
+    {
+      id: "cliente",
+      encabezado: t("restaurantes.historial.col.cliente"),
+      principal: true,
+      celda: (o) => (
+        <span className="block">
+          <span className="block truncate font-medium text-foreground">{o.customerName}</span>
+          {o.customerPhone ? <span className="block text-xs tabular-nums text-muted-foreground">{telefonoLegible(o.customerPhone)}</span> : null}
+        </span>
+      ),
+    },
+    { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "w-[130px] whitespace-nowrap text-xs text-muted-foreground", celda: (o) => etiquetaFolio(o) },
+    { id: "sucursal", encabezado: t("restaurantes.historial.col.sucursal"), celda: (o) => o.branch ?? "—" },
+    { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "w-[110px] font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
+    { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
+    // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
+    ...(!orders.some((o) => o.status === "entregado") ? [] : [{ id: "acciones", encabezado: t("restaurantes.historial.col.acciones"), alinear: "right" as const, className: "w-[330px]", celda: (o: OrderSummary) => (o.status === "entregado" ? acciones(o) : null) }]),
+  ];
+
   return (
     <PageContainer padding="none">
       <PageHeader
@@ -224,7 +264,6 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
         acciones={
           // R-17: exporta con los filtros vigentes (mismos limites de fecha que la tabla). Solo owner/admin.
           <BotonExportar
-            variante="default"
             role={role}
             token={token}
             urlPara={(formato) =>
@@ -243,38 +282,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
 
       {/* Filtros en una sola linea de pildoras (Rovaq): periodo, sucursal, incidencias / no entregados, busqueda, estado y fechas. */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("restaurantes.historial.filtros")}>
-        <span className="relative inline-flex items-center">
-          <CalendarDays className="pointer-events-none absolute left-3 z-10 size-3.5 text-muted-foreground" aria-hidden="true" />
-          <Selector aria-label={t("restaurantes.historial.periodo")} value={periodo === "custom" ? "custom" : periodo} onChange={(e) => elegirPeriodo(e.target.value)} wrapperClassName="w-auto" className="rounded-full pl-9">
-            {PERIODOS.map((p) => (
-              <option key={p.id} value={p.id}>{t(p.clave)}</option>
-            ))}
-            {periodo === "custom" && <option value="custom">{t("restaurantes.historial.periodo.personalizado")}</option>}
-          </Selector>
-        </span>
-        {sucursales && sucursales.length > 1 && (
-          <span className="relative inline-flex items-center">
-            <Store className="pointer-events-none absolute left-3 z-10 size-3.5 text-muted-foreground" aria-hidden="true" />
-            <Selector aria-label={t("restaurantes.historial.sucursal")} value={sucursal} onChange={(e) => setSucursal(e.target.value)} wrapperClassName="w-auto" className="rounded-full pl-9">
-              <option value="">{t("restaurantes.historial.todasSucursales")}</option>
-              {sucursales.map((b) => (
-                <option key={b.propertyId} value={b.propertyId}>{b.name}</option>
-              ))}
-            </Selector>
-          </span>
-        )}
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-pressed={soloIncidencias}
-          onClick={() => setSoloIncidencias((v) => !v)}
-          className={cn("rounded-full", soloIncidencias && "border-primary bg-primary/10 text-primary")}
-          iconLeft={<AlertTriangle />}
-        >
-          {t("restaurantes.historial.incidencias")}
-        </Button>
-        <span className="relative inline-flex items-center">
+        <span className="relative inline-flex items-center max-[700px]:w-full">
           <Search className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" aria-hidden="true" />
           <Input
             type="search"
@@ -283,32 +291,70 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             value={busquedaTexto}
             maxLength={60}
             onChange={(e) => setBusquedaTexto(e.target.value)}
-            className="w-56 rounded-full pl-9"
+            className="w-full rounded-full pl-9 min-[701px]:w-64"
           />
         </span>
-        <Selector
-          id="restaurantes-historial-estado"
-          aria-label={t("restaurantes.historial.estado")}
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as OrderStatus | "")}
-          wrapperClassName="w-auto"
-          className="rounded-full"
-        >
-          <option value="">{t("restaurantes.historial.todosEstados")}</option>
-          {ALL_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {ORDER_STATUS_LABELS[s]}
-            </option>
-          ))}
-        </Selector>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.desde")}</span>
-          <Input id="restaurantes-historial-desde" aria-label={t("restaurantes.historial.desde")} type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.hasta")}</span>
-          <Input id="restaurantes-historial-hasta" aria-label={t("restaurantes.historial.hasta")} type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
-        </span>
+        {/* En el teléfono, en una línea que se desliza. */}
+        <div className="flex flex-wrap items-center gap-2 [scrollbar-width:none] max-[700px]:w-full max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:p-0.5 max-[700px]:[&>*]:shrink-0">
+          <span className="relative inline-flex items-center">
+            <CalendarDays className="pointer-events-none absolute left-3 z-10 size-3.5 text-muted-foreground" aria-hidden="true" />
+            <Selector aria-label={t("restaurantes.historial.periodo")} value={periodo} onChange={(e) => elegirPeriodo(e.target.value)} wrapperClassName="w-auto" className="rounded-full pl-9">
+              {PERIODOS.map((p) => (
+                <option key={p.id} value={p.id}>{t(p.clave)}</option>
+              ))}
+              <option value="custom">{t("restaurantes.historial.periodo.elegir")}</option>
+            </Selector>
+          </span>
+          {periodo === "custom" ? (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.desde")}</span>
+                <Input id="restaurantes-historial-desde" aria-label={t("restaurantes.historial.desde")} type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.hasta")}</span>
+                <Input id="restaurantes-historial-hasta" aria-label={t("restaurantes.historial.hasta")} type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
+              </span>
+            </>
+          ) : null}
+          {sucursales && sucursales.length > 1 && (
+            <span className="relative inline-flex items-center">
+              <Store className="pointer-events-none absolute left-3 z-10 size-3.5 text-muted-foreground" aria-hidden="true" />
+              <Selector aria-label={t("restaurantes.historial.sucursal")} value={sucursal} onChange={(e) => setSucursal(e.target.value)} wrapperClassName="w-auto" className="rounded-full pl-9">
+                <option value="">{t("restaurantes.historial.todasSucursales")}</option>
+                {sucursales.map((b) => (
+                  <option key={b.propertyId} value={b.propertyId}>{b.name}</option>
+                ))}
+              </Selector>
+            </span>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-pressed={soloIncidencias}
+            onClick={() => setSoloIncidencias((v) => !v)}
+            className={cn("rounded-full", soloIncidencias && "border-primary bg-primary/10 text-primary")}
+            iconLeft={<AlertTriangle />}
+          >
+            {t("restaurantes.historial.incidencias")}
+          </Button>
+          <Selector
+            id="restaurantes-historial-estado"
+            aria-label={t("restaurantes.historial.estado")}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as OrderStatus | "")}
+            wrapperClassName="w-auto"
+            className="rounded-full"
+          >
+            <option value="">{t("restaurantes.historial.todosEstados")}</option>
+            {ALL_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {ORDER_STATUS_LABELS[s]}
+              </option>
+            ))}
+          </Selector>
+        </div>
       </div>
 
       {error && <EstadoError mensaje={error} onReintentar={() => { generacionRef.current += 1; void load(true); }} />}
@@ -323,50 +369,53 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             </p>
           </CardHeader>
           <CardContent className="p-0">
-            <DataTable<OrderSummary>
-              etiqueta={t("restaurantes.historial.tabla")}
-              filas={orders}
-              obtenerId={(o) => o.id}
-              estado={loading && orders.length === 0 ? "loading" : orders.length === 0 ? "empty" : "ok"}
-              vacio={{ titulo: t("restaurantes.historial.vacioTitulo"), mensaje: t("restaurantes.historial.vacioMensaje") }}
-              paginacion={false}
-              onFilaClick={(o) => abrirPedido(o.id)}
-              columnas={[
-                {
-                  id: "cliente",
-                  encabezado: t("restaurantes.historial.col.cliente"),
-                  principal: true,
-                  celda: (o) => (
-                    <span className="block">
-                      <span className="block font-medium text-foreground">{o.customerName}</span>
-                      {o.customerPhone ? <span className="block text-xs text-muted-foreground">{o.customerPhone}</span> : null}
-                    </span>
-                  ),
-                },
-                { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "whitespace-nowrap text-xs text-muted-foreground", celda: (o) => etiquetaFolio(o) },
-                { id: "sucursal", encabezado: t("restaurantes.historial.col.sucursal"), celda: (o) => o.branch ?? "—" },
-                { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
-                { id: "estado", encabezado: t("restaurantes.historial.col.estado"), celda: (o) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
-                { id: "fecha", encabezado: t("restaurantes.historial.col.fecha"), className: "whitespace-nowrap text-muted-foreground", celda: (o) => fechaAnioHoraEsMx(o.createdAt) },
-                // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
-                ...(!orders.some((o) => o.status === "entregado") ? [] : [{
-                  id: "acciones",
-                  encabezado: t("restaurantes.historial.col.acciones"),
-                  alinear: "right" as const,
-                  celda: (o: OrderSummary) =>
-                    o.status === "entregado" ? (
-                      <span className="inline-flex flex-wrap justify-end gap-1.5">
-                        <Button type="button" size="sm" variant="outline" loading={accionId === o.id} onClick={() => void cerrarPedido(o)}>
-                          {t("restaurantes.historial.cerrar")}
-                        </Button>
-                        <Button type="button" size="sm" variant="outline" disabled={accionId === o.id} onClick={() => void registrarIncidencia(o)}>
-                          {t("restaurantes.historial.incidencia.confirmar")}
-                        </Button>
+            {loading && orders.length === 0 ? (
+              <DataTable<OrderSummary> etiqueta={t("restaurantes.historial.tabla")} filas={[]} obtenerId={(o) => o.id} estado="loading" columnas={[]} />
+            ) : orders.length === 0 ? (
+              <EstadoVacio imagen="archivo" titulo={t("restaurantes.historial.vacioTitulo")} mensaje={t("restaurantes.historial.vacioMensaje")} />
+            ) : enTelefono ? (
+              <ListaPorDia
+                aria={t("restaurantes.historial.tabla")}
+                filas={orders}
+                idDe={(o) => o.id}
+                diaDe={(o) => diaDePedido(o.createdAt)}
+                tituloDia={tituloDia}
+                fila={(o) => (
+                  <div className="w-full">
+                    <button type="button" className="block w-full text-left" onClick={() => abrirPedido(o.id)}>
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate font-medium text-foreground">{o.customerName}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-foreground">{montoFila(o.total)}</span>
                       </span>
-                    ) : null,
-                }]),
-              ]}
-            />
+                      <span className="mt-1 flex items-center justify-between gap-3">
+                        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), hora24EsMx(o.createdAt), o.customerPhone ? telefonoLegible(o.customerPhone) : null].filter(Boolean).join(" · ")}</span>
+                        <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge>
+                      </span>
+                    </button>
+                    {o.status === "entregado" ? <div className="mt-2">{acciones(o)}</div> : null}
+                  </div>
+                )}
+              />
+            ) : (
+              // Una tabla por día con las mismas columnas y anchos: solo la primera enseña el encabezado; en las demás queda sin alto, para que fije los anchos.
+              porDia.map(([dia, suyos], i) => (
+                <section key={dia} aria-labelledby={`historial-${dia}`}>
+                  <h3 id={`historial-${dia}`} className={cn("px-[18px] pb-1 text-ui font-semibold text-foreground", i > 0 && "border-t border-border pt-4")}>
+                    {tituloDia(dia)}
+                  </h3>
+                  <DataTable<OrderSummary>
+                    etiqueta={`${t("restaurantes.historial.tabla")}, ${tituloDia(dia)}`}
+                    filas={suyos}
+                    obtenerId={(o) => o.id}
+                    paginacion={false}
+                    vista="tabla"
+                    className={cn("[&_.tbl]:table-fixed", i > 0 && "[&_th]:!border-0 [&_th]:!py-0 [&_th]:!leading-[0] [&_th]:!text-transparent")}
+                    onFilaClick={(o) => abrirPedido(o.id)}
+                    columnas={columnas}
+                  />
+                </section>
+              ))
+            )}
           </CardContent>
         </Card>
       )}

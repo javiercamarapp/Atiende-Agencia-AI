@@ -13,6 +13,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HistorialPage } from "../src/verticals/restaurantes/pages/Historial.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
+import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 import { changeValue, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -37,6 +38,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
+prepararJsdomParaRadix();
 afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
@@ -54,11 +56,15 @@ function ultimaUrlLlamada(): URL {
   return new URL(String(llamada?.[0]));
 }
 
+/** Las fechas se abren desde «Periodo». */
+const elegirFechas = () => elegirValor(document.querySelector('[aria-label="Periodo"]'), "custom");
+
 describe("HistorialPage (restaurantes) -- filtro de fecha usa el día de calendario CDMX del negocio, no la medianoche UTC del navegador", () => {
   it("'Desde' manda la medianoche LOCAL de ese día (no la medianoche UTC, que es el día anterior en CDMX)", async () => {
     rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
 
+    elegirFechas();
     const desde = rendered.container.querySelector<HTMLInputElement>("#restaurantes-historial-desde")!;
     changeValue(desde, "2026-08-15");
     await esperarCarga();
@@ -73,6 +79,7 @@ describe("HistorialPage (restaurantes) -- filtro de fecha usa el día de calenda
     rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
 
+    elegirFechas();
     const hasta = rendered.container.querySelector<HTMLInputElement>("#restaurantes-historial-hasta")!;
     changeValue(hasta, "2026-08-15");
     await esperarCarga();
