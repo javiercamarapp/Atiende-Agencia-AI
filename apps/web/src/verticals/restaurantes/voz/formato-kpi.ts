@@ -1,16 +1,17 @@
 // Formato de los KPI de voz. Dinero SIEMPRE desde centavos enteros; sin dato = "—", nunca 0. Fechas y alertas siguen al idioma de la consola.
-import { formatMoney, localeActivo, traductorActivo } from "@atiende/ui";
+import { formatoCentavos, formatoPct as formatoPctDominio } from "@atiende/domain-restaurantes/cfo";
+import { localeActivo, traductorActivo } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
 
 const tr = traductorActivo(restaurantesIndicadoresVoz);
 
 export function formatoMxn(centavos: number | null): string {
   if (centavos === null || !Number.isFinite(centavos)) return "—";
-  return `$${formatMoney(centavos / 100, 2)} MXN`;
+  return formatoCentavos(centavos);
 }
 
 export function formatoPct(pct: number | null): string {
-  return pct === null || !Number.isFinite(pct) ? "—" : `${pct}%`;
+  return pct === null || !Number.isFinite(pct) ? "—" : formatoPctDominio(pct);
 }
 
 export function formatoMs(ms: number | null): string {
