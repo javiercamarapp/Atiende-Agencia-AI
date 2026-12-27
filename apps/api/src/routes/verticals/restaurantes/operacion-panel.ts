@@ -168,7 +168,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const agotado = await consumirTopesEnSesionDeSistema(deps, [
       { scope: `operacion-${accion}-persona`, actor: c.get("userId"), maxRequests: porPersona, windowSeconds: 600 },
       { scope: `operacion-${accion}-cuenta`, actor: c.get("organizationId"), maxRequests: porPersona * 6, windowSeconds: 600 },
-    ]);
+    ], c.get("db"));
     if (agotado !== null) throw Errors.tooManyRequests("Van muchas cotizaciones seguidas. Espera un momento e inténtalo de nuevo.");
   }
 

@@ -24,11 +24,11 @@ import type { Context } from "hono";
 import { motorPorTramos, soltarSesion } from "@atiende/db";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { rateLimit } from "@atiende/core-ratelimit";
 import { RestaurantesConfigUnavailableError, STAFF_INVITE_ROLES, WhatsappNumberInUseError } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { EmbeddedSignupError, MetaEmbeddedSignupClient } from "@atiende/whatsapp-gateway";
 import { Errors } from "../../../errors.ts";
+import { rateLimitSinSesion } from "../../../limite-sin-sesion.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
@@ -150,7 +150,7 @@ export function restaurantesWhatsappEmbeddedSignupRoutes(deps: AppDeps): Hono<Co
     // En coexistencia Meta puede devolver solo la cuenta: null = el servidor averigua el numero.
     const phoneNumberId = raw.phoneNumberId === null || raw.phoneNumberId === undefined ? null : raw.phoneNumberId;
     if (phoneNumberId !== null && (typeof phoneNumberId !== "string" || !/^\d{5,32}$/.test(phoneNumberId))) throw Errors.validation("phoneNumberId inválido.");
-    if (!(await rateLimit(`restaurantes:whatsapp-es:${organizationId}`, EMBEDDED_SIGNUP_INTENTOS_POR_HORA, 60 * 60_000, { category: "auth:token-issue" }))) {
+    if (!(await rateLimitSinSesion(c, `restaurantes:whatsapp-es:${organizationId}`, EMBEDDED_SIGNUP_INTENTOS_POR_HORA, 60 * 60_000, { category: "auth:token-issue" }))) {
       throw Errors.tooManyRequests("Demasiados intentos de conexión. Intenta de nuevo en una hora.");
     }
 

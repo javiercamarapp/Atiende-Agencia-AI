@@ -260,7 +260,7 @@ export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
       { scope: "voz-preview-sesion", actor: actorUserId, maxRequests: 20, windowSeconds: 600 },
       { scope: "voz-preview-org-dia", actor: organizationId, maxRequests: VOZ_PREVIEW_POR_CUENTA_Y_DIA, windowSeconds: 86_400 },
       { scope: "voz-preview-plataforma-dia", actor: "plataforma", maxRequests: VOZ_PREVIEW_PLATAFORMA_POR_DIA, windowSeconds: 86_400 },
-    ]);
+    ], c.get("db"));
     if (agotado !== null) throw Errors.tooManyRequests();
 
     // 2) Voz: la pedida o la guardada; siempre dentro del catálogo del proveedor.
@@ -391,7 +391,7 @@ export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
     if (typeof raw.nombre !== "string" || !toolDefinitionsForChannel("voz").some((t) => t.name === raw.nombre)) throw Errors.validation("nombre: herramienta desconocida.");
     if (raw.argumentos !== undefined && (typeof raw.argumentos !== "object" || raw.argumentos === null || Array.isArray(raw.argumentos))) throw Errors.validation("argumentos: se esperaba un objeto.");
 
-    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope: "voz-preview-herramienta", actor: requestActor(c.req.raw, `${c.get("userId")}:${sesionId}`), maxRequests: 60, windowSeconds: 600 }]);
+    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope: "voz-preview-herramienta", actor: requestActor(c.req.raw, `${c.get("userId")}:${sesionId}`), maxRequests: 60, windowSeconds: 600 }], c.get("db"));
     if (agotado !== null) throw Errors.tooManyRequests();
 
     // Las funciones SQL de las que dependen estas herramientas (`cliente_memoria`, `read_order_flow_state`/`claim`/`write`) son de SOLO sistema: en la

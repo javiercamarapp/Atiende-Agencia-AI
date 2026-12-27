@@ -38,10 +38,10 @@ import { canInviteStaff } from "@atiende/core-authz";
 import type { PlatformRole } from "@atiende/core-tenancy";
 import { correoInvitacionStaff, isRestaurantesRole, MANAGER_ROLES, PLATFORM_ROLE_BY_VERTICAL_ROLE, STAFF_INVITE_ROLES } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository } from "@atiende/domain-restaurantes";
-import { MembershipRemovalError, MembershipRemovalUnavailableError, MembershipRoleUpdateError } from "@atiende/db";
+import { MembershipRemovalError, MembershipRemovalUnavailableError, MembershipRoleUpdateError, motorPorTramos } from "@atiende/db";
 import type { CoreStaffRepository, OrganizationMemberRow, OrganizationMemberWithRoleRow, StaffInviteRow } from "@atiende/db";
-import { rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../../../errors.ts";
+import { rateLimitSinSesion } from "../../../limite-sin-sesion.ts";
 import { readJsonCapped, requestActor } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
@@ -233,8 +233,8 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
   const miembrosPath = "/v1/restaurantes/:propertyId/admin/staff/miembros";
   const miembroItemPath = "/v1/restaurantes/:propertyId/admin/staff/miembros/:userId";
 
-  app.use(collectionPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
-  app.use(`${itemPath}/reenviar`, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  app.use(collectionPath, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
+  app.use(`${itemPath}/reenviar`, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
   app.use(itemPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use(repartidoresPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use(miembrosPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
@@ -265,8 +265,8 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
 
     // Cada invitación manda un correo real a un tercero: se acota antes de consultar o escribir nada.
     const cupo =
-      (await rateLimit(`admin:staff-invitar:${organizationId}:${staffId}`, INVITAR_RATE_LIMIT.porPersona, INVITAR_RATE_LIMIT.windowMs, { category: "admin" })) &&
-      (await rateLimit(`admin:staff-invitar-org:${organizationId}`, INVITAR_RATE_LIMIT.porOrganizacion, INVITAR_RATE_LIMIT.windowMs, { category: "admin" }));
+      (await rateLimitSinSesion(c, `admin:staff-invitar:${organizationId}:${staffId}`, INVITAR_RATE_LIMIT.porPersona, INVITAR_RATE_LIMIT.windowMs, { category: "admin" })) &&
+      (await rateLimitSinSesion(c, `admin:staff-invitar-org:${organizationId}`, INVITAR_RATE_LIMIT.porOrganizacion, INVITAR_RATE_LIMIT.windowMs, { category: "admin" }));
     if (!cupo) throw Errors.tooManyRequests("Demasiadas invitaciones en poco tiempo. Intenta de nuevo más tarde.");
 
     // Ya es staff de esta organización -> conflicto explícito en vez de una
@@ -380,7 +380,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
   app.post(`${itemPath}/reenviar`, async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
     const staffId = c.get("userId");
-    const permitido = await rateLimit(`admin:staff-reenviar:${requestActor(c.req.raw, staffId)}`, REENVIO_RATE_LIMIT.max, REENVIO_RATE_LIMIT.windowMs, { category: "admin" });
+    const permitido = await rateLimitSinSesion(c, `admin:staff-reenviar:${requestActor(c.req.raw, staffId)}`, REENVIO_RATE_LIMIT.max, REENVIO_RATE_LIMIT.windowMs, { category: "admin" });
     if (!permitido) throw Errors.tooManyRequests("Demasiados reenvíos en poco tiempo. Intenta de nuevo en unos minutos.");
     const { id, organizationId } = await invitacionGestionable(c);
     const token = generateInviteToken();

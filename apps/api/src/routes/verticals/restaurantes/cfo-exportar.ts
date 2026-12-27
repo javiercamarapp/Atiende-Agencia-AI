@@ -15,6 +15,7 @@ import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { diaLocalSucursal } from "@atiende/domain-restaurantes";
 import { CfoNoDisponibleError, CfoParametroInvalidoError, CfoSinAccesoError } from "@atiende/domain-restaurantes/cfo";
 import type { ConsultaCfo, ServicioCfo, VistaExportacionCfo } from "@atiende/domain-restaurantes/cfo";
+import { soltarSesion } from "@atiende/db";
 import { Errors } from "../../../errors.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
@@ -102,7 +103,7 @@ export function restaurantesCfoExportarRoutes(deps: AppDeps): Hono<CoreAuthHonoE
 
   app.get(`${BASE}/exportar`, async (c) => {
     assertAccion(c, "cfo.exportar");
-    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope: "cfo-exportar", actor: `${c.get("organizationId")}:${c.get("userId")}`, maxRequests: CFO_EXPORTAR_LIMITE_POR_MIN, windowSeconds: 60 }]);
+    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope: "cfo-exportar", actor: `${c.get("organizationId")}:${c.get("userId")}`, maxRequests: CFO_EXPORTAR_LIMITE_POR_MIN, windowSeconds: 60 }], c.get("db"));
     if (agotado !== null) throw Errors.tooManyRequests();
     const formato = parsearFormato(c.req.query("formato"));
     const vista = parsearVista(c.req.query("vista"));
@@ -121,7 +122,10 @@ export function restaurantesCfoExportarRoutes(deps: AppDeps): Hono<CoreAuthHonoE
       const nombre = await nombreOrganizacion(c.get("db"), ctx.organizationId);
       const { zonaHoraria } = await deps.restaurantesRepo(c.get("db")).findBranchZonaHoraria(c.req.param("propertyId") ?? "");
       const enAlcance = new Set(ctx.sucursales.map((s) => s.propertyId));
-      const logo = formato === "pdf" ? await descargarLogo(logoComun((await deps.restaurantesRepo(c.get("db")).listBranchesForOrganization(ctx.organizationId)).filter((s) => enAlcance.has(s.propertyId)))) : null;
+      const urlLogo = formato === "pdf" ? logoComun((await deps.restaurantesRepo(c.get("db")).listBranchesForOrganization(ctx.organizationId)).filter((s) => enAlcance.has(s.propertyId))) : null;
+      // Hasta aquí solo hubo lecturas: ni la descarga del logo ni el armado del documento retienen una conexión de las que comparten todas las cuentas.
+      await soltarSesion(c.get("db"));
+      const logo = await descargarLogo(urlLogo);
       const alcance: AlcanceExportacion = {
         logo,
         organizacion: nombre === "Atiende" ? `Organización ${orgCorta(ctx.organizationId)}` : nombre,

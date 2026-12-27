@@ -24,6 +24,7 @@ import type { Category, Product } from "@atiende/domain-restaurantes";
 import { assertAccion } from "./permisos-accion.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
 import { montarFotosProducto } from "./fotos-producto.ts";
+import { motorPorTramos } from "@atiende/db";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
@@ -164,7 +165,7 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
 
   app.use("/v1/restaurantes/:propertyId/admin/categories/*", authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use("/v1/restaurantes/:propertyId/admin/categories", authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
-  app.use("/v1/restaurantes/:propertyId/admin/products/*", authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  app.use("/v1/restaurantes/:propertyId/admin/products/*", authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
   app.use("/v1/restaurantes/:propertyId/admin/products", authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
 
   app.get("/v1/restaurantes/:propertyId/admin/categories", async (c) => {

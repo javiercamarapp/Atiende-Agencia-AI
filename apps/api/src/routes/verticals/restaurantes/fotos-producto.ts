@@ -12,6 +12,7 @@ import type { MotivoFoto } from "@atiende/domain-restaurantes";
 import type { AppDeps } from "../../../deps.ts";
 import { ApiError } from "@atiende/core-auth";
 import { Errors } from "../../../errors.ts";
+import { rateLimitSinSesion } from "../../../limite-sin-sesion.ts";
 import { readJsonCapped, requestActor } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
@@ -52,7 +53,7 @@ export function montarFotosProducto(app: Hono<CoreAuthHonoEnv>, deps: AppDeps): 
     if (!deps.fotosProductoRepo) throw noDisponible();
     const organizationId = c.get("organizationId");
     const productId = c.req.param("productId");
-    if (!(await rateLimit(`restaurantes:foto-producto:${c.get("userId")}`, LIMITE_SUBIDA.max, LIMITE_SUBIDA.windowMs, { category: "admin" }).catch(() => false))) {
+    if (!(await rateLimitSinSesion(c, `restaurantes:foto-producto:${c.get("userId")}`, LIMITE_SUBIDA.max, LIMITE_SUBIDA.windowMs, { category: "admin" }).catch(() => false))) {
       throw Errors.tooManyRequests("Subiste muchas fotos en poco tiempo. Espera unos minutos y sigue.");
     }
     const { contenidoBase64 } = await readJsonCapped<{ contenidoBase64?: unknown }>(c.req.raw, MAX_CUERPO);
@@ -69,7 +70,7 @@ export function montarFotosProducto(app: Hono<CoreAuthHonoEnv>, deps: AppDeps): 
     if (r.url === null) {
       if (r.rechazo === "sin_acceso") throw Errors.forbidden();
       if (r.rechazo === "no_encontrado") throw Errors.notFound("Producto no encontrado.");
-      throw Errors.conflict("Este platillo ya cambió de foto demasiadas veces. Pide ayuda a Atiende.");
+      throw Errors.conflict("Ya no caben más fotos: este platillo cambió de foto demasiadas veces o la cuenta llegó a su tope. Pide ayuda a Atiende.");
     }
     logEvent(c, "info", "restaurantes_admin_producto_foto", { actorUserId: c.get("userId"), organizationId, productId, bytes: bytes.length });
     await repo.registrarAuditoria({

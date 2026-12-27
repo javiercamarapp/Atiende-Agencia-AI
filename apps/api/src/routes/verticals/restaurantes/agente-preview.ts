@@ -94,7 +94,7 @@ export function restaurantesAgentePreviewRoutes(deps: AppDeps): Hono<CoreAuthHon
     const agotado = await consumirTopesEnSesionDeSistema(deps, [
       { scope: "agente-preview-staff", actor: requestActor(c.req.raw, staffId), maxRequests: AGENTE_PREVIEW_LIMITES.porStaffPor10Min, windowSeconds: 600 },
       { scope: "agente-preview-org", actor: organizationId, maxRequests: AGENTE_PREVIEW_LIMITES.porOrganizacionPorDia, windowSeconds: DAY_SECONDS },
-    ]);
+    ], c.get("db"));
     if (agotado === 0) throw Errors.tooManyRequests();
     if (agotado === 1) return c.json({ code: "agente_preview_tope", message: "La prueba del agente alcanzó su tope de mensajes de hoy. Inténtelo mañana." }, 429);
 

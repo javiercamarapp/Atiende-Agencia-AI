@@ -11,6 +11,7 @@ import { Hono, type Context } from "hono";
 import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { motorPorTramos } from "@atiende/db";
+import { limitadorSinSesion } from "../../../limite-sin-sesion.ts";
 import { DEFAULT_DATA_CHAT_TIMEZONE, runDataChatTurn } from "@atiende/agent-core/data-chat";
 import { buildRestaurantesDataChatCatalog, descripcionSeguraDeError, rolesParaAccion } from "@atiende/domain-restaurantes";
 import type { AppDeps } from "../../../deps.ts";
@@ -95,7 +96,7 @@ export function restaurantesAdminDataChatRoutes(deps: AppDeps): Hono<CoreAuthHon
         ...(completion ? { completeRetry: sinRetenerSesion(turnDb, completion(organizationId, `restaurantes:${DATA_CHAT_RETRY_SUFFIX}`)) } : {}),
         ...auxiliaryTurnOptions(dataChat, organizationId, turnDb),
         ...(persist.resumen ? { summary: persist.resumen } : {}),
-        rateLimiter: dataChat.rateLimiter,
+        rateLimiter: limitadorSinSesion(turnDb, dataChat.rateLimiter),
         audit: persist.audit(dataChat.audit(turnDb)),
         onEvento,
         signal,

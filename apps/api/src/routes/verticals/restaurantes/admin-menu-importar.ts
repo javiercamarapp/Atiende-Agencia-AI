@@ -21,7 +21,6 @@ import { GatewayBudgetExceededError, KillSwitchEngagedError, MonthlyBudgetExceed
 import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { motorPorTramos, soltarSesion } from "@atiende/db";
-import { rateLimit } from "@atiende/core-ratelimit";
 import {
   borradorDesdeCsv,
   borradorDesdeExtraccion,
@@ -34,6 +33,7 @@ import {
 } from "@atiende/domain-restaurantes";
 import type { BorradorMenu } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
+import { rateLimitSinSesion } from "../../../limite-sin-sesion.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
@@ -103,7 +103,7 @@ export function restaurantesAdminMenuImportarRoutes(deps: AppDeps): Hono<CoreAut
 
     const gateway = deps.llmGateway;
     if (!gateway) throw Errors.serviceUnavailable("La lectura de PDF y fotos no está disponible aún: requiere el proveedor de modelos. Puedes importar un CSV.");
-    if (!(await rateLimit(`restaurantes:menu-importar:${organizationId}`, IMPORTADOR_MENU_LIMITES.extraccionesPorHora, 60 * 60_000, { category: "auth:token-issue" }))) {
+    if (!(await rateLimitSinSesion(c, `restaurantes:menu-importar:${organizationId}`, IMPORTADOR_MENU_LIMITES.extraccionesPorHora, 60 * 60_000, { category: "auth:token-issue" }))) {
       throw Errors.tooManyRequests("Llegaste al tope de lecturas de menú por hora. Intenta más tarde o importa un CSV.");
     }
 

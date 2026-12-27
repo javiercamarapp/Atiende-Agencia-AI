@@ -18,10 +18,10 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { authMiddleware, dbSession } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { rateLimit } from "@atiende/core-ratelimit";
-import { AltaPropiedadError, AltaPropiedadNoDisponibleError, emitirNotificacion } from "@atiende/db";
+import { AltaPropiedadError, AltaPropiedadNoDisponibleError, emitirNotificacion, motorPorTramos } from "@atiende/db";
 import type { PropiedadActivada, PropiedadCreada } from "@atiende/db";
 import { Errors } from "../errors.ts";
+import { rateLimitSinSesion } from "../limite-sin-sesion.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import type { AppDeps } from "../deps.ts";
@@ -86,8 +86,8 @@ function serializarActivada(p: PropiedadActivada) {
 export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
 
-  async function limitar(req: Request, callerId: string): Promise<void> {
-    const ok = await rateLimit(`admin:alta-propiedad:${requestActor(req, callerId)}`, TOPE.max, TOPE.windowMs, { category: "admin" });
+  async function limitar(c: Context<CoreAuthHonoEnv>, callerId: string): Promise<void> {
+    const ok = await rateLimitSinSesion(c, `admin:alta-propiedad:${requestActor(c.req.raw, callerId)}`, TOPE.max, TOPE.windowMs, { category: "admin" });
     if (!ok) throw Errors.tooManyRequests("Demasiadas altas de sucursal en poco tiempo.");
   }
 
@@ -99,7 +99,7 @@ export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   }
 
   for (const { vertical, path } of RUTAS_ALTA_PROPIEDAD) {
-    app.use(path, authMiddleware(deps.env), dbSession(deps.engine));
+    app.use(path, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)));
     app.get(path, async (c) => {
       const orgSlug = c.req.param("orgSlug") ?? "";
       if (!SLUG_RE.test(orgSlug)) throw Errors.notFound("Organización no encontrada.");
@@ -118,7 +118,7 @@ export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       const repo = deps.altaPropiedadRepo;
       if (!repo) throw Errors.serviceUnavailable(NO_DISPONIBLE);
       const callerId = c.get("userId");
-      await limitar(c.req.raw, callerId);
+      await limitar(c, callerId);
       const { nombre, zonaHoraria } = leerCuerpo(await readJsonCapped<AltaBody>(c.req.raw, 2 * 1024));
       let creada: PropiedadCreada;
       try {
@@ -131,7 +131,7 @@ export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     });
 
     const activar = `${path}/:propertyId/activar`;
-    app.use(activar, authMiddleware(deps.env), dbSession(deps.engine));
+    app.use(activar, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)));
     app.post(activar, async (c) => {
       const orgSlug = c.req.param("orgSlug") ?? "";
       const propertyId = c.req.param("propertyId") ?? "";
@@ -139,7 +139,7 @@ export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       const repo = deps.altaPropiedadRepo;
       if (!repo) throw Errors.serviceUnavailable(NO_DISPONIBLE);
       const callerId = c.get("userId");
-      await limitar(c.req.raw, callerId);
+      await limitar(c, callerId);
       let activada: PropiedadActivada;
       try {
         activada = await repo(c.get("db")).activarComoDueno(callerId, { orgSlug, vertical, propertyId });
@@ -164,7 +164,7 @@ export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const repo = deps.altaPropiedadRepo;
     if (!repo) throw Errors.serviceUnavailable(NO_DISPONIBLE);
     const callerId = c.get("userId");
-    await limitar(c.req.raw, callerId);
+    await limitar(c, callerId);
     const raw = await readJsonCapped<AltaBody>(c.req.raw, 2 * 1024);
     const { nombre, zonaHoraria } = leerCuerpo(raw);
     const motivo = typeof raw.motivo === "string" ? raw.motivo.trim() : "";
