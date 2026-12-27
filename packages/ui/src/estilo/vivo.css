@@ -188,8 +188,8 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 }
 .at-moto-cuenta {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -12px;
+  right: -12px;
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
@@ -205,7 +205,7 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 .at-moto-cuenta:empty { display: none; }
 .at-moto-nota {
   position: absolute;
-  top: 50px;
+  top: 56px;
   left: 50%;
   padding: 2px 8px;
   border-radius: 999px;

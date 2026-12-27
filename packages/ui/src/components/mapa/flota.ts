@@ -65,7 +65,7 @@ export const ACERCAMIENTO_SEGUIR = 16.2;
 const quieto = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 /** Tamaño de la moto según el acercamiento: 160 px de hoja se ven a la mitad o menos (nítidos en pantallas de doble densidad). */
-export const escalaMoto = (zoom: number) => Math.max(0.3, Math.min(0.62, 0.3 + ((zoom - 11.5) / 5) * 0.32));
+export const escalaMoto = (zoom: number) => Math.max(0.36, Math.min(0.8, 0.36 + ((zoom - 11.5) / 5) * 0.44));
 
 export class Flota {
   private readonly capa: HTMLDivElement;
