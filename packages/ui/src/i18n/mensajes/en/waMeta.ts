@@ -64,6 +64,7 @@ export const waMetaEn: Traduccion<typeof waMeta> = {
   "waMeta.dlg.revocar.subtitulo": "The secret and token are deleted and its numbers go back to the platform. This cannot be undone.",
   "waMeta.dlg.asignar.titulo": "Assign number",
   "waMeta.dlg.asignar.subtitulo": "Messages from this number go to this branch. Asks for your verification code.",
+  "waMeta.dlg.asignar.subtituloCuenta": "This number serves every branch in the account. Check first that it belongs to the client. Asks for your verification code.",
   "waMeta.cancelar": "Cancel",
   "waMeta.guardar": "Save",
   "waMeta.guardando": "Saving…",

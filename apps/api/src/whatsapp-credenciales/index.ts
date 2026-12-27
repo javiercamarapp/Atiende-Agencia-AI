@@ -21,6 +21,7 @@ export type {
 } from "./resolutor.ts";
 export {
   asignarNumero,
+  asignarNumeroDeCuenta,
   esCredencialesMetaNoMigrada,
   leerCredencialesParaSistema,
   listarParaSuperadmin,

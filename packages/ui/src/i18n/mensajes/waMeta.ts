@@ -64,6 +64,7 @@ export const waMeta = {
   "waMeta.dlg.revocar.subtitulo": "Se borran el secreto y el token, y sus números vuelven a la plataforma. No se puede deshacer.",
   "waMeta.dlg.asignar.titulo": "Asignar número",
   "waMeta.dlg.asignar.subtitulo": "Los mensajes de este número llegan a esta sucursal. Pide tu código de verificación.",
+  "waMeta.dlg.asignar.subtituloCuenta": "Este número atiende a todas las sucursales de la cuenta. Comprueba antes que sea del cliente. Pide tu código de verificación.",
   "waMeta.cancelar": "Cancelar",
   "waMeta.guardar": "Guardar",
   "waMeta.guardando": "Guardando…",
