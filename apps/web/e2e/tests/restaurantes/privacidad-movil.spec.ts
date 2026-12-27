@@ -23,13 +23,11 @@ test("Privacidad: sin desborde horizontal en movil", async ({ page, iniciarSesio
   });
   expect(medidas.fuera, "elementos fuera de la pantalla (fuera de un contenedor con scroll propio)").toBe(0);
   expect(medidas.paginaAncha, "la pagina no debe tener scroll horizontal").toBeLessThanOrEqual(1);
-  expect(medidas.tablas.length, "debe haber al menos una tabla").toBeGreaterThan(0);
+  // En telefono las solicitudes son renglones de dos lineas; si alguna pantalla conserva tabla, va en su contenedor.
   for (const t of medidas.tablas) {
     expect(t.tieneContenedor, "toda tabla va dentro de un contenedor con scroll propio").toBe(true);
     if (t.masAncha) expect(t.enfocable, "una tabla mas ancha que su contenedor exige un contenedor enfocable").toBe(true);
   }
-  const region = page.getByRole("region", { name: "Solicitudes ARCO" });
-  await expect(region).toBeVisible();
-  await expect(region).toHaveAttribute("tabindex", "0");
+  await expect(page.getByRole("button", { name: "Resolver" }).first()).toBeVisible();
   vigilante.verificar();
 });

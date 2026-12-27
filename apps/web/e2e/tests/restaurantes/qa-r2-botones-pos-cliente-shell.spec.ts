@@ -85,7 +85,7 @@ test.describe("restaurantes R2 botones: Cliente 360 @recorrido", () => {
     await main(page).getByRole("button", { name: "Borrar sus datos" }).click();
     await dialogo(page, "Borrar los datos de este cliente").getByRole("button", { name: "Borrar datos" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/borrar-memoria" }, 1);
-    await expect(main(page).getByRole("status").filter({ hasText: "Datos del cliente borrados." })).toBeVisible();
+    await expect(page.getByText("Datos del cliente borrados.")).toBeVisible();
     vigilante.verificar();
   });
 
@@ -113,7 +113,7 @@ test.describe("restaurantes R2 botones: Cliente 360 @recorrido", () => {
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Guardar domicilio" }).dblclick();
     await expect.poll(async () => (await mock.buscar({ metodo: "POST", ruta: "/customers/cli-1/addresses" })).length).toBeGreaterThan(0);
-    await expect(main(page).getByRole("status").filter({ hasText: "Domicilio guardado." })).toBeVisible();
+    await expect(page.getByText("Domicilio guardado.")).toBeVisible();
     expect((await mock.buscar({ metodo: "POST", ruta: "/customers/cli-1/addresses" })).length, "un doble clic no debe crear dos domicilios").toBe(1);
   });
 

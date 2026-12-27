@@ -4,8 +4,8 @@ import { expect, test } from "../helpers/fixtures.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 const RESUMEN = `/restaurantes/${restaurantes.orgSlug}`;
-// Primera tarjeta de KPI del Resumen: aparece solo cuando las lecturas de /admin/kpis/* ya respondieron.
-const KPI_ORDENES = "Número de pedidos";
+// Cifra de la tarjeta de ventas del Resumen: aparece solo cuando las lecturas de /admin/kpis/* ya respondieron.
+const KPI_ORDENES = "Valor promedio";
 
 test.describe("errores y latencia @errores", () => {
   test("5xx al cargar sucursales: error visible con Reintentar y reintentar recupera el panel", async ({ page, iniciarSesion, mock, vigilante }) => {
@@ -43,7 +43,8 @@ test.describe("errores y latencia @errores", () => {
     await mock.inyectarFalla({ metodo: "GET", ruta: "/admin/kpis/channels", status: 401, veces: 1 });
     await mock.inyectarFalla({ metodo: "POST", ruta: "/auth/refresh", status: 401, veces: 1 });
     await page.goto(RESUMEN);
-    await expect(page).toHaveURL(/\/restaurantes\/login$/);
+    await expect(page).toHaveURL(/\/restaurantes\/login\?sesion=vencida$/);
+    await expect(page.getByRole("alert")).toContainText("Tu sesión venció");
   });
 
   test("403 por rol: staff abre /staff por URL directa y la SPA ni se rompe ni pide endpoints de gestion", async ({ page, iniciarSesion, mock, vigilante }) => {

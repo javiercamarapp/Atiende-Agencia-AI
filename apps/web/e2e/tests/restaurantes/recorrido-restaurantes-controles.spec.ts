@@ -16,7 +16,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Inicio: cambiar el periodo vuelve a pedir las cifras", async ({ page, mock, vigilante }) => {
     await ir(page, "");
-    await expect(main(page).getByText("Número de pedidos")).toBeVisible();
+    await expect(main(page).getByText("Valor promedio")).toBeVisible();
     await mock.limpiarRegistro();
     await main(page).getByText("7 d", { exact: true }).click();
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/kpis/sales" })).length).toBeGreaterThan(0);

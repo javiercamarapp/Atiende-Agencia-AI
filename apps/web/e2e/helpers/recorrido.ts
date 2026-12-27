@@ -56,6 +56,7 @@ export const DESTINOS: readonly Destino[] = [
   { sub: "/finanzas/cobros", nombre: "Cobros y conciliación", soloGestion: true },
   { sub: "/agentes/automatizaciones", nombre: "Automatizaciones", soloGestion: false },
   { sub: "/reparto", nombre: "Reparto", soloGestion: false },
+  { sub: "/plan", nombre: "Plan y uso", soloGestion: true },
   { sub: "/seguridad", nombre: "Seguridad de la cuenta", soloGestion: false },
   // La campana salio del encabezado de la pagina: vive en la barra de grupos (escritorio) y en "Más" > "Cuenta" (movil).
   { sub: "/notificaciones", nombre: "Notificaciones", soloGestion: false },
