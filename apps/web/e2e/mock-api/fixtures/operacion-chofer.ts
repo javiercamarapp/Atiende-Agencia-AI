@@ -46,7 +46,9 @@ const publica = ({ entregadoEn: _a, llamadas: _b, ...e }: EntregaMock): EntregaC
 
 export const rutasOperacionChofer: readonly Ruta[] = [
   // Puntos de sus paradas (GET repartidor/paradas): el pedido 146 queda mas cerca del restaurante que el 145.
+  // Por omision «no disponible» (lista en el orden de siempre, sin mapa); una prueba lo abre con `agregarAEstado("op.chofer.paradas", true)`.
   { metodo: "GET", patron: "/v1/restaurantes/:id/repartidor/paradas", roles: ["repartidor"], manejador: (p) => {
+      if (p.estado.obtener<unknown[]>("op.chofer.paradas", () => []).length === 0) return { disponible: false, motivo: "sin puntos" };
       const abiertas = entregas(p).filter((e) => e.estado === "en_camino" || e.estado === "por_salir");
       const sucursal = { lat: 20.9671, lng: -89.6237 };
       const puntos: Readonly<Record<string, { lat: number; lng: number; fuente: string }>> = { [ID_ANA]: { lat: 20.9905, lng: -89.6095, fuente: "cliente_ubicacion" }, [ID_LUIS]: { lat: 20.9742, lng: -89.6155, fuente: "zona_centroide" } };

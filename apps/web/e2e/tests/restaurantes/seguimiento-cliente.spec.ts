@@ -118,6 +118,9 @@ test("repartidor: orden sugerido por cercanía, mapa de la parada y navegación 
   await iniciarSesion("restaurantes", "repartidor");
   await mock.agregarAEstado("op.chofer.habilitado", true);
   await page.goto(`/restaurantes/${restaurantes.orgSlug}/repartidor`);
+  await expect(page.getByRole("article", { name: "Pedido 145" })).toBeVisible();
+  await expect(page.getByTestId("orden-sugerido")).toHaveCount(0); // sin puntos en el mapa no se presume un orden
+  await mock.agregarAEstado("op.chofer.paradas", true);
   await page.reload({ timeout: 60_000 });
   await expect(page.getByTestId("orden-sugerido")).toContainText("Tú decides");
   // 146 está más cerca del restaurante: va primero y abierto. Su punto es el centro de la colonia, así que se navega por la dirección.
