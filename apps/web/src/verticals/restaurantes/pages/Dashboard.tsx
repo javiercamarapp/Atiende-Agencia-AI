@@ -54,7 +54,7 @@ import { fetchBandeja } from "../lib/conversaciones-client.ts";
 import { fetchTransferenciasPorVerificar } from "../lib/orders-client.ts";
 import { fetchVozKpi } from "../lib/voz-kpi-client.ts";
 import type { VozKpi } from "../lib/voz-kpi-client.ts";
-import { actividadMasReciente, cuandoEnZona, deltaDe, fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
+import { actividadMasReciente, comparacionEnganosa, cuandoEnZona, deltaDe, fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
 import { etiquetaFecha, hoyLocal } from "../cfo/filtros-url.ts";
 import { etiquetaEstado, textoAntiguedad, textoCentavos, textoMinutos } from "../lib/en-vivo-presentacion.ts";
 import { fetchEnVivo, fetchResumenMapas } from "../mapas-client.ts";
@@ -258,7 +258,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   const metaPedidos = resumenCfg?.config.metaPedidosIaPct ?? null;
   const minutos = resumenCfg?.config.minutosPorConversacion ?? null;
   const horas = horasAhorradas(channels.whatsappConversations.total, minutos);
-  const delta = historico ? null : deltaDe(sales.revenueChangePct);
+  const delta = historico || comparacionEnganosa(capacidades?.whatsapp, sales.ultimaVenta, hoyLocal()) ? null : deltaDe(sales.revenueChangePct);
   const ultimaWa = extras.ultimaWhatsapp ? cuandoEnZona(extras.ultimaWhatsapp, extras.zona) : null;
   const ultimaVz = extras.ultimaVoz ? cuandoEnZona(extras.ultimaVoz, extras.zona) : null;
   const pedidos = enCurso.fase === "ok" ? enCurso.datos.pedidos : [];
