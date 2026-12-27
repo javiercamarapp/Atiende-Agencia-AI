@@ -45,7 +45,7 @@ export function PestanaConversaciones({ conversaciones, onReintentar, cargarDeta
   if (conversaciones.estado === "error") return <EstadoError mensaje={conversaciones.mensaje} onReintentar={onReintentar} />;
 
   const lista = conversaciones.datos;
-  if (lista.length === 0) return <EstadoVacio icon={MessageSquareText} titulo={t("restaurantes.indicadoresVoz.conv.vacio")} mensaje={t("restaurantes.indicadoresVoz.conv.vacio.mensaje")} />;
+  if (lista.length === 0) return <EstadoVacio imagen="llamada" titulo={t("restaurantes.indicadoresVoz.conv.vacio")} mensaje={t("restaurantes.indicadoresVoz.conv.vacio.mensaje")} />;
 
   const abierta = lista.find((c) => c.id === abiertaId) ?? null;
   if (abierta) {

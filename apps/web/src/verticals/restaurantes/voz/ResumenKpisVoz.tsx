@@ -2,7 +2,7 @@
 // con datos reales: pedidos por canal (kpis/channels, ultimos 30 dias) y telemetria de llamadas (voz/kpi, mes en curso). Lo que no existe
 // se dice como «no disponible aun: requiere X»; nunca una cifra inventada. Las metas son referencias fijas de producto, no datos.
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Headset, PhoneCall, Radio, ShoppingBag, Share2 } from "lucide-react";
+import { Headset, PhoneCall, ShoppingBag, Share2 } from "lucide-react";
 import { Button, EstadoCargando, EstadoError, StatCard, localeActivo, useT } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
 import { fetchChannelKpis } from "../dashboard-client.ts";
@@ -88,10 +88,9 @@ export function ResumenKpisVoz({ apiBaseUrl, token, propertyId, role, fetchImpl 
   return (
     <section aria-label={t("restaurantes.indicadoresVoz.kpis.seccion")} className="space-y-2" data-testid="resumen-kpis-voz">
       <p className="text-xs text-muted-foreground">{t("restaurantes.indicadoresVoz.kpis.intro", { periodo: t(canales.periodo.acotado ? "restaurantes.indicadoresVoz.kpis.periodo30" : "restaurantes.indicadoresVoz.kpis.periodoTodo") })}</p>
-      <div className="kpis k3 max-sm:[&>:first-child]:!col-auto">
-        <StatCard icon={ShoppingBag} label={t("restaurantes.indicadoresVoz.kpis.completados")} value={formatoPct1(completados)} nota={completados === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : t("restaurantes.indicadoresVoz.kpis.completadosNota", { completados: v.completed, pedidos: v.orders })} variante="neutra" />
+      <div className="kpis">
+        <StatCard tono="dark" icon={ShoppingBag} label={t("restaurantes.indicadoresVoz.kpis.completados")} value={formatoPct1(completados)} nota={completados === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : `${t("restaurantes.indicadoresVoz.kpis.completadosNota", { completados: v.completed, pedidos: v.orders })} · ${t("restaurantes.indicadoresVoz.kpis.canceladosPct", { cancelados: t("restaurantes.indicadoresVoz.kpis.cancelados", { count: v.cancelled }), pct: formatoPct1(cancelacion) })}`} variante="neutra" />
         <StatCard icon={Share2} label={t("restaurantes.indicadoresVoz.kpis.participacion")} value={formatoPct1(participacion)} nota={participacion === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidos") : t("restaurantes.indicadoresVoz.kpis.participacionNota", { pedidos: v.orders, total: canales.totalOrders })} variante="neutra" />
-        <StatCard icon={Ban} label={t("restaurantes.indicadoresVoz.kpis.cancelacion")} value={formatoPct1(cancelacion)} nota={cancelacion === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : t("restaurantes.indicadoresVoz.kpis.cancelacionNota", { cancelados: t("restaurantes.indicadoresVoz.kpis.cancelados", { count: v.cancelled }) })} variante="neutra" />
         {mes ? (
           <StatCard icon={PhoneCall} label={t("restaurantes.indicadoresVoz.kpis.llamadasMes")} value={String(mes.llamadas)} nota={t("restaurantes.indicadoresVoz.kpis.cerradas", { count: mes.llamadasCerradas })} variante="neutra" />
         ) : (
@@ -102,8 +101,8 @@ export function ResumenKpisVoz({ apiBaseUrl, token, propertyId, role, fetchImpl 
         ) : (
           <StatCard icon={Headset} label={t("restaurantes.indicadoresVoz.kpis.escalacion")} value="—" sinDato={sinLlamadas} variante="neutra" />
         )}
-        <StatCard icon={Radio} label={t("restaurantes.indicadoresVoz.kpis.concurrencia")} value="—" sinDato={t("restaurantes.indicadoresVoz.kpis.concurrenciaNoDisponible")} variante="neutra" />
       </div>
+      <p className="text-xs text-muted-foreground">{t("restaurantes.indicadoresVoz.kpis.concurrenciaLinea")}</p>
       {voz.tipo === "error" && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive">
           <span>{voz.mensaje}</span>

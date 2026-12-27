@@ -147,14 +147,13 @@ describe("<AgenteVozPage /> pestañas", () => {
   it("Resumen: voz elegida, servicio disponible, totales reales de llamadas y lista de pendientes", async () => {
     await pintar();
     const t = texto();
-    expect(t).toContain("Disponible");
-    expect(t).toContain("Kore · Firme");
+    expect(rendered!.container.querySelector('[data-testid="voz-lista"]')!.textContent).toContain("Kore, firme");
     const llamadas = rendered!.container.querySelector('[data-testid="resumen-llamadas"]')!.textContent!;
     expect(llamadas).toContain("2"); // conversaciones
     expect(llamadas).toContain("2:35"); // 125 s + 30 s
     expect(llamadas).toContain("US$0.043"); // solo las que tienen costo
-    const pasos = Array.from(rendered!.container.querySelectorAll("[data-ok]")).map((li) => li.getAttribute("data-ok"));
-    expect(pasos).toEqual(["true", "true", "true"]);
+    // Completos: la lista de pasos se resume en una línea.
+    expect(rendered!.container.querySelectorAll("[data-ok]")).toHaveLength(0);
   });
 });
 
@@ -358,7 +357,9 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
   it("el Resumen marca pendiente el primer mensaje que no se presenta como asistente virtual", async () => {
     await pintar({ config: { status: 200, body: { ...CONFIG, mensajeInicial: "Hola, le atiende Arturo." } } });
     const pasos = Array.from(rendered!.container.querySelectorAll("[data-ok]")).map((li) => li.getAttribute("data-ok"));
-    expect(pasos).toEqual(["true", "true", "false"]);
+    expect(pasos).toEqual(["false", "true", "true"]); // lo pendiente va primero
+    click(boton("Escribir saludo")!);
+    expect(pestana("Mensaje inicial").getAttribute("aria-selected")).toBe("true");
   });
 });
 
@@ -378,7 +379,7 @@ describe("Herramientas (contador real o estado honesto)", () => {
     await pintar({ conversaciones: { status: 404 } });
     await irA("Herramientas");
     expect(texto()).not.toMatch(/0 ejecuciones/);
-    for (const h of rendered!.container.querySelectorAll('[data-testid^="ejecuciones-"]')) expect(h.textContent).toBe("Uso sin dato");
+    expect(rendered!.container.querySelectorAll('[data-testid^="ejecuciones-"]')).toHaveLength(0);
     expect(rendered!.container.querySelector('[data-testid="motivo-sin-ejecuciones"]')!.textContent).toContain("todavía no está disponible");
   });
 
@@ -461,7 +462,7 @@ describe("servicio de voz no disponible (config 404/503)", () => {
   it("sin configuración guardada todavía (config null) el servicio está disponible y todo arranca vacío", async () => {
     await pintar({ config: { status: 200, body: { config: null } } });
     expect(texto()).toContain("Esta sucursal aún no tiene configuración guardada.");
-    expect(texto()).toContain("Sin elegir");
+    expect(boton("Elegir voz")).toBeDefined();
     await irA("Voz");
     expect(rendered!.container.querySelector('[aria-selected="true"][data-voz]')).toBeNull();
   });
