@@ -7,7 +7,7 @@ import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { IndicadoresOperacionPage } from "../src/verticals/restaurantes/pages/IndicadoresOperacion.tsx";
 import { SolicitudesPage } from "../src/verticals/restaurantes/pages/Solicitudes.tsx";
-import { DisponibilidadSucursalesPage, filasDeMatriz } from "../src/verticals/restaurantes/pages/DisponibilidadSucursales.tsx";
+import { DisponibilidadSucursalesPage, contarAgotados, filasDeMatriz } from "../src/verticals/restaurantes/pages/DisponibilidadSucursales.tsx";
 import { leerMeta } from "../src/verticals/restaurantes/lib/reportes-ops-client.ts";
 import { changeValue, click, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
@@ -190,6 +190,30 @@ describe("<DisponibilidadSucursalesPage />", () => {
     puedeEditar: true,
   };
 
+  it("contarAgotados: cada celda agotada y en cuántas sucursales; lo que no se vende no cuenta", () => {
+    expect(contarAgotados([...MATRIZ.celdas, { productoId: "p2", sucursalId: "suc-a", precio: 1, disponible: false, agotadoHasta: null }, { productoId: "p2", sucursalId: "suc-b", precio: 1, disponible: true, agotadoHasta: null }])).toEqual({ agotados: 2, sucursales: 1 });
+  });
+
+  it("en dos toques: la celda y «Disponible»; solo viaja lo que cambió, y tocar la que ya está no escribe", async () => {
+    const patch = vi.fn((_init?: RequestInit) => ({ status: 200, body: {} }));
+    const f = stub({ [`GET ${API}/catalogo/matriz`]: { status: 200, body: MATRIZ }, [`PATCH https://api.test/v1/restaurantes/suc-a/admin/products/p1/branch-availability`]: patch });
+    rendered = renderComponent(<DisponibilidadSucursalesPage {...ctx("owner")} fetchImpl={f as unknown as typeof fetch} />);
+    await settle();
+    expect(texto()).toContain("1 agotado en 1 sucursal");
+    click(boton("Editar Taco al pastor en Centro")!);
+    await settle();
+    const opcion = (nombre: string) => [...document.body.querySelectorAll<HTMLButtonElement>("[data-testid='dialogo-celda'] button[aria-pressed]")].find((b) => b.textContent?.startsWith(nombre))!;
+    expect(opcion("Agotado hasta mañana").getAttribute("aria-pressed")).toBe("true");
+    click(opcion("Agotado hasta mañana"));
+    await settle();
+    expect(patch).not.toHaveBeenCalled();
+    click(boton("Editar Taco al pastor en Centro")!);
+    await settle();
+    click(opcion("Disponible"));
+    await settle();
+    expect(JSON.parse(String(patch.mock.calls[0]![0]?.body))).toEqual({ isAvailable: true });
+  });
+
   it("filasDeMatriz agrupa las celdas por producto", () => {
     const filas = filasDeMatriz(MATRIZ as never);
     expect(filas[0]?.celdas.get("suc-a")?.precio).toBe(27);
@@ -205,8 +229,10 @@ describe("<DisponibilidadSucursalesPage />", () => {
     expect(texto()).toContain("No se vende");
     click(boton("Editar Taco al pastor en Norte")!);
     await settle();
-    changeValue(document.body.querySelector("input")!, "30");
-    click(boton("Guardar")!);
+    click(boton("Cambiar precio")!);
+    await settle();
+    changeValue(document.body.querySelector("[data-testid='dialogo-celda'] input")!, "30");
+    click(boton("Empezar a vender en Norte")!);
     await settle();
     expect(patch).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(patch.mock.calls[0]![0]?.body))).toEqual({ price: 30, isAvailable: true });
