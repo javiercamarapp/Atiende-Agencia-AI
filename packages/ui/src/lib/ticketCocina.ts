@@ -137,10 +137,7 @@ function formatoFechaHora(iso: string, timeZone: string): string {
   }
 }
 
-const RE_CANAL = /^Canal:\s*(.+?)\.?$/i;
-const RE_PROPINA = /^Propina:\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i;
-const RE_COMPLEMENTOS_INCLUIDOS = /^Complementos incluidos:\s*(.+?)\.?$/i;
-const RE_COMPLEMENTOS_SOLICITADOS = /^Complementos solicitados:\s*(.+?)\.?$/i;
+const RE_MONTO = /^[0-9][0-9,]*(?:\.[0-9]+)?/;
 const PREFIJO_BASICAS = /^B[aá]sicas: /i;
 const PREFIJO_PEDIDAS = /^Pedidas(?: \(sin costo\))?: /i;
 const RE_UBICACION_COORD = /^Ubicaci[oó]n de entrega \((?:pin de WhatsApp|enlace de Maps)\):\s*lat=(-?\d{1,2}(?:\.\d+)?)\s+lng=(-?\d{1,3}(?:\.\d+)?)\.?$/i;
@@ -171,6 +168,12 @@ function valorSinPunto(valor: string): string {
   return limpio.endsWith(".") ? limpio.slice(0, -1) : limpio;
 }
 
+/** Texto que sigue a «Etiqueta:» (sin distinguir mayúsculas) y sin punto final; `null` si la línea no empieza así o no trae valor. */
+function valorDe(linea: string, etiqueta: string): string | null {
+  if (linea.slice(0, etiqueta.length).toLowerCase() !== etiqueta.toLowerCase()) return null;
+  return valorSinPunto(linea.slice(etiqueta.length)) || null;
+}
+
 /** Separa de `orders.notes` las líneas estructuradas (canal, propina, complementos) de la
  * nota libre. El servidor las agrega AL FINAL; si el cliente escribió una línea con el
  * mismo formato en su nota libre, gana la última (la del servidor). */
@@ -179,23 +182,23 @@ export function separarNotas(notes: string | null): NotasSeparadas {
   for (const bruta of limpiarTexto(notes).split("\n")) {
     const linea = bruta.trim();
     if (!linea) continue;
-    const canal = RE_CANAL.exec(linea);
-    if (canal) {
-      const t = (canal[1] ?? "").toLowerCase();
+    const canal = valorDe(linea, "Canal:");
+    if (canal !== null) {
+      const t = canal.toLowerCase();
       if (t.startsWith("recoger")) out.canal = "recoger";
       else if (t.startsWith("domicilio")) out.canal = "domicilio";
       else out.libres.push(linea);
       continue;
     }
-    const propina = RE_PROPINA.exec(linea);
+    const propina = RE_MONTO.exec((valorDe(linea, "Propina:") ?? "").replace("$", "").trim());
     if (propina) {
-      const n = Number((propina[1] ?? "").replace(/,/g, ""));
+      const n = Number(propina[0].replace(/,/g, ""));
       if (Number.isFinite(n)) out.propina = n;
       continue;
     }
-    const incl = RE_COMPLEMENTOS_INCLUIDOS.exec(linea);
-    if (incl) {
-      out.salsas.push(`Incluir: ${incl[1]}`);
+    const incl = valorDe(linea, "Complementos incluidos:");
+    if (incl !== null) {
+      out.salsas.push(`Incluir: ${incl}`);
       continue;
     }
     const paga = RE_PAGA_CON.exec(linea);
@@ -238,9 +241,9 @@ export function separarNotas(notes: string | null): NotasSeparadas {
       out.pin = corta[1] ?? null;
       continue;
     }
-    const sol = RE_COMPLEMENTOS_SOLICITADOS.exec(linea);
-    if (sol) {
-      out.salsas.push(`Extra: ${sol[1]}`);
+    const sol = valorDe(linea, "Complementos solicitados:");
+    if (sol !== null) {
+      out.salsas.push(`Extra: ${sol}`);
       continue;
     }
     if (RE_SIN_COMPLEMENTOS.test(linea)) {

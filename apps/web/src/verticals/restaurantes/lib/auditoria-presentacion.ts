@@ -77,9 +77,9 @@ function plano(campo: string | null, v: string | null, sucursales: ReadonlyMap<s
       : escalar(unico, v);
   return legible
     // Invitacion: «correo (rol)».
-    .replace(/(@\S+) \((\w+)\)$/, (todo, correo: string, rol: string) => {
-      const nombre = texto(`restaurantes.auditoria.valor.rol.${rol}`);
-      return nombre === null ? todo : `${correo} (${nombre})`;
+    .replace(/ \((\w{1,40})\)$/, (todo, rol: string) => {
+      const nombre = legible.includes("@") ? texto(`restaurantes.auditoria.valor.rol.${rol}`) : null;
+      return nombre === null ? todo : ` (${nombre})`;
     })
     .replace(/\(sucursal ([0-9a-f-]{36})\)/gi, (_, id: string) => `· ${sucursales.get(id.toLowerCase()) ?? tr("restaurantes.auditoria.valor.otraSucursal")}`)
     .replace(UUID, (id) => sucursales.get(id.toLowerCase()) ?? id);
