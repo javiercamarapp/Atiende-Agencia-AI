@@ -2,6 +2,7 @@
 // acota a UNO por organizacion y telefono cada `VENTANA_DEDUPE_FALLA_SISTEMA_MIN` minutos. Es memoria del proceso (sin migracion ni lectura de `callback_requests`, que la sesion
 // de sistema no ve por RLS): en una instancia fria o distinta puede haber un segundo intento, y ahi manda la agrupacion de la base (migracion 047: un aviso abierto del mismo
 // telefono y motivo recibe una nota en vez de crear otro). El turno SIGUE contando como fallo para la alerta de racha: esto solo evita repetir el aviso al equipo.
+import { normalizePhone } from "../phone.ts";
 
 /** Un aviso `falla_sistema` por telefono en esta ventana. */
 export const VENTANA_DEDUPE_FALLA_SISTEMA_MIN = 15;
@@ -10,7 +11,7 @@ const MAX_ENTRADAS = 2000;
 
 const ultimoAviso = new Map<string, number>();
 
-const llave = (organizationId: string, phone: string) => `${organizationId}|${phone.replace(/\D/g, "").slice(-10)}`;
+const llave = (organizationId: string, phone: string) => `${organizationId}|${normalizePhone(phone)}`;
 
 /** ¿Ya se aviso la falla del sistema de este telefono dentro de la ventana? */
 export function avisoFallaSistemaReciente(organizationId: string, phone: string, ahoraMs: number = Date.now()): boolean {

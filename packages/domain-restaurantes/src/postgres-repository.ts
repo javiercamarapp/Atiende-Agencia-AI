@@ -9,6 +9,7 @@
 // hay `auth.uid()` real en esos canales (ver diseño Fase 1 §3: ninguno de los 3 usa
 // Supabase Auth de usuario, el "service role" original se traduce aquí a una sesión
 // de sistema con userId:null + policies RLS explícitas para esa sesión).
+import { mismoTelefono } from "./phone.ts";
 import { descripcionSeguraDeError } from "./log-seguro.ts";
 import {
   ESTADOS_PEDIDO_VIGENTE,
@@ -2901,6 +2902,14 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async findLatestOrderByPhone(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined> {
+    // La base sin la 207 compara solo los ultimos 10 digitos: el pedido vale unicamente si su telefono completo es el de quien pregunta.
+    const suyo = (o: Order | null | undefined) => (o && !mismoTelefono(o.customerPhone, customerPhone) ? null : o);
+    const pedido = suyo(await this.leerPedidoReciente(organizationId, customerPhone, sinceIso));
+    if (pedido !== null || !customerPhone.startsWith("+")) return pedido;
+    return suyo(await this.leerPedidoReciente(organizationId, customerPhone.slice(-10), sinceIso));
+  }
+
+  private async leerPedidoReciente(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined> {
     // Se llama en CADA mensaje de WhatsApp, dentro de la transaccion unica del lote: un error de Postgres (p. ej. un permiso o una
     // columna que la base vieja no tiene) sin SAVEPOINT la dejaria abortada (25P02) y rompería el turno. Respaldo honesto: "no hay
     // pedido reciente conocido" (undefined: el agente no inventa un estado) y la sesion sigue viva.

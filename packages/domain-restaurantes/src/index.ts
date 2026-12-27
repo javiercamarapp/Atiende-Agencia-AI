@@ -101,7 +101,7 @@ export type { ReglasSucursalArgs, ReglasSucursalResultado } from "./reglas-pedid
 
 export { normalizePromotionCode, assertPromotionApplicable, computePromotionDiscount, applyPromotionToOrderTotal, applyPromotionToOrder, computeBogoDiscount, computeCortesiaDiscount, selectAutomaticPromotion, PROMOTION_CODE_PATTERN } from "./promotions.ts";
 
-export { normalizePhone, canonicalizeMexicanPhone, toWhatsAppRecipient, maskPhone } from "./phone.ts";
+export { normalizePhone, mismoTelefono, canonicalizeMexicanPhone, toWhatsAppRecipient, maskPhone } from "./phone.ts";
 export { ESTADOS_PEDIDO_TERMINADO, enmascararTelefonosEnTexto, telefonoAlternoDeNotas } from "./telefono-minimo.ts";
 export { prepararImportacionClientes, IMPORTACION_MAX_FILAS } from "./clientes-importacion.ts";
 export type { ErrorRenglonImportacion, PreparacionImportacion } from "./clientes-importacion.ts";

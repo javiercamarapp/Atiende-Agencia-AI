@@ -5,7 +5,7 @@
 // conversación). Sirve como fixture de seed para tests determinísticos y como
 // fallback dev/CI sin Postgres real — mismo rol que InMemoryStateStore en
 // @atiende/core-conversation.
-import { normalizePhone } from "./phone.ts";
+import { mismoTelefono, normalizePhone } from "./phone.ts";
 import { esFuentePlataforma, esPedidoImportado } from "./pedido-historico.ts";
 import {
   ESTADOS_PEDIDO_VIGENTE,
@@ -1500,7 +1500,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (!this.pagoTransferenciaDisponible) return undefined;
     const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const candidato = this.orders
-      .filter((o) => o.organizationId === organizationId && o.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && o.paymentMethod === "transferencia")
+      .filter((o) => o.organizationId === organizationId && mismoTelefono(o.customerPhone, phone10) && o.paymentMethod === "transferencia")
       .filter((o) => !["cancelado", "entregado", "completado", "no_recogido"].includes(o.status) && Date.parse(o.createdAt) >= desde)
       .filter((o) => { const e = this.pagosTransferencia.get(o.id)?.estado; return e === "pendiente" || e === "por_verificar" || e === "no_llego"; })
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
@@ -1514,7 +1514,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (!this.pagoTransferenciaDisponible) return undefined;
     const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const o = this.orders
-      .filter((x) => x.organizationId === organizationId && x.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && x.paymentMethod === "transferencia" && x.status !== "cancelado" && Date.parse(x.createdAt) >= desde)
+      .filter((x) => x.organizationId === organizationId && mismoTelefono(x.customerPhone, phone10) && x.paymentMethod === "transferencia" && x.status !== "cancelado" && Date.parse(x.createdAt) >= desde)
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
     return o ? (this.pagosTransferencia.get(o.id)?.estado ?? null) : null;
   }
@@ -2130,11 +2130,11 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
 
   /** Solo pruebas: emite a `phone` un codigo de compensacion (espejo de solicitud_resolver con `descuento_proximo`). */
   seedCompensationCode(organizationId: string, phone: string, code: string): void {
-    this.compensationCodes.set(`${organizationId}:${phone.replace(/\D/g, "").slice(-10)}`, code);
+    this.compensationCodes.set(`${organizationId}:${normalizePhone(phone)}`, code);
   }
 
   async findCompensationCode(organizationId: string, phone: string): Promise<string | null> {
-    const code = this.compensationCodes.get(`${organizationId}:${phone.replace(/\D/g, "").slice(-10)}`);
+    const code = this.compensationCodes.get(`${organizationId}:${normalizePhone(phone)}`);
     if (!code) return null;
     const p = await this.findPromotionByCode(organizationId, code);
     const now = Date.now();
@@ -2291,7 +2291,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   async findLatestOrderByPhone(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined> {
     const sinceMs = Date.parse(sinceIso);
     const mios = this.orders
-      .filter((o) => o.organizationId === organizationId && o.status !== "cancelado" && Date.parse(o.createdAt) >= sinceMs && o.customerPhone.replace(/\D/g, "").slice(-10) === customerPhone)
+      .filter((o) => o.organizationId === organizationId && o.status !== "cancelado" && Date.parse(o.createdAt) >= sinceMs && mismoTelefono(o.customerPhone, customerPhone))
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)));
     const reciente = mios[0];
     if (!reciente) return null;

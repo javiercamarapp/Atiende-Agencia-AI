@@ -7,16 +7,25 @@
 // (bug real confirmado 3-sep-2026).
 
 /**
- * Normaliza a los últimos 10 dígitos (número nacional significativo mexicano) —
- * absorbe "+", espacios, guiones, "52"/"521" de país. Si el identificador no tiene un
- * mínimo real de dígitos (7), se usa el string original completo — un fragmento vacío
- * o casi vacío no debe volverse la clave de unicidad de varios clientes distintos
- * (bug real confirmado 3-sep-2026: dos customers distintos colapsados en phone "").
+ * Clave de identidad de un teléfono. México conserva la de siempre: los 10 dígitos nacionales (absorbe "+", espacios, guiones, "52"/"521" y los prefijos de
+ * marcación 01/044/045). Un número de otro país usa el internacional completo con "+", así que nunca coincide con el de un cliente mexicano aunque terminen
+ * igual. Con menos de 7 dígitos se usa el texto original completo: un fragmento no debe volverse la clave de varios clientes distintos (bug real confirmado
+ * 3-sep-2026). Misma regla en SQL: `restaurantes.clave_telefono` (migración 207); cambia las dos juntas.
  */
 export function normalizePhone(phone: string): string {
-  const soloDigitos = phone.replace(/\D/g, "");
-  if (soloDigitos.length >= 7) return soloDigitos.slice(-10);
-  return phone.trim();
+  const digitos = phone.replace(/\D/g, "");
+  if (digitos.length < 7) return phone.trim();
+  const mexicano = canonicalizeMexicanPhone(phone);
+  if (mexicano) return mexicano;
+  if (/^\s*00/.test(phone) && digitos.length > 10) return `+${digitos.slice(2)}`;
+  if (/^\s*\+/.test(phone)) return `+${digitos}`;
+  if (digitos.length < 10) return digitos;
+  return digitos.startsWith("0") ? digitos.slice(-10) : `+${digitos}`;
+}
+
+/** ¿Los dos números son de la misma persona? Compara la clave de identidad, no la terminación. */
+export function mismoTelefono(a: string, b: string): boolean {
+  return normalizePhone(a) === normalizePhone(b);
 }
 
 /**
@@ -27,8 +36,9 @@ export function normalizePhone(phone: string): string {
  */
 export function canonicalizeMexicanPhone(phone: string): string | null {
   const digits = phone.replace(/\D/g, "");
-  // Con prefijo internacional («+» o «00») el pais tiene que ser 52: varios paises tienen numeros que con todo y prefijo suman 10 digitos.
-  const internacional = /^\s*(?:\+|00)/.test(phone);
+  // Con prefijo internacional el pais tiene que ser 52: varios paises tienen numeros que con todo y prefijo suman 10 digitos. («00» con 10 digitos en total no
+  // es un prefijo: es la lada ficticia 000 de la demostracion.)
+  const internacional = /^\s*\+/.test(phone);
   if (digits.length === 10) return internacional ? null : digits;
   if (phone.trim().startsWith("00") && digits.startsWith("0052")) return canonicalizeMexicanPhone(`+${digits.slice(2)}`);
   if (digits.length === 12 && digits.startsWith("52")) return digits.slice(2);
@@ -38,7 +48,7 @@ export function canonicalizeMexicanPhone(phone: string): string | null {
 
 /**
  * Destinatario E.164 para la Graph API de WhatsApp a partir del telefono GUARDADO del cliente.
- * `restaurantes.customers`/`orders` guardan solo los 10 digitos nacionales (`normalizePhone`), pero la
+ * `restaurantes.customers`/`orders` guardan la clave de `normalizePhone`: 10 digitos nacionales o, si es de otro pais, el internacional con "+". La
  * Cloud API de Meta exige codigo de pais: un "9991230001" pelon no es un destinatario valido y el aviso
  * de estado del pedido nunca llegaba (el e2e R-23 lo detecto: el simulador lo rechaza). Un numero de 10
  * digitos se asume mexicano (+52, el unico pais de la operacion, igual que `canonicalizeMexicanPhone`);
@@ -46,6 +56,7 @@ export function canonicalizeMexicanPhone(phone: string): string | null {
  */
 export function toWhatsAppRecipient(storedPhone: string): string | null {
   const digits = storedPhone.replace(/\D/g, "");
+  if (storedPhone.trim().startsWith("+") && digits.length >= 8 && digits.length <= 15) return `+${digits}`;
   if (digits.length === 10) return `+52${digits}`;
   if (digits.length >= 11 && digits.length <= 15) return `+${digits}`;
   return null;
