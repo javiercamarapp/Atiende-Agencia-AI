@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractMetaInboundMessages } from "../src/whatsapp/channel-config.ts";
-import { handleInboundWhatsAppMessage, recibirMensajeConEspera } from "../src/whatsapp/inbound.ts";
+import { handleInboundWhatsAppMessage } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera } from "./support/rafaga.ts";
 import {
   LIMITE_NOTAS_POR_CONVERSACION_HORA,
   LIMITE_NOTAS_POR_ORGANIZACION_DIA,
@@ -18,7 +19,7 @@ import { FALLBACK_CONFIG, NOTA_DE_VOZ_RULES, PM_CONFIG_POR_OMISION, buildSystemP
 import { PostgresRestaurantesRepository } from "../src/postgres-repository.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
 import type { ConversationMessage } from "../src/repository.ts";
-import { AbortAwareFakeSession } from "./support/aborting-fake-session.ts";
+import { AbortAwareFakeSession, reglasDeHilo } from "./support/aborting-fake-session.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
 
 const FROM = "5219991234567";
@@ -242,11 +243,10 @@ describe("limitador con error de Postgres dentro de la transaccion del webhook (
       { match: /select restaurantes\.claim_whatsapp_message/, respond: () => [{ claim_whatsapp_message: true }] },
       { match: /select restaurantes\.claim_whatsapp_conversation/, respond: () => [{ claim_whatsapp_conversation: true }] },
       { match: /select restaurantes\.consume_api_rate_limit/, respond: () => err },
-      { match: /select restaurantes\.append_whatsapp_user_message_once/, respond: () => [] },
+      ...reglasDeHilo(),
       // Cliente 360: la memoria llega por `cliente_memoria` (null = cliente nuevo); la consulta directa es el camino sin migrar.
       { match: /select restaurantes\.cliente_memoria/, respond: () => [{ r: null }] },
       { match: /select id, organization_id, phone, name, order_count from restaurantes\.customers/, respond: () => [] },
-      { match: /select restaurantes\.whatsapp_append_turn/, respond: () => [] },
       { match: /select restaurantes\.enqueue_messaging_outbox/, respond: () => [{ enqueue_messaging_outbox: randomUUID() }] },
       { match: /select restaurantes\.finish_whatsapp_message/, respond: () => [] },
       { match: /select 1/, respond: () => [] },

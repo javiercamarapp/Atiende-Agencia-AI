@@ -1,6 +1,7 @@
 // Coexistencia PR-2: el eco de la app silencia al asistente en esa conversacion; el cliente que escribe se guarda y avisa al panel; carrera sin perder mensajes.
 import { describe, expect, it } from "vitest";
-import { handleInboundWhatsAppMessage, responderTrasEspera, recibirMensajeConEspera } from "../src/whatsapp/inbound.ts";
+import { handleInboundWhatsAppMessage } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import { extractMetaEchoes, registrarEcoDeApp } from "../src/whatsapp/eco-app.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
 import { InMemoryConversacionesRepository, InMemoryHandoffAgentGate } from "../src/index.ts";

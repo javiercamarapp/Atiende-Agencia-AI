@@ -409,3 +409,24 @@ describe("WhatsAppOutboundDispatcher: lista de supresion de plataforma (SA-L-46)
     expect(summary).not.toHaveProperty("suppressed");
   });
 });
+
+describe("antesDeEnviar (soltar la conexion de base antes de llamar a Meta)", () => {
+  const mensaje = { to: "+5219991234567", phone_number_id: "1", body: "hola", transaccional: true };
+
+  it("corre despues de las comprobaciones y antes de cada envio", async () => {
+    const orden: string[] = [];
+    const port = new InMemoryOutboxPort();
+    port.enqueue(mensaje);
+    const client = { sendMessage: async () => (orden.push("meta"), { providerMessageId: "wamid.x" }) };
+    await new WhatsAppOutboundDispatcher({ graphClient: client as never }).dispatchPending(port, { antesDeEnviar: async () => void orden.push("soltar") });
+    expect(orden).toEqual(["soltar", "meta"]);
+  });
+
+  it("si no se pudo confirmar lo previo, no se envia y el mensaje sigue reclamado (su lease lo reabre)", async () => {
+    const port = new InMemoryOutboxPort();
+    const id = port.enqueue(mensaje);
+    const client = new FakeWhatsAppGraphClient();
+    await expect(new WhatsAppOutboundDispatcher({ graphClient: client }).dispatchPending(port, { antesDeEnviar: async () => Promise.reject(new Error("sin commit")) })).rejects.toThrow("sin commit");
+    expect(port.rows.get(id)).toMatchObject({ status: "processing", attempts: 0 });
+  });
+});

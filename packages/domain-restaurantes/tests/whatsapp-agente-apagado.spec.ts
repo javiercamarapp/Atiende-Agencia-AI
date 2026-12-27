@@ -1,7 +1,8 @@
 // Interruptor DURO del agente de WhatsApp por sucursal (053): con el agente apagado NO se llama al modelo (contador del turno en 0), se
 // responde UNA vez con un texto fijo y honesto, se abre UN handoff con motivo `agente_apagado` y la conversacion queda en la bandeja.
 import { describe, expect, it } from "vitest";
-import { AGENTE_APAGADO_TEXTO, MOTIVO_AGENTE_APAGADO, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera } from "../src/whatsapp/inbound.ts";
+import { AGENTE_APAGADO_TEXTO, MOTIVO_AGENTE_APAGADO, handleInboundWhatsAppMessage } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
 import { InMemoryConversacionesRepository, InMemoryHandoffAgentGate } from "../src/index.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";

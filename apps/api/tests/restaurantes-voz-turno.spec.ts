@@ -12,7 +12,7 @@ import { buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtu
 import type { LlmGateway } from "@atiende/agent-core";
 import type { TenancyEngine } from "@atiende/core-tenancy";
 import { buildVozTurnoPuertos } from "../src/production/voz-turno-deps.ts";
-import { buildRestaurantesTurnHandlerForSession } from "../src/production/deps.ts";
+import { buildRestaurantesTurnHandlerForSession, soltarAntesDelModelo } from "../src/production/deps.ts";
 import { AbortAwareFakeSession, type FakeSessionHandler } from "../../../packages/domain-restaurantes/tests/support/aborting-fake-session.ts";
 
 const RUTA = "/v1/restaurantes/voz/turno";
@@ -268,7 +268,7 @@ describe("puertos de produccion del turno de voz (autenticacion contra la base)"
   const puertosCon = (handlers: FakeSessionHandler[], env: NodeJS.ProcessEnv = {}) => {
     const sesion = new AbortAwareFakeSession([...handlers, SIGUIENTE]);
     const engine = { withAppSession: (_o: unknown, fn: (db: AbortAwareFakeSession) => Promise<unknown>) => fn(sesion) } as unknown as TenancyEngine;
-    return { sesion, puertos: buildVozTurnoPuertos(engine, {} as LlmGateway, buildRestaurantesTurnHandlerForSession, env) };
+    return { sesion, puertos: buildVozTurnoPuertos(engine, {} as LlmGateway, buildRestaurantesTurnHandlerForSession, soltarAntesDelModelo, env) };
   };
 
   it("secreto de una sucursal con la bandera encendida: organizacion y sucursal del secreto", async () => {

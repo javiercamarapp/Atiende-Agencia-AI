@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { textoContradiceConfirmacion } from "../src/whatsapp/llm-turn-handler.ts";
 import { idDeBoton } from "../src/whatsapp/botones-confirmacion.ts";
-import { recibirMensajeConEspera, responderTrasEspera } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import { MARTES_14H, nuevoViaje, pedidosDe, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
 // 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 

@@ -1,6 +1,7 @@
 // R-19 -- widget de chat WhatsApp para demos SIN Meta. Afirma el EFECTO: el agente real responde, el pedido queda
 // creado de verdad (motor real, no un guion), y NADA se encola hacia Meta (messaging_outbox vacio), mientras que el
 // webhook real SI encola la misma respuesta.
+import { comoTramos } from "../src/whatsapp/turno-por-tramos.ts";
 import { describe, expect, it } from "vitest";
 import { canonicalizeMexicanPhone } from "../src/phone.ts";
 import { handleInboundWhatsAppMessage } from "../src/whatsapp/inbound.ts";
@@ -95,7 +96,7 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
       },
       { text: "Listo, su pedido ya esta en cocina." },
     ]);
-    const deps = { repo: f.repo, turnHandler: handler };
+    const deps = { tramos: comoTramos(f.repo), turnHandler: handler };
 
     const primero = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "Quiero 2 coca colas para recoger" });
     expect(primero).toMatchObject({ kind: "reply", orderId: null, escalated: false });
@@ -142,7 +143,7 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
         return "handoff-1";
       },
     };
-    const deps = { repo: f.repo, turnHandler: handler, handoffGate };
+    const deps = { tramos: comoTramos(f.repo, { handoffGate }), turnHandler: handler };
     const queja = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "Quiero poner una queja, mi pedido llego frio" });
     expect(queja).toMatchObject({ kind: "reply", escalated: true });
     expect(gateCalls).toHaveLength(1);
@@ -156,7 +157,7 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
   it("sesion invalida o mensaje vacio: error de validacion, sin tocar al agente", async () => {
     const f = buildRestaurantFixture();
     const { handler, requests } = scriptedHandler(f.repo, [{ text: "x" }]);
-    const deps = { repo: f.repo, turnHandler: handler };
+    const deps = { tramos: comoTramos(f.repo), turnHandler: handler };
     await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: "corta", phone: demoPhoneForSession("corta"), message: "hola" })).rejects.toBeInstanceOf(DemoWidgetValidationError);
     await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "  " })).rejects.toBeInstanceOf(DemoWidgetValidationError);
     expect(requests).toHaveLength(0);
@@ -165,7 +166,7 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
   it("aislamiento: dos visitantes (sesiones) no comparten conversacion ni telefono", async () => {
     const f = buildRestaurantFixture();
     const { handler } = scriptedHandler(f.repo, [{ text: "Hola" }]);
-    const deps = { repo: f.repo, turnHandler: handler };
+    const deps = { tramos: comoTramos(f.repo), turnHandler: handler };
     await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "Hola, soy el visitante A" });
     await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: "visitante-b-0123456789abcdef", phone: demoPhoneForSession("visitante-b-0123456789abcdef"), message: "Hola, soy el visitante B" });
     expect(demoPhoneForSession(SESSION)).not.toBe(demoPhoneForSession("visitante-b-0123456789abcdef"));

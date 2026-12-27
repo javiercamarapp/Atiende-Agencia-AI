@@ -1,7 +1,8 @@
 // PM Ronda 16 (G7-8-10): tras escalar, cada mensaje del cliente con la toma PENDIENTE recibe una respuesta breve y honesta, aunque llegue segundos despues
 // (antes la base solo daba UN acuse pasado 1 min y cada 15 min -> "(sin respuesta nueva)"). Con la toma TOMADA atiende la persona. Sin llamar al modelo.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ACUSE_HANDOFF_PENDIENTE, ACUSE_HANDOFF_REPETIDO, ACUSE_QUEJA_EN_TOMA, recibirMensajeConEspera, responderTrasEspera, textoParaTomaPendiente } from "../src/whatsapp/inbound.ts";
+import { ACUSE_HANDOFF_PENDIENTE, ACUSE_HANDOFF_REPETIDO, ACUSE_QUEJA_EN_TOMA, textoParaTomaPendiente } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
 import { TEL_CLIENTE, MARTES_14H, nuevoViaje, type Viaje } from "./qa-viaje/arnes-viaje.ts";
 
