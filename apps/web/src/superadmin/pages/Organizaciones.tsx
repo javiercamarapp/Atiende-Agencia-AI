@@ -37,6 +37,7 @@ import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
+import { mensajeDeCarga } from "../lib/use-carga.ts";
 import type { CampoOrg, FilaOrganizacion, MargenOrg, RespuestaMargen, RespuestaResumen } from "../lib/organizaciones.ts";
 import { useEntrarOrganizacion } from "../components/EntrarOrganizacion.tsx";
 import { SuperAdminGestionOrganizacionesPage } from "./GestionOrganizaciones.tsx";
@@ -83,7 +84,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       .catch(() => setResumen({ estado: "error", mensaje: t("superadmin.comun.error.organizaciones") }));
     const pedirMargen = fetchJson<RespuestaMargen>(apiBaseUrl, token, "/superadmin/organizaciones/margen")
       .then((data) => setMargen({ estado: "ok", data }))
-      .catch((err: unknown) => setMargen({ estado: "error", mensaje: err instanceof Error ? err.message : t("superadmin.comun.error.margen") }));
+      .catch((err: unknown) => setMargen({ estado: "error", mensaje: mensajeDeCarga(err, t("superadmin.comun.error.margen")) }));
     await Promise.all([pedirResumen, pedirMargen]);
     // Sin `t` en las dependencias: cambiar de idioma no debe volver a pedir los datos (el mensaje de error es de esta carga).
   }, [apiBaseUrl, token]);

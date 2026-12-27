@@ -142,6 +142,18 @@ describe("SuperAdminOrganizacionesPage", () => {
     expect(rendered.container.textContent).toContain("Margen no disponible");
   });
 
+  it("sin red el margen lo dice en español, no con el texto del navegador", async () => {
+    stub({
+      margen: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    rendered = render();
+    await esperar();
+    expect(rendered.container.textContent).toContain("No se pudo conectar");
+    expect(rendered.container.textContent).not.toContain("Failed to fetch");
+  });
+
   it("base sin la 0052: aviso honesto, lista completa y columnas nuevas en '—' (nunca ceros)", async () => {
     const sin = (r: string) => sinDato(r);
     const resumen = {
