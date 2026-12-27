@@ -225,20 +225,12 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
       { tool: "buscar_cliente", accept: "legacy_ok", legacyLimit: { scope: "customer-lookup", secondary: typeof phone === "string" ? phone : "", max: 30 } },
       async ({ repo, toolCtx, caller, org }) => {
         // Aislamiento entre números: con token de llamada el teléfono sale del TOKEN y se ignora el body
-        // (el modelo no puede pedir el historial de otro número). Un secreto de sucursal sin token no
-        // identifica a ningún cliente, así que no puede consultar historial por teléfono.
-        let lookupPhone = caller.phone;
+        // (el modelo no puede pedir el historial de otro número). Un secreto sin token no identifica a
+        // ningún cliente, sea el de la sucursal o el global: no consulta historial por teléfono.
+        const lookupPhone = caller.phone;
         if (!lookupPhone) {
-          if (caller.kind === "branch_secret") {
-            await auditVoice(repo, org, caller, "buscar_cliente", "denied", "historial_requiere_token_de_llamada");
-            return c.json({ code: "unauthorized", message: "Consultar el historial requiere el token de la llamada." }, 401);
-          }
-          // Camino legado (secreto global sin token): teléfono del body, como siempre.
-          if (typeof phone !== "string" || !phone.trim() || phone.length > 64) throw Errors.validation("phone es requerido");
-          lookupPhone = canonicalizeMexicanPhone(phone);
-          if (!lookupPhone) {
-            throw Errors.validation("Número inválido. Pide exactamente 10 dígitos, léelos en grupos 3-3-4 y obtén una confirmación explícita antes de volver a buscar.");
-          }
+          await auditVoice(repo, org, caller, "buscar_cliente", "denied", "historial_requiere_token_de_llamada");
+          return c.json({ code: "unauthorized", message: "Consultar el historial requiere el token de la llamada." }, 401);
         }
         const outcome = await invokeAgentTool(repo, { ...toolCtx, phone: lookupPhone }, "buscar_cliente", {});
         return c.json(outcome.result as object);

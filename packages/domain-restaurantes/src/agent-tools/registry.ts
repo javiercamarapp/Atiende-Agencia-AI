@@ -195,7 +195,7 @@ export interface AgentToolContext {
   /** Telefono del cliente tomado del CONTEXTO (remitente de WhatsApp / token de llamada).
    * `null` = el canal no lo conoce (voz sin token de llamada, camino legado). */
   readonly phone: string | null;
-  /** `true` cuando el telefono lo DICTO el cliente en una llamada cuyo caller ID no era confiable: nadie verifico que sea suyo, asi que las herramientas de
+  /** `true` cuando el telefono lo DICTO el cliente en una llamada, o lo reporto la linea sin que la red lo certificara ni el cliente confirmara un dato suyo: nadie verifico que sea suyo, asi que las herramientas de
    * Cliente 360 (buscar_cliente, historial_pedidos, repetir_pedido) lo tratan como cliente nuevo y NO devuelven nombre, direcciones ni pedidos de ese numero. */
   readonly phoneDeclared?: boolean;
   /** Sucursal fijada por el contexto (token de llamada / numero de WhatsApp de sucursal). */
@@ -3607,7 +3607,7 @@ async function pasarNotaDePedidoTelefonico(repo: RestaurantesRepository, ctx: Ag
 }
 
 /** Primera línea del aviso cuando el teléfono solo lo dictó quien llama (la línea no dio su número): la sucursal verifica antes de tocar un pedido. */
-export const AVISO_TELEFONO_DICTADO = "TELÉFONO DICTADO EN LA LLAMADA, SIN VERIFICAR: confirme llamando a ese número antes de cambiar, cancelar o entregar un pedido.";
+export const AVISO_TELEFONO_DICTADO = "TELÉFONO DE LA LLAMADA SIN VERIFICAR: confirme llamando a ese número antes de cambiar, cancelar o entregar un pedido.";
 export const MENSAJE_LLEGADA_SIN_VERIFICAR = "Ya le aviso a la sucursal que usted llegó; en mostrador le piden el nombre o el folio de su pedido.";
 
 /** Llegada avisada desde un número solo dictado: no se consulta si ese número tiene un pedido (la respuesta es la misma lo tenga o no) y el aviso va sin verificar. */

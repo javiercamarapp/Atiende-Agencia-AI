@@ -11,7 +11,7 @@ Proceso de **larga vida** (Node) que atiende las llamadas reales de Los Taquitos
 |---|---|
 | Lógica de la llamada (DNIS, token, privacidad, escalera, puente de audio, cierre con costo y latencia) | Hecha y probada de punta a punta **sin red** (telefonía falsa + proveedor guionado + la API real en proceso) |
 | Adaptador `LiveKitTelefonia` (`@livekit/rtc-node`) | Compila contra el SDK oficial; la lectura de atributos SIP está probada. **No se ha probado contra un servidor LiveKit real** (no hay cuenta ni número) |
-| Protocolo de Gemini Live y TTS/STT de OpenRouter | Heredados de `voice-core`: probados contra dobles, **no** contra las APIs reales |
+| Protocolo de Gemini Live | Heredados de `voice-core`: probados contra dobles, **no** contra las APIs reales |
 | Imagen Docker | Etapas **replicadas con node** (`npm ci --workspace` + bundle de ~396 kB + instalación de runtime + arranque con `/salud` 503); sin `docker build` (daemon apagado); el binario nativo de LiveKit para Linux no se verificó |
 | Despliegue | `fly.toml` (Dallas, una máquina siempre encendida, latido en `/salud`) y `scripts/voz/desplegar-worker.sh` (ensayo por omisión), probados contra un `fly` falso; **sin cuenta de Fly no se ha desplegado** |
 | Audios pregrabados | Generador y verificador (`--verificar`) probados con `fetch` falso; **los 15 WAV no están en git** (los genera el operador con su llave, una sola vez; viven en `assets/*.wav`, ignorados por git, y viajan en la imagen) |
@@ -29,12 +29,15 @@ contesta llamadas**: nunca atiende a medias.
 4. `POST /internal/restaurantes/voz/llamada/contexto` (secreto interno): interruptor de la sucursal, instrucción del agente (perfil de PM + sucursal marcada, con las reglas H1-H18 al final)
    y gasto de voz del mes. Después, **en paralelo**: la conversación, el aviso de privacidad y `POST .../voice/call-token` (secreto de la sucursal y `INTERNAL_SECRET`: el token por llamada; sin el interno el teléfono cuenta como dictado). El modelo nunca decide la sucursal;
    el teléfono sale del From confiable o de lo que el cliente dicta y confirma. Modo de entrada y aviso de tope corren en segundo plano (no retrasan el saludo: el arranque bajó de ~800 a ~335 ms con 150 ms por viaje).
+   **Identidad**: el número de origen lo declara quien llama, así que solo identifica si la red lo certifica (`VOZ_SIP_CABECERA_CERTIFICACION`, atestación completa). Sin certificar se puede pedir igual, pero
+   `buscar_cliente` e `historial_pedidos` responden como cliente nuevo y la instrucción no lleva la ficha, hasta que el cliente confirme un dato suyo (número de un pedido reciente o su colonia) con
+   `confirmar_dato_cliente` → `POST .../customers/verify`: 3 intentos por llamada y 8 por teléfono al día.
 5. `evaluarInicioLlamada`: si la sucursal está **deshabilitada** (`voz_config.habilitado = false`) o el gasto del mes alcanzó el **tope mensual**, no se abre
    sesión con el proveedor: se dice el pregrabado (`saludo_respaldo_*` según la hora de Mérida, o `tope_mensual`) y se deja un callback.
 6. **Aviso de privacidad** (migración 030): el worker pide el guion de apertura (`privacidad/apertura`, que además guarda la evidencia de entrega) y le pide al
    agente decirlo tal cual; la primera respuesta clara del cliente sobre la grabación se manda a `consentimiento-grabacion`. Sin un «sí» claro la llamada se
    atiende **sin guardar la transcripción** (lo hace cumplir la base).
-7. Escalera Gemini Live → cascada OpenRouter → persona/buzón (`crearEscaleraPlataforma`). Si un escalón cae a media llamada, el siguiente continúa **sin volver a
+7. Escalera Gemini Live → cascada v2 → persona/buzón (`crearEscaleraPlataforma`). Si un escalón cae a media llamada, el siguiente continúa **sin volver a
    saludar** (recibe un resumen redactado de lo dicho).
 8. Al colgar: se registran los turnos, el **costo por escalón** (`core.usage_cost_event`, calculado en el servidor desde los tramos), la **latencia de voz a voz**
    por respuesta (evento `latencia_voz`) y el cierre de la conversación. Si el proceso muere antes de cerrar, el barrido de llamadas huérfanas de la API (QA lote C,
@@ -49,11 +52,12 @@ Logs solo con `eventoSinPII` (lista cerrada de campos; la llamada se correlacion
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | sí | Proyecto de LiveKit (Cloud o autoalojado) |
 | `ATIENDE_API_URL` | sí | URL base de la API de Atiende (la del despliegue en Vercel) |
 | `INTERNAL_SECRET` | sí | El mismo de la API: registra conversaciones, costos y contexto |
-| `GEMINI_API_KEY` y/o `OPENROUTER_API_KEY` | al menos una | Escalón 1 (Gemini Live) y/o escalón 2 (cascada, misma llave del texto) |
+| `GEMINI_API_KEY` y/o `OPENROUTER_API_KEY` | al menos una | Escalón 1 (Gemini Live) y/o el modelo de la cascada v2 (misma llave del texto; necesita además ElevenLabs o Deepgram y `VOZ_CASCADA_V2_HABILITADA=1`) |
 | `ELEVENLABS_API_KEY` | no (sí para el stack de PM) | Cascada v2 con **ElevenLabs**: STT Scribe v2 Realtime (keyterms = platillos del menú de la sucursal) y TTS `eleven_v4_turbo` (voz Regina por omisión; la sucursal elige su voz telefónica en *Agente de voz → Voz*). El TTS descuenta créditos del plan de ElevenLabs. Sin ella la cascada v2 usa solo Deepgram |
 | `DEEPGRAM_API_KEY` | no (recomendada) | Deepgram Nova-3 (STT) y Aura-2 es-MX (TTS). Con ElevenLabs queda como **respaldo automático** de cada etapa: si ElevenLabs no abre o se cae a media llamada, la etapa pasa a Deepgram sin colgar |
 | `VOZ_CASCADA_V2_HABILITADA` | no | Interruptor de la cascada v2 (`1`/`true`/`si`); apagado por omisión |
-| `VOZ_ESCALERA` | no | Orden de la escalera (escalones separados por coma: `gemini-3.8-live`, `cascada-v2`, `cascada-openrouter`). Por omisión el de la plataforma (Gemini Live primero). **PM: `cascada-v2,cascada-openrouter`** (cascada, no voz a voz) |
+| `VOZ_ESCALERA` | no | Orden de la escalera (escalones separados por coma: `gemini-3.8-live`, `cascada-v2`). Por omisión el de la plataforma (Gemini Live primero). **PM: `cascada-v2`** (cascada, no voz a voz). `cascada-openrouter` se retiró: no garantizaba retención cero |
+| `VOZ_SIP_CABECERA_CERTIFICACION` | no | Encabezado SIP en el que la troncal pone el resultado de verificar el número de origen (Twilio: `x-twilio-verstat`). Solo `TN-Validation-Passed-A` certifica. Vacía = ningún número se da por certificado. Defínela solo si la troncal acepta llamadas únicamente del proveedor (`LIVEKIT_ALLOWED_ADDRESSES`) y comprobaste que el proveedor sobrescribe ese encabezado |
 | `VOZ_RUIDO` | no | Cancelación de ruido de LiveKit sobre el audio del cliente: `ninguno` (por omisión), `krisp-telefonia` (Krisp BVC telefónico) o `krisp` (NC estándar, para pedidos de grupo). Cambia el audio de TODAS las llamadas del worker: se enciende explícito después de medirlo con voz real. Requiere LiveKit Cloud; si el módulo nativo no carga se atiende sin filtro (evento `ruido_no_disponible`) |
 | `VOZ_CEREBRO_DOS_NIVELES` | no | `1` = cascada v2 con GPT-6 Luna (preciso), Gemini 3.5 Flash-Lite (saludo y cortesía) y petición de respaldo Haiku 5.5 si no hay primer token en 2.5 s (con frase de espera). Apagado por omisión (el cerebro sigue siendo Sonnet 5.5). Solo aplica al puerto LLM de OpenRouter |
 | `VOZ_LLM_PROVEEDORES_ZDR` | no | Proveedores ZDR de OpenRouter para el cerebro de voz (por omisión `google-vertex,amazon-bedrock,azure`; GPT-6 Luna solo tiene ZDR en Azure) |
@@ -96,7 +100,7 @@ Cascada (no voz a voz), decidida con la medición de `PRUEBAS-STT-TTS-NOV.md`:
 - **Ruido:** Krisp BVC telefónico de LiveKit (`VOZ_RUIDO=krisp-telefonia`, explícito).
 - **Telefonía:** sin cambios (Twilio MX SIP -> LiveKit).
 
-Variables para encenderlo: `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `OPENROUTER_API_KEY`, `VOZ_CASCADA_V2_HABILITADA=1`, `VOZ_ESCALERA=cascada-v2,cascada-openrouter`,
+Variables para encenderlo: `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `OPENROUTER_API_KEY`, `VOZ_CASCADA_V2_HABILITADA=1`, `VOZ_ESCALERA=cascada-v2`,
 `VOZ_CEREBRO_DOS_NIVELES=1` y `VOZ_RUIDO=krisp-telefonia` (estos dos son opt-in: sin ellos el cerebro es Sonnet 5.5 sin plazo y no hay Krisp). La voz telefónica por sucursal necesita la migración 103 (`branch_voice_config.tts_voice_id`); sin ella se usa Regina.
 
 ## Pasos para la primera llamada real

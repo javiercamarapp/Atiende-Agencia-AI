@@ -84,8 +84,8 @@ redactados.
   solo "¿sigue ahi?", no repetir datos, reintento honesto de `crear_pedido`, reservaciones) y el apendice de la llamada. El bloque no cuenta para el tope
   del panel. Lo usa la vista previa del panel (solo organizaciones con perfil `taqueria_pm`; las demas conservan su texto tal cual) **y la instruccion de la llamada real**:
   `armarInstruccionLlamada` delega en ella cuando el dueno edito el comportamiento (el bloque de reglas va despues de su texto).
-- **Temperatura 0 por omision** (`VOZ_PLATAFORMA.gemini.temperatura` y `.cascada.temperatura`): va en `generationConfig` del setup de Gemini Live y en la peticion del
-  LLM de la cascada (`PeticionLlmVoz.temperatura`; el puerto que la implemente debe respetarla). La temperatura que el dueno elige en Ajustes del agente se aplica **solo a Gemini Live** y con tope
+- **Temperatura 0 por omision** (`VOZ_PLATAFORMA.gemini.temperatura` y `.cascada.temperatura`): va en `generationConfig` del setup de Gemini Live; la cascada v2 no
+  manda temperatura. La temperatura que el dueno elige en Ajustes del agente se aplica **solo a Gemini Live** y con tope
   **0.4** (`TEMPERATURA_VOZ_LLAMADA_MAX`); una organizacion que guardo una mayor se baja a 0.4 en las llamadas reales y el panel lo informa. La cascada NO usa la temperatura de la organizacion.
 - **Idioma:** los modelos de audio nativo de la **Gemini API** eligen el idioma solos y no admiten `languageCode`: `VOZ_PLATAFORMA.gemini.idioma` es `null` y el español de México
   y el trato de usted van en la primera línea de la instrucción (`instruccionIdioma`). El adaptador de **Vertex AI** sí manda `es-US`. `gemini-3.8-live` no admite `thinkingLevel`: el setup nunca lo manda
@@ -192,8 +192,10 @@ y las sesiones nuevas dejan de emitirse con 503 honesto); (4) revertir el despli
 - El protocolo de Gemini Live y el nombre del modelo no están verificados contra la API real.
 - La llamada de prueba del panel no se ha probado en un navegador con credencial real (micrófono y reproducción detrás de `entorno-navegador.ts`).
 - Un llamante sin caller ID confiable (anónimo, vacío o el número de la sucursal tras un desvío) ya no se manda a una persona: el agente le **pide el teléfono**, lo confirma y el worker emite el token con ESE
-  número (una vez por llamada). El teléfono dictado es una declaración del cliente, no una verificación (como en cualquier pedido telefónico); un llamante que invente un número ajeno solo ve lo que
-  `buscar_cliente` devuelve para ese número. Si el cliente no quiere darlo, el agente se despide sin tomar el pedido (sin teléfono no hay callback).
+  número (una vez por llamada). El teléfono dictado es una declaración del cliente, no una verificación (como en cualquier pedido telefónico): sirve para el pedido, pero `buscar_cliente` responde como cliente nuevo. Si el cliente no quiere darlo, el agente se despide sin tomar el pedido (sin teléfono no hay callback).
+- El número que reporta la línea tampoco identifica por sí solo: la ficha, las direcciones y los pedidos se abren si la red certificó el número (`VOZ_SIP_CABECERA_CERTIFICACION` en el worker) o
+  cuando el cliente confirma un dato suyo, el número de un pedido reciente o su colonia (`POST /v1/restaurantes/:orgSlug/customers/verify`, 3 intentos por llamada y 8 por teléfono al día). Mientras tanto
+  puede pedir con normalidad. En México casi ninguna llamada llega certificada, así que lo normal será confirmar el dato. En `POST /v1/restaurantes/voz/turno` hace falta `telefono_verificado` con el secreto interno.
 - El turno del cliente (`x-atiende-call-turn`) **sí se reenvía** a la API en cada herramienta (cascada y Gemini Live): lo fija el controlador de la llamada (contador monótono de hablas inteligibles del cliente; el modelo no lo elige) y lo pone `transporteHttp`. Así el servidor rechaza `confirmar_resumen` en el mismo turno en que se cotizó (`confirmacion_mismo_turno`) y lo acepta en uno posterior; sin la cabecera (WhatsApp, workers anteriores) no cambia nada. **Sin verificar en llamada real**: si la transcripción del cliente llega a la sesión DESPUÉS de la herramienta, esa confirmación se rechaza por «mismo turno» (falla segura: el modelo vuelve a preguntar y la siguiente llega con el turno ya contado); conviene medirlo en la primera llamada real.
   con una llamada real que la transcripción de entrada de Gemini llega antes que la herramienta.
 - Una llamada queda fijada a la sucursal que marcó el cliente: si su colonia es de otra sucursal, las herramientas no operan en la otra (el agente

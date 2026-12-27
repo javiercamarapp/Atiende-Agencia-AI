@@ -27,6 +27,8 @@ export interface OpcionesLiveKit {
   readonly apiKey: string;
   readonly apiSecret: string;
   readonly prefijoSala?: string;
+  /** Encabezado SIP con el que la troncal certifica el numero de origen (ver `infoDeParticipanteSip`). */
+  readonly cabeceraCertificacion?: string | null;
   readonly intervaloMs?: number;
   readonly log?: (evento: string, campos?: Readonly<Record<string, string | number | boolean>>) => void;
   /** Fabrica de la cancelacion de ruido (Krisp) que se aplica a CADA pista del cliente; sin ella el audio llega tal cual. */
@@ -56,6 +58,9 @@ class LlamadaLiveKit implements LlamadaTelefonica {
   }
   get desviadaDesde(): string | null {
     return this.info.desviadaDesde;
+  }
+  get numeroCertificado(): boolean {
+    return this.info.numeroCertificado;
   }
 
   alAudio(cb: (pcm: Int16Array, hz: number) => void): void {
@@ -228,7 +233,7 @@ export class LiveKitTelefonia implements TelefoniaPort {
       // Borrar la sala termina la llamada SIP del lado de LiveKit.
       await this.servicio.deleteRoom(nombreSala).catch(() => undefined);
     };
-    const llamada = new LlamadaLiveKit(nombreSala, infoDeParticipanteSip(sip.attributes), sala, fuente, cerrar);
+    const llamada = new LlamadaLiveKit(nombreSala, infoDeParticipanteSip(sip.attributes, this.o.cabeceraCertificacion ?? null), sala, fuente, cerrar);
 
     sala.on(RoomEvent.DtmfReceived, (_codigo, digito) => llamada.entregarDtmf(digito));
     sala.on(RoomEvent.ParticipantDisconnected, (p) => {

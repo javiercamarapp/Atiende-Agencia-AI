@@ -39,7 +39,7 @@ import {
 } from "@atiende/domain-restaurantes";
 import type { FranjaVoz, ModoEntradaVoz, VozLlamadaRepository, VozModoEntradaKpiDia } from "@atiende/domain-restaurantes";
 import { runWithSavepointFallback } from "@atiende/db";
-import { ESCALERA_VOZ, escalonAdmiteComponentes, eventosCostoLlamada, motivoComponenteInvalido, temperaturaParaLlamada } from "@atiende/voice-core";
+import { ESCALONES_CON_COSTO, escalonAdmiteComponentes, eventosCostoLlamada, motivoComponenteInvalido, temperaturaParaLlamada } from "@atiende/voice-core";
 import type { ComponenteCosto, EscalonVoz, TramoLlamada } from "@atiende/voice-core";
 import { Errors } from "../../../errors.ts";
 import { logEvent } from "../../../logger.ts";
@@ -99,7 +99,7 @@ function parsearTramos(value: unknown): TramoLlamada[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 8) throw Errors.validation("tramos: se esperaba una lista de 1 a 8 tramos.");
   return value.map((t, i) => {
     const o = (t ?? {}) as Record<string, unknown>;
-    if (typeof o.escalon !== "string" || !(ESCALERA_VOZ as readonly string[]).includes(o.escalon)) throw Errors.validation(`tramos[${i}].escalon: debe ser uno de ${ESCALERA_VOZ.join(", ")}.`);
+    if (typeof o.escalon !== "string" || !(ESCALONES_CON_COSTO as readonly string[]).includes(o.escalon)) throw Errors.validation(`tramos[${i}].escalon: debe ser uno de ${ESCALONES_CON_COSTO.join(", ")}.`);
     if (typeof o.duracionS !== "number" || !Number.isFinite(o.duracionS) || o.duracionS < 0 || o.duracionS > TRAMO_MAX_S) throw Errors.validation(`tramos[${i}].duracionS: se esperaba un número entre 0 y ${TRAMO_MAX_S}.`);
     if (typeof o.costoReportadoMicroUsd !== "number" || !Number.isFinite(o.costoReportadoMicroUsd) || o.costoReportadoMicroUsd < 0 || o.costoReportadoMicroUsd > TRAMO_COSTO_MAX_MICRO_USD) throw Errors.validation(`tramos[${i}].costoReportadoMicroUsd: se esperaba un número entre 0 y ${TRAMO_COSTO_MAX_MICRO_USD}.`);
     // `costoReal` (opcional: un worker anterior no lo manda): el costo sale de los tokens que informo el proveedor, no de una tarifa.
@@ -140,6 +140,8 @@ export function restaurantesVozLlamadaRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       telefono = typeof body.callerPhone === "string" ? canonicalizeMexicanPhone(body.callerPhone) : null;
       if (!telefono) throw Errors.validation("callerPhone: se esperaban 10 dígitos (con o sin +52/521).");
     }
+    // La instrucción puede llevar la ficha del cliente: solo con un número que la red certificó. En los demás casos la trae `buscar_cliente` cuando el cliente confirma un dato suyo.
+    if (body.telefonoVerificado !== true) telefono = null;
     if (!deps.vozRepo) throw Errors.serviceUnavailable("La voz no está disponible en este despliegue.");
 
     return deps.engine.withAppSession({ userId: null }, async (db) => {

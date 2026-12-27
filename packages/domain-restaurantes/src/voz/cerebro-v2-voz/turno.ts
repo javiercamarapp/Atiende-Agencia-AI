@@ -53,6 +53,8 @@ export interface EntradaVozTurno {
   readonly aviso_dado?: unknown;
   /** `true` = el telefono es el que dio la LINEA (caller ID confiable). Ausente o `false` = lo dicto quien llama: sirve para el pedido, pero no identifica a nadie. */
   readonly telefono_de_linea?: unknown;
+  /** `true` = ademas la red certifico ese numero. Sin certificar se trata como dictado: el numero de origen lo escribe quien llama. */
+  readonly telefono_verificado?: unknown;
 }
 
 export interface EntradaValidada {
@@ -82,6 +84,9 @@ export function validarEntradaVoz(entrada: EntradaVozTurno): EntradaValidada {
   if (entrada.telefono_de_linea !== undefined && entrada.telefono_de_linea !== null && typeof entrada.telefono_de_linea !== "boolean") {
     throw new VozTurnoInvalidoError("telefono_de_linea inválido: solo true o false");
   }
+  if (entrada.telefono_verificado !== undefined && entrada.telefono_verificado !== null && typeof entrada.telefono_verificado !== "boolean") {
+    throw new VozTurnoInvalidoError("telefono_verificado inválido: solo true o false");
+  }
   return {
     callId: entrada.call_id,
     telefono,
@@ -89,7 +94,7 @@ export function validarEntradaVoz(entrada: EntradaVozTurno): EntradaValidada {
     texto: texto.length > MAX_TEXTO_VOZ_CHARS * 2 ? texto : redactarTranscripcion(texto),
     seq,
     avisoDado: entrada.aviso_dado === true && seq === 0 && !texto.trim(),
-    telefonoDictado: entrada.telefono_de_linea !== true,
+    telefonoDictado: !(entrada.telefono_de_linea === true && entrada.telefono_verificado === true),
   };
 }
 

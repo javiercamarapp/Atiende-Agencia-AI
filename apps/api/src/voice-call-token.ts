@@ -18,6 +18,8 @@ export interface VoiceCallClaims {
   readonly ph: string;
   /** `true` cuando el telefono lo DICTO el cliente (el caller ID no era confiable): sirve para pedido y callback, pero NO identifica al cliente (sin historial ni direcciones). */
   readonly decl?: boolean;
+  /** `true` cuando el telefono lo reporto la linea pero la red no lo certifico: se trata igual que uno dictado hasta que el cliente confirme un dato suyo (`customers/verify`). */
+  readonly nv?: boolean;
   /** emitido / expira (segundos desde epoch) */
   readonly iat: number;
   readonly exp: number;
@@ -74,6 +76,7 @@ export function verifyVoiceCallToken(key: Buffer, token: string, nowMs: number =
     typeof claims.ph !== "string" ||
     !/^\d{10}$/.test(claims.ph) ||
     (claims.decl !== undefined && typeof claims.decl !== "boolean") ||
+    (claims.nv !== undefined && typeof claims.nv !== "boolean") ||
     typeof claims.iat !== "number" ||
     typeof claims.exp !== "number"
   ) {

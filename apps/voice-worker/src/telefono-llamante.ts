@@ -56,6 +56,27 @@ export function resolverTelefonoLlamante(e: EntradaResolucion): ResolucionTelefo
   return { telefono, confiable: true, motivo: "ok", desviada };
 }
 
+/** Herramienta que solo existe en el worker mientras la red no haya certificado el numero de la linea. */
+export const TOOL_CONFIRMAR_DATO = "confirmar_dato_cliente";
+
+export const DEFINICION_CONFIRMAR_DATO = {
+  name: TOOL_CONFIRMAR_DATO,
+  description:
+    "Comprueba un dato que el CLIENTE acaba de decir (el número de un pedido reciente o el nombre de su colonia) para poder consultar su ficha, sus direcciones y sus pedidos. Pase solo lo que él dijo: nunca un dato que usted suponga ni una lista de opciones. Responde si coincide, sin decir el dato correcto.",
+  parameters: {
+    type: "object",
+    properties: { dato: { type: "string", description: "Lo que dijo el cliente, tal cual (ej. «4521» o «Montecristo»)." } },
+    required: ["dato"],
+  },
+} as const;
+
+/** Anexo a la instruccion cuando el numero de la linea no viene certificado: se puede pedir igual, pero la ficha se abre con un dato que el cliente ya conozca. */
+export const INSTRUCCION_NUMERO_SIN_CERTIFICAR = `# IDENTIDAD DEL CLIENTE (esta llamada)
+Atienda y tome el pedido con normalidad: pida nombre y dirección como a un cliente nuevo. La línea reportó un número, pero nadie ha comprobado que sea de quien llama, así que buscar_cliente e historial_pedidos responden como cliente nuevo.
+Solo si el cliente quiere algo que depende de su historial («lo de siempre», su dirección guardada, cómo va su pedido, agregarle algo), pídale UN dato suyo: el número de un pedido reciente o su colonia, y llame ${TOOL_CONFIRMAR_DATO} con lo que diga.
+- Si coincide, llame buscar_cliente y siga con sus datos.
+- Si no coincide, no diga si el número está registrado ni dé pistas: ofrezca tomar el pedido con los datos que le dicte, o pasar con una persona.`;
+
 /** Herramienta que solo existe en el worker (no en el registro de la API) mientras el caller ID no es confiable. */
 export const TOOL_CONFIRMAR_TELEFONO = "confirmar_telefono_llamante";
 

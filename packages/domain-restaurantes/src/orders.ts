@@ -746,7 +746,7 @@ export async function createOrder(
   // Migracion 108: el pedido con transferencia lo dice tambien en la nota (la base sin la 108 lo guarda sin forma de pago y esta linea es lo unico que queda).
   if (payload.paymentMethod === "transferencia") canalLines.push(`${NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR}.`);
   if (payload.indicacionesAcceso && (payload.canal ?? "domicilio") === "domicilio") canalLines.push(`Indicaciones de acceso: ${payload.indicacionesAcceso}.`);
-  if (payload.telefonoSinVerificar) canalLines.push("Teléfono dictado en la llamada, sin verificar.");
+  if (payload.telefonoSinVerificar) canalLines.push("Teléfono de la llamada sin verificar.");
   if (payload.telefonoAlterno) canalLines.push(`Teléfono alterno: ${payload.telefonoAlterno}.`);
   // Destino de entrega (pin de WhatsApp o link de Maps) para el repartidor; solo a domicilio (recoger no lo usa).
   if (payload.ubicacionEntrega && (payload.canal ?? "domicilio") === "domicilio") canalLines.push(formatUbicacionEntregaNota(payload.ubicacionEntrega));

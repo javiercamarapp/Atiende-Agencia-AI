@@ -21,6 +21,7 @@ import type { RestaurantesRepository, VoiceToolAuditOutcome } from "@atiende/dom
 import { constantTimeEqual, requestActor } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { VOICE_CALL_TOKEN_HEADER, verifyVoiceCallToken, voiceCallTokenKey } from "../../../voice-call-token.ts";
+import type { VoiceCallClaims } from "../../../voice-call-token.ts";
 
 export const VOICE_SECRET_HEADER = "x-atiende-tool-secret";
 
@@ -31,8 +32,10 @@ export interface VoiceCaller {
   readonly callId: string | null;
   /** Telefono canonico de 10 digitos tomado del token (null sin token). */
   readonly phone: string | null;
-  /** El telefono del token lo dicto el cliente (no viene de la telefonia): no se le entregan datos personales asociados a ese numero. */
+  /** Nadie ha comprobado que el telefono sea de quien llama (lo dicto, o la red no lo certifico): no se le entregan datos personales asociados a ese numero. */
   readonly phoneDeclared?: boolean;
+  /** Datos firmados del token presentado (solo con token de llamada). */
+  readonly claims?: VoiceCallClaims;
 }
 
 export type VoiceAuthResult = { readonly ok: true; readonly caller: VoiceCaller } | { readonly ok: false; readonly response: Response };
@@ -121,7 +124,7 @@ export async function authenticateVoiceTool(
       await auditarRechazo(c, repo, org, opts.tool, "token_otra_organizacion");
       return { ok: false, response: deny(c, 401, "unauthorized", "Token de llamada inválido o expirado.") };
     }
-    return { ok: true, caller: { kind: "call_token", propertyId: verified.claims.prop, callId: verified.claims.call, phone: verified.claims.ph, phoneDeclared: verified.claims.decl === true } };
+    return { ok: true, caller: { kind: "call_token", propertyId: verified.claims.prop, callId: verified.claims.call, phone: verified.claims.ph, phoneDeclared: verified.claims.decl === true || verified.claims.nv === true, claims: verified.claims } };
   }
 
   if (!secret) {
