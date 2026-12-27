@@ -22,14 +22,17 @@ test.describe("restaurantes sucursales: controles por sucursal @recorrido", () =
     expect(put?.cuerpo).toEqual({ activo: false });
     await wa.click(); // encender: sin confirmacion
     await expect(wa).toBeChecked();
-    await page.getByRole("button", { name: /Copiar ID de/ }).click();
+    await page.getByRole("button", { name: /Más acciones de/ }).first().click();
+    await page.getByRole("menuitem", { name: /Copiar ID de/ }).click();
     vigilante.verificar();
   });
 
   test("staff (gestion) no ve interruptores ni pide el estado a la API, pero conserva «Copiar ID»", async ({ page, iniciarSesion, mock }) => {
     await iniciarSesion("restaurantes", "staff");
     await page.goto(`${BASE}/sucursales`);
-    await expect(page.getByRole("button", { name: /Copiar ID de/ }).first()).toBeVisible();
+    await page.getByRole("button", { name: /Más acciones de/ }).first().click();
+    await expect(page.getByRole("menuitem", { name: /Copiar ID de/ })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("switch")).toHaveCount(0);
     expect(await mock.buscar({ metodo: "GET", ruta: "agente-whatsapp" })).toHaveLength(0);
   });

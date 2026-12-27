@@ -5,8 +5,9 @@
 // primitivos de `@atiende/ui` — `Card` por sucursal, `Badge` para "Activa/Inactiva",
 // `Input`/`Label` para el formulario de edición y `Button` para Editar/Guardar/
 // Cancelar. Toda la lógica de carga/edición/guardado de abajo es la MISMA.
-import { useEffect, useState } from "react";
-import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, FormField, Input, Label, notify, PageContainer, PageHeader, StatusBadge, useT } from "@atiende/ui";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, notify, PageContainer, PageHeader, RegionCargando, StatusBadge, Tarjeta, cn, useT } from "@atiende/ui";
+import type { PuntoMapa } from "@atiende/ui/mapa";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
@@ -25,6 +26,40 @@ import { esEnlaceCortoDeMaps, fueraDeYucatan, interpretarCoordenadasPegadas, tex
 
 // Mismo criterio que STAFF_NAV_ROLES de RestaurantesShell.tsx: cosmético, el servidor (admin-modelo-pm.ts
 // + RLS) es el enforcement real.
+const MapaBase = lazy(() => import("@atiende/ui/mapa").then((m) => ({ default: m.MapaBase })));
+
+/** Solo las sucursales con punto propio: sin coordenadas no se dibuja nada en su lugar (puro: con test). */
+export function puntosDeSucursales(sucursales: readonly BranchDetail[]): readonly PuntoMapa[] {
+  return sucursales.flatMap((b) => (b.lat === null || b.lng === null ? [] : [{ id: b.propertyId, tipo: "sucursal" as const, lat: b.lat, lng: b.lng, titulo: b.name, ...(b.address ? { detalle: b.address } : {}) }]));
+}
+
+/** El mapa pesa: se pide cuando su tarjeta entra en pantalla (en el teléfono queda debajo de las fichas). */
+function MapaSucursales({ puntos }: { readonly puntos: readonly PuntoMapa[] }) {
+  const t = useT(restaurantesSucursales);
+  const caja = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (visible || !caja.current || typeof IntersectionObserver === "undefined") return undefined;
+    const vigia = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setVisible(true), { rootMargin: "120px" });
+    vigia.observe(caja.current);
+    return () => vigia.disconnect();
+  }, [visible]);
+  const espera = <RegionCargando etiqueta={t("restaurantes.sucursales.mapa.cargando")} className="min-h-80 rounded-xl bg-canvas" />;
+  return (
+    <Tarjeta titulo={t("restaurantes.sucursales.mapa.titulo")}>
+      <div ref={caja}>
+        {visible ? (
+          <Suspense fallback={espera}>
+            <MapaBase etiqueta={t("restaurantes.sucursales.mapa.aria")} alto="m" base="claro" puntos={puntos} centro={{ lat: puntos[0]!.lat, lng: puntos[0]!.lng }} />
+          </Suspense>
+        ) : (
+          espera
+        )}
+      </div>
+    </Tarjeta>
+  );
+}
+
 const REGLAS_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
 
 export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, recargarSucursales, capacidades }: RestaurantesShellContext) {
@@ -140,6 +175,10 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
     void load();
     void recargarPorActivar();
   };
+  const puntos = useMemo(() => puntosDeSucursales(branches ?? []), [branches]);
+  // Al editar (o al armar una sucursal nueva) la ficha usa todo el ancho y el mapa cede su lugar.
+  const enTrabajo = editing !== null || reglasAbiertas !== null;
+  const conMapa = puntos.length > 0 && !enTrabajo;
   return (
     <PageContainer padding="none">
       <PageHeader
@@ -153,10 +192,6 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
           ) : undefined
         }
       />
-      <p className="m-0 text-xs text-muted-foreground">
-        {t("restaurantes.sucursales.cerrarAntes")}{" "}
-        <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>.
-      </p>
       {porActivar.fase === "ok" && !porActivar.datos.disponible && <Callout tone="info">{t("restaurantes.alta.noDisponible")}</Callout>}
 
       {!puedeEditar && <Callout tone="info">{t("restaurantes.sucursales.soloDueno")}</Callout>}
@@ -171,7 +206,10 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
       {!branches && !error && <EstadoCargando etiqueta={t("restaurantes.sucursales.cargando")} />}
 
-      <div className="grid g3 items-start">
+      {branches?.length === 0 && <EstadoVacio imagen="fachada" titulo={t("restaurantes.sucursales.vacio.titulo")} mensaje={t("restaurantes.sucursales.vacio.mensaje")} />}
+
+      <div className={cn("grid items-start empty:hidden", conMapa && "g21")}>
+      <div className={cn("grid items-start empty:hidden", (branches?.length ?? 0) > 1 && (conMapa ? "g2" : "g3"))}>
         {branches?.map((b) => {
           const pendiente = porActivar.fase === "ok" ? porActivar.datos.sucursales.find((x) => x.propertyId === b.propertyId) : undefined;
           const validacion = validacionDe(b);
@@ -187,7 +225,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
                 <div>
                   <p className="sec-t">{b.name}</p>
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <StatusBadge tone={b.status === "active" ? "success" : "danger"}>{t(b.status === "active" ? "restaurantes.sucursales.activa" : "restaurantes.sucursales.inactiva")}</StatusBadge>
+                    <StatusBadge tone={b.status === "active" ? "neutral" : "warning"}>{t(b.status === "active" ? "restaurantes.sucursales.activa" : "restaurantes.sucursales.inactiva")}</StatusBadge>
                   </div>
                 </div>
                 {editing !== b.propertyId && puedeEditar && (
@@ -339,6 +377,12 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
           );
         })}
       </div>
+      {conMapa && <MapaSucursales puntos={puntos} />}
+      </div>
+      <p className="m-0 text-xs text-muted-foreground">
+        {t("restaurantes.sucursales.cerrarAntes")}{" "}
+        <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>.
+      </p>
       {creando && (
         <AsistenteSucursal
           apiBaseUrl={apiBaseUrl}

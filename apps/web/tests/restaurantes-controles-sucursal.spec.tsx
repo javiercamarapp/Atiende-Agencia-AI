@@ -5,7 +5,7 @@
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ControlesSucursal } from "../src/verticals/restaurantes/components/ControlesSucursal.tsx";
-import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { click, keydown, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 beforeAll(prepararJsdomParaRadix);
@@ -174,7 +174,9 @@ describe("controles de sucursal (voz, WhatsApp, copiar ID)", () => {
     await settle();
     expect(calls).toHaveLength(0);
     expect(rendered.container.querySelectorAll('[role="switch"]')).toHaveLength(0);
-    const copiar = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Copiar ID"))!;
+    // «Copiar ID» vive en el menú «Más acciones» de la sucursal.
+    keydown(rendered.container.querySelector('button[aria-label^="Más acciones de"]')!, "Enter");
+    const copiar = [...document.body.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.includes("Copiar ID"))!;
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     click(copiar);
