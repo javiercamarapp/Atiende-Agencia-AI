@@ -3,7 +3,7 @@
 // @atiende/ui. No tiene datos propios ni respuestas simuladas: sin proveedor de IA o sin acceso muestra un estado honesto.
 // El nombre de la pagina lo pinta la barra superior del shell; el h1 visible ("Pregúntale a tus datos") es el de la portada.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Lock, Sparkles } from "lucide-react";
 import { Callout, ChatDatosShell, EstadoCargando, EstadoError, EstadoVacio, useBarraDeConsola, useIdiomaCopiloto } from "@atiende/ui";
 import type { CopilotoTransporte } from "@atiende/ui";
@@ -50,8 +50,11 @@ export function CopilotoPage({ config: configEs, transporte, consultarEstado, pr
   // La conversacion abierta se refleja en `?c=<id>` para poder volver a ella; se lee UNA vez (el shell la abre al montar).
   const [conversacionInicial] = useState(() => params.get("c") ?? undefined);
   // `?q=<pregunta>`: una pregunta que llega de otra pantalla (Resumen general). Se lee UNA vez y se quita de la URL para que recargar
-  // la pagina no la vuelva a enviar; el servidor la valida igual que una escrita (tope, alcance por membresia, rol).
+  // la pagina no la vuelva a enviar. Solo se envia sola si la navegacion salio de la consola (`state.enviar`); en un enlace de fuera queda
+  // escrita en la caja y la persona decide. El servidor la valida igual que una escrita (tope, alcance por membresia, rol).
   const [preguntaInicial] = useState(() => params.get("q")?.trim().slice(0, config.maxCaracteres) || undefined);
+  const { state } = useLocation();
+  const [enviarSola] = useState(() => (state as { enviar?: unknown } | null)?.enviar === true);
   useEffect(() => {
     if (!params.has("q")) return;
     setParams(
@@ -149,7 +152,7 @@ export function CopilotoPage({ config: configEs, transporte, consultarEstado, pr
         vertical={config.vertical}
         {...(estado.usoHoyPct !== null ? { uso: { pct: estado.usoHoyPct, etiqueta: t("usoHoy") } } : {})}
         {...(conversacionInicial ? { conversacionInicial } : {})}
-        {...(preguntaInicial && !conversacionInicial ? { preguntaInicial } : {})}
+        {...(preguntaInicial && !conversacionInicial ? (enviarSola ? { preguntaInicial } : { preguntaSugerida: preguntaInicial }) : {})}
         onConversacionCambia={alCambiarConversacion}
         {...(zonaHoraria ? { zonaHoraria } : {})}
       />

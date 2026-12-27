@@ -92,7 +92,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   };
   const preguntar = (texto: string) => {
     const q = texto.trim();
-    if (q) navigate(`${base}/copiloto?q=${encodeURIComponent(q.slice(0, 500))}`);
+    if (q) navigate(`${base}/copiloto?q=${encodeURIComponent(q.slice(0, 500))}`, { state: { enviar: true } });
   };
   const alEnviar = (e: FormEvent) => {
     e.preventDefault();
