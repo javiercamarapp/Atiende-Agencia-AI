@@ -54,13 +54,27 @@ export function authMiddleware(env: CoreAuthEnv): MiddlewareHandler<CoreAuthHono
   };
 }
 
+/** Usuario de la sesion que ESTE request ya tiene abierta (ver `dbSession`). */
+const sesionAbierta = new WeakMap<Ctx, string | null>();
+
+/**
+ * Una sola sesion por request: en Hono `ruta/*` tambien cubre `ruta`, asi que un grupo montado en las dos corre este middleware dos veces. La segunda no abre
+ * otra transaccion (ocuparia dos conexiones del pool compartido): sigue con la ya abierta, siempre que sea del mismo usuario.
+ */
 export function dbSession(engine: TenancyEngine): MiddlewareHandler<CoreAuthHonoEnv> {
   return async (c: Ctx, next: Next) => {
+    const userId = c.get("userId") ?? null;
+    if (sesionAbierta.has(c) && sesionAbierta.get(c) === userId) return next();
     const postCommitTasks: Array<() => Promise<void>> = [];
     c.set("postCommitTasks", postCommitTasks);
-    await engine.withAppSession({ userId: c.get("userId") ?? null }, async (session) => {
+    await engine.withAppSession({ userId }, async (session) => {
       c.set("db", session);
-      await next();
+      sesionAbierta.set(c, userId);
+      try {
+        await next();
+      } finally {
+        sesionAbierta.delete(c);
+      }
       // Hono compone `onError` en CADA nivel del dispatch chain (ver
       // `compose.js`: cada `dispatch(i)` tiene su propio try/catch que llama a
       // `onError` y devuelve su respuesta normalmente, SIN volver a lanzar) — el
