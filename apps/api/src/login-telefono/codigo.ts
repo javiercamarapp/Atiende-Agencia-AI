@@ -26,8 +26,8 @@ export function hashCodigo(llave: Buffer, sal: string, codigo: string): string {
   return createHmac("sha256", llave).update(`${sal}:${codigo}`).digest("hex");
 }
 
-/** Pseudonimo irreversible (sin la llave) de un dato personal para auditoria y limites: telefono o IP. */
-export function pseudonimo(llave: Buffer, ambito: "tel" | "ip", valor: string): string {
+/** Pseudonimo irreversible (sin la llave) para auditoria y limites: telefono, IP o el identificador del navegador. */
+export function pseudonimo(llave: Buffer, ambito: "tel" | "ip" | "dispositivo", valor: string): string {
   return createHmac("sha256", llave).update(`${ambito}:${valor}`).digest("hex");
 }
 
