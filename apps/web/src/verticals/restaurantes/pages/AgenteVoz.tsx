@@ -32,6 +32,7 @@ import { PestanaConversaciones } from "../voz/PestanaConversaciones.tsx";
 import { ResumenKpisVoz } from "../voz/ResumenKpisVoz.tsx";
 import { PestanaIndicadores } from "../voz/PestanaIndicadores.tsx";
 import { GloboLlamada } from "../voz/GloboLlamada.tsx";
+import { SecretoLlamadas } from "../voz/SecretoLlamadas.tsx";
 import { SelectorVoz } from "../voz/SelectorVoz.tsx";
 import { ConocimientoNegocio } from "../components/ConocimientoNegocio.tsx";
 import type { MuestraAudio } from "../voz/SelectorVoz.tsx";
@@ -234,7 +235,7 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
         <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`}>
           {config.estado === "cargando" && PESTANAS_EDITABLES.has(pestana) ? <EstadoCargando etiqueta={t("restaurantes.agenteVoz.cargandoConfig")} /> : null}
 
-          {pestana === "resumen" ? <Resumen onIr={setPestana} config={config} borrador={guardado} conversaciones={conversaciones} onVistaPrevia={() => setVistaPrevia(true)} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} /> : null}
+          {pestana === "resumen" ? <Resumen onIr={setPestana} config={config} borrador={guardado} conversaciones={conversaciones} onVistaPrevia={() => setVistaPrevia(true)} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} nombreSucursal={nombreSucursal ?? t("restaurantes.agenteVoz.secreto.estaSucursal")} /> : null}
 
           {pestana === "voz" && config.estado !== "cargando" ? (
             <div className="card space-y-3 p-[18px]">
@@ -412,7 +413,7 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
   );
 }
 
-function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBaseUrl, token, propertyId, role }: { onIr: (p: PestanaId) => void; config: Carga<VozConfig | null>; borrador: VozConfigInput; conversaciones: Carga<readonly ConversacionVoz[]>; onVistaPrevia: () => void; apiBaseUrl: string; token: string; propertyId: string; role: string }) {
+function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBaseUrl, token, propertyId, role, nombreSucursal }: { onIr: (p: PestanaId) => void; config: Carga<VozConfig | null>; borrador: VozConfigInput; conversaciones: Carga<readonly ConversacionVoz[]>; onVistaPrevia: () => void; apiBaseUrl: string; token: string; propertyId: string; role: string; nombreSucursal: string }) {
   const t = useT(restaurantesAgenteVoz);
   const voz = buscarVoz(borrador.vozId);
   const tieneMensaje = borrador.mensajeInicial.trim() !== "";
@@ -494,6 +495,7 @@ function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBas
           {conversaciones.estado === "listo" && conversaciones.datos.length > 0 ? <ResumenLlamadas lista={conversaciones.datos} /> : null}
         </CardContent>
       </Card>
+      <SecretoLlamadas apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} nombreSucursal={nombreSucursal} />
     </div>
   );
 }

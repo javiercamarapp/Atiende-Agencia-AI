@@ -604,6 +604,8 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
 
   // ---------- Agente de voz ----------
   { metodo: "GET", patron: `${B}/voz/config`, roles: ["owner", "admin"], manejador: (p) => p.estado.obtener("rest.voz", () => ({ disponible: true, configurada: true, habilitado: true, voiceId: "voz-1", comportamiento: "Atiende pedidos por telefono.", mensajeInicial: "Taqueria El Faro, en que le ayudo?", mensajeInicialInterrumpible: true })) },
+  // Valor obviamente falso: la prueba solo comprueba que se muestre una vez y se pueda copiar.
+  { metodo: "POST", patron: `${B}/config/sucursales/:branchId/voz/secreto`, roles: ["owner", "admin"], manejador: () => ({ secret: "vbs_ejemplo-de-prueba-no-es-un-secreto", hint: "reto", rotated_at: new Date().toISOString(), previous_valid_for_seconds: 3600 }) },
   { metodo: "PUT", patron: `${B}/voz/config`, roles: ["owner", "admin"], manejador: (p) => { const c = { disponible: true, configurada: true, ...((p.cuerpo ?? {}) as object) }; p.estado.guardar("rest.voz", c); return c; } },
   { metodo: "GET", patron: `${B}/voz/catalogo`, roles: ["owner", "admin"], manejador: () => ({ salud: { ok: true, detalle: "Servicio de voz operativo." } }) },
   { metodo: "GET", patron: `${B}/voz/conversaciones`, roles: ["owner", "admin"], manejador: () => ({ disponible: true, items: [{ id: "voz-conv-1", iniciadaEn: "2026-09-30T18:30:00.000Z", duracionS: 84, costoEstimadoMicroUsd: 120000, resultado: "pedido_creado" }] }) },
