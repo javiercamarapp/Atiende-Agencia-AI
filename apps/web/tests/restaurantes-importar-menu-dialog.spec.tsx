@@ -45,7 +45,7 @@ describe("ImportarMenuDialog", () => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
     await esperarHasta(() => document.querySelector('[data-testid="menu-revision"]') !== null, "pantalla de revision");
     expect(llamadas[0]!.body).toEqual({ csv: "nombre,precio\nTaco de pastor,25\nGringa,\n" });
-    expect(document.body.textContent).toContain("1 renglones no se pudieron leer");
+    expect(document.body.textContent).toContain("1 renglón no se pudo leer");
 
     const boton = () => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Guardar"))!;
     expect(boton().textContent).toContain("Guardar 1 producto");

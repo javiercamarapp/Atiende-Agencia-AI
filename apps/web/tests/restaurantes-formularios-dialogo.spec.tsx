@@ -202,24 +202,20 @@ describe("Productos (restaurantes) — altas con FormDialog", () => {
     expect(dialogo()).toBeNull();
   });
 
-  it("categoria sin slug: marca el campo y NO escribe; valida manda POST .../categories", async () => {
+  it("categoria sin nombre: marca el campo y NO escribe; con nombre manda POST .../categories con la clave derivada", async () => {
     await montar();
     click(boton(rendered!.container, "Nueva categoría")!);
     await esperar();
-    const [nombre, slug] = [...dialogo()!.querySelectorAll("input")] as HTMLInputElement[];
-    await act(async () => {
-      changeValue(nombre!, "Postres");
-      await flushMicrotasks();
-    });
+    const [nombre] = [...dialogo()!.querySelectorAll("input")] as HTMLInputElement[];
     await enviar(dialogo()!.querySelector("form")!);
-    expect(dialogo()!.textContent).toContain("Escribe la clave de la categoría.");
+    expect(dialogo()!.querySelector("[aria-invalid=true]")).not.toBeNull();
     expect(escrituras()).toHaveLength(0);
     await act(async () => {
-      changeValue(slug!, "postres");
+      changeValue(nombre!, "Postres Ricos");
       await flushMicrotasks();
     });
     await enviar(dialogo()!.querySelector("form")!);
     expect(escrituras()).toHaveLength(1);
-    expect(JSON.parse((escrituras()[0]![1] as RequestInit).body as string)).toEqual({ name: "Postres", slug: "postres" });
+    expect(JSON.parse((escrituras()[0]![1] as RequestInit).body as string)).toEqual({ name: "Postres Ricos", slug: "postres-ricos" });
   });
 });

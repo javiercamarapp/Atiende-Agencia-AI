@@ -2,6 +2,7 @@
 //
 // R-16: pantalla Avisos. Cada persona ve y edita SUS avisos; owner/admin ven ademas la matriz del equipo y el tiempo de gracia de la entrega
 // tardia por sucursal. Cada control llama al servidor (que re-valida) y el estado solo cambia cuando el servidor confirma.
+import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AvisosStaffPage } from "../src/verticals/restaurantes/pages/AvisosStaff.tsx";
@@ -61,6 +62,7 @@ afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("AvisosStaffPage -- Mis avisos", () => {
@@ -77,6 +79,7 @@ describe("AvisosStaffPage -- Mis avisos", () => {
   });
 
   it("apagar un aviso manda la preferencia PROPIA (sin userId) y el interruptor cambia al confirmar el servidor", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     conGet(STAFF_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} role="staff" />);
     await esperar();
@@ -88,7 +91,7 @@ describe("AvisosStaffPage -- Mis avisos", () => {
     expect(String(puts()[0]![0])).toBe(`${RUTA}/preferencias`);
     expect(cuerpo(puts()[0]!)).toEqual({ tipo: "restaurantes.pedido.entrega_tardia", enabled: false, sonido: true });
     expect(q("button[role='switch'][aria-label='Avisarme: Entrega tardía']")!.getAttribute("aria-checked")).toBe("false");
-    expect(rendered.container.textContent).toContain("Cambio guardado.");
+    expect(aviso).toHaveBeenCalledWith("Cambio guardado.");
   });
 
   it("el sonido (solo del pedido nuevo) se guarda aparte y se deshabilita si el aviso esta apagado", async () => {
@@ -108,13 +111,14 @@ describe("AvisosStaffPage -- Mis avisos", () => {
   });
 
   it("si el servidor rechaza el cambio muestra el error y NO cambia el interruptor", async () => {
+    const aviso = vi.spyOn(notify, "error").mockImplementation(() => undefined as never);
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => (init?.method === "PUT" ? json({ error: "forbidden", message: "No tienes permiso." }, 403) : json(STAFF_BODY)));
     rendered = renderComponent(<AvisosStaffPage {...CTX} role="staff" />);
     await esperar();
     click(q("button[role='switch'][aria-label='Avisarme: Entrega tardía']")!);
     await esperar();
     expect(q("button[role='switch'][aria-label='Avisarme: Entrega tardía']")!.getAttribute("aria-checked")).toBe("true");
-    expect(rendered.container.querySelector("[role='status']")?.textContent).toMatch(/permiso|No se pudo/);
+    expect(aviso).toHaveBeenCalledWith(expect.stringMatching(/permiso|No se pudo/));
   });
 
   it("base sin migrar: estado honesto 'no disponibles aun' y ningun control", async () => {
@@ -169,6 +173,7 @@ describe("AvisosStaffPage -- owner/admin", () => {
   });
 
   it("guarda el tiempo de gracia de una sucursal (PUT con propertyId y minutos) y recarga", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     conGet(OWNER_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} />);
     await esperar();
@@ -180,7 +185,7 @@ describe("AvisosStaffPage -- owner/admin", () => {
     await esperar();
     expect(String(puts()[0]![0])).toBe(`${RUTA}/umbral`);
     expect(cuerpo(puts()[0]!)).toEqual({ propertyId: "p2", minutos: 60 });
-    expect(rendered.container.textContent).toContain("Minutos guardados.");
+    expect(aviso).toHaveBeenCalledWith("Minutos guardados.");
     expect(fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method !== "PUT").length).toBeGreaterThanOrEqual(2);
   });
 
@@ -192,6 +197,6 @@ describe("AvisosStaffPage -- owner/admin", () => {
     click(Array.from(rendered.container.querySelectorAll("section[aria-label='Entrega tardía por sucursal'] button")).filter((b) => b.textContent === "Guardar")[1]!);
     await esperar();
     expect(puts()).toHaveLength(0);
-    expect(rendered.container.textContent).toContain("número entero");
+    expect(rendered.container.querySelector("#gracia-error-p2")?.textContent).toContain("número entero");
   });
 });

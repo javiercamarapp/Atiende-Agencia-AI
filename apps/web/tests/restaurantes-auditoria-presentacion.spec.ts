@@ -1,0 +1,38 @@
+// La bitacora se lee en palabras: codigos de accion, campos, «clave=valor» y el JSON de las reglas de una sucursal.
+import { describe, expect, it } from "vitest";
+import { textoAccion, textoCambio, textoCampo } from "../src/verticals/restaurantes/lib/auditoria-presentacion.ts";
+
+const CENTRO = "70726f70-0000-4000-8000-000000000001";
+const SUCURSALES = new Map([[CENTRO, "Sucursal Centro"]]);
+
+describe("bitacora en palabras", () => {
+  it("accion y campo conocidos se traducen; lo desconocido se muestra legible, nunca se oculta", () => {
+    expect(textoAccion("configuracion.politica_sucursal_actualizada")).toBe("Reglas de la sucursal actualizadas");
+    expect(textoAccion("algo.nuevo_sin_nombre")).toBe("nuevo sin nombre");
+    expect(textoCampo("price,isAvailable")).toBe("Precio, Disponible");
+    expect(textoCampo("formato=csv")).toBe("Formato: csv");
+    expect(textoCampo(null)).toBeNull();
+  });
+
+  it("«clave=valor» con sucursal: pesos, Sí/No y el nombre de la sucursal", () => {
+    expect(textoCambio({ campo: "price,isAvailable", antes: `price=90 isAvailable=true (sucursal ${CENTRO})`, despues: `price=95 isAvailable=false (sucursal ${CENTRO})` }, SUCURSALES)).toEqual({
+      antes: "Precio: $90.00, Disponible: Sí · Sucursal Centro",
+      despues: "Precio: $95.00, Disponible: No · Sucursal Centro",
+    });
+    expect(textoCambio({ campo: "price,isAvailable", antes: `sin registro previo (sucursal ${CENTRO})`, despues: null }, SUCURSALES).antes).toBe("Sin registro previo · Sucursal Centro");
+  });
+
+  it("de unas reglas en JSON solo sale lo que cambió, con el horario en horas", () => {
+    const base = { pedidoMinimoRecoger: null, aceptaDomicilio: true };
+    const r = textoCambio(
+      { campo: "politica", antes: JSON.stringify({ ...base, horario: [{ dias: [0], abre: "12:00", cierra: "01:00" }] }), despues: JSON.stringify({ ...base, horario: [{ dias: [0], abre: "12:00", cierra: "23:00" }] }) },
+      SUCURSALES,
+    );
+    expect(r).toEqual({ antes: "Horario: 12:00–01:00", despues: "Horario: 12:00–23:00" });
+  });
+
+  it("un valor suelto o recortado se muestra tal cual", () => {
+    expect(textoCambio({ campo: "verticalRole", antes: "staff", despues: "owner" }, SUCURSALES)).toEqual({ antes: "Personal", despues: "Dueño" });
+    expect(textoCambio({ campo: "politica", antes: null, despues: '{"horario":[{"ab' }, SUCURSALES)).toEqual({ antes: null, despues: '{"horario":[{"ab' });
+  });
+});

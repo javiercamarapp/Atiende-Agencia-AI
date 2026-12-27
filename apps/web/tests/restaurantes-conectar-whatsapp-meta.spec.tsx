@@ -18,11 +18,11 @@ function respuesta(status: number, body: unknown): Response {
 }
 
 describe("ConectarWhatsappMeta", () => {
-  it("no disponible: aviso con los nombres de lo que falta y sin boton", async () => {
+  it("no disponible: dice a quién pedirlo, sin nombres internos de configuración, y sin boton", async () => {
     const fetchImpl = vi.fn(async () => respuesta(200, { disponible: false, faltantes: ["WHATSAPP_EMBEDDED_SIGNUP", "META_APP_ID"], appId: null, configId: null, graphApiVersion: "v21.0" })) as unknown as typeof fetch;
     rendered = renderComponent(<ConectarWhatsappMeta apiBaseUrl="https://api.test" token="t" propertyId="p1" branchId="b1" fetchImpl={fetchImpl} onConectado={() => {}} />);
-    await esperarHasta(() => rendered!.container.textContent!.includes("no está disponible aún"), "aviso");
-    expect(rendered.container.textContent).toContain("WHATSAPP_EMBEDDED_SIGNUP, META_APP_ID");
+    await esperarHasta(() => rendered!.container.textContent!.includes("aún no está disponible"), "aviso");
+    expect(rendered.container.textContent).not.toMatch(/WHATSAPP_|META_/);
     expect(rendered.container.querySelector("button")).toBeNull();
   });
 

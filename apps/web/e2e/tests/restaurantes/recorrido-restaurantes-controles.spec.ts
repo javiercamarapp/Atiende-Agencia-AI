@@ -89,7 +89,6 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await main(page).getByRole("button", { name: "Nueva categoría" }).click();
     let d = dialogo(page, "Nueva categoría");
     await d.getByLabel("Nombre").fill("Postres");
-    await d.getByLabel("Clave").fill("postres");
     await d.getByRole("button", { name: "Crear categoría" }).click();
     const [cat] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/categories" });
     expect(cuerpoDe(cat)).toMatchObject({ name: "Postres", slug: "postres" });
@@ -198,6 +197,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
     await mock.limpiarRegistro();
     await elegirValor(page.getByLabel("Rol de Lucia Xool"), "admin");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cambiar rol" }).click();
     const [rol] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/staff/miembros/usr-1" });
     expect(cuerpoDe(rol)).toEqual({ verticalRole: "admin" });
 

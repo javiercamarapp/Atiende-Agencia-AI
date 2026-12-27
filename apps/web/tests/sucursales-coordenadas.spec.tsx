@@ -2,6 +2,7 @@
 //
 // import-orig-13 — captura de coordenadas de sucursal en el panel: interpretación de lo pegado desde Google Maps,
 // rechazo de puntos fuera de Yucatán, aviso de sucursal activa sin coordenadas y el PATCH real con lat/lng.
+import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -18,6 +19,7 @@ afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
@@ -403,6 +405,7 @@ describe("SucursalesPage — coordenadas", () => {
   });
 
   it("si la API rechaza el guardado, el error se muestra y la edición sigue abierta", async () => {
+    const aviso = vi.spyOn(notify, "error").mockImplementation(() => undefined as never);
     stubFetch([SIN_COORDS], { patchError: "lat: se esperaba una coordenada" });
     rendered = renderPage();
     await esperar();
@@ -416,7 +419,7 @@ describe("SucursalesPage — coordenadas", () => {
       await flushMicrotasks();
       await flushMicrotasks();
     });
-    expect(rendered.container.textContent).toContain("lat:");
+    expect(aviso).toHaveBeenCalledWith(expect.stringContaining("lat:"));
     expect(campo("sucursal-lat-prop-1")).not.toBeNull();
   });
 
