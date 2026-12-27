@@ -151,14 +151,20 @@ describe("construirPromptLlm -- NUNCA contiene datos personales", () => {
     expect(prompt).not.toContain("Juan Pérez");
     expect(prompt).not.toContain("+52 999 123 4567");
     expect(prompt).not.toContain("juan.perez@example.com");
-    // El nombre de ORGANIZACIÓN sí está permitido y sí debe llegar (dato de
-    // negocio, no personal, ver el comentario de cabecera de la migración).
-    expect(prompt).toContain("Los Taquitos de PM");
+    // El nombre de ORGANIZACIÓN lo escribe quien se registra: al modelo le llega una etiqueta.
+    expect(prompt).not.toContain("Los Taquitos de PM");
+    expect(prompt).toContain("Organización A1");
   });
 
-  it("el prompt es exactamente el JSON de DiarioAgregados, sin envoltura ni texto adicional", () => {
+  it("el prompt es el JSON de DiarioAgregados, sin envoltura ni texto adicional; solo cambian los nombres de organización", () => {
     const agregados = agregadosDeMuestra();
-    const prompt = construirPromptLlm(agregados);
-    expect(JSON.parse(prompt)).toEqual(agregados);
+    const prompt = JSON.parse(construirPromptLlm(agregados)) as typeof agregados;
+    expect({ ...prompt, organizacionesStaff: null, gastoLlm: null }).toEqual({ ...agregados, organizacionesStaff: null, gastoLlm: null });
+    expect(prompt.organizacionesStaff?.organizacionesNuevas).toBe(agregados.organizacionesStaff?.organizacionesNuevas);
+  });
+
+  it("el nombre real aparece en el párrafo final aunque el modelo solo vio la etiqueta", async () => {
+    const gateway = { complete: async () => ({ text: "Se sumó Organización A1 a la plataforma.", costUsd: 0, model: "m", providerId: "p" }) } as unknown as Parameters<typeof generarNarrativaLlm>[0];
+    expect((await generarNarrativaLlm(gateway, agregadosDeMuestra()))?.narrativa).toBe("Se sumó Los Taquitos de PM a la plataforma.");
   });
 });
