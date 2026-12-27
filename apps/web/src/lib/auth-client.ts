@@ -17,6 +17,9 @@ export interface OrganizationSummary {
   /** Diseno del panel de esta organizacion (`core.organization.diseno`, migraciones 0060/0076). Informativo: el web pinta el
    *  diseno nuevo para todas las organizaciones y ya no lo lee (unico interruptor: `VITE_DISENO_LEGADO=1` en el build). */
   readonly diseno?: string | null;
+  /** Para reconocer el negocio al elegirlo. Solo vienen con dos o más cuentas y si se pudieron leer. */
+  readonly logoUrl?: string | null;
+  readonly sucursales?: number;
 }
 
 export interface LoginSession {
@@ -237,6 +240,24 @@ export interface SessionStorageLike {
   setItem(key: string, value: string): void;
   getItem(key: string): string | null;
   removeItem(key: string): void;
+}
+
+// El negocio que se abrió la última vez en este equipo, por id: un dato de comodidad, sin nombre ni correo. Uno que ya no está en la sesión se ignora.
+const ULTIMO_NEGOCIO_KEY = "atiende.negocio.ultimo";
+
+export function recordarNegocio(storage: SessionStorageLike, id: string): void {
+  try {
+    storage.setItem(ULTIMO_NEGOCIO_KEY, id);
+  } catch {
+    // Sin espacio o en modo privado: solo se pierde el orden sugerido.
+  }
+}
+
+/** Los negocios con el último usado al frente; `ultimo` es su id, o `null` si no hay ninguno que recordar. */
+export function ordenarPorUltimoUsado(storage: SessionStorageLike, organizaciones: readonly OrganizationSummary[]): { readonly organizaciones: readonly OrganizationSummary[]; readonly ultimo: string | null } {
+  const id = storage.getItem(ULTIMO_NEGOCIO_KEY);
+  const ultimo = organizaciones.find((o) => o.id === id);
+  return ultimo ? { organizaciones: [ultimo, ...organizaciones.filter((o) => o !== ultimo)], ultimo: ultimo.id } : { organizaciones, ultimo: null };
 }
 
 // Invitación a medias: la persona se fue a iniciar sesión (Google o el enlace del correo, que puede abrirse en otra pestaña) y debe volver a ella.

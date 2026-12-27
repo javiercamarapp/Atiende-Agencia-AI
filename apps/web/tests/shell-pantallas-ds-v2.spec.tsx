@@ -168,9 +168,25 @@ describe("SeleccionarOrganizacionPage", () => {
   it("lista solo las organizaciones de la vertical y navega a la elegida", () => {
     rendered = montar({ session, vertical: "restaurantes" });
     const botones = [...rendered.container.querySelectorAll("button")];
-    expect(botones.map((b) => b.textContent)).toEqual(["Restaurante UnoPropietario", "Restaurante DosRepartidor", "Cerrar sesión y usar otro correo"]);
+    expect(botones.map((b) => b.textContent)).toEqual(["RRestaurante UnoPropietario", "RRestaurante DosRepartidor", "Cerrar sesión y usar otro correo"]);
     act(() => botones[1]!.click());
     expect(rendered.container.querySelector('[data-testid="ruta"]')?.textContent).toBe("/restaurantes/dos/repartidor");
+  });
+
+  it("el último que se usó en este equipo queda arriba y marcado; un id que ya no está se ignora", () => {
+    window.localStorage.setItem("atiende.negocio.ultimo", "o2");
+    rendered = montar({ session: { ...session, organizations: session.organizations.map((o) => (o.id === "o2" ? { ...o, sucursales: 3, logoUrl: "https://logos.test/dos.png" } : o)) }, vertical: "restaurantes" });
+    const primero = rendered.container.querySelector("li button")!;
+    expect(primero.textContent).toBe("Restaurante DosRepartidor · 3 sucursalesEl último que usaste");
+    expect(primero.querySelector("img")!.getAttribute("src")).toBe("https://logos.test/dos.png");
+    expect(rendered.container.querySelectorAll("[data-ultimo]")).toHaveLength(1);
+    rendered.unmount();
+    window.localStorage.setItem("atiende.negocio.ultimo", "otra-cuenta");
+    rendered = montar({ session, vertical: "restaurantes" });
+    expect(rendered.container.querySelectorAll("[data-ultimo]")).toHaveLength(0);
+    act(() => rendered!.container.querySelectorAll<HTMLElement>("li button")[1]!.click());
+    expect(window.localStorage.getItem("atiende.negocio.ultimo")).toBe("o2");
+    window.localStorage.removeItem("atiende.negocio.ultimo");
   });
 
   it("al recargar (sin estado) usa la sesión guardada en el navegador", () => {

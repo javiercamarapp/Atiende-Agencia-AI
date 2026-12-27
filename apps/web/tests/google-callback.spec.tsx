@@ -43,7 +43,7 @@ describe("GoogleCallbackPage", () => {
   it("con dos negocios muestra la lista para elegir", async () => {
     const org = (n: string) => ({ id: n, slug: n, nombre: `Negocio ${n}`, vertical: "restaurantes", rol: "owner" });
     const c = await volver({ "/auth/exchange-code": { status: 200, body: { token: "t", refreshToken: "r" } }, "/auth/me": { status: 200, body: { email: "a@b.mx", organizations: [org("uno"), org("dos")] } } });
-    expect([...c.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Negocio unoPropietario", "Negocio dosPropietario", "Cerrar sesión y usar otro correo"]);
+    expect([...c.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["NNegocio unoPropietario", "NNegocio dosPropietario", "Cerrar sesión y usar otro correo"]);
   });
 
   it("con otra cuenta abierta en el navegador no la cambia sola: la persona decide", async () => {

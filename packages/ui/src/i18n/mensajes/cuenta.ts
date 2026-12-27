@@ -116,6 +116,8 @@ export const cuenta = {
   "cuenta.invitacion.error": "Ocurrió un error inesperado. Intenta de nuevo.",
   "cuenta.elegir.titulo": "Elige una cuenta",
   "cuenta.elegir.nota": "Tu correo tiene acceso a más de un negocio.",
+  "cuenta.elegir.sucursales": { one: "{count} sucursal", other: "{count} sucursales" },
+  "cuenta.elegir.ultimo": "El último que usaste",
   "cuenta.elegir.sesionDe": "Entraste con",
   "cuenta.elegir.otroCorreo": "Cerrar sesión y usar otro correo",
   "cuenta.elegir.sinSesion": "No pudimos recuperar tu sesión",
