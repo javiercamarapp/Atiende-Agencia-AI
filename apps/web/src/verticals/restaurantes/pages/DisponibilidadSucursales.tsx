@@ -96,7 +96,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
           );
           if (!matriz.puedeEditar) return contenido;
           return (
-            <Button variant="ghost" size="xs" className="h-auto py-1" aria-label={t("restaurantes.reportesOps.disp.editar", { producto: p.nombre, sucursal: s.nombre })} onClick={() => setEdicion({ producto: p, sucursal: s, celda })}>
+            <Button variant="ghost" size="xs" className="-mx-3 h-auto py-1" aria-label={t("restaurantes.reportesOps.disp.editar", { producto: p.nombre, sucursal: s.nombre })} onClick={() => setEdicion({ producto: p, sucursal: s, celda })}>
               {contenido}
             </Button>
           );

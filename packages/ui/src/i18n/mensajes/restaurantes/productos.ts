@@ -41,6 +41,7 @@ export const restaurantesProductos = {
   "restaurantes.productos.activarPrimero": "Un administrador debe ponerlo a la venta en esta sucursal primero.",
   "restaurantes.productos.disponible": "Disponible",
   "restaurantes.productos.noDisponible": "No disponible",
+  "restaurantes.productos.agotadoHastaFecha": "Agotado hasta el {fecha}",
   "restaurantes.productos.col.agotadoHoy": "Solo por hoy",
   "restaurantes.productos.seRepone": "Vuelve a la venta mañana, sin hacer nada",
   "restaurantes.productos.yaNoDisponible": "Ya no está disponible",

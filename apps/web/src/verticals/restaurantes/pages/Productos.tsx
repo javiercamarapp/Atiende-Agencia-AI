@@ -32,6 +32,7 @@ import {
   useT,
   cn,
 } from "@atiende/ui";
+import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { FileUp, FolderPlus, Pencil, Plus } from "lucide-react";
 import {
@@ -57,6 +58,9 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   // PL-23: el staff (cajero/cocina) ve el menu y marca agotado/disponible; precios y alta/edicion del catalogo son de owner/admin.
   const t = useT(restaurantesProductos);
   const puedeEditarCatalogo = puedeEn(role, "catalogo.precio");
+  const formatos = useFormatos();
+  /** `YYYY-MM-DD` -> «28 dic» (al mediodia: sin corrimiento de zona). */
+  const diaMes = (fecha: string) => formatos.fecha(`${fecha}T12:00:00`, "diaMes");
   const [categories, setCategories] = useState<readonly Category[] | null>(null);
   const [products, setProducts] = useState<readonly Product[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -208,7 +212,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
     setError(null);
     try {
       const r = await marcarAgotadoHastaManana(fetch, apiBaseUrl, token, propertyId, product.id);
-      notify.success(t("restaurantes.productos.agotadoToast", { producto: product.name, fecha: r.agotadoHasta }));
+      notify.success(t("restaurantes.productos.agotadoToast", { producto: product.name, fecha: diaMes(r.agotadoHasta) }));
       await load();
     } catch (err) {
       notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.agotado"));
@@ -352,8 +356,10 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       disabled={savingId === p.id || (!puedeEditarCatalogo && p.branch === null)}
                       title={!puedeEditarCatalogo && p.branch === null ? t("restaurantes.productos.activarPrimero") : undefined}
                     >
-                      <span aria-hidden="true" className={cn("size-2 rounded-full", p.branch?.isAvailable ? "bg-success" : "bg-destructive")} />
-                      {t(p.branch?.isAvailable ? "restaurantes.productos.disponible" : "restaurantes.productos.noDisponible")}
+                      <span aria-hidden="true" className={cn("size-2 rounded-full", p.branch?.isAvailable ? "bg-success" : p.branch?.agotadoHasta ? "bg-warning" : "bg-destructive")} />
+                      {!p.branch?.isAvailable && p.branch?.agotadoHasta
+                        ? t("restaurantes.productos.agotadoHastaFecha", { fecha: diaMes(p.branch.agotadoHasta) })
+                        : t(p.branch?.isAvailable ? "restaurantes.productos.disponible" : "restaurantes.productos.noDisponible")}
                     </Button>
                   ),
                 },

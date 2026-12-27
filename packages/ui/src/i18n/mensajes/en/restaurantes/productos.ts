@@ -41,6 +41,7 @@ export const restaurantesProductosEn: Traduccion<typeof restaurantesProductos> =
   "restaurantes.productos.activarPrimero": "An administrator must put it on sale in this branch first.",
   "restaurantes.productos.disponible": "Available",
   "restaurantes.productos.noDisponible": "Unavailable",
+  "restaurantes.productos.agotadoHastaFecha": "Sold out until {fecha}",
   "restaurantes.productos.col.agotadoHoy": "Today only",
   "restaurantes.productos.seRepone": "Back on sale tomorrow, with nothing to do",
   "restaurantes.productos.yaNoDisponible": "It's no longer available",
