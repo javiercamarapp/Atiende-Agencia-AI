@@ -157,6 +157,13 @@ Arquitectura, roles, privacidad y costos: `docs/LLM-GATEWAY.md`.
 | `OPENROUTER_COUNTRY_OF_RESIDENCE` | ISO 3166-1 alpha-2 | No | Alimenta un gate de residencia que ningún caller activa hoy |
 | `OPENAI_API_KEY` + `OPENAI_MODEL` | — | No | Legado: ya no encienden el LLM (sin ZDR garantizado) |
 
+## Rutas de Google (costo de envío por km)
+
+| Variable | Dónde se obtiene | Secreta | Nota |
+|---|---|:-:|---|
+| `GOOGLE_MAPS_API_KEY` | Google Cloud → Routes API | Sí | Mide los km por calles al cobrar un envío. Sin ella se usa la estimación. Fija también una cuota diaria en la consola |
+| `GOOGLE_ROUTES_MAX_DIA` | entero | No | Mediciones de pago por día en toda la plataforma (1,000 por omisión). Al llegar se usa la estimación |
+
 ## Redis distribuido (Upstash, opcional)
 
 | Variable | Dónde se obtiene | Habilita | Sin ella |

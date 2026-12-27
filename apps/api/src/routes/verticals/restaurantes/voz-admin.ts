@@ -135,6 +135,10 @@ function asServiceUnavailable(err: unknown): never {
   throw err;
 }
 
+/** Llamadas de prueba por dia: holgadas para configurar una sucursal, finitas para el gasto. */
+export const VOZ_PREVIEW_POR_CUENTA_Y_DIA = 60;
+export const VOZ_PREVIEW_PLATAFORMA_POR_DIA = 400;
+
 export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
 
@@ -249,7 +253,12 @@ export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
 
     const restaurantes = deps.restaurantesRepo(c.get("db"));
     // `consume_api_rate_limit` es de SOLO sistema: se consume en su propia sesion de sistema (ver rate-limit-sistema.ts), no en la del staff.
-    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope: "voz-preview-sesion", actor: requestActor(c.req.raw, actorUserId), maxRequests: 20, windowSeconds: 600 }]);
+    const agotado = await consumirTopesEnSesionDeSistema(deps, [
+      // Por persona (sin la IP: cambiar de red no estrena cupo), por cuenta y para toda la plataforma: cada sesion abre un modelo de voz de pago.
+      { scope: "voz-preview-sesion", actor: actorUserId, maxRequests: 20, windowSeconds: 600 },
+      { scope: "voz-preview-org-dia", actor: organizationId, maxRequests: VOZ_PREVIEW_POR_CUENTA_Y_DIA, windowSeconds: 86_400 },
+      { scope: "voz-preview-plataforma-dia", actor: "plataforma", maxRequests: VOZ_PREVIEW_PLATAFORMA_POR_DIA, windowSeconds: 86_400 },
+    ]);
     if (agotado !== null) throw Errors.tooManyRequests();
 
     // 2) Voz: la pedida o la guardada; siempre dentro del catálogo del proveedor.
