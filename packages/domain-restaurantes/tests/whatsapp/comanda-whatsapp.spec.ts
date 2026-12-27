@@ -39,6 +39,7 @@ async function montar(modo: "apagado" | "sombra" | "activo", opciones: { codigos
   const deps: DepsComandaPos = {
     store,
     port,
+    abrirUnidad: async (fn) => fn({ store }),
     resolverCodigos: new MapaProductoCodigo(opciones.codigos === false ? [] : [{ productId, codigo: "FAKE-001" }]),
     resolverSucursal: crearResolverSucursalPos({ [propertyId]: "T2" }),
   };

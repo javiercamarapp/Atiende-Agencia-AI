@@ -57,7 +57,7 @@ async function preparar(opciones: { codigos?: boolean; sucursal?: boolean; modo?
       reloj = new Date(reloj.getTime() + ms);
     },
     drenar: (limite = 10) =>
-      drenarComandas({ port, abrirUnidad: async (fn) => fn({ store, alertar }), resolverCodigos: mapa, politica: deps.politica, ahora }, limite),
+      drenarComandas({ port, abrirUnidad: async (fn) => fn({ store, alertar }), politica: deps.politica, ahora }, limite),
   };
 }
 

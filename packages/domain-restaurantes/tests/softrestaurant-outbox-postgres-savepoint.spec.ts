@@ -58,7 +58,8 @@ describe("PostgresComandaOutboxStore contra la base SIN migrar", () => {
     await sigueUsable(s);
     expect(await store.reclamarLote(5, new Date(), 1000)).toEqual([]);
     expect(await store.reclamarPorId("x", new Date(), 1000)).toBeNull();
-    expect(await store.completar("x", { estado: "fallida", folio: null, ultimoError: "e", proximoIntentoEn: new Date(), alertarCapturaManual: false })).toBe(false);
+    expect(await store.completar("x", "dueno", { estado: "fallida", folio: null, ultimoError: "e", proximoIntentoEn: new Date(), alertarCapturaManual: false })).toBe(false);
+    expect(await store.vencerEnvios(new Date())).toEqual([]);
     await sigueUsable(s);
   });
 
