@@ -215,8 +215,8 @@ describe("Agente de voz ES/EN", () => {
     await irA(c, "Tools");
     texto = c.textContent ?? "";
     expect(texto).toContain("What the agent can do during a call.");
-    // Las herramientas del agente se quedan en espanol a proposito (herramientas-agente.ts).
-    expect(texto).toContain("Buscar producto");
+    expect(texto).toContain("Find product");
+    expect(texto).not.toContain("Buscar producto");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });
 });
