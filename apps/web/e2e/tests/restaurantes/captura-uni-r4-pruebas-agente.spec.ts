@@ -86,24 +86,15 @@ test.describe("UNI-R4 pruebas del agente @recorrido", () => {
     await expect(chat(page).getByLabel("Probar con los cambios sin guardar")).toBeVisible();
   });
 
-  test("Agente de voz: el globo flotante «Iniciar llamada» abre la vista previa", async ({ page }) => {
-    await page.goto(`${BASE}/agente-voz`);
-    await page.getByTestId("globo-llamada").click();
-    await expect(page.getByRole("dialog", { name: /Vista previa de llamada/ })).toBeVisible();
-  });
-
-  test("Agente de voz: «Vista previa» arriba a la derecha, orbe, chip con el turno y boton que pasa a «Terminar llamada»", async ({ page, mock, vigilante }, info) => {
+  test("Agente de voz: «Probar llamada» arriba a la derecha, esfera, chip con el turno y boton que pasa a «Terminar llamada»", async ({ page, mock, vigilante }, info) => {
     await simularLlamada(page);
     await page.goto(`${BASE}/agente-voz`);
-    const abrir = page.getByRole("button", { name: "Vista previa", exact: true }).locator("visible=true").first();
+    const abrir = page.getByRole("button", { name: "Probar llamada", exact: true }).locator("visible=true").first();
     await expect(abrir).toBeVisible();
-    await expect(page.getByTestId("globo-llamada")).toBeVisible();
     await foto(page, "voz-pagina", info.project.name);
-    await foto(page, "voz-globo", info.project.name);
     await abrir.click();
     const vista = page.getByRole("dialog", { name: /Vista previa de llamada/ });
     await expect(vista).toBeVisible();
-    await expect(page.getByTestId("globo-llamada")).toBeHidden();
     // En movil es una pantalla fija completa sobre todo (cabecera y barra inferior incluidas).
     if (info.project.name.startsWith("movil")) {
       const caja = await vista.boundingBox();

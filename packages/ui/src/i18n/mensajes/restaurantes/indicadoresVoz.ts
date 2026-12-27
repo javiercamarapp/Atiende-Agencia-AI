@@ -109,7 +109,6 @@ export const restaurantesIndicadoresVoz = {
   "restaurantes.indicadoresVoz.kpis.sinPermiso": "Solo el dueño o un administrador ve las llamadas del mes.",
   "restaurantes.indicadoresVoz.kpis.sinTelemetria": "Todavía no medimos las llamadas en tu cuenta.",
   "restaurantes.indicadoresVoz.kpis.seccion": "Indicadores del canal de voz",
-  "restaurantes.indicadoresVoz.kpis.intro": "{periodo}. Los pedidos son de todas las sucursales; las llamadas, de esta sucursal en el mes.",
   "restaurantes.indicadoresVoz.kpis.periodo30": "Últimos 30 días",
   "restaurantes.indicadoresVoz.kpis.periodoTodo": "Todo el tiempo registrado",
   "restaurantes.indicadoresVoz.kpis.completados": "Pedidos completados",
@@ -127,4 +126,8 @@ export const restaurantesIndicadoresVoz = {
   "restaurantes.indicadoresVoz.kpis.reintentar": "Reintentar",
   "restaurantes.indicadoresVoz.kpis.canceladosPct": "{cancelados} ({pct}), referencia menos de 5 %",
   "restaurantes.indicadoresVoz.kpis.concurrenciaLinea": "Llamadas al mismo tiempo: todavía no lo medimos.",
+  "restaurantes.indicadoresVoz.kpis.grupoPedidos": "Pedidos por voz",
+  "restaurantes.indicadoresVoz.kpis.grupoLlamadas": "Llamadas",
+  "restaurantes.indicadoresVoz.kpis.alcancePedidos": "{periodo}, todas las sucursales",
+  "restaurantes.indicadoresVoz.kpis.alcanceLlamadas": "este mes, esta sucursal",
 } as const satisfies ModuloEs;

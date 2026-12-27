@@ -1,6 +1,6 @@
 /*
  * Probador de conversación del Agente de WhatsApp (WidgetWhatsApp.tsx): botón + vista previa con el chat. Gemelo del probador de voz
- * (voz/globo-llamada.css y VistaPreviaLlamada de @atiende/ui): misma vista previa a pantalla
+ * (VistaPreviaLlamada de @atiende/ui): misma vista previa a pantalla
  * completa (cabecera de 3rem «‹ Atrás», columnas 3/5 y 2/5, fundido de 0.2 s) y mismo comportamiento de diálogo.
  *
  * Colores del chat: variables --wa-* (re-tematizables en un solo lugar). Los verdes y el beige son la marca de WhatsApp y NO existen en los

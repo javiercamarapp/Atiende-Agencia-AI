@@ -1,4 +1,4 @@
-// Probador de conversación del Agente de WhatsApp: gemelo del probador de voz (voz/GloboLlamada.tsx + VistaPreviaLlamada de @atiende/ui).
+// Probador de conversación del Agente de WhatsApp: gemelo del probador de voz (VistaPreviaLlamada de @atiende/ui).
 //  · GLOBO flotante «Probar conversación» (glifo de WhatsApp) abajo a la derecha, mismas medidas y entrada que el de voz; se oculta mientras
 //    la vista previa está abierta.
 //  · VISTA PREVIA a pantalla completa (fija, montada en <body>): cabecera «‹ Atrás», panel decorativo a la izquierda y el CHAT a

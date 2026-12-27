@@ -86,10 +86,21 @@ export function ResumenKpisVoz({ apiBaseUrl, token, propertyId, role, fetchImpl 
 
   return (
     <section aria-label={t("restaurantes.indicadoresVoz.kpis.seccion")} className="space-y-2" data-testid="resumen-kpis-voz">
-      <p className="text-xs text-muted-foreground">{t("restaurantes.indicadoresVoz.kpis.intro", { periodo: t(canales.periodo.acotado ? "restaurantes.indicadoresVoz.kpis.periodo30" : "restaurantes.indicadoresVoz.kpis.periodoTodo") })}</p>
-      <div className="kpis">
+      <div className="grid gap-[var(--gap)] lg:grid-cols-2">
+      <div className="min-w-0 space-y-2">
+      <h2 className="sec-t">
+        {t("restaurantes.indicadoresVoz.kpis.grupoPedidos")} <span className="font-normal text-muted-foreground">· {t("restaurantes.indicadoresVoz.kpis.alcancePedidos", { periodo: t(canales.periodo.acotado ? "restaurantes.indicadoresVoz.kpis.periodo30" : "restaurantes.indicadoresVoz.kpis.periodoTodo") })}</span>
+      </h2>
+      <div className="kpis !grid-cols-2">
         <StatCard tono="dark" label={t("restaurantes.indicadoresVoz.kpis.completados")} value={formatoPct1(completados)} nota={completados === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : `${t("restaurantes.indicadoresVoz.kpis.completadosNota", { completados: v.completed, pedidos: v.orders })} · ${t("restaurantes.indicadoresVoz.kpis.canceladosPct", { cancelados: t("restaurantes.indicadoresVoz.kpis.cancelados", { count: v.cancelled }), pct: formatoPct1(cancelacion) })}`} variante="neutra" />
         <StatCard label={t("restaurantes.indicadoresVoz.kpis.participacion")} value={formatoPct1(participacion)} nota={participacion === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidos") : t("restaurantes.indicadoresVoz.kpis.participacionNota", { pedidos: v.orders, total: canales.totalOrders })} variante="neutra" />
+      </div>
+      </div>
+      <div className="min-w-0 space-y-2">
+      <h2 className="sec-t">
+        {t("restaurantes.indicadoresVoz.kpis.grupoLlamadas")} <span className="font-normal text-muted-foreground">· {t("restaurantes.indicadoresVoz.kpis.alcanceLlamadas")}</span>
+      </h2>
+      <div className="kpis !grid-cols-2">
         {mes ? (
           <StatCard label={t("restaurantes.indicadoresVoz.kpis.llamadasMes")} value={String(mes.llamadas)} nota={t("restaurantes.indicadoresVoz.kpis.cerradas", { count: mes.llamadasCerradas })} variante="neutra" />
         ) : (
@@ -100,6 +111,8 @@ export function ResumenKpisVoz({ apiBaseUrl, token, propertyId, role, fetchImpl 
         ) : (
           <StatCard label={t("restaurantes.indicadoresVoz.kpis.escalacion")} value="—" sinDato={sinLlamadas} variante="neutra" />
         )}
+      </div>
+      </div>
       </div>
       <p className="text-xs text-muted-foreground">{t("restaurantes.indicadoresVoz.kpis.concurrenciaLinea")}</p>
       {voz.tipo === "error" && (

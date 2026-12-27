@@ -28,7 +28,7 @@ export function SecretoLlamadas({ apiBaseUrl, token, propertyId, nombreSucursal 
         <p className="m-0 text-ui font-semibold text-foreground">{t("restaurantes.agenteVoz.secreto.titulo")}</p>
         <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.agenteVoz.secreto.nota")}</p>
       </div>
-      <Button type="button" variant="outline" size="sm" onClick={() => setConfirmando(true)}>
+      <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => setConfirmando(true)}>
         <KeyRound aria-hidden="true" />
         {t("restaurantes.agenteVoz.secreto.generar")}
       </Button>

@@ -139,14 +139,14 @@ export function SelectorVoz({ vozId, onElegir, baseUrl, crearAudio = audioPorDef
         </p>
       </div>
       <p className="text-xs text-muted-foreground mb-2">{t("restaurantes.agenteVoz.selector.nota")}</p>
-      <div className="flex items-center gap-1.5 h-8 card px-2.5 mb-2">
+      <div className="flex items-center gap-1.5 h-8 card px-2.5 mb-2 max-md:h-11">
         <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
         <input
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
           placeholder={t("restaurantes.agenteVoz.selector.buscar")}
           aria-label={t("restaurantes.agenteVoz.selector.buscarEtiqueta")}
-          className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+          className="h-full w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
         />
       </div>
       {errorMuestra ? (
@@ -164,7 +164,7 @@ export function SelectorVoz({ vozId, onElegir, baseUrl, crearAudio = audioPorDef
                 type="button"
                 onClick={() => alternarMuestra(v)}
                 aria-label={t(sonando ? "restaurantes.agenteVoz.selector.detener" : "restaurantes.agenteVoz.selector.escuchar", { nombre: v.nombre })}
-                className={`relative w-8 h-8 rounded-full shrink-0 overflow-hidden flex items-center justify-center ${giroAvatar(v.id.charCodeAt(0) * 37, AVATARES_BASE)}`}
+                className={`relative w-8 h-8 max-md:w-11 max-md:h-11 rounded-full shrink-0 overflow-hidden flex items-center justify-center ${giroAvatar(v.id.charCodeAt(0) * 37, AVATARES_BASE)}`}
               >
                 <span
                   aria-hidden
@@ -173,7 +173,7 @@ export function SelectorVoz({ vozId, onElegir, baseUrl, crearAudio = audioPorDef
                 />
                 <span className="relative z-10 text-primary-foreground">{sonando ? <XCircle className="w-3.5 h-3.5" /> : <PlayCircle className="w-3.5 h-3.5" />}</span>
               </button>
-              <button type="button" onClick={() => onElegir(v.id)} className="min-w-0 flex-1 text-left" aria-label={t("restaurantes.agenteVoz.selector.elegir", { nombre: v.nombre })}>
+              <button type="button" onClick={() => onElegir(v.id)} className="min-w-0 flex-1 text-left max-md:min-h-11" aria-label={t("restaurantes.agenteVoz.selector.elegir", { nombre: v.nombre })}>
                 <span className="block text-sm text-foreground truncate">{v.nombre}</span>
                 <span className="block text-xs text-muted-foreground truncate">{v.tono}</span>
               </button>

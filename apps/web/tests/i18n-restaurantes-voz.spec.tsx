@@ -172,7 +172,7 @@ const conversaciones = () => <PestanaConversaciones conversaciones={{ estado: "l
 
 describe("Agente de voz ES/EN", () => {
   it("en espanol el DOM es identico con y sin IdiomaProvider (Resumen, Voz, Mensaje inicial y Herramientas)", async () => {
-    for (const tab of ["Resumen", "Voz", "Mensaje inicial", "Herramientas"]) {
+    for (const tab of ["Resumen", "Voz y saludo", "Qué sabe y qué hace"]) {
       const sin = await (async () => {
         const c = await montar(agente());
         if (tab !== "Resumen") await irA(c, tab);
@@ -196,24 +196,23 @@ describe("Agente de voz ES/EN", () => {
   it("en ingles sale en ingles, sin claves crudas; el saludo de ejemplo y los nombres de voz quedan tal cual", async () => {
     const c = await montar(<IdiomaProvider idiomaInicial="en">{agente()}</IdiomaProvider>);
     const tabs = Array.from(c.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
-    expect(tabs).toEqual(["Overview", "Voice", "Knowledge", "Behavior", "Opening message", "Tools", "Conversations", "Metrics"]);
+    expect(tabs).toEqual(["Overview", "Voice and greeting", "What it knows and does", "Calls"]);
     let texto = c.textContent ?? "";
-    for (const en of ["Kore, firm", "Open test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
+    for (const en of ["Kore, firm", "Test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
     for (const es of ["Servicio de voz", "Voz elegida", "Antes de salir en vivo", "Firme", "Pedidos completados"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Last 30 days");
     expect(texto).not.toContain("Últimos 30 días");
 
-    await irA(c, "Voice");
+    await irA(c, "Voice and greeting");
     texto = c.textContent ?? "";
     for (const en of ["Answer this branch’s calls", "Voices (30 of 30)", "Phone call voice"]) expect(texto, en).toContain(en);
     expect(c.querySelector("input[aria-label='Search voices']")?.getAttribute("placeholder")).toBe("Search by name or tone…");
 
-    await irA(c, "Opening message");
     texto = c.textContent ?? "";
     expect(texto).toContain("Transparency:");
     expect(c.querySelector("#voz-mensaje-inicial")?.getAttribute("placeholder")).toBe("Hola, le atiende el asistente virtual de …");
 
-    await irA(c, "Tools");
+    await irA(c, "What it knows and does");
     texto = c.textContent ?? "";
     expect(texto).toContain("What the agent can do during a call.");
     expect(texto).toContain("Find product");

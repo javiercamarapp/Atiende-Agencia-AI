@@ -114,33 +114,33 @@ describe("<AgenteVozPage /> pestañas", () => {
     const nombre = () => document.activeElement?.textContent;
     pestana("Resumen").focus();
     expect(pestana("Resumen").tabIndex).toBe(0);
-    expect(pestana("Voz").tabIndex).toBe(-1);
+    expect(pestana("Voz y saludo").tabIndex).toBe(-1);
     keydown(pestana("Resumen"), "ArrowRight");
-    expect(nombre()).toBe("Voz");
-    expect(pestana("Voz").getAttribute("aria-selected")).toBe("true");
-    expect(pestana("Voz").tabIndex).toBe(0);
+    expect(nombre()).toBe("Voz y saludo");
+    expect(pestana("Voz y saludo").getAttribute("aria-selected")).toBe("true");
+    expect(pestana("Voz y saludo").tabIndex).toBe(0);
     expect(pestana("Resumen").tabIndex).toBe(-1);
-    keydown(pestana("Voz"), "ArrowLeft");
+    keydown(pestana("Voz y saludo"), "ArrowLeft");
     expect(nombre()).toBe("Resumen");
     keydown(pestana("Resumen"), "ArrowLeft"); // vuelta al final
-    expect(nombre()).toBe("Indicadores");
-    keydown(pestana("Indicadores"), "ArrowRight"); // vuelta al inicio
+    expect(nombre()).toBe("Llamadas");
+    keydown(pestana("Llamadas"), "ArrowRight"); // vuelta al inicio
     expect(nombre()).toBe("Resumen");
     keydown(pestana("Resumen"), "End");
-    expect(nombre()).toBe("Indicadores");
-    keydown(pestana("Indicadores"), "Home");
+    expect(nombre()).toBe("Llamadas");
+    keydown(pestana("Llamadas"), "Home");
     expect(nombre()).toBe("Resumen");
     keydown(pestana("Resumen"), "a"); // otra tecla no mueve nada
     expect(nombre()).toBe("Resumen");
   });
 
-  it("tiene las 8 pestañas en orden y abre en Resumen", async () => {
+  it("tiene cuatro pestañas en orden y abre en Resumen", async () => {
     await pintar();
     const nombres = Array.from(rendered!.container.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
-    expect(nombres).toEqual(["Resumen", "Voz", "Conocimiento", "Comportamiento", "Mensaje inicial", "Herramientas", "Conversaciones", "Indicadores"]);
+    expect(nombres).toEqual(["Resumen", "Voz y saludo", "Qué sabe y qué hace", "Llamadas"]);
     expect(pestana("Resumen").getAttribute("aria-selected")).toBe("true");
-    await irA("Voz");
-    expect(pestana("Voz").getAttribute("aria-selected")).toBe("true");
+    await irA("Voz y saludo");
+    expect(pestana("Voz y saludo").getAttribute("aria-selected")).toBe("true");
     expect(pestana("Resumen").getAttribute("aria-selected")).toBe("false");
   });
 
@@ -159,7 +159,7 @@ describe("<AgenteVozPage /> pestañas", () => {
 describe("pestaña Voz (sin clonación)", () => {
   it("lista las 30 voces de Gemini, con búsqueda, y no ofrece nada de ElevenLabs ni de clonación", async () => {
     await pintar();
-    await irA("Voz");
+    await irA("Voz y saludo");
     expect(rendered!.container.querySelectorAll("[data-voz]")).toHaveLength(30);
     expect(texto()).toContain("30 de 30");
     expect(boton("Clonar")).toBeUndefined();
@@ -177,21 +177,21 @@ describe("pestaña Voz (sin clonación)", () => {
 
   it("voz de la llamada telefonica: con la base migrada (103) ofrece el selector con la voz guardada; sin ella, un aviso honesto", async () => {
     await pintar({ config: { status: 200, body: { ...CONFIG, vozTelefono: "sDh3eviBhiuHKi0MjTNq", vozTelefonoDisponible: true } } });
-    await irA("Voz");
+    await irA("Voz y saludo");
     expect(rendered!.container.querySelector('[data-testid="selector-voz-telefono"]')).not.toBeNull();
     expect(rendered!.container.querySelector('[data-testid="aviso-voz-telefono"]')).toBeNull();
     expect(texto()).toContain("Voz de la llamada telefónica");
     rendered!.unmount();
     rendered = undefined;
     await pintar();
-    await irA("Voz");
+    await irA("Voz y saludo");
     expect(rendered!.container.querySelector('[data-testid="selector-voz-telefono"]')).toBeNull();
     expect(rendered!.container.querySelector('[data-testid="aviso-voz-telefono"]')!.textContent).toMatch(/Por ahora las llamadas usan la voz Regina/);
   });
 
   it("marca la voz guardada, deja elegir otra y guarda con PUT del cuerpo exacto", async () => {
     await pintar({ put: (body) => ({ status: 200, body: { ...CONFIG, ...body } }) });
-    await irA("Voz");
+    await irA("Voz y saludo");
     expect(rendered!.container.querySelector('[data-voz="Kore"]')!.getAttribute("aria-selected")).toBe("true");
     const guardar = boton("Guardar cambios") as HTMLButtonElement;
     expect(guardar.disabled).toBe(true); // nada cambió
@@ -212,7 +212,7 @@ describe("pestaña Voz (sin clonación)", () => {
 
   it("si guardar falla muestra el error real y conserva los cambios", async () => {
     await pintar({ put: () => ({ status: 403, body: { message: "No tienes permiso para realizar esta acción." } }) });
-    await irA("Voz");
+    await irA("Voz y saludo");
     click(boton("Elegir la voz Puck")!);
     click(boton("Guardar cambios")!);
     await settle();
@@ -229,7 +229,7 @@ describe("pestaña Voz (sin clonación)", () => {
       return a.audio;
     };
     await pintar({}, { crearAudio });
-    await irA("Voz");
+    await irA("Voz y saludo");
     const girando = () => rendered!.container.querySelector('[data-voz="Zephyr"] [data-girando]')!.getAttribute("data-girando");
     expect(girando()).toBe("false");
     click(boton("Escuchar una muestra de Zephyr")!);
@@ -244,7 +244,7 @@ describe("pestaña Voz (sin clonación)", () => {
   it("si la muestra no existe todavía lo dice, sin inventar audio", async () => {
     const crearAudio = (): MuestraAudio => ({ play: async () => { throw new Error("404"); }, pause: () => undefined, onended: null, onerror: null });
     await pintar({}, { crearAudio });
-    await irA("Voz");
+    await irA("Voz y saludo");
     click(boton("Escuchar una muestra de Kore")!);
     await settle();
     expect(texto()).toContain("La muestra de Kore todavía no está disponible.");
@@ -255,9 +255,9 @@ describe("pestaña Voz (sin clonación)", () => {
 describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
   it("edita el comportamiento y el habilitado y los manda en el PUT con los nombres reales de la API", async () => {
     await pintar({ put: (body) => ({ status: 200, body: { ...CONFIG, ...body } }) });
-    await irA("Comportamiento");
+    await irA("Voz y saludo");
     changeValue(rendered!.container.querySelector<HTMLTextAreaElement>("#voz-prompt")!, "Sé breve.");
-    await irA("Voz");
+    await irA("Voz y saludo");
     click(rendered!.container.querySelector<HTMLInputElement>("#voz-habilitado")!);
     click(boton("Guardar cambios")!);
     await settle();
@@ -269,7 +269,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
 
   it("Conocimiento (owner): lista las entradas reales de la API, con su uso del tope y sin el aviso viejo de 'no se guardan'", async () => {
     await pintar({ conocimiento: { status: 200, body: { disponible: true, topeCaracteres: 6000, entradas: [ENTRADA, { ...ENTRADA, id: "k2", titulo: "Borrador de importar", estado: "borrador", origen: "importado" }] } } });
-    await irA("Conocimiento");
+    await irA("Qué sabe y qué hace");
     expect(rendered!.container.querySelector('[data-testid="aviso-conocimiento"]')).toBeNull();
     expect(rendered!.container.querySelector('[data-entrada="k1"]')!.textContent).toContain("Hay estacionamiento gratuito");
     expect(rendered!.container.querySelector('[data-entrada="k2"]')!.textContent).toContain("Borrador por aprobar");
@@ -279,7 +279,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
 
   it("Conocimiento: crea una entrada con el cuerpo exacto de la API y recarga la lista; el rechazo del servidor (precio) se muestra tal cual", async () => {
     await pintar({ conocimientoPost: () => ({ status: 400, body: { error: "validation_error", message: "No incluya precios: el agente los toma siempre del menú real." } }) });
-    await irA("Conocimiento");
+    await irA("Qué sabe y qué hace");
     click(boton("Agregar entrada")!);
     await settle();
     const form = rendered!.container.querySelector('section[aria-label="Nueva entrada"]')!;
@@ -294,7 +294,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
 
   it("Conocimiento: base sin migrar (disponible: false) dice 'No disponible aún' y no ofrece guardar", async () => {
     await pintar({ conocimiento: { status: 200, body: { disponible: false, topeCaracteres: 6000, entradas: [] } } });
-    await irA("Conocimiento");
+    await irA("Qué sabe y qué hace");
     expect(rendered!.container.querySelector('[data-testid="conocimiento-no-disponible"]')!.textContent).toContain("todavía no está activo");
     expect(boton("Agregar entrada")).toBeUndefined();
   });
@@ -310,7 +310,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
 
   it("sin configuración guardada no se puede guardar hasta elegir una voz", async () => {
     await pintar({ config: { status: 200, body: { ...CONFIG, configurada: false, habilitado: false, voiceId: "", comportamiento: "", mensajeInicial: "" } } });
-    await irA("Comportamiento");
+    await irA("Voz y saludo");
     changeValue(rendered!.container.querySelector<HTMLTextAreaElement>("#voz-prompt")!, "Sé breve.");
     expect((boton("Guardar cambios") as HTMLButtonElement).disabled).toBe(true);
     expect(rendered!.container.querySelector('[data-testid="aviso-elegir-voz"]')).not.toBeNull();
@@ -324,7 +324,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
 
   it("Mensaje inicial: la casilla del saludo no interrumpible se lee de la API, se explica y se manda en el PUT", async () => {
     await pintar({ config: { status: 200, body: { ...CONFIG, mensajeInicialInterrumpible: true } }, put: (body) => ({ status: 200, body: { ...CONFIG, ...body } }) });
-    await irA("Mensaje inicial");
+    await irA("Voz y saludo");
     const casilla = () => rendered!.container.querySelector<HTMLInputElement>("#voz-saludo-interrumpible")!;
     expect(casilla().checked).toBe(true);
     expect(texto()).toContain("el agente se calla");
@@ -340,7 +340,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
 
   it("Mensaje inicial muestra siempre el aviso de asistente virtual y alerta si el texto no lo dice", async () => {
     await pintar();
-    await irA("Mensaje inicial");
+    await irA("Voz y saludo");
     expect(rendered!.container.querySelector('[data-testid="aviso-asistente-virtual"]')!.textContent).toMatch(/asistente virtual/i);
     expect(rendered!.container.querySelector('[data-testid="alerta-sin-asistente-virtual"]')).toBeNull(); // el guardado ya lo dice
 
@@ -358,7 +358,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
     const pasos = Array.from(rendered!.container.querySelectorAll("[data-ok]")).map((li) => li.getAttribute("data-ok"));
     expect(pasos).toEqual(["false", "true", "true"]); // lo pendiente va primero
     click(boton("Escribir saludo")!);
-    expect(pestana("Mensaje inicial").getAttribute("aria-selected")).toBe("true");
+    expect(pestana("Voz y saludo").getAttribute("aria-selected")).toBe("true");
   });
 });
 
@@ -376,7 +376,7 @@ describe("Herramientas (contador real o estado honesto)", () => {
 
   it("sin historial disponible no muestra ningún '0 ejecuciones': dice que no hay datos y por qué", async () => {
     await pintar({ conversaciones: { status: 404 } });
-    await irA("Herramientas");
+    await irA("Qué sabe y qué hace");
     expect(texto()).not.toMatch(/0 ejecuciones/);
     expect(rendered!.container.querySelectorAll('[data-testid^="ejecuciones-"]')).toHaveLength(0);
     expect(rendered!.container.querySelector('[data-testid="motivo-sin-ejecuciones"]')!.textContent).toContain("todavía no está disponible");
@@ -384,7 +384,7 @@ describe("Herramientas (contador real o estado honesto)", () => {
 
   it("con el formato real de la API (sin herramientas por llamada) lo dice en vez de contar cero", async () => {
     await pintar();
-    await irA("Herramientas");
+    await irA("Qué sabe y qué hace");
     expect(rendered!.container.querySelector('[data-testid="motivo-sin-ejecuciones"]')!.textContent).toContain("no reporta");
     expect(texto()).not.toMatch(/0 ejecuciones/);
   });
@@ -393,7 +393,7 @@ describe("Herramientas (contador real o estado honesto)", () => {
 describe("Conversaciones", () => {
   it("lista fecha, duración, costo y resultado reales, y abre la transcripción", async () => {
     await pintar();
-    await irA("Conversaciones");
+    await irA("Llamadas");
     const fila1 = rendered!.container.querySelector('[data-conversacion="c1"]')!.textContent!;
     expect(fila1).toContain("2:05");
     expect(fila1).toContain("US$0.043");
@@ -413,7 +413,7 @@ describe("Conversaciones", () => {
 
   it("una conversación sin transcripción lo dice", async () => {
     await pintar({ detalle: { status: 200, body: { ...LISTA[1], turnos: [] } } });
-    await irA("Conversaciones");
+    await irA("Llamadas");
     const botones = Array.from(rendered!.container.querySelectorAll<HTMLButtonElement>("button")).filter((b) => b.textContent === "Ver transcripción");
     click(botones[1]!);
     await settle();
@@ -422,14 +422,14 @@ describe("Conversaciones", () => {
 
   it("lista vacía: estado vacío honesto", async () => {
     await pintar({ conversaciones: { status: 200, body: { ...CONVERSACIONES, total: 0, items: [] } } });
-    await irA("Conversaciones");
+    await irA("Llamadas");
     expect(texto()).toContain("Todavía no hay conversaciones de voz registradas");
   });
 
   it("404/503: explica que el historial aún no está disponible y no inventa llamadas", async () => {
     for (const status of [404, 503]) {
       await pintar({ conversaciones: { status } });
-      await irA("Conversaciones");
+      await irA("Llamadas");
       expect(texto()).toContain("Historial no disponible todavía");
       expect(rendered!.container.querySelectorAll("[data-conversacion]")).toHaveLength(0);
       rendered!.unmount();
@@ -439,7 +439,7 @@ describe("Conversaciones", () => {
 
   it("un error real del servidor se muestra como error con opción de reintentar", async () => {
     await pintar({ conversaciones: { status: 500, body: { message: "Falla interna" } } });
-    await irA("Conversaciones");
+    await irA("Llamadas");
     expect(texto()).toContain("Falla interna");
     expect(boton("Reintentar")).toBeDefined();
   });
@@ -451,7 +451,7 @@ describe("servicio de voz no disponible (config 404/503)", () => {
     expect(rendered!.container.querySelector('[data-testid="aviso-servicio"]')!.textContent).toContain("todavía no está activo");
     expect(texto()).toContain("Todavía no está activo en tu cuenta.");
     expect(texto()).toContain("Sin historial todavía");
-    await irA("Mensaje inicial");
+    await irA("Voz y saludo");
     changeValue(rendered!.container.querySelector<HTMLTextAreaElement>("#voz-mensaje-inicial")!, "Hola, asistente virtual");
     expect((boton("Guardar cambios") as HTMLButtonElement).disabled).toBe(true);
     click(boton("Guardar cambios")!);
@@ -462,7 +462,7 @@ describe("servicio de voz no disponible (config 404/503)", () => {
     await pintar({ config: { status: 200, body: { config: null } } });
     expect(texto()).toContain("Esta sucursal aún no tiene configuración guardada.");
     expect(boton("Elegir voz")).toBeDefined();
-    await irA("Voz");
+    await irA("Voz y saludo");
     expect(rendered!.container.querySelector('[aria-selected="true"][data-voz]')).toBeNull();
   });
 
@@ -496,7 +496,7 @@ function entornoFalso() {
 describe("llamada de prueba (vista previa real)", () => {
   it("sin credencial en el servidor dice 'No disponible' con el motivo, bloquea el botón y no simula nada", async () => {
     await pintar({ catalogo: { status: 200, body: { proveedor: "gemini-3.8-live", salud: { ok: false, detalle: "Voz no configurada: falta GEMINI_API_KEY." }, voces: [] } } });
-    click(boton("Vista previa")!);
+    click(boton("Probar llamada")!);
     await settle();
     expect(texto()).toContain("No disponible: Voz no configurada: falta GEMINI_API_KEY.");
     expect(texto()).not.toMatch(/simulaci[oó]n|demostraci[oó]n/i);
@@ -510,7 +510,7 @@ describe("llamada de prueba (vista previa real)", () => {
   it("con credencial pide la sesión efímera con la voz guardada, conecta y queda escuchando; al salir cuelga", async () => {
     const { entorno, socket } = entornoFalso();
     await pintar({}, { entornoVoz: entorno });
-    click(boton("Vista previa")!);
+    click(boton("Probar llamada")!);
     await settle();
     // «No disponible:» es el aviso de la vista previa; «No disponible ahora» (titulo de EstadoError, auditoria R2 #12) es de otra seccion.
     expect(texto()).not.toContain("No disponible:");
@@ -530,29 +530,20 @@ describe("llamada de prueba (vista previa real)", () => {
     expect(rendered!.container.querySelector('[role="tablist"]')).not.toBeNull();
   });
 
-  it("el globo flotante «Iniciar llamada» abre la vista previa y se oculta mientras está abierta", async () => {
+  it("«Probar llamada» es la única entrada a la prueba; quien no es dueño ni administrador no la ve", async () => {
     await pintar({}, { entornoVoz: entornoFalso().entorno });
-    const globo = () => document.body.querySelector<HTMLButtonElement>('[data-testid="globo-llamada"]');
-    expect(globo()?.textContent).toContain("Iniciar llamada");
-    click(globo()!);
-    await settle();
-    expect(rendered!.container.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(globo()).toBeNull();
-    click(boton("Atrás")!);
-    await settle();
-    expect(globo()).not.toBeNull();
-  });
-
-  it("el globo de llamada no se muestra a quien no es owner/admin", async () => {
+    const entradas = () => [...document.body.querySelectorAll("button")].filter((b) => /llamada/i.test(b.textContent ?? "") && b.getAttribute("role") !== "tab");
+    expect(entradas().map((b) => b.textContent)).toEqual(["Probar llamada"]);
+    rendered!.unmount();
     stub({});
     rendered = renderComponent(<AgenteVozPage {...CTX} role="staff" />);
     await settle();
-    expect(document.body.querySelector('[data-testid="globo-llamada"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="probar-llamada"]')).toBeNull();
   });
 
   it("el encabezado de la vista previa lleva el nombre de la sucursal activa (como el original) y el chip arranca en «Vista previa»", async () => {
     await pintar({}, { entornoVoz: entornoFalso().entorno });
-    click(boton("Vista previa")!);
+    click(boton("Probar llamada")!);
     await settle();
     expect(rendered!.container.querySelector('[role="dialog"]')!.textContent).toContain("Sucursal Centro");
     expect(rendered!.container.querySelector('[data-testid="chip-estado"]')!.textContent).toBe("Vista previa");
@@ -562,7 +553,7 @@ describe("llamada de prueba (vista previa real)", () => {
   it("si la API responde 503 al emitir la sesión (la credencial se perdió) muestra el error y no abre ningún socket", async () => {
     const { entorno, socket } = entornoFalso();
     await pintar({ preview: { status: 503, body: { message: "Voz no configurada: falta GEMINI_API_KEY." } } }, { entornoVoz: entorno });
-    click(boton("Vista previa")!);
+    click(boton("Probar llamada")!);
     await settle();
     click(boton("Iniciar llamada de prueba")!);
     await settle();
@@ -572,7 +563,7 @@ describe("llamada de prueba (vista previa real)", () => {
 
   it("con el servicio de voz apagado (config 503) la llamada de prueba dice que no está activo", async () => {
     await pintar({ config: { status: 503 }, conversaciones: { status: 503 } });
-    click(boton("Vista previa")!);
+    click(boton("Probar llamada")!);
     await settle();
     expect(texto()).toContain("El servicio de voz todavía no está activo en tu cuenta.");
   });

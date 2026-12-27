@@ -109,7 +109,6 @@ export const restaurantesIndicadoresVozEn: Traduccion<typeof restaurantesIndicad
   "restaurantes.indicadoresVoz.kpis.sinPermiso": "Only the owner or an admin can see this month's calls.",
   "restaurantes.indicadoresVoz.kpis.sinTelemetria": "We don’t measure calls on your account yet.",
   "restaurantes.indicadoresVoz.kpis.seccion": "Voice channel metrics",
-  "restaurantes.indicadoresVoz.kpis.intro": "{periodo}. Orders cover all branches; calls are this branch’s for the month.",
   "restaurantes.indicadoresVoz.kpis.periodo30": "Last 30 days",
   "restaurantes.indicadoresVoz.kpis.periodoTodo": "All recorded time",
   "restaurantes.indicadoresVoz.kpis.completados": "Orders completed",
@@ -127,4 +126,8 @@ export const restaurantesIndicadoresVozEn: Traduccion<typeof restaurantesIndicad
   "restaurantes.indicadoresVoz.kpis.reintentar": "Retry",
   "restaurantes.indicadoresVoz.kpis.canceladosPct": "{cancelados} ({pct}), reference under 5%",
   "restaurantes.indicadoresVoz.kpis.concurrenciaLinea": "Simultaneous calls: we don't measure it yet.",
+  "restaurantes.indicadoresVoz.kpis.grupoPedidos": "Voice orders",
+  "restaurantes.indicadoresVoz.kpis.grupoLlamadas": "Calls",
+  "restaurantes.indicadoresVoz.kpis.alcancePedidos": "{periodo}, all locations",
+  "restaurantes.indicadoresVoz.kpis.alcanceLlamadas": "this month, this location",
 };

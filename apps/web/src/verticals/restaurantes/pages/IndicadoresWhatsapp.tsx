@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import { Callout, DataTable, EstadoCargando, EstadoError, EstadoVacio, Leyenda, Linea, PageContainer, PageHeader, Plegado, Selector, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, Tarjeta, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
+import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { restaurantesIndicadoresWhatsapp } from "@atiende/ui/i18n/restaurantes/indicadoresWhatsapp";
 import { ConocimientoNegocio } from "../components/ConocimientoNegocio.tsx";
 import { fetchWhatsappKpi } from "../lib/whatsapp-kpi-client.ts";
@@ -129,8 +130,7 @@ export function IndicadoresWhatsappPage({ apiBaseUrl, token, propertyId, role, n
 
   return (
     <>
-    {/* pb-24: el globo flotante «Probar conversación» (fixed, 56 px + 24 px de margen) no debe tapar el ultimo texto de la pagina. */}
-    <PageContainer padding="none" className={puedeVer ? "pb-24" : undefined}>
+    <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.indicadoresWhatsapp.titulo")}
         descripcion={t("restaurantes.indicadoresWhatsapp.subtitulo")}
@@ -189,7 +189,7 @@ export function IndicadoresWhatsappPage({ apiBaseUrl, token, propertyId, role, n
         </Tabs>
       )}
     </PageContainer>
-    {/* Chat de WhatsApp de demostración (globo flotante «Probar conversación»), como el probador de voz: prueba el agente real sin efectos. */}
+    {/* Chat de WhatsApp de demostración (botón «Probar conversación» al final): prueba el agente real sin efectos. */}
     {puedeVer ? <WidgetWhatsApp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(nombreSucursal ? { nombreNegocio: nombreSucursal } : {})} /> : null}
     </>
   );
@@ -212,19 +212,31 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
         </Callout>
       ) : null}
 
-      <div className="kpis k3">
-        <StatCard
-          tono="dark"
-          label={t("restaurantes.indicadoresWhatsapp.kpi.conversion")}
-          value={t("restaurantes.indicadoresWhatsapp.kpi.deTotal", { con: r.conversacionesConPedido, total: r.conversaciones })}
-          {...(r.conversionPct === null ? { sinDato: t("restaurantes.indicadoresWhatsapp.kpi.sinConversaciones") } : { nota: t("restaurantes.indicadoresWhatsapp.kpi.conversionPct", { pct: formatoPct(r.conversionPct) }) })}
-        />
+      <Tarjeta titulo={t("restaurantes.indicadoresWhatsapp.barra.titulo", { con: r.conversacionesConPedido, total: r.conversaciones })}>
+        {r.conversaciones > 0 ? (
+          <>
+            <BarraPartes
+              total={r.conversaciones}
+              partes={[
+                { id: "pedido", etiqueta: t("restaurantes.indicadoresWhatsapp.barra.conPedido"), valor: r.conversacionesConPedido, tono: "acento" },
+                { id: "sin", etiqueta: t("restaurantes.indicadoresWhatsapp.barra.sinPedido"), valor: r.conversaciones - r.conversacionesConPedido, tono: "contorno" },
+              ]}
+              texto={t("restaurantes.indicadoresWhatsapp.barra.titulo", { con: r.conversacionesConPedido, total: r.conversaciones })}
+            />
+            <p className="m-0 mt-2 text-sm text-muted-foreground">{t("restaurantes.indicadoresWhatsapp.kpi.conversionPct", { pct: formatoPct(r.conversionPct) })}</p>
+          </>
+        ) : (
+          <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.indicadoresWhatsapp.kpi.sinConversaciones")}</p>
+        )}
+      </Tarjeta>
+
+      <div className="kpis !grid-cols-2">
         <StatCard
           label={t("restaurantes.indicadoresWhatsapp.kpi.handoff")}
           value={formatoPct(r.handoffPct)}
           {...(r.handoffPct === null
             ? { sinDato: t("restaurantes.indicadoresWhatsapp.kpi.sinConversaciones") }
-            : { nota: t("restaurantes.indicadoresWhatsapp.kpi.handoffNota", { con: r.conversacionesConHandoff, total: r.conversaciones }) })}
+            : { nota: `${t("restaurantes.indicadoresWhatsapp.kpi.handoffNota", { con: r.conversacionesConHandoff, total: r.conversaciones })}. ${t("restaurantes.indicadoresWhatsapp.barra.aparte")}` })}
         />
         <StatCard
           label={t("restaurantes.indicadoresWhatsapp.kpi.costoPedido")}

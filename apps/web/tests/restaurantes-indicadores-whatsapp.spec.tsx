@@ -64,8 +64,8 @@ describe("<IndicadoresWhatsappPage />", () => {
     await pintar(stub({ 14: { status: 200, body: kpi() } }));
     const t = texto();
     expect(t).toContain("Conversaciones nuevas");
-    expect(t).toContain("Terminaron en pedido");
-    expect(t).toContain("4 de 10");
+    expect(t).toContain("4 de 10 conversaciones terminaron en pedido");
+    expect(t).toContain("6Sin pedido");
     expect(t).toContain("40 % de las conversaciones nuevas");
     expect(t).toContain("Pasaron a una persona");
     expect(t).toContain("Costo de IA por pedido");
@@ -123,7 +123,7 @@ describe("<IndicadoresWhatsappPage />", () => {
     click(reintentar!);
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(texto()).toContain("Terminaron en pedido");
+    expect(texto()).toContain("terminaron en pedido");
   });
 
   it("cambiar el periodo vuelve a pedir ese rango", async () => {
@@ -179,7 +179,7 @@ describe("<IndicadoresWhatsappPage />", () => {
     it("base sin la 066 (entrega.disponible=false) o API sin el bloque: estado honesto 'no disponible aún' y el KPI de conversaciones sigue", async () => {
       await pintar(stub({ 14: { status: 200, body: kpi({ entrega: entrega({ disponible: false, serie: [] }) }) } }));
       expect(rendered!.container.querySelector("[data-testid=entrega-no-disponible]")?.textContent).toContain("Todavía no medimos la entrega");
-      expect(texto()).toContain("Terminaron en pedido");
+      expect(texto()).toContain("terminaron en pedido");
       expect(rendered!.container.querySelector("[data-testid=entrega-avisos]")).toBeNull();
       rendered!.unmount();
       await pintar(stub({ 14: { status: 200, body: kpi() } }));
