@@ -5,10 +5,12 @@
 // para esto -- se muestra el secreto para captura manual y el enlace otpauth:// (que las
 // apps autenticadoras de escritorio y los gestores de contrasenas abren directo).
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Textarea, cn, localeActivo, useT } from "@atiende/ui";
-import type { DataTableColumna, Traductor } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, ListaPorDia, NativeSelect, PageContainer, StatusBadge, Textarea, cn, localeActivo, useT } from "@atiende/ui";
+import type { Traductor } from "@atiende/ui";
+import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
-import { idEnSesion, nombrePersona, paginacionSi } from "../lib/nombres-plataforma.ts";
+import { diaDeMs, horaDe, tituloDia } from "../lib/dia-bitacora.ts";
+import { idEnSesion, nombrePersona } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp, verificarMfa } from "../lib/stepup.ts";
 
 interface MfaEstado {
@@ -33,6 +35,7 @@ interface EventoSeguridad {
 }
 
 const OTRA_PERSONA = "otra";
+const POR_PAGINA = 15;
 
 const PREFIJO_EVENTO = "superadmin.seguridad.evento.";
 /** El evento en claro; uno nuevo sin texto propio se muestra con su clave. */
@@ -56,9 +59,10 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
 const fechaHora = (ms: number) => new Date(ms).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
 
 export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
-  const t = useT(superadminSeguridad);
+  const t = useT(superadminComun, superadminSeguridad);
   const [estado, setEstado] = useState<MfaEstado | null>(null);
   const [eventos, setEventos] = useState<readonly EventoSeguridad[]>([]);
+  const [paginas, setPaginas] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
   const [enrolamiento, setEnrolamiento] = useState<{ secreto: string; otpauthUri: string } | null>(null);
@@ -161,11 +165,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
     .map(([id, nombre]) => ({ id, nombre: nombrePersona(t, id, token, nombre) }));
   const escribirId = otroId || personas.length === 0;
 
-  const columnas: readonly DataTableColumna<EventoSeguridad>[] = [
-    { id: "que", encabezado: t("superadmin.seguridad.col.que"), principal: true, celda: (ev) => <span className="font-medium text-foreground">{textoEvento(t, ev.evento)}</span> },
-    { id: "quien", encabezado: t("superadmin.seguridad.col.quien"), celda: (ev) => <span title={ev.actorUserId ?? undefined}>{ev.actorUserId ? nombrePersona(t, ev.actorUserId, token, ev.actor?.nombre ?? ev.actor?.correo) : "—"}</span> },
-    { id: "cuando", encabezado: t("superadmin.seguridad.col.cuando"), alinear: "right", celda: (ev) => fechaHora(ev.ocurrioEnMs) },
-  ];
+  const visibles = eventos.slice(0, POR_PAGINA * paginas);
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
@@ -178,8 +178,8 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle>{t("superadmin.seguridad.tuya")}</CardTitle>
-              {estado.inscrito ? <StatusBadge tone="success">{t("superadmin.seguridad.activa")}</StatusBadge> : <StatusBadge tone={estado.pendiente ? "warning" : "neutral"}>{t(estado.pendiente ? "superadmin.seguridad.pendiente" : "superadmin.seguridad.inactiva")}</StatusBadge>}
-              {estado.obligatoria && <StatusBadge tone="info">{t("superadmin.seguridad.obligatoria")}</StatusBadge>}
+              {estado.inscrito ? <StatusBadge tone="neutral">{t("superadmin.seguridad.activa")}</StatusBadge> : <StatusBadge tone={estado.pendiente ? "warning" : "neutral"}>{t(estado.pendiente ? "superadmin.seguridad.pendiente" : "superadmin.seguridad.inactiva")}</StatusBadge>}
+              {estado.obligatoria && <StatusBadge tone="neutral">{t("superadmin.seguridad.obligatoria")}</StatusBadge>}
               {estado.bloqueadoHastaMs && <StatusBadge tone="danger">{t("superadmin.seguridad.bloqueada", { fecha: fechaHora(estado.bloqueadoHastaMs) })}</StatusBadge>}
             </div>
             <CardDescription>{t("superadmin.seguridad.descripcion")}</CardDescription>
@@ -241,7 +241,33 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
           <CardTitle>{t("superadmin.seguridad.bitacora")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.seguridad.bitacora")} columnas={columnas} filas={eventos} obtenerId={(ev) => ev.id} paginacion={paginacionSi(eventos, 15)} vacio={{ mensaje: t("superadmin.seguridad.bitacoraVacia") }} />
+          {eventos.length === 0 ? (
+            <p className="text-ui text-muted-foreground">{t("superadmin.seguridad.bitacoraVacia")}</p>
+          ) : (
+            <ListaPorDia
+              aria={t("superadmin.seguridad.bitacora")}
+              filas={visibles}
+              idDe={(ev) => ev.id}
+              diaDe={(ev) => diaDeMs(ev.ocurrioEnMs)}
+              tituloDia={tituloDia}
+              fila={(ev) => (
+                <div className="flex items-baseline justify-between gap-3 text-ui">
+                  <span className="min-w-0">
+                    <span className="font-semibold text-foreground">{textoEvento(t, ev.evento)}</span>
+                    <span className="block text-xs text-muted-foreground" title={ev.actorUserId ?? undefined}>
+                      {ev.actorUserId ? nombrePersona(t, ev.actorUserId, token, ev.actor?.nombre ?? ev.actor?.correo) : "—"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{horaDe(ev.ocurrioEnMs)}</span>
+                </div>
+              )}
+            />
+          )}
+          {visibles.length < eventos.length && (
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setPaginas((n) => n + 1)}>
+              {t("superadmin.comun.verMas", { n: Math.min(POR_PAGINA, eventos.length - visibles.length) })}
+            </Button>
+          )}
         </CardContent>
       </Card>
 
