@@ -146,7 +146,6 @@ describe("<AgenteVozPage /> pestañas", () => {
 
   it("Resumen: voz elegida, servicio disponible, totales reales de llamadas y lista de pendientes", async () => {
     await pintar();
-    const t = texto();
     expect(rendered!.container.querySelector('[data-testid="voz-lista"]')!.textContent).toContain("Kore, firme");
     const llamadas = rendered!.container.querySelector('[data-testid="resumen-llamadas"]')!.textContent!;
     expect(llamadas).toContain("2"); // conversaciones
