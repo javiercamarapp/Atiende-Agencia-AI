@@ -10,6 +10,7 @@ import { atenderLlamada } from "./llamada.ts";
 import type { DepsAtencion, ResumenAtencion } from "./llamada.ts";
 import { CUPOS_LLAMADAS_POR_OMISION, normalizarNumero } from "./config.ts";
 import type { ConfigWorker } from "./config.ts";
+import { numerosDeCabeceraDesvio } from "./telefono-llamante.ts";
 import type { LlamadaTelefonica, TelefoniaPort } from "./telefonia/puerto.ts";
 
 export interface EstadoSalud {
@@ -95,13 +96,15 @@ export class Worker {
   }
 
   /** Motivo por el que esta llamada no se atiende, o `null` si hay lugar (y entonces cuenta para el tope por hora de su telefono). */
-  private sinCupo(linea: string, sipFrom: string | null, ahora: number = Date.now()): "worker_lleno" | "numero_lleno" | "llamante_repetido" | null {
+  private sinCupo(linea: string, tel: Pick<LlamadaTelefonica, "sipFrom" | "desviadaDesde">, ahora: number = Date.now()): "worker_lleno" | "numero_lleno" | "llamante_repetido" | null {
     const cupos = this.o.config.cupos ?? CUPOS_LLAMADAS_POR_OMISION;
     if (this.activas.size >= cupos.simultaneas) return "worker_lleno";
     if ((this.enCursoPorNumero.get(linea) ?? 0) >= cupos.simultaneasPorNumero) return "numero_lleno";
     // Sin telefono de origen no hay a quien contar: esas llamadas solo tienen los topes de arriba.
-    const digitos = /[0-9]{7,}/.exec((sipFrom ?? "").replace(/[\s().-]/g, ""))?.[0]?.slice(-10);
+    const digitos = /[0-9]{7,}/.exec((tel.sipFrom ?? "").replace(/[\s().-]/g, ""))?.[0]?.slice(-10);
     if (!digitos) return null;
+    // Con un desvio, el origen puede ser la linea de la propia sucursal: es de todos sus clientes, no de un llamante (ver telefono-llamante.ts).
+    if (this.o.config.dnis.has(digitos) || this.o.config.dnis.get(linea)?.numerosSucursal.includes(digitos) || numerosDeCabeceraDesvio(tel.desviadaDesde).includes(digitos)) return null;
     const vigentes = (this.recientesPorLlamante.get(digitos) ?? []).filter((t) => ahora - t < VENTANA_LLAMANTE_MS);
     if (vigentes.length >= cupos.porHoraYLlamante) return "llamante_repetido";
     vigentes.push(ahora);
@@ -116,7 +119,7 @@ export class Worker {
     const deps = this.o.deps;
     if (!deps) return;
     const linea = normalizarNumero(tel.dnis) ?? "sin-numero";
-    const motivo = this.sinCupo(linea, tel.sipFrom);
+    const motivo = this.sinCupo(linea, tel);
     if (motivo !== null) {
       this.rechazadas += 1;
       this.o.log("llamada_sin_cupo", { motivo, activas: this.activas.size });
