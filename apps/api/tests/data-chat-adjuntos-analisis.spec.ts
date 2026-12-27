@@ -176,10 +176,12 @@ describe("analizarAdjunto: PDF", () => {
 });
 
 describe("costo acotado: el analisis es sincrono, asi que ningun archivo dentro del tope de tamano puede ocupar el proceso", () => {
+  // Tiempo de procesador y no de reloj: con la maquina ocupada el reloj cuenta tambien la espera de otros procesos.
   const rapido = async (f: () => unknown): Promise<void> => {
-    const t = performance.now();
+    const antes = process.cpuUsage();
     await f();
-    expect(performance.now() - t).toBeLessThan(3_000);
+    const { user, system } = process.cpuUsage(antes);
+    expect((user + system) / 1_000).toBeLessThan(3_000);
   };
 
   it("una celda mas larga que el tope de Excel se rechaza con su motivo", async () => {
