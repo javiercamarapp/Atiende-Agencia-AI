@@ -133,9 +133,11 @@ describe(`POST ${RUTA_ERRORES_NAVEGADOR}`, () => {
       expect(res.status).toBe(204);
       await vaciar();
       expect(alertas).toHaveLength(1);
-      expect(alertas[0]!.titulo).toBe("Una pantalla falló en el navegador: /restaurantes/x/pedidos/:id");
+      expect(alertas[0]!.titulo).toBe("Un navegador reportó una falla (sin verificar): /restaurantes/:cuenta/pedidos/:id");
       const todo = JSON.stringify(alertas) + aviso.mock.calls.join(" ");
       for (const dato of ["9991112222", "Ana", "ana@", "cliente="]) expect(todo).not.toContain(dato);
+      // El texto libre del reporte solo queda en el log.
+      expect(JSON.stringify(alertas)).not.toContain("No carga");
     } finally {
       aviso.mockRestore();
     }

@@ -36,16 +36,27 @@ export function depurarMensaje(mensaje: string): string {
   return redactarTexto(sinComillas).slice(0, 200);
 }
 
+/** Primeros segmentos que existen en la aplicacion web (apps/web/src/App.tsx). */
+const RAICES_DE_LA_APP: ReadonlySet<string> = new Set(["", "restaurantes", "superadmin", "auth", "entrar", "invitacion", "aviso", "demo", "legal", "registro", "privacidad", "terminos", "dev"]);
+
+/** La ruta para un aviso saliente: solo si es de la aplicacion y corta; si no, una marca fija (cualquiera puede mandar un reporte con el texto que quiera). */
+export function rutaDeLaApp(ruta: string): string {
+  const partes = ruta.split("/").slice(1);
+  if (!RAICES_DE_LA_APP.has(partes[0] ?? "")) return "/:otra";
+  // El segundo segmento de /restaurantes es el nombre de la cuenta; los demas, pantallas en minusculas.
+  return `/${partes.slice(0, 5).map((p, i) => (i === 1 && partes[0] === "restaurantes" ? ":cuenta" : /^(?::id|[a-z][a-z-]{0,29}|)$/.test(p) ? p : ":id")).join("/")}`;
+}
+
 export function erroresNavegadorRoutes(deps: AppDeps, agrupador: AgrupadorErrores): Hono {
   const app = new Hono();
   app.use(RUTA_ERRORES_NAVEGADOR, originGuard({ allowedOrigins: deps.env.allowedOrigins, appBaseUrl: deps.env.appBaseUrl }));
 
   app.post(RUTA_ERRORES_NAVEGADOR, async (c) => {
-    const [porIp, total] = await Promise.all([
-      rateLimit(`errores-navegador:${requestActor(c.req.raw)}`, 10, 60_000, { category: "telemetria:navegador" }),
-      rateLimit("errores-navegador:total", 60, 60_000, { category: "telemetria:navegador" }),
-    ]);
-    if (!porIp || !total) throw Errors.tooManyRequests("Demasiados reportes.");
+    // Primero el tope propio: lo que un origen manda de mas no le quita cupo a los reportes de los demas.
+    const permitido =
+      (await rateLimit(`errores-navegador:${requestActor(c.req.raw)}`, 10, 60_000, { category: "telemetria:navegador" })) &&
+      (await rateLimit("errores-navegador:total", 60, 60_000, { category: "telemetria:navegador" }));
+    if (!permitido) throw Errors.tooManyRequests("Demasiados reportes.");
 
     const cuerpo = await readJsonCapped<Record<string, unknown>>(c.req.raw, MAX_BYTES_REPORTE);
     const { tipo, nombre, mensaje, ruta } = cuerpo;
@@ -54,7 +65,8 @@ export function erroresNavegadorRoutes(deps: AppDeps, agrupador: AgrupadorErrore
     const clase = typeof nombre === "string" && /^[A-Za-z]{1,40}$/.test(nombre) ? nombre : "Error";
     const reporte = { tipo, clase, ruta: rutaSinIds(ruta), mensaje: typeof mensaje === "string" ? depurarMensaje(mensaje) : "" };
     logEvent(c, "warn", "web_error_navegador", reporte);
-    enviarEnSegundoPlano(agrupador.registrar({ origen: "navegador", ruta: reporte.ruta, clase: `${tipo}:${clase}`, detalle: reporte.mensaje }), deps.enSegundoPlano);
+    // Es un reporte anonimo: el texto libre se queda en el log de arriba y el aviso solo lleva una ruta de la aplicacion y la clase.
+    enviarEnSegundoPlano(agrupador.registrar({ origen: "navegador", ruta: rutaDeLaApp(reporte.ruta), clase: `${tipo}:${clase}` }), deps.enSegundoPlano);
     return c.body(null, 204);
   });
 
