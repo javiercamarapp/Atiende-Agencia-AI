@@ -52,6 +52,13 @@ function textoVigencia(t: Traductor, inicio: string | null, fin: string | null):
   return fin ? t("restaurantes.promociones.vig.hasta", { hasta: f(fin) }) : t("restaurantes.promociones.vig.siempre");
 }
 
+/** Segun sus fechas: una vencida o que aun no empieza no se aplica aunque este activa. */
+function etapaDe(p: Pick<Promotion, "startsAt" | "endsAt">): "vencida" | "futura" | "vigente" {
+  const ahora = Date.now();
+  if (p.endsAt && Date.parse(p.endsAt) < ahora) return "vencida";
+  return p.startsAt && Date.parse(p.startsAt) > ahora ? "futura" : "vigente";
+}
+
 function formatValue(t: Traductor, type: PromotionType, value: number): string {
   if (type === "bogo") return t("restaurantes.promociones.valor.bogo");
   if (type === "cortesia") return t("restaurantes.promociones.valor.cortesia");
@@ -337,6 +344,11 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
                       <span>{p.name}</span>
                       {p.autoApply && <StatusBadge tone="neutral" dot={false}>{t("restaurantes.promociones.automatica")}</StatusBadge>}
                       {p.channels && p.channels.length === 1 && <StatusBadge tone="neutral" dot={false}>{p.channels.map((c) => t(c === "recoger" ? "restaurantes.promociones.soloRecoger" : "restaurantes.promociones.soloDomicilio")).join(" / ")}</StatusBadge>}
+                      {etapaDe(p) !== "vigente" && (
+                        <StatusBadge tone={etapaDe(p) === "vencida" ? "warning" : "info"} dot={false}>
+                          {t(etapaDe(p) === "vencida" ? "restaurantes.promociones.vencida" : "restaurantes.promociones.porEmpezar")}
+                        </StatusBadge>
+                      )}
                       {!p.isActive && (
                         <StatusBadge tone="neutral" dot={false} className="text-muted-foreground">
                           {t("restaurantes.promociones.inactiva")}
@@ -351,7 +363,9 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
                       {p.startTime && p.endTime ? ` · ${p.startTime}-${p.endTime}` : ""}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {t("restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
+                      {etapaDe(p) === "vencida"
+                        ? t("restaurantes.promociones.vencio", { fecha: new Date(p.endsAt!).toLocaleDateString(localeActivo()) })
+                        : t(etapaDe(p) === "futura" ? "restaurantes.promociones.vigenciaFutura" : "restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
