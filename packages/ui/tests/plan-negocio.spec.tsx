@@ -6,8 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IdiomaProvider, Linea } from "../src/index";
 import { cargarIdioma } from "../src/i18n/mensajes";
 import { horasDeNegocio, tramosDeHoras } from "../src/lib/horas-negocio";
+import { BarraConMarca } from "../src/plan/BarraConMarca";
+import { CuadreDia } from "../src/plan/CuadreDia";
 import { MapaDiaHora } from "../src/plan/MapaDiaHora";
 import { ParBarras } from "../src/plan/ParBarras";
+import { ZonaArchivo } from "../src/plan/ZonaArchivo";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let raiz: Root;
@@ -112,5 +115,46 @@ describe("Linea con detalle", () => {
     pintar(<Linea valores={[1, 2, 3]} aria="Ventas" />);
     expect(q("[data-testid=linea-recorrido]")).toBeNull();
     expect(q("svg[role=img]")!.getAttribute("aria-label")).toBe("Ventas");
+  });
+});
+
+describe("BarraConMarca", () => {
+  it("sin dato no hay barra; sin comparación no hay raya", () => {
+    pintar(<BarraConMarca valor={null} max={10} />);
+    expect(q("[data-testid=barra-con-marca]")).toBeNull();
+    pintar(<BarraConMarca valor={5} max={10} />);
+    expect(q("[data-testid=barra-antes]")).toBeNull();
+    pintar(<BarraConMarca valor={5} max={10} antes={8} textoAntes="Antes: $8" />);
+    expect(q("[data-testid=barra-antes]")!.style.left).toBe("80%");
+  });
+});
+
+describe("CuadreDia", () => {
+  const base = { id: "cobrado", etiqueta: "Cobrado", valor: 300, texto: "$3" };
+  it("si coinciden, los bordes quedan alineados; si no, el tramo que sobra va rayado", () => {
+    pintar(<CuadreDia base={base} contra={[{ id: "cierre", etiqueta: "Cierre", valor: 300, texto: "$3", veredicto: "Cuadra" }, { id: "sr", etiqueta: "SoftRestaurant", valor: 400, texto: "$4", veredicto: "Distinto" }]} />);
+    expect(qa("[data-testid=cuadre-barra]").map((b) => b.style.width)).toEqual(["75%", "75%", "75%"]);
+    expect(qa("[data-testid=cuadre-diferencia]").map((b) => [b.style.left, b.style.width])).toEqual([["75%", "25%"]]);
+  });
+  it("lo que falta también se raya, y sin registro solo se escribe", () => {
+    pintar(<CuadreDia base={base} contra={[{ id: "cierre", etiqueta: "Cierre", valor: 150, texto: "$1.5", veredicto: "No cuadra", alerta: true }, { id: "sr", etiqueta: "SoftRestaurant", valor: null, texto: "Sin reporte" }]} />);
+    expect(qa("[data-testid=cuadre-barra]")).toHaveLength(2);
+    expect(q("[data-testid=cuadre-diferencia]")!.style.left).toBe("50%");
+    expect(q("[data-fila=sr]")!.textContent).toBe("SoftRestaurantSin reporte");
+  });
+});
+
+describe("ZonaArchivo", () => {
+  const textos = { invita: "Arrastra el archivo", ayuda: "CSV", cambiar: "Toca para cambiarlo" };
+  it("soltar y elegir llaman a lo mismo; con archivo dice su nombre", () => {
+    const alElegir = vi.fn();
+    pintar(<ZonaArchivo id="a" accept=".csv" alElegir={alElegir} textos={textos} />);
+    const archivo = new File(["x"], "liquidacion.csv");
+    const suelta = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(suelta, "dataTransfer", { value: { files: [archivo] } });
+    act(() => void q("label")!.dispatchEvent(suelta));
+    expect(alElegir).toHaveBeenLastCalledWith(archivo);
+    pintar(<ZonaArchivo id="a" accept=".csv" alElegir={alElegir} elegido="liquidacion.csv" textos={textos} />);
+    expect(q("label")!.textContent).toBe("liquidacion.csvToca para cambiarlo");
   });
 });

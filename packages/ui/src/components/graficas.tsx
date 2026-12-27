@@ -41,8 +41,10 @@ export function SparklineConsola({ valores, alto = 24 }: { valores: readonly num
   const max = Math.max(...valores);
   const min = Math.min(...valores);
   const rango = max - min || 1;
-  const paso = ANCHO_VB / (valores.length - 1);
-  const puntos = valores.map((v, i) => [i * paso, alto - 2 - ((v - min) / rango) * (alto - 4)] as const);
+  // Margen a los lados: el punto final salía cortado por la orilla.
+  const MARGEN = 4;
+  const paso = (ANCHO_VB - 2 * MARGEN) / (valores.length - 1);
+  const puntos = valores.map((v, i) => [MARGEN + i * paso, alto - 2 - ((v - min) / rango) * (alto - 4)] as const);
   const d = puntos.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const [ux, uy] = puntos[puntos.length - 1]!;
   return (

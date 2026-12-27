@@ -37,4 +37,6 @@ export const graficasEn: Traduccion<typeof graficas> = {
   "graficas.eje.antes": "Before",
   "graficas.calor.franja": "{desde} to {hasta}, no {metrica}",
   "graficas.calor.juntar": "Group the hours with no {metrica}",
+  "graficas.cascada.perdida": "loss",
+  "graficas.cascada.ganancia": "profit",
 };

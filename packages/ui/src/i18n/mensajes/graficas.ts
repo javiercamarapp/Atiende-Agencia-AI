@@ -37,4 +37,6 @@ export const graficas = {
   "graficas.eje.antes": "Antes",
   "graficas.calor.franja": "{desde} a {hasta}, sin {metrica}",
   "graficas.calor.juntar": "Juntar las horas sin {metrica}",
+  "graficas.cascada.perdida": "pérdida",
+  "graficas.cascada.ganancia": "ganancia",
 } as const satisfies ModuloEs;

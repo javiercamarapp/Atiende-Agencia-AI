@@ -202,6 +202,8 @@ export interface PasoCascada {
   readonly tipo: "total" | "resta";
   /** Qué decir cuando no hay dato («falta la nómina»); sin él, «—». */
   readonly textoSinDato?: string;
+  /** Un paso sin dato que se puede capturar: hueco punteado y, a su lado, su botón. */
+  readonly hueco?: ReactNode;
 }
 
 export interface CascadaProps {
@@ -209,6 +211,12 @@ export interface CascadaProps {
   readonly formato?: (v: number) => string;
   readonly ariaLabel?: string;
   readonly sinDatos?: string;
+  /** Raya fina de un paso al siguiente, desde donde quedó el total corriente. */
+  readonly conectores?: boolean;
+  /** Con pérdida, escribe «pérdida» y «ganancia» a los lados del cero. */
+  readonly lados?: boolean;
+  /** Los pasos entran en el orden en que se calculan. La página lo decide con `useEntradaUnica`. */
+  readonly animar?: boolean;
 }
 
 /**
@@ -216,16 +224,16 @@ export interface CascadaProps {
  * parten de 0 y pueden quedar del otro lado: la escala incluye los negativos y la línea del cero se ve. El acento va solo en el último
  * total. Un paso sin dato lo dice y no dibuja barra.
  */
-export function Cascada({ pasos, formato = fmtDefecto, ariaLabel, sinDatos }: CascadaProps) {
+export function Cascada({ pasos, formato = fmtDefecto, ariaLabel, sinDatos, conectores = false, lados = false, animar = false }: CascadaProps) {
   const t = useT(graficas);
   const medible = (v: number | null): v is number => v !== null && Number.isFinite(v);
   if (!pasos.some((p) => medible(p.valor))) return <SinDatos texto={sinDatos} />;
   let corriente = 0;
   const filas = pasos.map((p) => {
-    if (!medible(p.valor)) return { ...p, tramo: null };
+    if (!medible(p.valor)) return { ...p, tramo: null, queda: null };
     const desde = p.tipo === "total" ? 0 : corriente;
     corriente = p.tipo === "total" ? p.valor : corriente - Math.abs(p.valor);
-    return { ...p, tramo: [Math.min(desde, corriente), Math.max(desde, corriente)] as const };
+    return { ...p, tramo: [Math.min(desde, corriente), Math.max(desde, corriente)] as const, queda: corriente };
   });
   const tramos = filas.flatMap((f) => f.tramo ?? []);
   const min = Math.min(0, ...tramos);
@@ -238,19 +246,30 @@ export function Cascada({ pasos, formato = fmtDefecto, ariaLabel, sinDatos }: Ca
   return (
     <div className="eje-caja">
       <div data-testid="cascada" role="group" aria-label={ariaLabel ?? t("graficas.cascada.aria", { resumen })} className="eje cascada">
+        {lados && min < 0 ? (
+          <div aria-hidden="true" className="eje-f !min-h-0" data-testid="cascada-lados">
+            <span className="eje-t !h-4 !bg-transparent !shadow-none text-xs text-muted-foreground">
+              <span className="absolute whitespace-nowrap pr-2" style={{ right: `${100 - pct(0)}%` }}>{t("graficas.cascada.perdida")}</span>
+              <span className="absolute whitespace-nowrap pl-2" style={{ left: `${pct(0)}%` }}>{t("graficas.cascada.ganancia")}</span>
+            </span>
+          </div>
+        ) : null}
         {filas.map((f, i) => (
           <div key={f.etiqueta} data-testid="cascada-paso" data-tipo={f.tipo} className={cn("eje-f", i === ultimoTotal && "on")}>
             <span className="eje-n">{f.etiqueta}</span>
-            <span className={cn("eje-v", !f.tramo && "sd")}>{cifra(f, "−") ?? f.textoSinDato ?? SIN_DATO}</span>
+            <span className={cn("eje-v", !f.tramo && "sd")}>{cifra(f, "−") ?? (f.hueco ? <span className="inline-flex flex-wrap items-center justify-end gap-2">{f.textoSinDato ?? SIN_DATO}{f.hueco}</span> : (f.textoSinDato ?? SIN_DATO))}</span>
             <span className="eje-t" aria-hidden="true">
               {f.tramo ? (
                 <i
                   data-testid="cascada-barra"
-                  className="eje-b"
+                  className={cn("eje-b", animar && "motion-safe:animate-[ancho_400ms_cubic-bezier(.2,.8,.2,1)_both]", animar && f.tipo === "resta" ? "origin-right" : "origin-left")}
                   data-tono={i === ultimoTotal ? "acento" : f.tipo === "total" ? "suave" : "resta"}
-                  style={{ left: `${Math.min(pct(f.tramo[0]), 99.2)}%`, width: `${Math.max(pct(f.tramo[1]) - pct(f.tramo[0]), 0.8)}%` }}
+                  style={{ left: `${Math.min(pct(f.tramo[0]), 99.2)}%`, width: `${Math.max(pct(f.tramo[1]) - pct(f.tramo[0]), 0.8)}%`, ...(animar ? { animationDelay: `${i * 60}ms` } : {}) }}
                 />
+              ) : f.hueco ? (
+                <i data-testid="cascada-hueco" className="inset-0 rounded border border-dashed border-input bg-card" />
               ) : null}
+              {conectores && f.queda !== null && filas[i + 1]?.tramo ? <i data-testid="cascada-conector" className="top-full hidden h-5 w-px bg-muted-foreground/60 [@container(min-width:480px)]:block" style={{ left: `${pct(f.queda)}%` }} /> : null}
               {min < 0 ? <i data-testid="cascada-cero" className="eje-cero" style={{ left: `${pct(0)}%` }} /> : null}
             </span>
           </div>
