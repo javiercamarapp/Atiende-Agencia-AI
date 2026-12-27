@@ -33,4 +33,6 @@ export const superadminComunEn: Traduccion<typeof superadminComun> = {
   "superadmin.comun.error.margen": "Couldn't read the margin.",
   "superadmin.comun.sinMargen": "No margin for this account.",
   "superadmin.comun.cargandoOrganizaciones": "Loading accounts…",
+  "superadmin.comun.sinComparable": "no comparable period",
+  "superadmin.comun.verMas": "Show {n} more",
 };

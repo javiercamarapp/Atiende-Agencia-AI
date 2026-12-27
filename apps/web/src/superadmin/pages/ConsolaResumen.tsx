@@ -1,5 +1,5 @@
 // Resumen de la consola de superadmin (raiz /superadmin): la composicion del Resumen de Likida con las piezas de
-// @atiende/ui (StatCard, PillLink, DataTable, kit de graficas).
+// @atiende/ui (PillLink, DataTable, kit de graficas): primero lo que fallo, luego cuatro cifras y las demas en una linea.
 // Vive DENTRO de SuperAdminShell: la barra de pagina (icono + "Consola de Atiende", campana y fecha) la pone el shell.
 //
 // TODA cifra sale de un endpoint que ya existe y cada uno se pide POR SEPARADO; el que falla pinta su error solo en su
@@ -9,27 +9,26 @@
 //   - tabla de cuentas .......................................................... GET /superadmin/organizaciones/resumen
 // Un campo `null` se pinta "—" con su motivo, nunca 0; una serie sin nada que mostrar dice "Sin datos". Un solo `h1` (el saludo).
 import { useState } from "react";
-import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AreaChartSimple,
+  AvisoFila,
   BarChartSimple,
   Button,
   Card,
+  CeldaConBarra,
   ChartCard,
-  CifraTexto,
   ConfirmDialog,
-  DataTable,
-  Dona,
   EstadoError,
   EstadoVacio,
+  FilaLista,
+  Lista,
   PageContainer,
   PageHeader,
   PillLink,
-  Progreso,
   RadioSegmentado,
+  Rejilla,
   SectionLabel,
-  StatCard,
   StatusBadge,
   localeActivo,
   notify,
@@ -41,20 +40,10 @@ import type { Clave, DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminConsola } from "@atiende/ui/i18n/superadmin/consola";
-import {
-  BadgeDollarSign,
-  Building2,
-  Bot,
-  ChevronRight,
-  Cpu,
-  LogIn,
-  MessageCircle,
-  MessagesSquare,
-  Phone,
-  Store,
-  Users,
-  Workflow,
-} from "lucide-react";
+import { LogIn } from "lucide-react";
+import { CifraConsola, LineaDatos } from "../components/CifraConsola.tsx";
+import type { DatoLinea } from "../components/CifraConsola.tsx";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { primerNombreOCorreo } from "../../lib/greeting.ts";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { nombreIa } from "../lib/nombres-ia.ts";
@@ -90,26 +79,26 @@ interface Medida {
   readonly value: string;
   readonly nota?: string;
   readonly delta?: { readonly pct: number; readonly bueno: boolean } | null;
-  readonly deltaNota?: string;
+  readonly avance?: number;
 }
 
-type Icono = typeof Building2;
+type Lectura = Medida | { readonly sinDato: string };
 
-/** Una `StatCard` a partir del resumen: dato real, "Cargando…", error del bloque o "—" + razon del campo. Nunca un cero inventado. */
-function tarjeta(resumen: Carga<ConsolaResumen>, clave: string, icon: Icono, label: string, medir: (r: ConsolaResumen) => Medida | { readonly sinDato: string }) {
-  if (resumen.estado === "cargando") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={tr("comun.cargando")} />;
-  if (resumen.estado === "error") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={resumen.mensaje} />;
-  const m = medir(resumen.data);
-  if ("sinDato" in m) return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={m.sinDato} />;
-  return <StatCard key={clave} variante="neutra" icon={icon} label={label} value={m.value} nota={m.nota} delta={m.delta} deltaNota={m.deltaNota} />;
+/** Lo que dice el resumen de un campo: dato real, "Cargando…", error del bloque o la razon del campo. Nunca un cero inventado. */
+function leer(resumen: Carga<ConsolaResumen>, medir: (r: ConsolaResumen) => Lectura): Lectura {
+  if (resumen.estado === "cargando") return { sinDato: tr("comun.cargando") };
+  if (resumen.estado === "error") return { sinDato: resumen.mensaje };
+  return medir(resumen.data);
 }
+
+const enLinea = (id: string, etiqueta: string, m: Lectura): DatoLinea => ("sinDato" in m ? { id, etiqueta, valor: null, razon: m.sinDato } : { id, etiqueta, valor: m.value, nota: m.nota });
 
 const nulo = (razon: string | undefined, porDefecto: string): { readonly sinDato: string } => ({ sinDato: razon ?? porDefecto });
 const entero = (n: number): string => n.toLocaleString(localeActivo());
 /** Plural del catalogo con la cifra ya formateada (`{n}`), igual que antes: `entero(n)` + la forma que toca. */
 const plural = (clave: Clave, n: number): string => tr(clave, { count: n, n: entero(n) });
 
-const AGENTE_CORRIDA_TONOS: Readonly<Record<string, "success" | "danger">> = { ok: "success", error: "danger" };
+const AGENTE_CORRIDA_TONOS: Readonly<Record<string, "neutral" | "danger">> = { ok: "neutral", error: "danger" };
 
 // ---- pagina -----------------------------------------------------------------------------------------------------------
 
@@ -146,76 +135,84 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
 
   const nombre = primerNombreOCorreo(staffFullName, staffEmail ?? "");
 
-  // ---- MRR contra la meta --------------------------------------------------------------------------------
-  const mrr = resumen.estado === "ok" ? resumen.data.mrr : null;
-  const mrrMxn = mrr?.valor ? Math.round(mrr.valor.totalMxn) : null;
-  const sinPrecio = mrr?.valor?.organizacionesSinPrecio ?? 0;
-  const sinDatoMrr =
-    resumen.estado === "error" ? resumen.mensaje : resumen.estado === "cargando" ? t("comun.cargando") : (mrr?.razon ?? t("superadmin.consola.sinDatoMrr"));
-  const avance = mrrMxn === null ? null : Math.min(100, Math.round((mrrMxn / META_MRR_MXN) * 100));
-  const destacado = (
-    <div key="mrr" className="kpi dark h-full" data-testid="kpi-mrr">
-      <span className="kpi-l">{t("superadmin.consola.odometro")}</span>
-      <b className="kpi-v">{mrrMxn === null ? <span className="sd">—</span> : <CifraTexto texto={`$${entero(mrrMxn)}`} />}</b>
-      {avance === null ? null : <Progreso valor={avance} etiqueta={t("superadmin.consola.odometro")} />}
-      <span className="kpi-s">{mrrMxn === null ? sinDatoMrr : `${avance} % ${t("superadmin.consola.movilMeta")}${sinPrecio > 0 ? ` · ${plural("superadmin.consola.sinPrecio", sinPrecio)}` : ""}`}</span>
+  const lee = (medir: (d: ConsolaResumen) => Lectura) => leer(resumen, medir);
+  const cifra = (testid: string, etiqueta: string, m: Lectura, oscura = false) =>
+    "sinDato" in m ? <CifraConsola testid={testid} etiqueta={etiqueta} valor={null} sinDato={m.sinDato} oscura={oscura} /> : <CifraConsola testid={testid} etiqueta={etiqueta} valor={m.value} nota={m.nota} delta={m.delta} avance={m.avance} oscura={oscura} />;
+
+  // ---- las cuatro cifras que mandan; el ingreso dice de donde sale (Facturacion lo calcula con otra fuente) ---------------------
+  const principales = (
+    <div className="kpis">
+      {cifra(
+        "kpi-mrr",
+        t("superadmin.consola.odometro"),
+        lee((d) => {
+          const m = d.mrr.valor;
+          if (!m) return nulo(d.mrr.razon, t("superadmin.consola.sinDatoMrr"));
+          const total = Math.round(m.totalMxn);
+          const avance = Math.min(100, Math.round((total / META_MRR_MXN) * 100));
+          const sinPrecio = m.organizacionesSinPrecio > 0 ? ` · ${plural("superadmin.consola.sinPrecio", m.organizacionesSinPrecio)}` : "";
+          return { value: `$${entero(total)}`, avance, nota: `${avance} % ${t("superadmin.consola.movilMeta")} · ${t("superadmin.consola.kpi.mrrFuente")}${sinPrecio}` };
+        }),
+        true,
+      )}
+      {cifra(
+        "stat-card",
+        t("superadmin.consola.kpi.gastoIa"),
+        lee((d) => {
+          const g = d.gastoIa.valor;
+          if (!g) return nulo(d.gastoIa.razon, t("superadmin.consola.kpi.sinGastoIa"));
+          const dl = g.delta7d.valor;
+          const partes = t("superadmin.consola.kpi.llmOtros", { llm: usd(g.llmUsd), otros: usd(g.otrosUsd) });
+          // pct null = los 7 dias previos no tienen consumo: "sin periodo comparable", nunca un 0 %. Subir un costo no es "bueno".
+          if (dl === null) return { value: usd(g.totalUsd), nota: partes };
+          return { value: usd(g.totalUsd), delta: dl.pct === null ? null : { pct: Math.round(dl.pct * 10) / 10, bueno: dl.pct <= 0 }, nota: dl.pct === null ? partes : t("superadmin.consola.kpi.vs7d") };
+        }),
+      )}
+      {cifra(
+        "stat-card",
+        t("superadmin.consola.kpi.operaciones"),
+        lee((d) => {
+          const o = d.operaciones.valor;
+          return o ? { value: entero(o.total), nota: t("superadmin.consola.kpi.enTotal") } : nulo(d.operaciones.razon, t("superadmin.consola.kpi.sinOperaciones"));
+        }),
+      )}
+      {/* Tres ramas honestas: no se pudo leer / sin conversaciones hoy / porcentaje con su base. */}
+      {cifra(
+        "stat-card",
+        t("superadmin.consola.kpi.sinHumano"),
+        lee((d) => {
+          const x = d.resueltasSinHumano.valor;
+          if (!x) return nulo(d.resueltasSinHumano.razon, t("superadmin.consola.kpi.sinMetrica"));
+          if (x.total === 0 || x.porcentaje === null) return { sinDato: t("superadmin.consola.kpi.sinConversacionesHoy") };
+          return { value: `${x.porcentaje} %`, nota: t("superadmin.consola.kpi.deTotal", { a: entero(x.resueltas), b: entero(x.total) }) };
+        }),
+      )}
     </div>
   );
 
-  // ---- MRR y 9 StatCards ----------------------------------------------------------------------------------------------------
-  const kpis: ReactNode[] = [
-    destacado,
-    tarjeta(resumen, "organizaciones", Building2, t("superadmin.comun.organizaciones"), (d) => {
+  // ---- las demas, en una linea ----------------------------------------------------------------------------------------------
+  const secundarias: readonly DatoLinea[] = [
+    enLinea("organizaciones", t("superadmin.consola.kpi.cuentas"), lee((d) => {
       const o = d.organizaciones.valor;
       if (!o) return nulo(d.organizaciones.razon, t("superadmin.consola.kpi.sinOrganizaciones"));
       return { value: entero(o.total), nota: o.demo === 0 ? undefined : o.demo === o.total ? t("superadmin.consola.kpi.soloDemo") : t("superadmin.consola.kpi.demo", { n: String(o.demo) }) };
-    }),
-    tarjeta(resumen, "gasto-ia", BadgeDollarSign, t("superadmin.consola.kpi.gastoIa"), (d) => {
-      const g = d.gastoIa.valor;
-      if (!g) return nulo(d.gastoIa.razon, t("superadmin.consola.kpi.sinGastoIa"));
-      const dl = g.delta7d.valor;
-      // pct null = los 7 dias previos no tienen consumo: "sin periodo comparable", nunca un 0 %. Subir un costo no es "bueno".
-      const delta = dl === null ? undefined : dl.pct === null ? null : { pct: Math.round(dl.pct * 10) / 10, bueno: dl.pct <= 0 };
-      return { value: usd(g.totalUsd), delta, deltaNota: t("superadmin.consola.kpi.vs7d"), nota: delta === undefined ? t("superadmin.consola.kpi.llmOtros", { llm: usd(g.llmUsd), otros: usd(g.otrosUsd) }) : undefined };
-    }),
-    tarjeta(resumen, "tokens", Cpu, t("superadmin.consola.kpi.tokens"), (d) => {
-      const tk = d.tokens.valor;
-      if (!tk) return nulo(d.tokens.razon, t("superadmin.consola.kpi.sinTokens"));
-      return { value: entero(tk.total), nota: t("superadmin.consola.kpi.entradaSalida", { entrada: entero(tk.entrada), salida: entero(tk.salida) }) };
-    }),
-    tarjeta(resumen, "operaciones", Workflow, t("superadmin.consola.kpi.operaciones"), (d) => {
-      const o = d.operaciones.valor;
-      if (!o) return nulo(d.operaciones.razon, t("superadmin.consola.kpi.sinOperaciones"));
-      return { value: entero(o.total), nota: t("superadmin.consola.kpi.enTotal") };
-    }),
-    tarjeta(resumen, "voz", Phone, t("superadmin.consola.kpi.voz"), (d) => {
-      const v = d.vozMinutos.valor;
-      if (v === null) return nulo(d.vozMinutos.razon, t("superadmin.consola.kpi.sinVoz"));
-      return { value: `${v.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })} min`, nota: t("superadmin.consola.kpi.vozNota") };
-    }),
-    tarjeta(resumen, "sucursales", Store, t("superadmin.consola.kpi.sucursales"), (d) => {
-      const s = d.sucursales.valor;
-      if (s === null) return nulo(d.sucursales.razon, t("superadmin.consola.kpi.sinSucursales"));
-      return { value: entero(s), nota: t("superadmin.consola.kpi.activas") };
-    }),
-    tarjeta(resumen, "usuarios", Users, t("superadmin.consola.kpi.usuarios"), (d) => {
+    })),
+    enLinea("sucursales", t("superadmin.consola.kpi.sucursales"), lee((d) => (d.sucursales.valor === null ? nulo(d.sucursales.razon, t("superadmin.consola.kpi.sinSucursales")) : { value: entero(d.sucursales.valor) }))),
+    enLinea("usuarios", t("superadmin.consola.kpi.usuarios"), lee((d) => {
       const u = d.usuarios.valor;
-      if (!u) return nulo(d.usuarios.razon, t("superadmin.consola.kpi.sinUsuarios"));
-      return { value: entero(u.total), nota: t("superadmin.consola.kpi.equipo", { staff: entero(u.staff), plataforma: entero(u.superadmins) }) };
-    }),
-    tarjeta(resumen, "whatsapp", MessageCircle, t("superadmin.consola.kpi.whatsapp"), (d) => {
-      const w = d.conversacionesWa.valor;
-      if (!w) return nulo(d.conversacionesWa.razon, t("superadmin.consola.kpi.sinConversaciones"));
-      return { value: entero(w.total), nota: t("superadmin.consola.kpi.enTotal") };
-    }),
-    // Tres ramas honestas: no se pudo leer / sin conversaciones hoy / "X de N".
-    tarjeta(resumen, "sin-humano", MessagesSquare, t("superadmin.consola.kpi.sinHumano"), (d) => {
-      const x = d.resueltasSinHumano.valor;
-      if (!x) return nulo(d.resueltasSinHumano.razon, t("superadmin.consola.kpi.sinMetrica"));
-      if (x.total === 0) return { value: t("superadmin.consola.kpi.deTotal", { a: "0", b: "0" }), nota: t("superadmin.consola.kpi.sinConversacionesHoy") };
-      return { value: t("superadmin.consola.kpi.deTotal", { a: entero(x.resueltas), b: entero(x.total) }), nota: x.porcentaje === null ? undefined : `${x.porcentaje} %` };
-    }),
+      return u ? { value: entero(u.total), nota: t("superadmin.consola.kpi.equipo", { staff: entero(u.staff), plataforma: entero(u.superadmins) }) } : nulo(d.usuarios.razon, t("superadmin.consola.kpi.sinUsuarios"));
+    })),
+    enLinea("whatsapp", t("superadmin.consola.kpi.whatsapp"), lee((d) => (d.conversacionesWa.valor ? { value: entero(d.conversacionesWa.valor.total) } : nulo(d.conversacionesWa.razon, t("superadmin.consola.kpi.sinConversaciones"))))),
+    enLinea("voz", t("superadmin.consola.kpi.voz"), lee((d) => (d.vozMinutos.valor === null ? nulo(d.vozMinutos.razon, t("superadmin.consola.kpi.sinVoz")) : { value: `${d.vozMinutos.valor.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })} min` }))),
+    enLinea("tokens", t("superadmin.consola.kpi.tokens"), lee((d) => {
+      const tk = d.tokens.valor;
+      return tk ? { value: entero(tk.total), nota: t("superadmin.consola.kpi.entradaSalida", { entrada: entero(tk.entrada), salida: entero(tk.salida) }) } : nulo(d.tokens.razon, t("superadmin.consola.kpi.sinTokens"));
+    })),
   ];
+
+  // ---- lo roto primero ----------------------------------------------------------------------------------------------------------
+  const fallidas = agentes.estado === "ok" ? (agentes.data.ultimaCorrida.valor ?? []).filter((c) => c.estado === "error") : [];
+  const falla = fallidas[0];
 
   // ---- pildoras: solo hacia rutas que existen en rutas.ts ----------------------------------------------------------------
   const acciones = (
@@ -233,8 +230,27 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   return (
     <PageContainer padding="none" size="xl" className="[&>*]:min-w-0">
       <PageHeader titulo={`${saludoMexico()}, ${nombre}`} descripcion={t("superadmin.consola.subtitulo")} acciones={acciones} />
-      <div className="kpis k5">{kpis}</div>
-      <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
+      {falla ? (
+        <AvisoFila
+          data-testid="aviso-falla"
+          accion={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/superadmin/operacion?tab=salud">{t("superadmin.consola.falla.ver")}</Link>
+            </Button>
+          }
+        >
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <StatusBadge tone="danger">{fallidas.length === 1 ? t("superadmin.consola.corrida.fallo") : t("superadmin.consola.falla.varias", { n: fallidas.length })}</StatusBadge>
+            <span>{fallidas.length === 1 ? [nombreIa(falla.cron), fechaHoraCorta(falla.terminoEn)].filter(Boolean).join(" · ") : fallidas.map((c) => nombreIa(c.cron)).join(", ")}</span>
+          </span>
+        </AvisoFila>
+      ) : null}
+      {principales}
+      {resumen.estado === "ok" ? <LineaDatos datos={secundarias} aria={t("superadmin.consola.masCifras")} /> : null}
+      <Rejilla cols="g21">
+        <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
+        <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
+      </Rejilla>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionLabel>{t("superadmin.consola.actividad")}</SectionLabel>
@@ -256,6 +272,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
           {resumen.estado === "ok" &&
             (resumen.data.operaciones.valor ? (
               <BarChartSimple
+                hi={ventanaSerie(resumen.data.operaciones.valor.serie14d, rango).length - 1}
                 datos={soloConDatos(ventanaSerie(resumen.data.operaciones.valor.serie14d, rango).map((p) => ({ dia: p.dia, valor: p.cantidad })))}
                 etiquetaValor={(v) => t("superadmin.consola.grafica.nOperaciones", { n: entero(v) })}
                 alto={200}
@@ -281,10 +298,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
         </ChartCard>
       </div>
 
-      <div className="grid g12">
-        <BloqueAgentes agentes={agentes} onReintentar={recargarAgentes} />
-        <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
-      </div>
+      <BloqueAgentes agentes={agentes} onReintentar={recargarAgentes} />
 
       <ConfirmDialog
         open={entrando !== null}
@@ -308,29 +322,35 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
 
 // ---- bloques ------------------------------------------------------------------------------------------------------------
 
-/** Cuanto ha costado cada agente (dona) y, abajo, su linea real con enlace a su ficha. */
+/** Cuanto ha costado cada agente: su linea real con enlace a su ficha y, en gris, el resto de los usos. */
 function BloqueAgentes({ agentes, onReintentar }: { agentes: Carga<AgentesActividad>; onReintentar: () => void }) {
   const t = useT(superadminComun, superadminConsola);
   const filas = agentes.estado === "ok" ? agentes.data.agentes.valor : null;
+  const grupos = filas ? actividadPorGrupo(filas) : [];
+  const nombres = new Set(grupos.map((g) => g.grupo.nombre));
+  const otros = filas ? costoPorAgente(filas).filter((s) => !nombres.has(s.etiqueta)) : [];
   return (
     <ChartCard titulo={t("superadmin.consola.grafica.costoAgente")} subtitulo={t("superadmin.consola.grafica.historicoUsd")} tamano="S">
       {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoAgentes")}</p>}
       {agentes.estado === "error" && <EstadoError compacto mensaje={agentes.mensaje} onReintentar={onReintentar} />}
       {agentes.estado === "ok" && filas === null && <p className="text-xs text-muted-foreground">{agentes.data.agentes.razon ?? t("superadmin.consola.grafica.sinAgentes")}</p>}
       {filas && (
-        <div className="grid gap-3">
-          <Dona segmentos={costoPorAgente(filas)} formato={usd} sinDatos={t("superadmin.consola.grafica.sinCostoAgente")} />
-          {actividadPorGrupo(filas).map(({ grupo, llamadas, costoUsd }) => (
-            <Link key={grupo.clave} to={grupo.ruta} className="sub flex items-center gap-2.5 transition-colors hover:bg-canvas">
-              <Bot aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-ui font-medium text-foreground">{grupo.nombre}</span>
-                <span className="block text-xs text-muted-foreground">{llamadas > 0 ? t("superadmin.consola.llamadas", { n: entero(llamadas), costo: usd(costoUsd) }) : t("superadmin.consola.sinCorridasRegistradas")}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-            </Link>
+        <Lista>
+          {grupos.map(({ grupo, llamadas, costoUsd }) => (
+            <FilaLista
+              key={grupo.clave}
+              to={grupo.ruta}
+              titulo={grupo.nombre}
+              sub={llamadas > 0 ? t("superadmin.consola.llamadas", { n: entero(llamadas), costo: usd(costoUsd) }) : t("superadmin.consola.sinCorridasRegistradas")}
+            />
           ))}
-        </div>
+          {otros.map((o) => (
+            <li key={o.etiqueta} className="flex items-center justify-between gap-3 py-2.5 text-ui text-muted-foreground">
+              <span>{o.etiqueta}</span>
+              <span className="tabular-nums">{usd(o.valor)}</span>
+            </li>
+          ))}
+        </Lista>
       )}
     </ChartCard>
   );
@@ -357,7 +377,7 @@ function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActiv
         {agentes.estado === "ok" && corridas === null && <p className="text-xs text-muted-foreground">{agentes.data.ultimaCorrida.razon ?? t("superadmin.consola.corrida.sinDato")}</p>}
         {corridas !== null && corridas.length === 0 && <EstadoVacio compacto titulo={t("superadmin.consola.corrida.vacioTitulo")} mensaje={t("superadmin.consola.corrida.vacio")} />}
         {corridas !== null && corridas.length > 0 && (
-          <ul className="grid gap-x-6 lg:grid-cols-2">
+          <ul>
             {fallidasPrimero(corridas).map((c) => (
               <FilaCorrida key={c.cron} corrida={c} />
             ))}
@@ -401,28 +421,36 @@ function CeldaCuenta({ campo, formato }: { campo: { readonly valor: number | nul
 function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { organizaciones: Carga<readonly CuentaResumen[]>; onReintentar: () => void; onEntrar: (o: CuentaResumen) => void }) {
   const t = useT(superadminComun, superadminConsola);
   const filas = organizaciones.estado === "ok" ? organizaciones.data : [];
+  const estado = (o: CuentaResumen) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, o.status)}>{t(`superadmin.comun.estadoOrg.${o.status}`)}</StatusBadge>;
+  const entrar = (o: CuentaResumen) => (
+    <Button variant="outline" size="sm" className="gap-1.5" aria-label={t("superadmin.comun.entrarA", { nombre: o.name })} onClick={() => onEntrar(o)}>
+      <LogIn className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+      {t("superadmin.comun.entrar")}
+    </Button>
+  );
+  const medida = (campo: CuentaResumen["pedidos30d"], texto: (n: number) => string) => (campo.valor === null ? "—" : texto(campo.valor));
+  const costoMayor = Math.max(0, ...filas.map((o) => o.costoIa30dUsd.valor ?? 0));
   const columnas: readonly DataTableColumna<CuentaResumen>[] = [
     { id: "cuenta", encabezado: t("superadmin.comun.col.organizacion"), principal: true, valorOrden: (o) => o.name, celda: (o) => <span className="block max-w-[260px] truncate font-medium text-foreground lg:max-w-[420px]" title={o.name}>{o.name}</span> },
     {
       id: "estado",
       encabezado: t("superadmin.comun.col.estado"),
       valorOrden: (o) => o.status,
-      celda: (o) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, o.status)}>{t(o.status === "active" ? "superadmin.comun.estadoOrg.active" : o.status === "suspended" ? "superadmin.comun.estadoOrg.suspended" : "superadmin.comun.estadoOrg.trial")}</StatusBadge>,
+      celda: estado,
     },
     { id: "pedidos", encabezado: t("superadmin.consola.cuentas.col.pedidos"), alinear: "right", valorOrden: (o) => o.pedidos30d.valor, celda: (o) => <span data-col="pedidos"><CeldaCuenta campo={o.pedidos30d} formato={entero} /></span> },
-    { id: "costo", encabezado: t("superadmin.consola.cuentas.col.costoIa"), alinear: "right", valorOrden: (o) => o.costoIa30dUsd.valor, celda: (o) => <span data-col="costo-ia"><CeldaCuenta campo={o.costoIa30dUsd} formato={usd} /></span> },
     {
-      id: "acciones",
-      encabezado: <span className="sr-only">{t("superadmin.comun.entrar")}</span>,
-      etiqueta: "",
+      id: "costo",
+      encabezado: t("superadmin.consola.cuentas.col.costoIa"),
       alinear: "right",
+      valorOrden: (o) => o.costoIa30dUsd.valor,
       celda: (o) => (
-        <Button variant="outline" size="sm" className="gap-1.5" aria-label={t("superadmin.comun.entrarA", { nombre: o.name })} onClick={() => onEntrar(o)}>
-          <LogIn className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-          {t("superadmin.comun.entrar")}
-        </Button>
+        <span data-col="costo-ia" title={o.costoIa30dUsd.razon ?? undefined}>
+          <CeldaConBarra valor={o.costoIa30dUsd.valor} max={costoMayor} texto={usd(o.costoIa30dUsd.valor ?? 0)} />
+        </span>
       ),
     },
+    { id: "acciones", encabezado: <span className="sr-only">{t("superadmin.comun.entrar")}</span>, etiqueta: "", alinear: "right", celda: entrar },
   ];
   return (
     <Card className="p-[18px]" role="region" aria-labelledby="resumen-organizaciones">
@@ -431,7 +459,13 @@ function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { orga
         {organizaciones.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.comun.cargandoOrganizaciones")}</p>}
         {organizaciones.estado === "error" && <EstadoError compacto mensaje={organizaciones.mensaje} onReintentar={onReintentar} />}
         {organizaciones.estado === "ok" && (
-          <DataTable
+          <TablaConsola
+            telefono={(o) => ({
+              titulo: o.name,
+              marca: o.status === "active" ? null : estado(o),
+              sub: `${medida(o.pedidos30d, (n) => t("superadmin.consola.grafica.nOperaciones", { n: entero(n) }))} · ${medida(o.costoIa30dUsd, usd)} · ${t("superadmin.consola.rango.dias", { d: 30 })}`,
+              fin: entrar(o),
+            })}
             etiqueta={t("superadmin.consola.cuentas.titulo")}
             columnas={columnas}
             filas={filas}

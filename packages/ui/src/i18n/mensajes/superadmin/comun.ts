@@ -33,4 +33,6 @@ export const superadminComun = {
   "superadmin.comun.error.margen": "No se pudo leer el margen.",
   "superadmin.comun.sinMargen": "Sin margen para esta cuenta.",
   "superadmin.comun.cargandoOrganizaciones": "Cargando cuentas…",
+  "superadmin.comun.sinComparable": "sin periodo comparable",
+  "superadmin.comun.verMas": "Ver {n} más",
 } as const satisfies ModuloEs;

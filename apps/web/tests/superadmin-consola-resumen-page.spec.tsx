@@ -199,10 +199,14 @@ describe("cuentas de un vistazo", () => {
 });
 
 describe("cifras reales, nulos honestos", () => {
-  it("pinta las 9 tarjetas con su cifra y el odometro de MRR con la nota de cuentas sin precio", async () => {
+  it("cuatro cifras arriba (el ingreso nombra su fuente) y las demas en una linea", async () => {
     stubApi();
     rendered = await montar();
-    expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(9);
+    expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(3);
+    expect(rendered.container.querySelectorAll(".kpi")).toHaveLength(4);
+    expect(rendered.container.querySelectorAll(".kpi.dark")).toHaveLength(1);
+    expect(rendered.container.querySelector('[data-testid="kpi-mrr"]')!.textContent).toContain("según el plan de cada cuenta");
+    expect([...rendered.container.querySelectorAll("[data-dato]")].map((d) => d.getAttribute("data-dato"))).toEqual(["organizaciones", "sucursales", "usuarios", "whatsapp", "voz", "tokens"]);
     expect(texto()).toContain("US$41.82");
     expect(texto()).toContain("5,400,000");
     expect(texto()).toContain("18 de 24");
@@ -222,8 +226,9 @@ describe("cifras reales, nulos honestos", () => {
     expect(texto()).toContain("No disponible aún: falta la migración 0030.");
     expect(rendered.container.querySelector('[data-testid="kpi-mrr"]')!.textContent).toContain("No disponible aún: falta la migración 0030.");
     expect(texto()).not.toContain("US$0");
-    const sucursales = tarjeta("Sucursales");
-    expect(sucursales.textContent).toContain("—");
+    const sucursales = rendered.container.querySelector('[data-dato="sucursales"]')!;
+    expect(sucursales.textContent).toContain("sin dato");
+    expect(sucursales.textContent).not.toContain("0");
     expect(sucursales.textContent).toContain("No se pudo leer esta fuente.");
   });
 
@@ -285,11 +290,12 @@ describe("error por bloque", () => {
     expect(texto()).toContain("2 cuentas sin precio");
   });
 
-  it("si cae el resumen, las 9 tarjetas dicen que no se pudo cargar y los agentes y organizaciones siguen", async () => {
+  it("si cae el resumen, las cuatro cifras dicen que no se pudo cargar y los agentes y organizaciones siguen", async () => {
     stubApi({ resumen: "fallo" });
     rendered = await montar();
-    expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(9);
-    expect(texto()).toContain("No se pudo cargar el resumen de la consola.");
+    expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(3);
+    for (const k of rendered.container.querySelectorAll(".kpi")) expect(k.textContent).toContain("No se pudo cargar el resumen de la consola.");
+    expect(rendered.container.querySelector('[data-testid="linea-datos"]')).toBeNull();
     expect(texto()).toContain("Avisos operativos");
     expect(texto()).toContain("Cocina Casa Azul");
     expect(texto()).not.toContain("US$0");
@@ -328,7 +334,24 @@ describe("agentes y tareas automaticas", () => {
     expect([...region.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/superadmin/operacion?tab=salud"]);
   });
 
-  it("la dona agrupa por agente/rol y suma el resto", () => {
+  it("lo que fallo sale primero, con palabra y enlace; sin fallas no hay aviso; sin dona", async () => {
+    stubApi();
+    rendered = await montar();
+    const aviso = rendered.container.querySelector('[data-testid="aviso-falla"]')!;
+    expect(aviso.textContent).toContain("Falló");
+    expect(aviso.querySelector("a")!.getAttribute("href")).toBe("/superadmin/operacion?tab=salud");
+    expect(aviso.compareDocumentPosition(rendered.container.querySelector(".kpis")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rendered.container.querySelector('[data-testid="dona"]')).toBeNull();
+    rendered.unmount();
+
+    const a = agentesBase();
+    for (const c of (a.ultimaCorrida as { valor: { estado: string }[] }).valor) c.estado = "ok";
+    stubApi({ agentes: a });
+    rendered = await montar();
+    expect(rendered.container.querySelector('[data-testid="aviso-falla"]')).toBeNull();
+  });
+
+  it("el costo se agrupa por agente/rol y suma el resto", () => {
     const filas = (agentesBase().agentes as { valor: Parameters<typeof costoPorAgente>[0] }).valor;
     expect(costoPorAgente(filas)).toEqual([
       { etiqueta: "Agente de WhatsApp y voz", valor: 22.5 },
