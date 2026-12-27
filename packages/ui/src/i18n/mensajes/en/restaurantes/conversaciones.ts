@@ -25,7 +25,7 @@ export const restaurantesConversacionesEn: Traduccion<typeof restaurantesConvers
   "restaurantes.conversaciones.sla.sin_dato": "No data",
   "restaurantes.conversaciones.sla.faltan": { one: "{sla}: {tiempo} left (target {objetivo} min)", other: "{sla}: {tiempo} left (target {objetivo} min)" },
   "restaurantes.conversaciones.sla.hace": "{sla}: {tiempo} ago (target {objetivo} min)",
-  "restaurantes.conversaciones.duracion.min": { one: "{count} min", other: "{count} min" },
+  "restaurantes.conversaciones.duracion.min": "{min} min",
   "restaurantes.conversaciones.duracion.horas": { one: "{count} hour", other: "{count} hours" },
   "restaurantes.conversaciones.duracion.dias": { one: "{count} day", other: "{count} days" },
   "restaurantes.conversaciones.verMas": "Show more conversations",

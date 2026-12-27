@@ -25,7 +25,7 @@ export const restaurantesConversaciones = {
   "restaurantes.conversaciones.sla.sin_dato": "Sin dato",
   "restaurantes.conversaciones.sla.faltan": { one: "{sla}: falta {tiempo} (objetivo {objetivo} min)", other: "{sla}: faltan {tiempo} (objetivo {objetivo} min)" },
   "restaurantes.conversaciones.sla.hace": "{sla}: hace {tiempo} (objetivo {objetivo} min)",
-  "restaurantes.conversaciones.duracion.min": { one: "{count} min", other: "{count} min" },
+  "restaurantes.conversaciones.duracion.min": "{min} min",
   "restaurantes.conversaciones.duracion.horas": { one: "{count} hora", other: "{count} horas" },
   "restaurantes.conversaciones.duracion.dias": { one: "{count} día", other: "{count} días" },
   "restaurantes.conversaciones.verMas": "Ver más conversaciones",

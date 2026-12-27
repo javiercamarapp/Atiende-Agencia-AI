@@ -51,7 +51,7 @@ function unidad(min: number): readonly [number, "min" | "horas" | "dias"] {
 const cantidad = (min: number): number => unidad(min)[0];
 export function duracion(min: number): string {
   const [n, u] = unidad(min);
-  return traductorActivo(restaurantesConversaciones)(`restaurantes.conversaciones.duracion.${u}`, { count: n });
+  return traductorActivo(restaurantesConversaciones)(`restaurantes.conversaciones.duracion.${u}`, u === "min" ? { min: n } : { count: n });
 }
 
 /** "Faltan 12 min" / "Vencido hace 5 min" mientras nadie lo ha contactado. */
