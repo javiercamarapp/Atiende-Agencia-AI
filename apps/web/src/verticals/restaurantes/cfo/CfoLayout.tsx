@@ -145,7 +145,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                 porSucursal={pagina?.porSucursal === true}
                 exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, pdf: !pagina?.soloExcel, exportando, onExportar: (f) => void exportar(f) }}
               />
-              <p className="hidden flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground has-[[data-avisos]]:flex has-[[data-periodo]]:flex" data-testid="cfo-contexto">
+              <p className="hidden min-h-8 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground has-[[data-avisos]]:flex has-[[data-periodo]]:flex" data-testid="cfo-contexto">
                 {pedido && (
                   <span data-testid="cfo-periodo-con-datos" data-periodo="">
                     {t("restaurantes.cfo.periodoPedido", { pedido: etiquetaRangoCorto(pedido.desde, pedido.hasta, hoyStr), rango: etiquetaRangoCorto(filtrosEf.desde, filtrosEf.hasta, hoyStr) })}
