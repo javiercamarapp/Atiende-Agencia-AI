@@ -81,6 +81,8 @@ export interface Ruta {
   readonly patron: string;
   /** Sin sesion: `/auth/google/status`, magic link y el canje del codigo. */
   readonly publica?: boolean;
+  /** Solo para las cuentas de estas organizaciones (slug); a las demas las atiende la siguiente ruta que coincida. */
+  readonly soloOrg?: readonly string[];
   /** Si se indica, otros roles reciben 403. */
   readonly roles?: readonly Rol[];
   readonly manejador: Manejador;

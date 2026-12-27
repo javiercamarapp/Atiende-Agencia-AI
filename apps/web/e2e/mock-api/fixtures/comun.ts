@@ -19,6 +19,7 @@ export interface Notificacion {
 }
 
 const CLAVE = "notificaciones";
+const hace = (min: number): string => new Date(Date.now() - min * 60_000).toISOString();
 const MARCA_LECTURA = "2026-09-30T16:00:00.000Z";
 
 /** Pantalla real a la que lleva una notificacion (rutas del catalogo `docs/NOTIFICACIONES.md`). La de salud del superadmin es la ruta
@@ -33,9 +34,9 @@ function semilla(persona: { vertical: string | null; orgSlug: string } | null): 
   const enlace = destino(persona);
   const base = { vertical: persona?.vertical ?? null, entidadTipo: null, entidadId: null, organizationId: null };
   return [
-    { ...base, id: "ntf-1", titulo: "Hay algo nuevo por atender", cuerpo: "Revisa la pantalla de origen para resolverlo.", createdAt: "2026-09-30T15:00:00.000Z", readAt: null, tipo: "e2e.operacion", categoria: "operacion", severidad: "atencion", enlace },
-    { ...base, id: "ntf-2", titulo: "Un proveedor está registrando errores", cuerpo: null, createdAt: "2026-09-30T14:00:00.000Z", readAt: null, tipo: "e2e.salud", categoria: "salud", severidad: "critica", enlace },
-    { ...base, id: "ntf-3", titulo: "Cierre del día completado", cuerpo: null, createdAt: "2026-09-29T20:00:00.000Z", readAt: MARCA_LECTURA, tipo: "e2e.cierres", categoria: "cierres", severidad: "info", enlace: null },
+    { ...base, id: "ntf-1", titulo: persona?.vertical ? "Pedido 1001 por aceptar" : "Cierre del día sin correr", cuerpo: persona?.vertical ? "Entró por WhatsApp y espera a que alguien lo acepte." : "Debía correr en la madrugada y no llegó.", createdAt: hace(6), readAt: null, tipo: "e2e.operacion", categoria: "operacion", severidad: "atencion", enlace },
+    { ...base, id: "ntf-2", titulo: "Un proveedor está registrando errores", cuerpo: null, createdAt: hace(95), readAt: null, tipo: "e2e.salud", categoria: "salud", severidad: "critica", enlace },
+    { ...base, id: "ntf-3", titulo: "Cierre del día completado", cuerpo: null, createdAt: hace(1_290), readAt: MARCA_LECTURA, tipo: "e2e.cierres", categoria: "cierres", severidad: "info", enlace: null },
   ];
 }
 
@@ -90,9 +91,6 @@ export const rutasComunes: readonly Ruta[] = [
       for (const n of todas) n.readAt = n.readAt ?? MARCA_LECTURA;
       return { ok: true, markedCount: marcadas, unreadCount: 0 };
     } },
-  // Plan y uso (PL-16): el banner del shell lo pide en cada pantalla. La API simulada no factura: responde el estado honesto "no disponible"
-  // (el cliente lo trata como sin banner), sin inventar un plan ni cifras de uso.
-  { metodo: "GET", patron: "/billing/uso", manejador: () => ({ disponible: false, motivo: "La API simulada de e2e no tiene facturación." }) },
   { metodo: "POST", patron: "/notifications/:id/read", manejador: (p) => {
       const todas = lista(p.estado, p.persona);
       const n = todas.find((x) => x.id === p.params.id);

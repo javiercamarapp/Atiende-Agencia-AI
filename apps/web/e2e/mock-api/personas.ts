@@ -25,6 +25,17 @@ export function propiedadDe(vertical: Vertical): { id: string; nombre: string } 
   return { id: idSintetico("prop", vertical), nombre: nombres[vertical] ?? vertical };
 }
 
+/** Cuentas para lo que una sola sucursal no ensena: un grupo de tres marcas y un negocio de siete sucursales. Sus datos: fixtures/cuentas-grandes.ts. */
+export const CUENTAS_GRANDES = {
+  grupo: { slug: "grupo-tres-fuegos", nombre: "Grupo Tres Fuegos" },
+  siete: { slug: "tacos-la-ermita", nombre: "Tacos La Ermita del Sureste" },
+} as const;
+
+export function personaGrande(cuenta: keyof typeof CUENTAS_GRANDES, rol: Rol): Persona {
+  const c = CUENTAS_GRANDES[cuenta];
+  return { ...personaDe("restaurantes", rol), id: `${cuenta}-${rol}`, email: `${rol}.${cuenta}@example.test`, orgId: idSintetico("org", cuenta), orgSlug: c.slug, orgNombre: c.nombre };
+}
+
 export function personaDe(vertical: Vertical, rol: Rol): Persona {
   const org = orgDe(vertical);
   return {
@@ -55,6 +66,9 @@ export const SUPERADMIN: Persona = {
 /** Resuelve `<vertical>-<rol>` o `plataforma-superadmin`; `null` si no existe. */
 export function resolverPersona(id: string): Persona | null {
   if (id === SUPERADMIN.id) return SUPERADMIN;
+  for (const cuenta of ["grupo", "siete"] as const) {
+    for (const r of ROLES) if (id === `${cuenta}-${r}`) return personaGrande(cuenta, r);
+  }
   for (const v of VERTICALES) {
     for (const r of ROLES) {
       if (id === `${v}-${r}`) return personaDe(v, r);

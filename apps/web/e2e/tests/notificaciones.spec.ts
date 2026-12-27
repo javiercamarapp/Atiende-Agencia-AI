@@ -85,7 +85,7 @@ for (const { objetivo, destino } of CONSOLAS) {
     test("el boton dice a donde lleva, abre la pantalla origen y marca el aviso como leido", async ({ page, iniciarSesion, mock, vigilante }) => {
       await iniciarSesion(objetivo, objetivo === "superadmin" ? undefined : "owner");
       await irANotificaciones(page);
-      const primera = page.getByTestId("notificacion").filter({ hasText: "Hay algo nuevo por atender" });
+      const primera = page.getByTestId("notificacion").filter({ hasText: "Pedido 1001 por aceptar" });
       await expect(primera).toBeVisible();
       await primera.getByRole("link", { name: objetivo === "superadmin" ? "Ver tarea" : "Ver pedidos" }).click();
       await expect(page).toHaveURL(destino);
@@ -100,7 +100,7 @@ for (const { objetivo, destino } of CONSOLAS) {
       await expect(page.getByTestId("notificacion")).toHaveCount(2);
       vigilante.permitirRespuesta5xx(/\/notifications\/ntf-1\/read/);
       await mock.inyectarFalla({ metodo: "POST", ruta: "/notifications/ntf-1/read", status: 500, veces: 1 });
-      await page.getByTestId("notificacion").filter({ hasText: "Hay algo nuevo por atender" }).getByRole("button", { name: "Marcar leído" }).click();
+      await page.getByTestId("notificacion").filter({ hasText: "Pedido 1001 por aceptar" }).getByRole("button", { name: "Marcar leído" }).click();
       await expect(page.getByRole("alert")).toContainText("El servidor no pudo atender la solicitud");
       await expect(page.getByTestId("notificacion")).toHaveCount(2);
       await expect(avisoDeCampana(campana(page))).toBeVisible();

@@ -48,7 +48,7 @@ function vistaResumenConfig(config: ResumenConfigMock) {
   };
 }
 
-const kpisVentas = { revenue: 18450, orders: 96, customers: 61, averageOrder: 192.2, revenueChangePct: 8.4, ordersChangePct: 5.1, customersChangePct: 2.3, avgOrderChangePct: 3.2, periodLabel: "Ultimos 7 dias" };
+const kpisVentas = { revenue: 18450, orders: 96, customers: 61, averageOrder: 192.2, revenueChangePct: 8.4, ordersChangePct: 5.1, customersChangePct: 2.3, avgOrderChangePct: 3.2, periodLabel: "Últimos 7 días" };
 const canales = {
   totalOrders: 96,
   totalRevenue: 18450,

@@ -57,6 +57,12 @@ const ZONAS_SEMILLA = [{ id: "zona-1", name: "Centro", lat: 20.9674, lng: -89.62
 
 const AGENTE_BASE = { perfil: "taqueria_pm", agentName: "Mari", businessName: "Taqueria El Faro", toneStyle: "calido_cercano", deliveryTimeText: "30 a 40 minutos", greetingText: null, salsasText: null, promosText: null, escalationReasonsOff: [] as string[], largeOrderText: null, replyDebounceSeconds: null, version: 3 };
 
+/** Dia (0 = domingo) y minuto del dia en Merida (UTC-6 todo el anio), como los manda el servidor. */
+function ahoraEnMerida(): { dia: number; minutos: number } {
+  const d = new Date(Date.now() - 6 * 3_600_000);
+  return { dia: d.getUTCDay(), minutos: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+
 const hoyIso = (): string => new Date().toISOString().slice(0, 10);
 
 function dias(n: number): Array<{ fecha: string; conversaciones: number; conversacionesConPedido: number; conversionPct: number | null; handoffPct: number | null; pedidos: number; handoffs: number; pedidosOrg: number | null; costoLlmOrgCentavosMxn: number | null; costoLlmPorPedidoCentavosMxn: number | null }> {
@@ -142,6 +148,13 @@ function marketingCampanas(p: { estado: { obtener<T>(k: string, s: () => T): T }
     { id: "camp-e2e-1", segmento: "inactivo_30", estado: "borrador" as "borrador" | "aprobada" | "rechazada" | "expirada", conteo: 23, conteoControl: 2, costoEstimadoCentavos: 1840, promoNombre: "Vuelve con 10 por ciento", promoCodigo: "VUELVE10", creadaAt: "2026-09-30T14:00:00.000Z", decididaAt: null as string | null, encolados: null as number | null, enviados: 0, recompraTratados: 0, recompraControl: 0, ingresoTratados: 0, ventanaCerrada: false },
   ]);
 }
+
+/** Los nueve pedidos que dice la ficha: uno cada siete dias, el ultimo hace dos. */
+const PEDIDOS_MARISOL = () =>
+  Array.from({ length: 9 }, (_, i) => {
+    const items = [{ id: "p-1", name: "Tacos al pastor (orden)", quantity: i % 3 === 0 ? 2 : 1 }, ...(i % 2 === 0 ? [{ id: "p-2", name: "Horchata", quantity: 2 }] : [{ id: "p-3", name: "Cochinita pibil (torta)", quantity: 1 }])];
+    return { id: `ord-m-${i}`, orderNumber: 998 - i * 21, createdAt: haceMin((2 + i * 7) * 1440), status: i === 5 ? "cancelado" : "completado", total: i % 2 === 0 ? 191 : 190, items, branch: PROP.nombre, source: "whatsapp", paymentMethod: "efectivo", pedidoFalso: false };
+  });
 
 export const rutasRestaurantesPanel: readonly Ruta[] = [
   // ---------- Pedidos (estado compartido con el repartidor y el Historial) ----------
@@ -386,12 +399,12 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       if (p.params["customerId"] !== "cli-1") return fallo(404, "Ese cliente no existe");
       return {
         ficha: {
-          customer: { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, lastOrderAt: "2026-10-02T19:30:00.000Z", createdAt: "2026-06-01T15:00:00.000Z", fechaNacimientoDia: null, fechaNacimientoMes: null, staffNotes: null },
-          addresses: [{ id: "dom-1", address: "Calle 60 #412, Centro", label: "Casa", isDefault: true, accessNotes: null, mapsUrl: null, colonia: "Centro", branchSlug: null, lastUsedAt: "2026-10-02T19:30:00.000Z", timesUsed: 4 }],
+          customer: { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, lastOrderAt: haceMin(2 * 1440), createdAt: "2026-06-01T15:00:00.000Z", fechaNacimientoDia: null, fechaNacimientoMes: null, staffNotes: null },
+          addresses: [{ id: "dom-1", address: "Calle 60 #412, Centro", label: "Casa", isDefault: true, accessNotes: null, mapsUrl: null, colonia: "Centro", branchSlug: null, lastUsedAt: haceMin(2 * 1440), timesUsed: 4 }],
           preferences: [],
           reliability: { noRecogidos90d: 0, pedidosFalsos: 0, umbral: 2, ventanaDias: 90 },
           tier: null,
-          orders: [],
+          orders: PEDIDOS_MARISOL(),
           whatsapp: { conversaciones: 0, ultimaActividad: null, mensajes: 0 },
           llamadas: [],
         },
@@ -463,8 +476,8 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
     manejador: (p) => {
       const tipo = p.query.get("tipo");
       const items = [
-        { id: "aud-1", actorUserId: "usr-owner", actor: { nombre: "Dueña de Prueba", correo: "d***@example.test", relacion: "equipo" }, action: "producto.precio_actualizado", entityType: "producto", entityId: "p-1", campo: "precio", antes: "90", despues: "95", creadoEn: "2026-09-30T17:00:00.000Z" },
-        { id: "aud-2", actorUserId: "usr-anterior", actor: { nombre: null, correo: "a***@example.test", relacion: "anterior" }, action: "staff.rol_actualizado", entityType: "staff", entityId: "usr-1", campo: "rol", antes: "repartidor", despues: "staff", creadoEn: "2026-09-29T17:00:00.000Z" },
+        { id: "aud-1", actorUserId: "usr-owner", actor: { nombre: "Dueña de Prueba", correo: "d***@example.test", relacion: "equipo" }, action: "producto.precio_actualizado", entityType: "producto", entityId: "p-1", campo: "price", antes: "90", despues: "95", creadoEn: "2026-09-30T17:00:00.000Z" },
+        { id: "aud-2", actorUserId: "usr-anterior", actor: { nombre: null, correo: "a***@example.test", relacion: "anterior" }, action: "staff.rol_actualizado", entityType: "staff", entityId: "usr-1", campo: "verticalRole", antes: "repartidor", despues: "staff", creadoEn: "2026-09-29T17:00:00.000Z" },
         { id: "aud-3", actorUserId: "usr-atiende", actor: { nombre: null, correo: null, relacion: "plataforma" }, action: "configuracion.politica_actualizada", entityType: "configuracion", entityId: null, campo: "horario", antes: null, despues: "lunes a sábado", creadoEn: "2026-09-28T17:00:00.000Z" },
       ].filter((x) => !tipo || x.entityType === tipo);
       return { disponible: true, total: items.length, nextOffset: null, items };
@@ -584,7 +597,7 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
   { metodo: "POST", patron: `${B}/handoffs/:handoffId/notas`, manejador: (p) => { const notas = p.estado.obtener("rest.handoff-notas", () => [] as unknown[]); const texto = String(((p.cuerpo ?? {}) as { texto?: string }).texto ?? ""); notas.push({ id: `nota-${notas.length + 1}`, autor: "Owner restaurantes", texto, creadoEn: new Date().toISOString() }); return { id: `nota-${notas.length}` }; } },
   { metodo: "POST", patron: `${B}/handoffs/:handoffId/responder`, manejador: () => ({ encolado: true }) },
   { metodo: "GET", patron: `${B}/callbacks`, manejador: (p) => ({ disponible: true, items: p.estado.obtener("rest.callbacks", () => [] as unknown[]) }) },
-  { metodo: "GET", patron: `${B}/turnos`, manejador: (p) => ({ disponible: true, turnos: p.estado.obtener("rest.turnos", () => [{ id: "turno-1", nombre: "Comida", dias: [1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "01:00", miembros: [{ userId: "usr-1", nombre: "Lucia Xool", orden: 1 }] }]), cobertura: COBERTURA }) },
+  { metodo: "GET", patron: `${B}/turnos`, manejador: (p) => ({ disponible: true, turnos: p.estado.obtener("rest.turnos", () => [{ id: "turno-1", nombre: "Comida", dias: [1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "01:00", miembros: [{ userId: "usr-1", nombre: "Lucia Xool", orden: 1 }] }]), cobertura: COBERTURA, ahora: ahoraEnMerida() }) },
   { metodo: "PUT", patron: `${B}/turnos`, manejador: (p) => { const t = ((p.cuerpo ?? {}) as { turnos?: unknown[] }).turnos ?? []; p.estado.guardar("rest.turnos", t); return { disponible: true }; } },
 
 

@@ -1,6 +1,7 @@
 import type { Ruta } from "../tipos.ts";
 import { rutasComunes } from "./comun.ts";
 import { rutasCuenta } from "./cuenta.ts";
+import { rutasCuentasGrandes } from "./cuentas-grandes.ts";
 import { rutasRestaurantes } from "./restaurantes.ts";
 import { rutasRestaurantesCobro } from "./restaurantes-cobro.ts";
 import { rutasOperacionChofer, rutasOperacionTurno } from "./operacion-chofer.ts";
@@ -25,4 +26,4 @@ import { rutasSeguimiento } from "./seguimiento.ts";
 
 // Indice de fixtures. Una ruta que no aparezca aqui responde 404 honesto (`mock_sin_fixture`) y queda
 // marcada `sinFixture` en el registro de peticiones: es el listado de pendientes de cobertura, no un error de la SPA.
-export const todasLasRutas: readonly Ruta[] = [...rutasComunes, ...rutasCuenta, ...rutasRestaurantesCobro, ...rutasRestaurantes, ...rutasRestaurantesAutopiloto, ...rutasRestaurantesCfo, ...rutasRestaurantesCfoB, ...rutasRestaurantesCfoAnalisis, ...rutasOperacionEncargado, ...rutasRestaurantesAgregados, ...rutasOperacionChofer, ...rutasOperacionTurno, ...rutasRestaurantesPanel, ...rutasRestaurantesAlta, ...rutasRestaurantesQaR2, ...rutasRestaurantesQa5, ...rutasRestaurantesMapas, ...rutasRestaurantesReportesOps, ...rutasRestaurantesCobrosPropuestas, ...rutasRestaurantesReparto, ...rutasRestaurantesEnvio, ...rutasSeguimiento, ...rutasSuperadmin, ...rutasSuperadminQa5];
+export const todasLasRutas: readonly Ruta[] = [...rutasCuentasGrandes, ...rutasComunes, ...rutasCuenta, ...rutasRestaurantesCobro, ...rutasRestaurantes, ...rutasRestaurantesAutopiloto, ...rutasRestaurantesCfo, ...rutasRestaurantesCfoB, ...rutasRestaurantesCfoAnalisis, ...rutasOperacionEncargado, ...rutasRestaurantesAgregados, ...rutasOperacionChofer, ...rutasOperacionTurno, ...rutasRestaurantesPanel, ...rutasRestaurantesAlta, ...rutasRestaurantesQaR2, ...rutasRestaurantesQa5, ...rutasRestaurantesMapas, ...rutasRestaurantesReportesOps, ...rutasRestaurantesCobrosPropuestas, ...rutasRestaurantesReparto, ...rutasRestaurantesEnvio, ...rutasSeguimiento, ...rutasSuperadmin, ...rutasSuperadminQa5];

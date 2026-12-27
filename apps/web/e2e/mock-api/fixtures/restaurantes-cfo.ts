@@ -45,6 +45,7 @@ interface PedidoMock {
 }
 
 let cache: Datos | null = null;
+export { datos as datosCfoSinteticos };
 function datos(): Datos {
   cache ??= JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "restaurantes-cfo.datos.json"), "utf8")) as Datos;
   return cache;

@@ -5,6 +5,7 @@
 import { conStatus, fallo } from "../respuestas.ts";
 import { organizacionesDe, resolverPersona } from "../personas.ts";
 import type { Persona, Ruta } from "../tipos.ts";
+import { sembrarCuentaGrande } from "./cuentas-grandes.ts";
 import { leerToken } from "../tokens.ts";
 
 function sesionDe(persona: Persona, escenario: string, n: number) {
@@ -62,6 +63,7 @@ export const rutasAuth: readonly Ruta[] = [
     patron: "/auth/me",
     manejador: (p) => {
       const persona = p.persona!;
+      sembrarCuentaGrande(p.estado, persona);
       return {
         email: persona.email,
         fullName: persona.fullName,
