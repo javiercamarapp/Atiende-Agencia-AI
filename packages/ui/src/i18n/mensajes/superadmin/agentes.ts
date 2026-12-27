@@ -151,4 +151,10 @@ export const superadminAgentes = {
   "superadmin.agentes.mo.sinUso": "Sin uso en 30 días.",
   "superadmin.agentes.mo.nota": "Esta pantalla solo muestra los modelos; se cambian en la configuración del servidor.",
   "superadmin.agentes.exitoBase": "{ok} de {total}",
+  "superadmin.agentes.cuadros.ok": { one: "1 correcta", other: "{count} correctas" },
+  "superadmin.agentes.cuadros.parcial": { one: "1 parcial", other: "{count} parciales" },
+  "superadmin.agentes.cuadros.fallo": { one: "1 falló", other: "{count} fallaron" },
+  "superadmin.agentes.cuadros.resumen": "Últimas {n}: {partes}",
+  "superadmin.agentes.cuadros.vacio": "Sin ejecuciones recientes en el registro.",
+  "superadmin.agentes.cuadros.noDisponible": "El registro de ejecuciones no está disponible.",
 } as const satisfies ModuloEs;

@@ -296,4 +296,12 @@ export const superadminCostos = {
   "superadmin.costos.gasto.fechas": "Fechas",
   "superadmin.costos.consumo.paraSaber": "Para saber",
   "superadmin.costos.margen.soloCosto": "Costo por cuenta",
+  "superadmin.costos.fact.hoy": "Hoy",
+  "superadmin.costos.fact.enDias": { one: "mañana", other: "en {count} días" },
+  "superadmin.costos.fact.renovaciones30Vacio": "Ninguna cuenta renueva en los próximos 30 días.",
+  "superadmin.costos.fact.porCobrar": "Por cobrar",
+  "superadmin.costos.fact.debe": "Pago pendiente. Fin de su periodo: {fecha}.",
+  "superadmin.costos.fact.debeSinFecha": "Pago pendiente.",
+  "superadmin.costos.fact.copiarEnlace": "Copiar enlace",
+  "superadmin.costos.fact.enlaceDe": "Enlace de pago para {cuenta}",
 } as const satisfies ModuloEs;

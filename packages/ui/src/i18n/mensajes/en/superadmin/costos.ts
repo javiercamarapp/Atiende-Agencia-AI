@@ -296,4 +296,12 @@ export const superadminCostosEn: Traduccion<typeof superadminCostos> = {
   "superadmin.costos.gasto.fechas": "Dates",
   "superadmin.costos.consumo.paraSaber": "Good to know",
   "superadmin.costos.margen.soloCosto": "Cost by account",
+  "superadmin.costos.fact.hoy": "Today",
+  "superadmin.costos.fact.enDias": { one: "tomorrow", other: "in {count} days" },
+  "superadmin.costos.fact.renovaciones30Vacio": "No account renews in the next 30 days.",
+  "superadmin.costos.fact.porCobrar": "To collect",
+  "superadmin.costos.fact.debe": "Payment pending. Period ends: {fecha}.",
+  "superadmin.costos.fact.debeSinFecha": "Payment pending.",
+  "superadmin.costos.fact.copiarEnlace": "Copy link",
+  "superadmin.costos.fact.enlaceDe": "Payment link for {cuenta}",
 };

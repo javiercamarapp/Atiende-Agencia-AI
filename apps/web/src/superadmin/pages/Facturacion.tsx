@@ -12,13 +12,15 @@
 // disponible sin precio configurado") -- este archivo NUNCA calcula ni
 // inventa un número, solo formatea lo que la API ya resolvió.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, Copy, RefreshCw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, RefreshCw } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, etiquetasTraducidas, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { CifraConsola } from "../components/CifraConsola.tsx";
+import { ContextoCambio } from "../components/ContextoCambio.tsx";
+import { Renovaciones30Dias } from "../components/Renovaciones30Dias.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -224,13 +226,32 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      titulo={t("superadmin.costos.fact.enlace")}
-      subtitulo={org.name}
+      titulo={t("superadmin.costos.fact.enlaceDe", { cuenta: org.name })}
+      contexto={
+        <ContextoCambio
+          cambios={[
+            { id: "estado", etiqueta: t("superadmin.costos.fact.col.estado"), antes: NOMBRE_ESTADO[org.billingStatus], despues: null },
+            { id: "asientos", etiqueta: t("superadmin.costos.fact.enlaceAsientos"), antes: String(org.seats), despues: /^[1-9]\d*$/u.test(seats) ? seats : null },
+          ]}
+        />
+      }
       anchoClase="max-w-lg"
       footer={
-        <Button type="button" variant="outline" onClick={onClose}>
-          {t("comun.cerrar")}
-        </Button>
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("comun.cerrar")}
+          </Button>
+          {url ? (
+            <Button type="button" onClick={() => void copiar()}>
+              {copiado ? <Check strokeWidth={1.75} /> : <Copy strokeWidth={1.75} />}
+              {copiado ? t("superadmin.comercial.copiado") : t("superadmin.costos.fact.copiarEnlace")}
+            </Button>
+          ) : (
+            <Button type="submit" form="form-enlace-pago" disabled={generando}>
+              {t(generando ? "superadmin.costos.fact.enlaceCreando" : "superadmin.costos.fact.enlaceCrear")}
+            </Button>
+          )}
+        </>
       }
     >
       <div className="flex flex-col gap-4">
@@ -246,7 +267,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
         )}
 
         {!url ? (
-          <form onSubmit={generar} className="flex flex-col gap-3" noValidate>
+          <form id="form-enlace-pago" onSubmit={generar} className="flex flex-col gap-3" noValidate>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="checkout-price-id">{t("superadmin.costos.fact.enlacePrecio")}</Label>
               <Input id="checkout-price-id" value={priceId} onChange={(e) => setPriceId(e.target.value)} placeholder="price_..." required />
@@ -263,20 +284,11 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
                 {error}
               </p>
             )}
-            <Button type="submit" className="self-start" disabled={generando}>
-              {t(generando ? "superadmin.costos.fact.enlaceCreando" : "superadmin.costos.fact.enlaceCrear")}
-            </Button>
           </form>
         ) : (
           <div className="flex flex-col gap-2">
             <Label htmlFor="checkout-url">{t("superadmin.costos.fact.enlace")}</Label>
-            <div className="flex gap-2">
-              <Input id="checkout-url" readOnly value={url} className="text-xs" />
-              <Button type="button" variant="outline" size="sm" onClick={() => void copiar()}>
-                <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
-                {copiado ? t("superadmin.comercial.copiado") : t("superadmin.comercial.copiar")}
-              </Button>
-            </div>
+            <Input id="checkout-url" readOnly value={url} className="text-xs" onFocus={(e) => e.target.select()} />
             <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => setUrl(null)}>
               {t("superadmin.costos.fact.enlaceOtro")}
             </Button>
@@ -360,9 +372,10 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!resumen || !organizacionesFiltradas || !eventos) return <EstadoCargando etiqueta={t("superadmin.comercial.fact.cargando")} />;
 
-  // El unico boton lleno de la lista es el de quien debe: ahi el enlace es lo que toca.
+  // Quien debe abre la pantalla con su botón lleno; en la lista de abajo todos van iguales.
+  const morosas = (organizaciones ?? []).filter((o) => o.billingStatus === "pago_pendiente");
   const enlace = (o: OrganizacionFacturacion) => (
-    <Button variant={o.billingStatus === "pago_pendiente" ? "default" : "outline"} size="sm" onClick={() => setDetalle(o)}>
+    <Button variant="outline" size="sm" onClick={() => setDetalle(o)}>
       {t("superadmin.costos.fact.enlace")}
     </Button>
   );
@@ -423,6 +436,32 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
         </p>
       )}
 
+      {morosas.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("superadmin.costos.fact.porCobrar")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="lista" aria-label={t("superadmin.costos.fact.porCobrar")}>
+              {morosas.map((o) => (
+                <li key={o.organizationId} className="li">
+                  <span className="sp">
+                    <span className="li-t block">{o.name}</span>
+                    <span className="li-s flex items-start gap-1.5 text-destructive">
+                      <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                      {o.currentPeriodEnd ? t("superadmin.costos.fact.debe", { fecha: fecha(o.currentPeriodEnd) }) : t("superadmin.costos.fact.debeSinFecha")}
+                    </span>
+                  </span>
+                  <Button className="h-11" onClick={() => setDetalle(o)}>
+                    {t("superadmin.costos.fact.enlace")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="kpis">
         <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.morosos")} valor={String(resumen.morosos)} />
         <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.mrr")} valor={resumen.mrrMxn === null ? null : mxn(resumen.mrrMxn)} nota={t("superadmin.costos.fact.kpi.mrrNota")} sinDato={t("superadmin.costos.fact.kpi.mrrSinDato")} />
@@ -431,6 +470,19 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
       </div>
 
       {sinPrecio > 0 && <p className="text-xs text-muted-foreground">{sinPrecio === 1 ? t("superadmin.costos.fact.sinPrecioUna") : t("superadmin.costos.fact.sinPrecio", { n: sinPrecio })}</p>}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("superadmin.costos.fact.renovaciones")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Renovaciones30Dias
+            renovaciones={(organizaciones ?? []).filter((o) => o.billingStatus === "activa" && o.currentPeriodEnd !== null).map((o) => ({ id: o.organizationId, nombre: o.name, cuando: o.currentPeriodEnd! }))}
+            ahora={new Date()}
+            fecha={fecha}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
@@ -458,20 +510,6 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
 
       <Card>
         <CardContent className="py-1.5">
-          <Plegado titulo={t("superadmin.costos.fact.renovaciones")} cuenta={resumen.proximasRenovaciones.length}>
-            {resumen.proximasRenovaciones.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("superadmin.costos.fact.renovacionesVacio")}</p>
-            ) : (
-              <ul className="lista">
-                {resumen.proximasRenovaciones.map((o) => (
-                  <li key={o.organizationId} className="li">
-                    <span className="sp li-t">{o.name}</span>
-                    <span className="text-sm text-muted-foreground">{fecha(o.currentPeriodEnd)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Plegado>
           <Plegado titulo={t("superadmin.costos.fact.log")} cuenta={bitacora?.disponible ? bitacora.total : undefined} abierto={bitacoraError !== null}>
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
               <p className="min-w-0 flex-1 basis-72 text-ui text-muted-foreground">{t("superadmin.costos.fact.logNota")}</p>

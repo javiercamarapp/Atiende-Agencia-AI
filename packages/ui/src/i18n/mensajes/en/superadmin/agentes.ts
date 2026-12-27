@@ -151,4 +151,10 @@ export const superadminAgentesEn: Traduccion<typeof superadminAgentes> = {
   "superadmin.agentes.mo.sinUso": "Not used in 30 days.",
   "superadmin.agentes.mo.nota": "This screen only shows the models; they're changed in the server configuration.",
   "superadmin.agentes.exitoBase": "{ok} of {total}",
+  "superadmin.agentes.cuadros.ok": { one: "1 succeeded", other: "{count} succeeded" },
+  "superadmin.agentes.cuadros.parcial": { one: "1 partial", other: "{count} partial" },
+  "superadmin.agentes.cuadros.fallo": { one: "1 failed", other: "{count} failed" },
+  "superadmin.agentes.cuadros.resumen": "Last {n}: {partes}",
+  "superadmin.agentes.cuadros.vacio": "No recent runs in the log.",
+  "superadmin.agentes.cuadros.noDisponible": "The run log is not available.",
 };
