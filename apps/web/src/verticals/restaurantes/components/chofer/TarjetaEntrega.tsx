@@ -13,6 +13,11 @@ import { minutosEnCamino, segundosParaDeshacer, TONO_SEMAFORO, enlacesNavegar } 
 /** Tres acciones en una fila a 390 px: ícono arriba y texto de 12 px abajo, 56 px de alto. */
 const BOTON_ALTO = "h-14 w-full flex-col gap-0.5 px-1 text-xs";
 
+const APPS_PARA_NAVEGAR = [
+  { app: "Google Maps", Icono: Navigation, enlace: "google", aria: "restaurantes.chofer.tarjeta.navegarGoogleAria" },
+  { app: "Waze", Icono: Route, enlace: "waze", aria: "restaurantes.chofer.tarjeta.navegarWazeAria" },
+] as const;
+
 export type AccionEnCurso = "salir" | "entregar" | "deshacer" | "problema" | "llamar";
 
 export interface TarjetaEntregaProps {
@@ -81,29 +86,23 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
           {activa && (
             <>
               <div className={cn("grid gap-2", navegar ? "grid-cols-3" : "grid-cols-1")}>
-                {navegar && !ocupado ? (
-                  <>
-                    <Button asChild variant="outline" className={BOTON_ALTO}>
-                      <a href={navegar.google} target="_blank" rel="noreferrer" aria-label={t("restaurantes.chofer.tarjeta.navegarGoogleAria", { numero })}>
-                        <Navigation />
-                        Google Maps
-                      </a>
-                    </Button>
-                    <Button asChild variant="outline" className={BOTON_ALTO}>
-                      <a href={navegar.waze} target="_blank" rel="noreferrer" aria-label={t("restaurantes.chofer.tarjeta.navegarWazeAria", { numero })}>
-                        <Route />
-                        Waze
-                      </a>
-                    </Button>
-                  </>
-                ) : navegar ? (
-                  ["Google Maps", "Waze"].map((app) => (
-                    <Button key={app} type="button" variant="outline" className={BOTON_ALTO} disabled>
-                      {app === "Waze" ? <Route /> : <Navigation />}
-                      {app}
-                    </Button>
-                  ))
-                ) : null}
+                {navegar
+                  ? APPS_PARA_NAVEGAR.map(({ app, Icono, enlace, aria }) =>
+                      ocupado ? (
+                        <Button key={app} type="button" variant="outline" className={BOTON_ALTO} disabled>
+                          <Icono />
+                          {app}
+                        </Button>
+                      ) : (
+                        <Button key={app} asChild variant="outline" className={BOTON_ALTO}>
+                          <a href={navegar[enlace]} target="_blank" rel="noreferrer" aria-label={t(aria, { numero })}>
+                            <Icono />
+                            {app}
+                          </a>
+                        </Button>
+                      ),
+                    )
+                  : null}
                 <Button type="button" variant="outline" className={navegar ? BOTON_ALTO : "h-14 w-full"} disabled={ocupado} loading={enCurso === "llamar"} aria-label={t("restaurantes.chofer.tarjeta.llamarAria", { numero })} onClick={() => onLlamar(e)}>
                   <Phone />
                   {t("restaurantes.chofer.llamar")}
