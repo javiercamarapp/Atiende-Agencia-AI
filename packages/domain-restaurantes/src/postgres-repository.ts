@@ -2868,11 +2868,11 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return rows[0] ? mapBranchProductState(rows[0]) : null;
   }
 
-  async totalesDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+  async totalYNumeroDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, { readonly total: number; readonly numero: number | null }>> {
     const ids = [...new Set(orderIds)].filter((id) => UUID_TEXT.test(id));
     if (ids.length === 0) return new Map();
-    const { rows } = await this.db.query<{ id: string; total: string | number }>(`select id, total from restaurantes.orders where organization_id = $1 and id = any($2::uuid[]);`, [organizationId, ids]);
-    return new Map(rows.map((r) => [r.id, Number(r.total)]));
+    const { rows } = await this.db.query<{ id: string; total: string | number; order_number: string | number | null }>(`select id, total, order_number from restaurantes.orders where organization_id = $1 and id = any($2::uuid[]);`, [organizationId, ids]);
+    return new Map(rows.map((r) => [r.id, { total: Number(r.total), numero: r.order_number === null ? null : Number(r.order_number) }]));
   }
 
   async findOrderById(organizationId: string, orderId: string): Promise<Order | null> {

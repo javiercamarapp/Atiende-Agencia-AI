@@ -565,8 +565,8 @@ export interface RestaurantesRepository {
   limpiarAgotadoHasta(propertyId: string, productId: string): Promise<void>;
 
   findOrderById(organizationId: string, orderId: string): Promise<Order | null>;
-  /** Total de cada pedido en UNA consulta (listas que solo necesitan la cifra). Los que no existen o no son visibles para la sesion no aparecen. */
-  totalesDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /** Total y numero visible (#1001) de cada pedido en UNA consulta. Los que no existen o no son visibles para la sesion no aparecen. */
+  totalYNumeroDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, { readonly total: number; readonly numero: number | null }>>;
   /** Pedido MAS RECIENTE (no cancelado) de un telefono (10 digitos, `normalizePhone`) creado desde `sinceIso`, o null. Para "¿ya salio?". */
   findLatestOrderByPhone(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined>;
   /** Sirve tanto "pedidos en operación" (filtro por status, sin rango de fechas)

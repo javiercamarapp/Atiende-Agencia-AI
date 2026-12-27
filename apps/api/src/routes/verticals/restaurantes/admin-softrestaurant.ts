@@ -43,7 +43,7 @@ import { softRestaurantPortFor, softRestaurantStoreFor } from "./softrestaurant-
 const ESTADOS_POR_DEFECTO: readonly EstadoComanda[] = ["captura_manual", "fallida", "pendiente", "enviada"];
 const NOTA_MAX = 300;
 
-function serializeComanda(f: FilaComandaOutbox, totalPedido: number | null = null) {
+function serializeComanda(f: FilaComandaOutbox, pedido: { readonly total: number; readonly numero: number | null } | null = null) {
   return {
     id: f.id,
     propertyId: f.propertyId,
@@ -60,7 +60,9 @@ function serializeComanda(f: FilaComandaOutbox, totalPedido: number | null = nul
     notaCaptura: f.notaCaptura,
     creadoEn: f.creadoEn,
     /** Total del pedido en Atiende (la comanda nunca cobra: solo informa al staff que captura). */
-    totalPedido,
+    totalPedido: pedido?.total ?? null,
+    /** Numero que ven el panel y el cliente (#1001). Solo para mostrar: la referencia de la comanda sigue siendo `orderId`. */
+    numeroPedido: pedido?.numero ?? null,
     // Lo que el staff necesita para capturar la comanda a mano.
     comanda: f.payload,
   };
@@ -216,11 +218,11 @@ export function restaurantesAdminSoftRestauranteRoutes(deps: AppDeps): Hono<Core
     const offset = parseEntero(c.req.query("offset"), "offset", 0, 100000, 0);
     const lista = await store.listar(organizationId, { propertyIds, estados, limite, offset });
     const resumen = await store.resumen(organizationId, propertyIds);
-    // Total del pedido de cada comanda, en una sola consulta (el outbox no guarda totales).
-    const totales = await deps.restaurantesRepo(c.get("db")).totalesDePedidos(organizationId, lista.filas.map((f) => f.orderId));
+    // Total y numero del pedido de cada comanda, en una sola consulta (el outbox no los guarda).
+    const pedidos = await deps.restaurantesRepo(c.get("db")).totalYNumeroDePedidos(organizationId, lista.filas.map((f) => f.orderId));
     return c.json({
       disponible: lista.disponible,
-      comandas: lista.filas.map((f) => serializeComanda(f, totales.get(f.orderId) ?? null)),
+      comandas: lista.filas.map((f) => serializeComanda(f, pedidos.get(f.orderId) ?? null)),
       resumen: resumen.porEstado,
       // Conteo de "requieren atencion" para el badge del panel.
       requierenAtencion: resumen.porEstado.captura_manual + resumen.porEstado.fallida,
