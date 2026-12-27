@@ -32,7 +32,8 @@
 // este evento en un `useEffect` y llama a su `onRequireLogin` ya existente — ver
 // comentario en cada Shell.
 
-import { idiomaActivo } from "@atiende/ui";
+// Del barril de arranque, no del completo: este archivo entra en el primer chunk (App -> auth-client) y el completo sumaba 76 KB gzip a toda ruta.
+import { idiomaActivo } from "@atiende/ui/arranque";
 
 /** Los dos avisos que salen de aquí llegan a la persona: van en el idioma de la consola. */
 const aviso = (es: string, en: string): string => (idiomaActivo() === "en" ? en : es);
