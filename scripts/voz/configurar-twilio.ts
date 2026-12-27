@@ -153,7 +153,7 @@ export async function configurarTwilio(o: OpcionesTwilio): Promise<ResultadoTwil
         await llamar("POST", `${TRUNKING}/Trunks/${trunkSid}/OriginationUrls`, { FriendlyName: "livekit", SipUrl: uri, Priority: "10", Weight: "10", Enabled: "true" });
         pasos.push({ paso: "origination", estado: "hecho", detalle: `${uri}.` });
       }
-      const sinTls = urls.filter((u) => u.enabled && u.sip_url !== uri && !/^sips:|;transport=tls\b/i.test(u.sip_url));
+      const sinTls = urls.filter((u) => u.enabled && u.sip_url !== uri && !/^sips:/i.test(u.sip_url) && !/;transport=tls\b/i.test(u.sip_url));
       if (sinTls.length > 0) pasos.push({ paso: "origination_sin_cifrar", estado: "bloqueado", detalle: `Hay ${sinTls.length} destino(s) activos sin TLS en el trunk: borralos en la consola de Twilio (el script no borra).` });
     } else pasos.push({ paso: "origination", estado: "se_haria", detalle: `Tras crear el trunk se apuntaria a ${uri}.` });
 

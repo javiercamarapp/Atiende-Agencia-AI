@@ -79,7 +79,8 @@ if (cmd === "conn-env") {
   const tls = resolverTls(out.PGHOST, u.searchParams.get("sslmode") || process.env.PGSSLMODE, rootcert);
   out.PGSSLROOTCERT = tls.rootcert;
   out.PGSSLMODE = tls.sslmode;
-  for (const [k, v] of Object.entries(out)) console.log(v === "" ? `unset ${k}` : `export ${k}=${comillas(v)}`);
+  // Salida para `eval` del guion que lo llama, no un registro.
+  for (const [k, v] of Object.entries(out)) process.stdout.write(v === "" ? `unset ${k}\n` : `export ${k}=${comillas(v)}\n`);
 } else if (cmd === "tls-env") {
   const { sslmode, rootcert } = resolverTls(process.env.PGHOST, process.env.PGSSLMODE, process.env.PGSSLROOTCERT);
   if (sslmode !== "") console.log(`export PGSSLMODE=${comillas(sslmode)}`);

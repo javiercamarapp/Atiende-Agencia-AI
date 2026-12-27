@@ -18,11 +18,11 @@ export interface EvaluacionDireccion {
 const quitarAcentos = (t: string): string => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // «tablaje 123», «tablaje catastral no. 123», «tablaje #123», «tablaje: 123». Sin numero no cuenta.
-const TABLAJE_RE = /\btablajes?\s*(?:catastral(?:es)?)?\s*(?:numero|num|no|n)?\s*[.:#°º]*\s*(\d{1,7})\b/;
+const TABLAJE_RE = /\btablajes? ?(?:catastral(?:es)?)? ?(?:numero|num|no|n)? ?[.:#°º]{0,6} ?(\d{1,7})\b/;
 
 /** Numero de tablaje catastral del texto, o `null`. */
 export function extraerTablaje(texto: string): string | null {
-  const m = TABLAJE_RE.exec(quitarAcentos(texto ?? ""));
+  const m = TABLAJE_RE.exec(quitarAcentos(texto ?? "").replace(/\s+/g, " "));
   return m ? (m[1] as string) : null;
 }
 

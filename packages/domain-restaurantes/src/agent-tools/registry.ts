@@ -667,7 +667,9 @@ export function exportVoiceToolManifest(baseUrl: string, orgSlug: string): Reado
   readonly url: string;
   readonly request_body_schema: AgentToolJsonSchema;
 }> {
-  const root = `${baseUrl.replace(/\/+$/, "")}/v1/restaurantes/${encodeURIComponent(orgSlug)}`;
+  let base = baseUrl;
+  while (base.endsWith("/")) base = base.slice(0, -1);
+  const root = `${base}/v1/restaurantes/${encodeURIComponent(orgSlug)}`;
   return toolDefinitionsForChannel("voz").map((t) => ({
     name: t.name,
     description: t.description,

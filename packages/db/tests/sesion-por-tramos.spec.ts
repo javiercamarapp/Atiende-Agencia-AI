@@ -159,7 +159,7 @@ describe("withAppSession: una sesion cerrada no consulta la conexion de otro", (
     await expect(fuga!.query("select 1")).rejects.toBeInstanceOf(SessionClosedError);
     await engine.withAppSession(claims, async (db) => { fuga = db; throw new Error("x"); }).catch(() => undefined);
     await expect(fuga!.exec("rollback to savepoint a")).rejects.toBeInstanceOf(SessionClosedError);
-    expect(reg.sql.slice(antes).some((s) => /savepoint|select 1$/.test(s))).toBe(false);
+    expect(reg.sql.slice(antes).some((s) => s.includes("savepoint") || s.endsWith("select 1"))).toBe(false);
   });
 });
 

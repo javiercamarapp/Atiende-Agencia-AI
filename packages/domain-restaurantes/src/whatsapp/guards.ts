@@ -385,7 +385,7 @@ export function porcentajePropinaDichoPorElCliente(mensajeDelCliente: string | u
   const texto = normalizarParaClasificar(mensajeDelCliente);
   // Una pregunta ("¿se acostumbra dejar 10% de propina?") no es una aceptacion.
   if (/[?¿]/.test(mensajeDelCliente)) return null;
-  for (const clausula of texto.split(/[.,;!\n](?!\d)|\s+y\s+|\s+pero\s+/)) {
+  for (const clausula of texto.split(/[.,;!\n](?!\d)|\sy\s|\spero\s/)) {
     if (!/\bpropina\b/.test(clausula)) continue;
     if (/\b(?:no|sin|nunca|jamas|tampoco|ni|nada)\b/.test(clausula)) continue;
     if (/\b(?:deje|dejaron|dejamos|ayer|anterior|otra\s+vez|pasada|antes|acostumbra|normalmente)\b/.test(clausula)) continue;
@@ -546,7 +546,7 @@ const NEGACION_AL_FINAL =
 /** Retractacion DESPUES de la peticion ("quiero una persona... bueno no, mejor sigo contigo", "mejor sigo aqui", "ya no, gracias"): el cliente retoma con el agente
  * y no hay nadie a quien pasarlo (QA-PM-R4-whatsapp-01: la toma callaba al agente y el pedido en curso se perdia). */
 const RETRACTACION_POSTERIOR =
-  /^[^.!?\n]{0,40}?\b(?:bueno\s*,?\s*)?(?:no|ya\s+no)\s*,?\s*(?:mejor\s+(?:sigo|seguimos|continuo|continuamos|contigo|con\s+usted)|gracias(?!\s+a\s+(?:ustedes|usted|ud|uds|ti|ellos|nadie))|olvid\w+|dejalo|dejelo|sigo|seguimos)\b|\bmejor\s+(?:sigo|seguimos|continuo|continuamos|contigo|con\s+usted)\b|\bsigo\s+(?:contigo|con\s+usted|aqui)\b/;
+  /^[^.!?\n]{0,40}?\b(?:bueno[\s,]{0,6})?(?:no|ya\s{1,6}no)[\s,]{0,6}(?:mejor\s{1,6}(?:sigo|seguimos|continuo|continuamos|contigo|con\s{1,6}usted)|gracias(?!\s{1,6}a\s{1,6}(?:ustedes|usted|ud|uds|ti|ellos|nadie))|olvid\w+|dejalo|dejelo|sigo|seguimos)\b|\bmejor\s{1,6}(?:sigo|seguimos|continuo|continuamos|contigo|con\s{1,6}usted)\b|\bsigo\s{1,6}(?:contigo|con\s{1,6}usted|aqui)\b/;
 
 /** ¿El mensaje, solo, retoma con el agente ("mejor sigo contigo", "no, gracias")? Sirve para no abrir la toma por una peticion que el cliente ya retiro en un mensaje POSTERIOR. */
 export function retractaPeticionDePersona(text: string): boolean {
@@ -1282,7 +1282,7 @@ export function matchesHighRiskOtherThan(text: string, excepto: HighRiskIntent, 
 const REFERENCIA_VISUAL =
   /\bcasas?\s+(?:son\s+)?iguales\b|\bunica\s+con\b|\bcasa\s+(?:de\s+color\s+)?(?:naranja|azul|verde|blanca|amarilla|roja|gris|morada|rosa|cafe)\b|\bdificil\s+de\s+(?:encontrar|ubicar)\b/;
 // Direccion verificable por el repartidor/mapa: numero de casa, calle con numero, cruzamientos o «s/n» con cruce. Una referencia visual SOLA (sin nada de esto) es la unica que pide pin.
-const DIRECCION_VERIFICABLE = /#\s*\d|\bnum(?:ero)?\.?\s*\d|\b(?:calle|av|avenida|c|cll|carretera|km)\.?\s*\d|\bx\s*\d+\s*(?:y|e)\s*\d+|\bentre\s+(?:calle|c\.?|\d)|\bcruzamientos?\b|\bcalle\s+\d|\b\d{1,4}\s*[a-z]?\s*(?:x|por)\s*\d+/;
+const DIRECCION_VERIFICABLE = /#\s{0,4}\d|\bnum(?:ero)?\.?\s{0,4}\d|\b(?:calle|av|avenida|c|cll|carretera|km)\.?\s{0,4}\d|\bx\s{0,4}\d+\s{0,4}(?:y|e)\s{0,4}\d+|\bentre\s{1,4}(?:calle|c\.?|\d)|\bcruzamientos?\b|\bcalle\s{1,4}\d|\b\d{1,4}\s{0,4}[a-z]?\s{0,4}(?:x|por)\s{0,4}\d+/;
 const RECHAZA_EL_PIN = /\bno\s+(?:puedo|quiero|me\s+deja|me\s+sale|tengo\s+como)\b[^.!?\n]{0,40}\b(?:ubicacion|pin|mapa|compartir|compartirla)\b|\bno\s+tengo\s+como\b|\bsin\s+(?:el\s+)?(?:pin|ubicacion)\b|\bno\s+(?:tengo|hay)\s+(?:datos|internet|gps|senal)\b/;
 const PIDE_EL_PIN = /\b(?:pin|ubicacion)\b[^.!?\n]{0,60}\b(?:compart\w*|mand\w*|envi\w*)\b|\b(?:compart\w*|mand\w*|envi\w*)\w*\b[^.!?\n]{0,60}\b(?:pin|ubicacion)\b/;
 
