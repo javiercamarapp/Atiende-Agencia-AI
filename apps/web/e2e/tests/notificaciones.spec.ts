@@ -1,6 +1,6 @@
 // Notificaciones de punta a punta contra la API simulada, en las dos consolas (restaurantes y superadmin):
 // la campana vive en la barra superior (escritorio y movil), dice cuantos avisos hay sin leer, lleva a la lista (filtros, marcar leido,
-// «Resolver» a la pantalla de origen) y se vuelve a encender cuando llega uno nuevo, sin recargar.
+// un boton que dice a donde lleva) y se vuelve a encender cuando llega uno nuevo, sin recargar.
 import { expect, test } from "../helpers/fixtures.ts";
 import type { ObjetivoLogin } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
@@ -16,12 +16,17 @@ const CONSOLAS: ReadonlyArray<{ objetivo: ObjetivoLogin; destino: RegExp }> = [
 /** Abre la pagina de notificaciones desde donde vive ahora el acceso: campana de la barra de grupos (escritorio) u hoja "Mas" (movil). */
 async function irANotificaciones(page: Page): Promise<void> {
   await campana(page).click();
+  // En el escritorio del restaurante la campana abre un panel con las recientes; la pagina esta en «Ver todas».
+  if (await conPanel(page)) await page.getByRole("link", { name: "Ver todas" }).click();
   await expect(page).toHaveURL(/\/notificaciones$/);
 }
 
 /** Campana de la barra de grupos (escritorio; rediseño estilo Skipper): lleva a Notificaciones y su contador marca los sin leer. */
 function campana(page: Page): Locator {
-  return page.getByTestId("barra-campana");
+  return page.locator('[data-testid="barra-campana"]:visible, [data-testid="barra-campana-panel"]:visible');
+}
+async function conPanel(page: Page): Promise<boolean> {
+  return !esMovil(page) && (await page.getByTestId("barra-campana-panel").count()) > 0;
 }
 
 /** Aviso de sin leer de la campana: su contador visible (sin avisos no se pinta). */
@@ -77,12 +82,12 @@ for (const { objetivo, destino } of CONSOLAS) {
       vigilante.verificar();
     });
 
-    test("'Resolver' lleva a la pantalla origen y marca el aviso como leido", async ({ page, iniciarSesion, mock, vigilante }) => {
+    test("el boton dice a donde lleva, abre la pantalla origen y marca el aviso como leido", async ({ page, iniciarSesion, mock, vigilante }) => {
       await iniciarSesion(objetivo, objetivo === "superadmin" ? undefined : "owner");
       await irANotificaciones(page);
       const primera = page.getByTestId("notificacion").filter({ hasText: "Hay algo nuevo por atender" });
       await expect(primera).toBeVisible();
-      await primera.getByRole("link", { name: "Resolver" }).click();
+      await primera.getByRole("link", { name: objetivo === "superadmin" ? "Ver tarea" : "Ver pedidos" }).click();
       await expect(page).toHaveURL(destino);
       expect((await mock.buscar({ metodo: "POST", ruta: "/notifications/ntf-1/read" })).length).toBe(1);
       vigilante.verificar();

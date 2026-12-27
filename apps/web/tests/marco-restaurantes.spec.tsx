@@ -94,6 +94,8 @@ describe("accesos del marco", () => {
     const campana = root.querySelector('[data-testid="barra-campana"]')!;
     expect(campana.getAttribute("href")).toBe("/restaurantes/demo/notificaciones");
     expect(campana.getAttribute("aria-label")).toContain("3");
+    // En escritorio abre el panel; el enlace es el del teléfono.
+    expect(root.querySelector('[data-testid="barra-campana-panel"]')!.getAttribute("aria-haspopup")).toBe("dialog");
   });
 
   it("«Pregúntale» solo aparece si el servidor lo confirma", async () => {
