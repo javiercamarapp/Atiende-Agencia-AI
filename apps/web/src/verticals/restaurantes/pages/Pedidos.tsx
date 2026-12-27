@@ -24,6 +24,7 @@ import type { AutopilotoConfigRespuesta, MotivoCancelacion, SolicitudesRespuesta
 import { fetchTransferenciasPorVerificar, marcarListo, assignRepartidor, etiquetaFolio, fetchOrders, fetchRepartidorSugerido, fetchScheduledOrders, updateOrderStatus } from "../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary, RepartidorSugerido } from "../lib/orders-client.ts";
 import { guardarSonido, idsNuevos, leerSonido, etiquetaActualizado, reproducirAviso, SONDEO_BASE_MS } from "../lib/sondeo-pedidos.ts";
+import { usePedidoAbierto } from "../lib/use-pedido-abierto.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 import { ProgramadosPanel, sigueProgramado } from "./ProgramadosPanel.tsx";
 import { AprobacionesPanel } from "./AprobacionesPanel.tsx";
@@ -107,8 +108,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   const [error, setError] = useState<string | null>(null);
   const [changingId, setChangingId] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  // Detalle a pagina completa (como el original: estado local, «Volver» regresa a la lista).
-  const [detalleId, setDetalleId] = useState<string | null>(null);
+  // Detalle a pagina completa: vive en la direccion (?pedido=); «Volver» y «Atrás» regresan a la lista.
+  const { detalleId, abrir: abrirPedido, cambiar: cambiarPedido, cerrar: cerrarDetalle } = usePedidoAbierto();
   const [incidencia, setIncidencia] = useState<OrderSummary | null>(null);
   const [errorIncidencia, setErrorIncidencia] = useState<string | null>(null);
   const ultimoRevisionProgramados = useRef(0);
@@ -628,18 +629,14 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
 
   function abrirDetalle(order: OrderSummary): void {
     setSelectedOrderId(order.id);
-    setDetalleId(order.id);
+    abrirPedido(order.id);
   }
-  // Foco: al pulsar «Volver» regresa a la fila que abrio el detalle (no se pierde en <body>).
+  // Foco: al volver (boton o «Atrás») regresa a la fila que abrio el detalle (no se pierde en <body>).
   const volverAFila = useRef<string | null>(null);
-  function cerrarDetalle(): void {
-    volverAFila.current = detalleId;
-    setDetalleId(null);
-  }
   useEffect(() => {
     const id = volverAFila.current;
+    volverAFila.current = detalleId;
     if (detalleId !== null || id === null) return;
-    volverAFila.current = null;
     const fila = document.querySelector<HTMLElement>(`[data-testid="pedido-${CSS.escape(id)}"], [data-testid="programado-${CSS.escape(id)}"]`);
     const objetivo = fila?.querySelector<HTMLElement>("button") ?? fila;
     if (objetivo) {
@@ -724,7 +721,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
           orderId={detalleId}
           repartidores={repartidores}
           onVolver={cerrarDetalle}
-          onSelect={setDetalleId}
+          onSelect={cambiarPedido}
           onHistorial={setHistorialDe}
           onTransferencia={() => {
             void loadRef.current();
