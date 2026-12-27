@@ -23,6 +23,7 @@ export interface PedidoAgregableMemoria {
   customerName: string;
   customerPhone: string;
   createdAt: string;
+  paymentMethod?: string | null;
 }
 
 interface FilaAgregado {
@@ -228,7 +229,7 @@ export class InMemoryAgregadosRepository implements AgregadosRepository {
     pedido.items = [...pedido.items, ...f.itemsAdded.map((i) => ({ ...i }))];
     pedido.total = redondear(pedido.total + f.totalAdded);
     await this.registrarEvento({ amendmentId: f.id, organizationId, propertyId: f.propertyId, tipoEvento: "aceptado", actor: { tipo: "usuario", userId: actorUserId }, detalle: { totalAgregado: f.totalAdded, version: f.version } });
-    return { resultado: "aplicado", agregado: this.vista(f) };
+    return { resultado: "aplicado", agregado: this.vista(f), ...(pedido.paymentMethod === "transferencia" ? { transferenciaPorRevisar: true } : {}) };
   }
 
   async cancelarPorCliente(organizationId: string, orderId: string): Promise<LecturaAgregados<AgregadoVista | null>> {

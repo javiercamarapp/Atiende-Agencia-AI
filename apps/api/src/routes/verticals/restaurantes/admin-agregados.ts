@@ -92,6 +92,7 @@ export function restaurantesAdminAgregadosRoutes(deps: AppDeps): Hono<CoreAuthHo
     if (resultado.resultado === "version_cambio") {
       return c.json({ code: "agregado_version_cambio", message: "El cliente agregó más productos mientras la veías. Revisa la solicitud actualizada y decide de nuevo.", resultado: "version_cambio", agregado: tarjeta }, 409);
     }
+    const porTransferencia = resultado.resultado === "aplicado" && resultado.transferenciaPorRevisar === true;
     // Bitácora de auditoría SOLO cuando esta llamada resolvió (un doble clic no duplica la entrada). Sin PII: folio, ids y motivo de lista cerrada.
     if (resultado.resultado !== "ya_resuelto") {
       await repo.registrarAuditoria({
@@ -104,14 +105,14 @@ export function restaurantesAdminAgregadosRoutes(deps: AppDeps): Hono<CoreAuthHo
         antes: `solicitud ${resultado.agregado.id}: pendiente; total ${resultado.agregado.totalBefore}`,
         despues:
           decision.tipo === "aceptar" && resultado.resultado === "aplicado"
-            ? `aceptado; total ${resultado.agregado.totalAfter}`
+            ? `aceptado; total ${resultado.agregado.totalAfter}${porTransferencia ? "; transferencia por revisar" : ""}`
             : decision.tipo === "rechazar"
               ? `rechazado (${decision.motivo}); total ${resultado.agregado.totalBefore}`
               : `no aplicable (pedido ${resultado.agregado.orderStatus}); total ${resultado.agregado.totalBefore}`,
       });
     }
     logEvent(c, "info", "restaurantes_agregado_resuelto", { agregadoId: id, resultado: resultado.resultado, decision: decision.tipo, efectos: efectos.length });
-    return c.json({ resultado: resultado.resultado, agregado: tarjeta });
+    return c.json({ resultado: resultado.resultado, agregado: tarjeta, ...(porTransferencia ? { transferenciaPorRevisar: true } : {}) });
   }
 
   function versionDe(raw: { version?: unknown }): number {

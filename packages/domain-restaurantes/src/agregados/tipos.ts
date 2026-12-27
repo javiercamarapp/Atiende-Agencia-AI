@@ -138,7 +138,7 @@ export type DecisionAgregado =
   | { readonly tipo: "rechazar"; readonly motivo: MotivoRechazoAgregado; readonly nota?: string | null };
 
 export type ResultadoDecidirAgregado =
-  | { readonly resultado: "aplicado"; readonly agregado: AgregadoVista }
+  | { readonly resultado: "aplicado"; readonly agregado: AgregadoVista; /** Al aceptar: el pedido se paga por transferencia, asi que la diferencia esta por cobrar y el pago vuelve a revision (0125). */ readonly transferenciaPorRevisar?: boolean }
   /** Doble clic o carrera: otra persona (o el sistema) ya lo resolvio. No se repite ningun efecto. */
   | { readonly resultado: "ya_resuelto"; readonly agregado: AgregadoVista }
   /** Al aceptar, el pedido ya no admite agregados (salio, se entrego o se cancelo): la solicitud queda `no_aplicable` y NO se toca el pedido. */
