@@ -92,11 +92,14 @@ describe("texto para voz (puro)", () => {
     expect(() => validarEntradaVoz({ call_id: "CA-1234567", telefono: "9991234567", seq: 1, texto: "x", aviso_dado: "si" })).toThrow(VozTurnoInvalidoError);
   });
 
-  it("validarEntradaVoz: el telefono cuenta como dictado salvo que se diga que lo dio la linea", () => {
+  it("validarEntradaVoz: el telefono cuenta como dictado salvo que lo diera la linea Y la red lo certificara", () => {
     const base = { call_id: "CA-1234567", telefono: "9991234567", seq: 1, texto: "hola" };
     expect(validarEntradaVoz(base).telefonoDictado).toBe(true);
     expect(validarEntradaVoz({ ...base, telefono_de_linea: false }).telefonoDictado).toBe(true);
-    expect(validarEntradaVoz({ ...base, telefono_de_linea: true }).telefonoDictado).toBe(false);
+    expect(validarEntradaVoz({ ...base, telefono_de_linea: true }).telefonoDictado).toBe(true);
+    expect(validarEntradaVoz({ ...base, telefono_verificado: true }).telefonoDictado).toBe(true);
+    expect(validarEntradaVoz({ ...base, telefono_de_linea: true, telefono_verificado: true }).telefonoDictado).toBe(false);
+    expect(() => validarEntradaVoz({ ...base, telefono_verificado: 1 })).toThrow(VozTurnoInvalidoError);
     expect(() => validarEntradaVoz({ ...base, telefono_de_linea: "si" })).toThrow(VozTurnoInvalidoError);
   });
 

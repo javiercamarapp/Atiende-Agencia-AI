@@ -6,7 +6,7 @@ import { DISPARADOR_SALUDO } from "../src/llamada.ts";
 import { cargarConfig, normalizarNumero } from "../src/config.ts";
 import type { EntradaDnis } from "../src/config.ts";
 import { infoDeParticipanteSip } from "../src/telefonia/sip-atributos.ts";
-import { INSTRUCCION_TELEFONO_NO_CONFIABLE, TOOL_CONFIRMAR_TELEFONO, numerosDeCabeceraDesvio, resolverTelefonoLlamante } from "../src/telefono-llamante.ts";
+import { INSTRUCCION_NUMERO_SIN_CERTIFICAR, TOOL_CONFIRMAR_DATO, INSTRUCCION_TELEFONO_NO_CONFIABLE, TOOL_CONFIRMAR_TELEFONO, numerosDeCabeceraDesvio, resolverTelefonoLlamante } from "../src/telefono-llamante.ts";
 import { AgenteGuionado } from "./support/agente-guionado.ts";
 import { escenario } from "./support/escenario.ts";
 import { turnoCliente } from "./support/llamada.ts";
@@ -124,7 +124,7 @@ const tokensPedidos = (peticiones: readonly string[]): number => peticiones.filt
 const cuerposToken = (cuerpos: Map<string, unknown[]>) => [...cuerpos.entries()].filter(([k]) => k.endsWith("/voice/call-token")).flatMap(([, v]) => v as { caller_phone: string; telefono_declarado?: boolean }[]);
 
 describe("de punta a punta: cliente directo", () => {
-  it("el token se emite al abrir con el telefono del From, sin la herramienta del worker ni el anexo a la instruccion", async () => {
+  it("el token se emite al abrir con el telefono del From, sin pedirlo ni marcarlo como dictado", async () => {
     const api = await crearMundoApi();
     const agente = new AgenteGuionado([{ cliente: "Hola", agente: [{ tool: "buscar_cliente", args: {} }] }]);
     const t = await escenario(api, () => [agente.escalon()]);
@@ -138,6 +138,60 @@ describe("de punta a punta: cliente directo", () => {
     expect(agente.resultados[0]!.resultado).not.toMatchObject({ error: "telefono_pendiente" });
     llamada.clienteCuelga();
     await t.esperarFin();
+  });
+});
+
+describe("de punta a punta: numero de la linea sin certificar", () => {
+  const llamarConGuion = async (herramientas: { tool: string; args: Record<string, unknown> }[], extra: { numeroCertificado?: boolean } = {}) => {
+    const api = await crearMundoApi();
+    const cliente = await api.mundo.repo.upsertCustomer(api.mundo.organizationId, "9993334444", "Titular Real");
+    await api.mundo.repo.addCustomerAddressIfNew(cliente.id, "Calle 23 número 123, Col. Montecristo", api.mundo.organizationId);
+    const agente = new AgenteGuionado([{ cliente: "Soy cliente, quiero lo de siempre", agente: herramientas }]);
+    const t = await escenario(api, () => [agente.escalon()]);
+    const llamada = t.telefonia.llamar({ id: "llamada-identidad", dnis: NUMERO_SUCURSAL, desde: CLIENTE, ...extra });
+    await vi.waitFor(() => expect(agente.saludos).toBe(1), { timeout: 5_000, interval: 5 });
+    await turnoCliente(llamada, api.reloj, () => agente.respondidos, 1);
+    llamada.clienteCuelga();
+    await t.esperarFin();
+    return { api, agente };
+  };
+
+  it("la ficha no se carga ni viaja en el contexto; con un dato del cliente se abre, y el token nuevo no llega al modelo", async () => {
+    const { api, agente } = await llamarConGuion([
+      { tool: "buscar_cliente", args: {} },
+      { tool: TOOL_CONFIRMAR_DATO, args: { dato: "Altabrisa" } },
+      { tool: "buscar_cliente", args: {} },
+      { tool: TOOL_CONFIRMAR_DATO, args: { dato: "Montecristo" } },
+      { tool: "buscar_cliente", args: {} },
+    ]);
+    const r = agente.resultados.map((x) => x.resultado as Record<string, unknown>);
+    expect(r[0]).toEqual({ isNew: true });
+    expect(r[1]).toMatchObject({ error: "no_coincide" });
+    expect(r[2]).toEqual({ isNew: true });
+    expect(r[3]).toMatchObject({ ok: true });
+    expect(r[4]).toMatchObject({ isNew: false, name: "Titular Real" });
+    expect(JSON.stringify(r[3])).not.toContain("v1.");
+    expect(agente.aperturas[0]!.instruccion).toContain(INSTRUCCION_NUMERO_SIN_CERTIFICAR);
+    expect(agente.aperturas[0]!.instruccion).not.toContain("Titular Real");
+    expect(JSON.stringify([...api.cuerpos.values()])).not.toContain("elefonoVerificado");
+    expect(JSON.stringify([...api.cuerpos.values()])).not.toContain("telefono_verificado");
+  });
+
+  it("certificado por la red: la ficha se abre sin preguntar nada y no existe la herramienta", async () => {
+    const { agente } = await llamarConGuion([{ tool: "buscar_cliente", args: {} }], { numeroCertificado: true });
+    expect(agente.resultados[0]!.resultado).toMatchObject({ isNew: false, name: "Titular Real" });
+    expect(agente.aperturas[0]!.herramientas.map((h) => h.name)).not.toContain(TOOL_CONFIRMAR_DATO);
+    expect(agente.aperturas[0]!.instruccion).not.toContain(INSTRUCCION_NUMERO_SIN_CERTIFICAR);
+  });
+
+  it("solo la atestacion completa en la cabecera configurada certifica el numero", () => {
+    const con = (extra: Record<string, string>, cabecera: string | null = "x-twilio-verstat") => infoDeParticipanteSip({ "sip.phoneNumber": CLIENTE, ...extra }, cabecera).numeroCertificado;
+    expect(con({ "sip.h.X-Twilio-VerStat": "TN-Validation-Passed-A" })).toBe(true);
+    expect(con({ "sip.h.X-Twilio-VerStat": "TN-Validation-Passed-A" }, null)).toBe(false);
+    expect(con({})).toBe(false);
+    for (const v of ["TN-Validation-Passed-B", "TN-Validation-Passed-C", "TN-Validation-Failed-A", "No-TN-Validation", "TN-Validation-Passed-A;x", ""]) expect(con({ "sip.h.x-twilio-verstat": v }), v).toBe(false);
+    expect(con({ "sip.h.X-Twilio-VerStat": "TN-Validation-Passed-A", "sip.h.x-twilio-verstat": "TN-Validation-Failed" })).toBe(false);
+    expect(infoDeParticipanteSip({ "sip.h.x-twilio-verstat": "TN-Validation-Passed-A" }, "x-twilio-verstat").numeroCertificado).toBe(false);
   });
 });
 

@@ -135,7 +135,7 @@ async function correrLlamada(e: Escenario, phone: string, instruccion: string, v
   const mundo = { organizationId: ORG_ID, propertyId: PROP[e.sucursal], callbacks: [] };
   const lat: number[] = [];
   const callId = `vm-${e.id}-${Date.now()}`;
-  const tk = (await (await fetch(`${s.api}/v1/restaurantes/${org}/voice/call-token`, { method: "POST", headers: HDR_TOOL, body: JSON.stringify({ call_id: callId, caller_phone: phone, branch_slug: SLUG[e.sucursal] }) })).json()) as { call_token: string };
+  const tk = (await (await fetch(`${s.api}/v1/restaurantes/${org}/voice/call-token`, { method: "POST", headers: HDR_TOOL, body: JSON.stringify({ call_id: callId, caller_phone: phone, telefono_verificado: true, branch_slug: SLUG[e.sucursal] }) })).json()) as { call_token: string };
   const hdr = { ...HDR_TOOL, "x-atiende-call-token": tk.call_token };
   const transporte = async (nombre: string, args: Record<string, unknown>, senal: AbortSignal) => {
     const t0 = Date.now();

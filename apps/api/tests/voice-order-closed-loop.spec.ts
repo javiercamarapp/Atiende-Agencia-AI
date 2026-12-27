@@ -20,13 +20,17 @@ const TOOL_SECRET_HEADERS = { "x-atiende-tool-secret": "test-voice-tool-secret" 
 const ORG_SLUG = "los-taquitos-de-pm";
 
 describe("Flujo cerrado del agente de voz por teléfono (buscar_cliente -> cotizar_pedido -> crear_pedido)", () => {
-  it("un cliente nuevo llama, pide y cuelga con el pedido real cerrado en cocina — las 3 tools, una sola llamada, con el mismo secreto", async () => {
+  it("un cliente nuevo llama, pide y cuelga con el pedido real cerrado en cocina — las 3 tools, una sola llamada", async () => {
     const { deps, products } = await buildTestDeps();
     const app = buildApp(deps);
     const phone = "9991230000";
+    const alta = async (callId: string) => {
+      const r = await app.request(`/v1/restaurantes/${ORG_SLUG}/voice/call-token`, jsonRequestInit({ call_id: callId, caller_phone: phone, branch_slug: "fco-montejo", telefono_verificado: true }, TOOL_SECRET_HEADERS));
+      return { "x-atiende-call-token": ((await r.json()) as { call_token: string }).call_token };
+    };
 
     // 3.1 buscar_cliente — primera vez que llama este número, memoria vacía.
-    const lookup1 = await app.request(`/v1/restaurantes/${ORG_SLUG}/customers/lookup`, jsonRequestInit({ phone }, TOOL_SECRET_HEADERS));
+    const lookup1 = await app.request(`/v1/restaurantes/${ORG_SLUG}/customers/lookup`, jsonRequestInit({}, await alta("llamada-1")));
     expect(lookup1.status).toBe(200);
     expect(await lookup1.json()).toEqual({ isNew: true });
 
@@ -66,7 +70,7 @@ describe("Flujo cerrado del agente de voz por teléfono (buscar_cliente -> cotiz
 
     // El cliente vuelve a llamar después: el agente lo saluda como recurrente,
     // con su historial real ("lo de siempre") — la memoria que el brief pide.
-    const lookup2 = await app.request(`/v1/restaurantes/${ORG_SLUG}/customers/lookup`, jsonRequestInit({ phone }, TOOL_SECRET_HEADERS));
+    const lookup2 = await app.request(`/v1/restaurantes/${ORG_SLUG}/customers/lookup`, jsonRequestInit({}, await alta("llamada-2")));
     expect(lookup2.status).toBe(200);
     const returningCustomer = (await lookup2.json()) as { isNew: boolean; name: string; orderCount: number; frequentItems: Array<{ name: string }> };
     expect(returningCustomer.isNew).toBe(false);

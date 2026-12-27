@@ -16,7 +16,7 @@ async function setup() {
   const ctx = await buildTestDeps();
   const app = buildApp(ctx.deps);
   const mint = async (callId: string, phone: string, headers: Record<string, string> = LEGACY, extra: Record<string, unknown> = { branch_slug: "fco-montejo" }) => {
-    const res = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: callId, caller_phone: phone, ...extra }, headers));
+    const res = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: callId, caller_phone: phone, telefono_verificado: true, ...extra }, headers));
     return { res, body: (await res.json()) as { call_token?: string } };
   };
   return { ...ctx, app, mint };
