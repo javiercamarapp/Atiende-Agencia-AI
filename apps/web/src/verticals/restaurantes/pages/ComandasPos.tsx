@@ -366,7 +366,8 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                     <StatusBadge tone={c.estado === "captura_manual" ? "neutral" : TONO_ESTADO_COMANDA[c.estado]} dot={c.estado !== "captura_manual"} data-testid={`estado-${c.id}`}>
                       {ETIQUETA_ESTADO_COMANDA[c.estado]}
                     </StatusBadge>
-                    <span className="text-xs text-muted-foreground">{nombreSucursal(c.propertyId)} (POS {p.sucursal}){/* // i18n-ignorar: «POS» es sigla, igual en ingles */}</span>
+                    {/* // i18n-ignorar: «POS» es sigla, igual en ingles */}
+                    <span className="text-xs text-muted-foreground">{nombreSucursal(c.propertyId)} (POS {p.sucursal})</span>
                   </div>
                   {p.notas && <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.comandas.notas", { notas: p.notas })}</p>}
                   <p className="mt-3 text-xs text-muted-foreground">

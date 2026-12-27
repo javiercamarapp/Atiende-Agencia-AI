@@ -42,6 +42,7 @@ export function defaultAuthCtx(): AuthedFetchContext<LoginSession> {
 /** Lo que se dice cuando el servidor no mandó su propio mensaje: sin la dirección de la API, que a la persona no le sirve. */
 function textoFalla(accion: "cargar" | "guardar", status: number): string {
   if (idiomaActivo() === "en") return accion === "cargar" ? `Couldn't load the information (error ${status}). Try again.` : `Couldn't save the change (error ${status}). Try again.`;
+  // i18n-ignorar: el inglés está en la línea de arriba; aquí no se carga el catálogo de la vertical.
   return accion === "cargar" ? `No se pudo cargar la información (error ${status}). Inténtalo de nuevo.` : `No se pudo guardar el cambio (error ${status}). Inténtalo de nuevo.`;
 }
 
