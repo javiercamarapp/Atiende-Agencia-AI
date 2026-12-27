@@ -22,6 +22,7 @@ export const restaurantesResumenEn: Traduccion<typeof restaurantesResumen> = {
   "restaurantes.resumen.saludo.tarde": "Good afternoon",
   "restaurantes.resumen.saludo.noche": "Good evening",
   "restaurantes.resumen.errorKpis": "Couldn't load the figures.",
+  "restaurantes.resumen.errorLectura": "Couldn't load the information ({estado}).",
   "restaurantes.resumen.periodo": "Period",
   "restaurantes.resumen.eyebrow": "Overview",
   "restaurantes.resumen.actualizar": "Refresh",

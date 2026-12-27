@@ -22,6 +22,7 @@ export const restaurantesResumen = {
   "restaurantes.resumen.saludo.tarde": "Buenas tardes",
   "restaurantes.resumen.saludo.noche": "Buenas noches",
   "restaurantes.resumen.errorKpis": "No se pudieron cargar las cifras.",
+  "restaurantes.resumen.errorLectura": "No se pudo cargar la información ({estado}).",
   "restaurantes.resumen.periodo": "Periodo",
   "restaurantes.resumen.eyebrow": "Resumen",
   "restaurantes.resumen.actualizar": "Actualizar",
