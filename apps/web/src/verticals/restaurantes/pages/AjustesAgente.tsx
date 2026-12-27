@@ -7,8 +7,8 @@
 //   * clonacion de voz: no se construye (Gemini no clona): estado honesto.
 // La voz, el saludo por sucursal y el conocimiento automatico viven aqui mismo como secciones propias.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Lock } from "lucide-react";
-import { BarraGuardar, Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, Pila, RadioSegmentado, StatusBadge, Switch, useT } from "@atiende/ui";
+import { BarraGuardar, Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Selector, PageContainer, PageHeader, Pila, Plegado, RadioSegmentado, Switch, useT } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesAjustesAgente } from "@atiende/ui/i18n/restaurantes/ajustesAgente";
 import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { fetchAjustesAgente, guardarAjustesAgente } from "../lib/ajustes-agente-client.ts";
@@ -38,9 +38,11 @@ function fechaCorta(iso: string | null): string {
 }
 
 function SelectorTemperatura({ nombre, etiqueta, valor, onCambio, deshabilitado }: { nombre: string; etiqueta: string; valor: number | null; onCambio: (t: number | null) => void; deshabilitado?: boolean }) {
+  const t = useT(restaurantesAjustesAgente);
   const actual = pasoDeTemperatura(valor);
   const pasos = PASOS_TEMPERATURA.includes(actual) ? PASOS_TEMPERATURA : [...PASOS_TEMPERATURA, actual];
   return (
+    <>
     <RadioSegmentado
       name={nombre}
       label={etiqueta}
@@ -49,6 +51,8 @@ function SelectorTemperatura({ nombre, etiqueta, valor, onCambio, deshabilitado 
       onChange={(paso) => onCambio(temperaturaDePaso(paso))}
       opciones={pasos.map((p) => ({ id: p, rotulo: rotuloTemperatura(p) }))}
     />
+    <p className="m-0 mt-1.5 text-xs text-muted-foreground">{valor === null ? t("restaurantes.ajustesAgente.variedad.autoAyuda") : t("restaurantes.ajustesAgente.variedad.valor", { valor: valor.toFixed(1) })}</p>
+    </>
   );
 }
 
@@ -59,12 +63,12 @@ export function AjustesAgentePage(props: AjustesAgentePageProps) {
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.ajustesAgente.titulo")} />
-      <EstadoVacio icon={Lock} titulo={t("restaurantes.ajustesAgente.sinAcceso")} mensaje={t("restaurantes.ajustesAgente.soloGestion")} />
+      <SinAcceso titulo={t("restaurantes.ajustesAgente.sinAcceso")} mensaje={t("restaurantes.ajustesAgente.soloGestion")} />
     </PageContainer>
   );
 }
 
-function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, capacidades }: AjustesAgentePageProps) {
+function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, orgSlug, crearAudio, capacidades }: AjustesAgentePageProps) {
   // Sin agente de voz en la cuenta, los ajustes de llamadas no se muestran (se conservan tal cual al guardar).
   const conVoz = capacidades?.voz !== false;
   const t = useT(restaurantesAjustesAgente);
@@ -106,6 +110,9 @@ function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, cap
   const modeloPlataforma = vista?.modelos.find((m) => m.predeterminado) ?? null;
   const modeloWhatsapp = useMemo(() => (vista && borrador ? (vista.modelos.find((m) => m.id === borrador.whatsappModelo) ?? modeloPlataforma) : null), [vista, borrador, modeloPlataforma]);
   const modeloCascada = useMemo(() => (vista && borrador ? (vista.modelos.find((m) => m.id === borrador.vozModeloCascada) ?? modeloPlataforma) : null), [vista, borrador, modeloPlataforma]);
+
+  /** Lo que hoy usan las opciones avanzadas, a la vista sin abrirlas. */
+  const resumenAvanzadas = borrador ? [borrador.whatsappModelo ? (modeloWhatsapp?.etiqueta ?? borrador.whatsappModelo) : t("restaurantes.ajustesAgente.predeterminado"), rotuloTemperatura(pasoDeTemperatura(borrador.whatsappTemperatura))].join(" · ") : "";
 
   function cambiar(parche: Partial<AjustesAgente>) {
     if (!borrador || !vista) return;
@@ -172,70 +179,39 @@ function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, cap
             </Callout>
           ) : null}
 
-          {/* Lo que se ajusta a la izquierda y lo que el agente ya sabe a la derecha; en una columna, en ese mismo orden. */}
+          <ConocimientoAuto apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orgSlug={orgSlug} />
+
+          {/* Primero lo que se oye: la voz y el saludo, el ritmo y el estilo. Lo demás tiene un valor recomendado y queda en «Opciones avanzadas». */}
           <div className="grid g2 items-start max-[1000px]:grid-cols-1">
           <Pila>
-          <Card data-testid="seccion-whatsapp">
+          <VozYSaludo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(crearAudio ? { crearAudio } : {})} />
+          {conVoz ? (
+          <Card data-testid="seccion-voz">
             <CardHeader>
-              <CardTitle>{t("restaurantes.ajustesAgente.whatsapp.titulo")}</CardTitle>
-              <CardDescription>
-                {t("restaurantes.ajustesAgente.whatsapp.descripcion")} <span data-testid="aplica-whatsapp">{t("restaurantes.ajustesAgente.aplica.siguienteMensaje")}</span>
-              </CardDescription>
+              <CardTitle>{t("restaurantes.ajustesAgente.voz.titulo")}</CardTitle>
+              <CardDescription>{t("restaurantes.ajustesAgente.voz.motor")} <span data-testid="aplica-llamadas">{t("restaurantes.ajustesAgente.aplica.llamadas")}</span></CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div>
-                <label htmlFor="ajustes-modelo-whatsapp" className="block mb-1.5 text-ui font-semibold text-foreground">
-                  {t("restaurantes.ajustesAgente.modelo")}
-                </label>
-                <Selector id="ajustes-modelo-whatsapp" value={borrador.whatsappModelo ?? ""} disabled={!servicioListo} onChange={(e) => cambiar({ whatsappModelo: e.target.value === "" ? null : e.target.value })}>
-                  <option value="">{t("restaurantes.ajustesAgente.predeterminado")}{modeloPlataforma ? ` (${modeloPlataforma.etiqueta})` : ""}</option>
-                  {vista.modelos.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {etiquetaOpcionModelo(m, "whatsapp")}
-                    </option>
-                  ))}
-                </Selector>
-                {modeloWhatsapp ? (
-                  <p className="mt-1.5 text-xs text-muted-foreground" data-testid="costo-whatsapp">
-                    {t("restaurantes.ajustesAgente.costoEstimado", { costo: costoPorMil(modeloWhatsapp.costoWhatsappMicroUsdPorMensaje, "mensajes") })}
-                    {modeloWhatsapp.precioVerificadoEn ? t("restaurantes.ajustesAgente.precioVerificado", { fecha: fechaCorta(modeloWhatsapp.precioVerificadoEn) }) : ""}.
-                  </p>
-                ) : null}
-                <p className="mt-1 text-xs text-muted-foreground" data-testid="supuestos-costo">
-                  {t("restaurantes.ajustesAgente.supuesto")} {t("restaurantes.ajustesAgente.respaldo")}
-                </p>
+                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.ritmo")}</p>
+                <RadioSegmentado name="ajustes-ritmo" label={t("restaurantes.ajustesAgente.voz.ritmo")} value={borrador.vozRitmo} disabled={!servicioListo} onChange={(r) => cambiar({ vozRitmo: r })} opciones={RITMOS.map((r) => ({ id: r.id, rotulo: r.rotulo }))} />
               </div>
               <div>
-                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.temperatura")}</p>
-                {modeloWhatsapp && !modeloWhatsapp.aceptaTemperatura ? (
-                  <p data-testid="sin-temperatura-whatsapp" className="text-xs text-muted-foreground">
-                    {t("restaurantes.ajustesAgente.sinTemperatura", { modelo: modeloWhatsapp.etiqueta })}
-                  </p>
-                ) : (
-                  <SelectorTemperatura nombre="ajustes-temperatura-whatsapp" etiqueta={t("restaurantes.ajustesAgente.temperaturaWhatsapp")} valor={borrador.whatsappTemperatura} deshabilitado={!servicioListo} onCambio={(t) => cambiar({ whatsappTemperatura: t })} />
-                )}
+                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.estilo")}</p>
+                <RadioSegmentado name="ajustes-estilo" label={t("restaurantes.ajustesAgente.voz.estilo")} value={borrador.vozEstilo} disabled={!servicioListo} onChange={(e) => cambiar({ vozEstilo: e })} opciones={ESTILOS.map((e) => ({ id: e.id, rotulo: e.rotulo }))} />
               </div>
             </CardContent>
           </Card>
-          {presetHumano && conVoz ? (
+          ) : null}
+          {presetHumano && conVoz && ambienteListo ? (
             <Card data-testid="seccion-preset-humano">
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle>{t("restaurantes.ajustesAgente.preset.titulo")}</CardTitle>
-                  {!ambienteListo ? (
-                    <StatusBadge tone="neutral" dot={false}>
-                      {t("restaurantes.ajustesAgente.noDisponibleAun")}
-                    </StatusBadge>
-                  ) : null}
                 </div>
                 <CardDescription>{t("restaurantes.ajustesAgente.preset.descripcion")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                {!ambienteListo ? (
-                  <p role="status" data-testid="preset-no-disponible" className="text-xs text-muted-foreground">
-                    {t("restaurantes.ajustesAgente.preset.noDisponible")}
-                  </p>
-                ) : null}
                 <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground" data-testid="preset-valores">
                   <li>
                     {t("restaurantes.ajustesAgente.preset.ritmo", {
@@ -281,62 +257,9 @@ function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, cap
               </CardContent>
             </Card>
           ) : null}
-          {conVoz && (
-          <>
-          <Card data-testid="seccion-voz">
-            <CardHeader>
-              <CardTitle>{t("restaurantes.ajustesAgente.voz.titulo")}</CardTitle>
-              <CardDescription>{t("restaurantes.ajustesAgente.voz.motor")} <span data-testid="aplica-llamadas">{t("restaurantes.ajustesAgente.aplica.llamadas")}</span></CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div>
-                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.temperatura")}</p>
-                <SelectorTemperatura nombre="ajustes-temperatura-voz" etiqueta={t("restaurantes.ajustesAgente.voz.temperatura")} valor={borrador.vozTemperatura} deshabilitado={!servicioListo} onCambio={(t) => cambiar({ vozTemperatura: t })} />
-                <p className="mt-1.5 text-xs text-muted-foreground" data-testid="aplica-voz-temperatura">
-                  {t("restaurantes.ajustesAgente.voz.temperaturaNota")}
-                </p>
-                {vista.temperatura.maxLlamada !== undefined ? (
-                  <p className="mt-1 text-xs text-muted-foreground" data-testid="temperatura-tope-llamada">
-                    {t("restaurantes.ajustesAgente.voz.tope", { max: vista.temperatura.maxLlamada.toFixed(1) })}
-                    {borrador.vozTemperatura !== null && borrador.vozTemperatura > vista.temperatura.maxLlamada
-                      ? t("restaurantes.ajustesAgente.voz.topeExcede", { valor: borrador.vozTemperatura.toFixed(1), max: vista.temperatura.maxLlamada.toFixed(1) })
-                      : t("restaurantes.ajustesAgente.voz.topeOk")}
-                  </p>
-                ) : null}
-              </div>
-              <div>
-                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.ritmo")}</p>
-                <RadioSegmentado name="ajustes-ritmo" label={t("restaurantes.ajustesAgente.voz.ritmo")} value={borrador.vozRitmo} disabled={!servicioListo} onChange={(r) => cambiar({ vozRitmo: r })} opciones={RITMOS.map((r) => ({ id: r.id, rotulo: r.rotulo }))} />
-              </div>
-              <div>
-                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.estilo")}</p>
-                <RadioSegmentado name="ajustes-estilo" label={t("restaurantes.ajustesAgente.voz.estilo")} value={borrador.vozEstilo} disabled={!servicioListo} onChange={(e) => cambiar({ vozEstilo: e })} opciones={ESTILOS.map((e) => ({ id: e.id, rotulo: e.rotulo }))} />
-              </div>
-              <div>
-                <label htmlFor="ajustes-modelo-cascada" className="block mb-1.5 text-ui font-semibold text-foreground">
-                  {t("restaurantes.ajustesAgente.cascada")}
-                </label>
-                <Selector id="ajustes-modelo-cascada" value={borrador.vozModeloCascada ?? ""} disabled={!servicioListo} onChange={(e) => cambiar({ vozModeloCascada: e.target.value === "" ? null : e.target.value })}>
-                  <option value="">{t("restaurantes.ajustesAgente.predeterminado")}{modeloPlataforma ? ` (${modeloPlataforma.etiqueta})` : ""}</option>
-                  {/* Solo modelos con endpoint de retencion cero: la voz se enruta con ZDR y sin el cada turno fallaria (la API tambien lo valida). */}
-                  {vista.modelos.filter((m) => m.vozZdr !== false).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {etiquetaOpcionModelo(m, "voz")}
-                    </option>
-                  ))}
-                </Selector>
-                {modeloCascada ? (
-                  <p className="mt-1.5 text-xs text-muted-foreground" data-testid="costo-cascada">
-                    {t("restaurantes.ajustesAgente.cascada.costo", {
-                      modelo: modeloCascada.etiqueta,
-                      costo: costoPorMil(modeloCascada.costoVozMicroUsdPorMinuto, "minutos"),
-                    })}
-                  </p>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-
+          </Pila>
+          <Pila>
+          {conVoz ? (
           <Card data-testid="seccion-fondo">
             <CardHeader>
               <CardTitle>{t("restaurantes.ajustesAgente.fondo.titulo")}</CardTitle>
@@ -373,27 +296,16 @@ function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, cap
               ) : null}
             </CardContent>
           </Card>
-          </>
-          )}
-          {conVoz && (
+          ) : null}
+          {conVoz && ambienteListo ? (
           <Card data-testid="seccion-tecleo">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>{t("restaurantes.ajustesAgente.tecleo.titulo")}</CardTitle>
-                {!ambienteListo ? (
-                  <StatusBadge tone="neutral" dot={false}>
-                    {t("restaurantes.ajustesAgente.noDisponibleAun")}
-                  </StatusBadge>
-                ) : null}
               </div>
               <CardDescription>{t("restaurantes.ajustesAgente.tecleo.descripcion")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {!ambienteListo ? (
-                <p role="status" data-testid="tecleo-no-disponible" className="text-xs text-muted-foreground">
-                  {t("restaurantes.ajustesAgente.tecleo.noDisponible")}
-                </p>
-              ) : null}
               <div className="flex items-center gap-2">
                 <Switch id="ajustes-tecleo" checked={borrador.vozTecleoActivo} disabled={!ambienteListo} onCheckedChange={(v) => cambiar({ vozTecleoActivo: v })} aria-label={t("restaurantes.ajustesAgente.tecleo.activar")} />
                 <label htmlFor="ajustes-tecleo" className="text-sm text-foreground">
@@ -427,27 +339,103 @@ function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, cap
               </p>
             </CardContent>
           </Card>
-          )}
-          </Pila>
-          <Pila>
-          <ConocimientoAuto apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
-
-          <VozYSaludo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(crearAudio ? { crearAudio } : {})} />
-
-          <Card data-testid="seccion-clonacion">
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle>{t("restaurantes.ajustesAgente.clonacion.titulo")}</CardTitle>
-                <StatusBadge tone="neutral" dot={false}>
-                  {t("restaurantes.ajustesAgente.clonacion.noDisponible")}
-                </StatusBadge>
+          ) : null}
+          <div className="card px-[18px] py-1" data-testid="seccion-whatsapp">
+            <Plegado titulo={t("restaurantes.ajustesAgente.avanzadas")} valor={resumenAvanzadas}>
+              <div className="space-y-5 pb-2">
+                <section className="space-y-3">
+                  <h3 className="sec-t">{t("restaurantes.ajustesAgente.whatsapp.titulo")}</h3>
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {t("restaurantes.ajustesAgente.whatsapp.descripcion")} <span data-testid="aplica-whatsapp">{t("restaurantes.ajustesAgente.aplica.siguienteMensaje")}</span>
+                  </p>
+              <div>
+                <label htmlFor="ajustes-modelo-whatsapp" className="block mb-1.5 text-ui font-semibold text-foreground">
+                  {t("restaurantes.ajustesAgente.modelo")}
+                </label>
+                <Selector id="ajustes-modelo-whatsapp" value={borrador.whatsappModelo ?? ""} disabled={!servicioListo} onChange={(e) => cambiar({ whatsappModelo: e.target.value === "" ? null : e.target.value })}>
+                  <option value="">{t("restaurantes.ajustesAgente.predeterminado")}{modeloPlataforma ? ` (${modeloPlataforma.etiqueta})` : ""}</option>
+                  {vista.modelos.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {etiquetaOpcionModelo(m, "whatsapp")}
+                    </option>
+                  ))}
+                </Selector>
+                {modeloWhatsapp ? (
+                  <p className="mt-1.5 text-xs text-muted-foreground" data-testid="costo-whatsapp">
+                    {t("restaurantes.ajustesAgente.costoEstimado", { costo: costoPorMil(modeloWhatsapp.costoWhatsappMicroUsdPorMensaje, "mensajes") })}
+                    {modeloWhatsapp.precioVerificadoEn ? t("restaurantes.ajustesAgente.precioVerificado", { fecha: fechaCorta(modeloWhatsapp.precioVerificadoEn) }) : ""}.
+                  </p>
+                ) : null}
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="supuestos-costo">
+                  {t("restaurantes.ajustesAgente.supuesto")} {t("restaurantes.ajustesAgente.respaldo")}
+                </p>
               </div>
-            </CardHeader>
-            <CardContent className="space-y-1 text-xs text-muted-foreground">
-              <p data-testid="clonacion-motivo">{t("restaurantes.ajustesAgente.clonacion.motivo")}</p>
-            </CardContent>
-          </Card>
+              <div>
+                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.temperatura")}</p>
+                {modeloWhatsapp && !modeloWhatsapp.aceptaTemperatura ? (
+                  <p data-testid="sin-temperatura-whatsapp" className="text-xs text-muted-foreground">
+                    {t("restaurantes.ajustesAgente.sinTemperatura", { modelo: modeloWhatsapp.etiqueta })}
+                  </p>
+                ) : (
+                  <SelectorTemperatura nombre="ajustes-temperatura-whatsapp" etiqueta={t("restaurantes.ajustesAgente.temperaturaWhatsapp")} valor={borrador.whatsappTemperatura} deshabilitado={!servicioListo} onCambio={(t) => cambiar({ whatsappTemperatura: t })} />
+                )}
+              </div>
+                </section>
+                {conVoz ? (
+                <section className="space-y-3 border-t border-border pt-4">
+                  <h3 className="sec-t">{t("restaurantes.ajustesAgente.voz.titulo")}</h3>
+              <div>
+                <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.temperatura")}</p>
+                <SelectorTemperatura nombre="ajustes-temperatura-voz" etiqueta={t("restaurantes.ajustesAgente.voz.temperatura")} valor={borrador.vozTemperatura} deshabilitado={!servicioListo} onCambio={(t) => cambiar({ vozTemperatura: t })} />
+                <p className="mt-1.5 text-xs text-muted-foreground" data-testid="aplica-voz-temperatura">
+                  {t("restaurantes.ajustesAgente.voz.temperaturaNota")}
+                </p>
+                {vista.temperatura.maxLlamada !== undefined ? (
+                  <p className="mt-1 text-xs text-muted-foreground" data-testid="temperatura-tope-llamada">
+                    {t("restaurantes.ajustesAgente.voz.tope", { max: vista.temperatura.maxLlamada.toFixed(1) })}
+                    {borrador.vozTemperatura !== null && borrador.vozTemperatura > vista.temperatura.maxLlamada
+                      ? t("restaurantes.ajustesAgente.voz.topeExcede", { valor: borrador.vozTemperatura.toFixed(1), max: vista.temperatura.maxLlamada.toFixed(1) })
+                      : t("restaurantes.ajustesAgente.voz.topeOk")}
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <label htmlFor="ajustes-modelo-cascada" className="block mb-1.5 text-ui font-semibold text-foreground">
+                  {t("restaurantes.ajustesAgente.cascada")}
+                </label>
+                <Selector id="ajustes-modelo-cascada" value={borrador.vozModeloCascada ?? ""} disabled={!servicioListo} onChange={(e) => cambiar({ vozModeloCascada: e.target.value === "" ? null : e.target.value })}>
+                  <option value="">{t("restaurantes.ajustesAgente.predeterminado")}{modeloPlataforma ? ` (${modeloPlataforma.etiqueta})` : ""}</option>
+                  {/* Solo modelos con endpoint de retencion cero: la voz se enruta con ZDR y sin el cada turno fallaria (la API tambien lo valida). */}
+                  {vista.modelos.filter((m) => m.vozZdr !== false).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {etiquetaOpcionModelo(m, "voz")}
+                    </option>
+                  ))}
+                </Selector>
+                {modeloCascada ? (
+                  <p className="mt-1.5 text-xs text-muted-foreground" data-testid="costo-cascada">
+                    {t("restaurantes.ajustesAgente.cascada.costo", {
+                      modelo: modeloCascada.etiqueta,
+                      costo: costoPorMil(modeloCascada.costoVozMicroUsdPorMinuto, "minutos"),
+                    })}
+                  </p>
+                ) : null}
+              </div>
+                </section>
+                ) : null}
+              </div>
+            </Plegado>
+          </div>
           </Pila>
+          </div>
+
+          <div className="text-xs text-muted-foreground" data-testid="seccion-clonacion">
+            <p className="m-0 font-semibold text-foreground">{t("restaurantes.ajustesAgente.todaviaNo")}</p>
+            <ul className="m-0 mt-1 list-disc pl-5">
+              <li data-testid="clonacion-motivo">{t("restaurantes.ajustesAgente.clonacion.motivo")}</li>
+              {conVoz && !ambienteListo ? <li data-testid="tecleo-no-disponible">{t("restaurantes.ajustesAgente.tecleo.noDisponible")}</li> : null}
+              {conVoz && presetHumano && !ambienteListo ? <li data-testid="preset-no-disponible">{t("restaurantes.ajustesAgente.preset.noDisponible")}</li> : null}
+            </ul>
           </div>
 
           {aviso && !sucio ? (

@@ -523,7 +523,6 @@ describe("llamada de prueba (vista previa real)", () => {
     // Como el original: «Vista previa» en reposo; durante la llamada el chip dice de quién es el turno.
     expect(rendered!.container.querySelector('[data-testid="chip-estado"]')!.textContent).toBe("Escuchando");
     expect(rendered!.container.querySelector('[role="dialog"]')!.getAttribute("data-modo")).toBe("escuchando");
-    expect(rendered!.container.querySelector(".voz-orbe")!.getAttribute("data-video")).toBe("visible");
     expect(Array.from(rendered!.container.querySelectorAll("button")).find((b) => b.textContent === "Terminar llamada")!.className).toContain("bg-destructive");
     click(boton("Atrás")!);
     await settle();

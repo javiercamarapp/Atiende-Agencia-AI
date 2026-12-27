@@ -2,8 +2,9 @@
 // Contrato: GET .../admin/agente/conocimiento. Muestra que documentos entran a la instruccion de voz y cuales el agente consulta en vivo, las colonias ambiguas y lo que
 // la plataforma decidio NO generar (ventas y personal) con su razon.
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, StatusBadge, formatMoney, useT } from "@atiende/ui";
+import { CircleAlert, RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Plegado, formatMoney, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesConocimiento } from "@atiende/ui/i18n/restaurantes/conocimiento";
 import { horaEsMx } from "../../../lib/formato-fecha.ts";
@@ -29,9 +30,27 @@ export interface ConocimientoAutoProps {
   readonly apiBaseUrl: string;
   readonly token: string;
   readonly propertyId: string;
+  readonly orgSlug: string;
 }
 
-export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: ConocimientoAutoProps) {
+/** Dónde se corrige cada documento: el agente lee lo que dice tu cuenta, así que se arregla en su pantalla. */
+const DONDE: Readonly<Record<string, { readonly ruta: string; readonly clave: Clave }>> = {
+  sucursales_horarios: { ruta: "horarios", clave: "restaurantes.conocimiento.auto.corregir.horarios" },
+  colonias_sucursal: { ruta: "sucursales", clave: "restaurantes.conocimiento.auto.corregir.sucursales" },
+  menu_precios: { ruta: "productos", clave: "restaurantes.conocimiento.auto.corregir.productos" },
+  faq: { ruta: "configuracion", clave: "restaurantes.conocimiento.auto.corregir.configuracion" },
+};
+
+/** La primera línea que una persona puede leer, sin las marcas del documento (puro: con test). */
+export function primeraLinea(contenido: string): string {
+  for (const cruda of contenido.split("\n")) {
+    const linea = cruda.replace(/^\s*(?:#+|[-*•]|[PR]:)\s*/, "").replaceAll("**", "").trim();
+    if (linea !== "" && !/^#/.test(cruda.trim())) return linea;
+  }
+  return contenido.replace(/^[#\s]+/, "").split("\n")[0]?.trim() ?? "";
+}
+
+export function ConocimientoAuto({ apiBaseUrl, token, propertyId, orgSlug }: ConocimientoAutoProps) {
   const t = useT(restaurantesConocimiento);
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [version, setVersion] = useState(0);
@@ -79,10 +98,6 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
         ) : null}
         {estado.fase === "listo" ? (
           <>
-            <p className="text-xs text-muted-foreground" data-testid="conocimiento-nota">
-              {t("restaurantes.conocimiento.auto.generado", { hora: hora(estado.datos.generadoEn) })}
-            </p>
-
             {estado.datos.alertasColonias.items.length > 0 ? (
               <Callout tone="warning" role="status" data-testid="alerta-colonias">
                 <p className="font-medium">{t("restaurantes.conocimiento.auto.coloniasTitulo", { km: estado.datos.alertasColonias.umbralKm })}</p>
@@ -101,33 +116,45 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
               </Callout>
             ) : null}
 
-            <ul className="filas">
+            <ul className="m-0 grid list-none gap-x-8 p-0 md:grid-cols-2">
               {[...estado.datos.documentos].sort((a, b) => Number(b.vacio) - Number(a.vacio)).map((d) => (
-                <li key={d.tipo} data-documento={d.tipo} className="py-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-foreground">{d.titulo}</p>
-                    {d.vacio ? (
-                      <StatusBadge tone="warning">{t("restaurantes.conocimiento.auto.sinDatos")}</StatusBadge>
-                    ) : d.enPrompt ? (
-                      <StatusBadge tone="neutral" dot={false}>{t("restaurantes.conocimiento.auto.enPrompt")}</StatusBadge>
-                    ) : (
-                      <StatusBadge tone="neutral" dot={false}>{t("restaurantes.conocimiento.auto.enVivo")}</StatusBadge>
-                    )}
+                <li key={d.tipo} data-documento={d.tipo} className="min-w-0 border-t border-border py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p className="m-0 text-sm font-semibold text-foreground">{d.titulo}</p>
+                    {DONDE[d.tipo] ? (
+                      <Link to={`/restaurantes/${orgSlug}/${DONDE[d.tipo]!.ruta}`} className="inline-flex items-center text-sm font-semibold text-primary hover:underline max-md:min-h-11">
+                        {t(DONDE[d.tipo]!.clave)}
+                      </Link>
+                    ) : null}
                   </div>
                   {d.vacio ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{d.motivoVacio}</p>
+                    <p className="m-0 mt-0.5 flex items-start gap-1.5 text-sm font-semibold text-warning">
+                      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                      <span>
+                        {t("restaurantes.conocimiento.auto.sinDatos")}. <span className="font-normal">{d.motivoVacio}</span>
+                      </span>
+                    </p>
                   ) : (
-                    <details className="mt-1">
-                      <summary className="cursor-pointer text-xs text-muted-foreground">
-                        {t("restaurantes.conocimiento.auto.caracteres", { n: formatMoney(d.caracteres, 0) })}
-                      </summary>
-                      <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/40 p-2 text-xs text-foreground">{d.contenido}</pre>
-                    </details>
+                    <>
+                      <p className="m-0 mt-0.5 truncate text-sm text-foreground/80">{primeraLinea(d.contenido)}</p>
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-xs text-muted-foreground max-md:py-3">
+                          {t(d.enPrompt ? "restaurantes.conocimiento.auto.enPrompt" : "restaurantes.conocimiento.auto.enVivo")} · {t("restaurantes.conocimiento.auto.verTodo")}
+                        </summary>
+                        <p className="m-0 mt-2 text-xs text-muted-foreground">{t("restaurantes.conocimiento.auto.caracteres", { n: formatMoney(d.caracteres, 0) })}</p>
+                        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/40 p-2 text-xs text-foreground">{d.contenido}</pre>
+                      </details>
+                    </>
                   )}
                 </li>
               ))}
             </ul>
 
+            <Plegado titulo={t("restaurantes.conocimiento.auto.detalle")}>
+            <div className="space-y-3 pb-2">
+            <p className="text-xs text-muted-foreground" data-testid="conocimiento-nota">
+              {t("restaurantes.conocimiento.auto.generado", { hora: hora(estado.datos.generadoEn) })}
+            </p>
             <p className="text-xs text-muted-foreground" data-testid="conocimiento-tope">
               {t("restaurantes.conocimiento.auto.tope", { usados: formatMoney(estado.datos.prompt.caracteresUsados, 0), tope: formatMoney(estado.datos.prompt.topeCaracteres, 0) })}
             </p>
@@ -142,6 +169,8 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
                 ))}
               </ul>
             </div>
+            </div>
+            </Plegado>
           </>
         ) : null}
       </CardContent>

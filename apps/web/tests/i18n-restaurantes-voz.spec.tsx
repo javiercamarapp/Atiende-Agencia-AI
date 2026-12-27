@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { IdiomaProvider, cargarIdioma } from "@atiende/ui";
 import { fijarIdiomaActivo } from "../../../packages/ui/src/i18n/activo.ts";
 import { AgenteVozPage } from "../src/verticals/restaurantes/pages/AgenteVoz.tsx";
+import { MemoryRouter } from "react-router-dom";
 import { AjustesAgentePage } from "../src/verticals/restaurantes/pages/AjustesAgente.tsx";
 import { ESTILOS, PRESETS_AMBIENTE, RITMOS, costoPorMil, etiquetaNivel, rotuloTemperatura } from "../src/verticals/restaurantes/voz/formato-ajustes.ts";
 import { PestanaIndicadores } from "../src/verticals/restaurantes/voz/PestanaIndicadores.tsx";
@@ -166,7 +167,7 @@ const LISTA: readonly ConversacionVoz[] = [
   { id: "c1", iniciadaEn: "2026-09-30T18:00:00Z", duracionSegundos: 125, costoUsd: 0.0425, resultado: "pedido_creado" },
   { id: "c2", iniciadaEn: "2026-09-30T19:00:00Z", duracionSegundos: 30, costoUsd: 0, resultado: null },
 ];
-const ajustes = () => <AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} />;
+const ajustes = () => <MemoryRouter><AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} /></MemoryRouter>;
 const conversaciones = () => <PestanaConversaciones conversaciones={{ estado: "listo", datos: LISTA }} onReintentar={() => undefined} />;
 
 describe("Agente de voz ES/EN", () => {
@@ -289,7 +290,7 @@ describe("Ajustes del agente ES/EN", () => {
       "Typing while taking notes: on",
       "Save settings",
       "Voice and greeting for this branch",
-      "Copy your own voice",
+      "Advanced options",
     ])
       expect(texto, en).toContain(en);
     for (const es of ["Agente de WhatsApp", "Sonido de fondo de restaurante", "Guardar ajustes", "Voz y saludo de esta sucursal", "Copiar una voz propia", "Cocina de taquería"]) expect(texto, es).not.toContain(es);
@@ -317,7 +318,7 @@ describe("etiquetas de lib/ del agente de voz", () => {
     expect(ESTILOS.find((e) => e.id === "calido")?.rotulo).toBe("Cálido");
     expect(PRESETS_AMBIENTE[0]!.rotulo).toBe("Cocina de taquería");
     expect(etiquetaNivel("economico")).toBe("Económico");
-    expect(rotuloTemperatura("auto")).toBe("Automática");
+    expect(rotuloTemperatura("auto")).toBe("Automático");
   });
 
   it("en ingles siguen al idioma activo", () => {

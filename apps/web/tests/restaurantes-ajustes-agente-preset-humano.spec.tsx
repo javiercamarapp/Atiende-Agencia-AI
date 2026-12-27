@@ -4,6 +4,7 @@
 // Cada control llama a un endpoint real; lo que falta (migracion 087, vista previa del panel) se dice como "No disponible aún".
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { AjustesAgentePage } from "../src/verticals/restaurantes/pages/AjustesAgente.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
@@ -59,7 +60,7 @@ function montar(v: unknown = vista(), put?: (b: Record<string, unknown>) => unkn
     if (u.endsWith("/admin/voz/config")) return res(200, VOZ);
     return res(404, {});
   });
-  rendered = renderComponent(<AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} />);
+  rendered = renderComponent(<MemoryRouter><AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} /></MemoryRouter>);
 }
 async function esperar(): Promise<void> {
   await act(async () => {
@@ -119,14 +120,15 @@ describe("preset «restaurante humano»", () => {
     expect(txt()).toContain("Ajustes guardados");
   });
 
-  it("sin la migracion 087: estado honesto «Todavía no está activa», el boton y los controles nuevos deshabilitados", async () => {
+  it("sin la migracion 087: estado honesto «Todavía no está activa», sin botón ni interruptores", async () => {
     montar(vista({ ambienteDisponible: false }));
     await esperar();
-    expect(q('[data-testid="preset-no-disponible"]')?.textContent).toMatch(/Todavía no está activa en tu cuenta/);
-    expect(q('[data-testid="tecleo-no-disponible"]')?.textContent).toMatch(/Todavía no está activo/);
-    expect(boton("Usar esta configuración")!.disabled).toBe(true);
-    expect((q("#ajustes-tecleo") as HTMLButtonElement).disabled).toBe(true);
-    expect((q("#ajustes-humanizar") as HTMLButtonElement).disabled).toBe(true);
+    expect(q('[data-testid="preset-no-disponible"]')?.textContent).toMatch(/todavía no está activa en tu cuenta/);
+    expect(q('[data-testid="tecleo-no-disponible"]')?.textContent).toMatch(/todavía no están activos/);
+    // Lo que todavía no existe se dice en una línea al final, sin interruptores que no hacen nada.
+    expect(boton("Usar esta configuración")).toBeUndefined();
+    expect(q("#ajustes-tecleo")).toBeNull();
+    expect(q("#ajustes-humanizar")).toBeNull();
   });
 
   it("API vieja (sin presetHumano ni ambienteDisponible): no inventa la tarjeta del preset", async () => {

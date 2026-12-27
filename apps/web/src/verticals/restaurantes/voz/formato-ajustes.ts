@@ -35,8 +35,13 @@ export const ESTILOS: readonly { readonly id: EstiloHabla; readonly rotulo: stri
   opcion("animado", "restaurantes.ajustesAgente.estilo.animado"),
 ];
 
-/** Pasos de temperatura que ofrece la pantalla (el servidor acepta cualquier valor entre 0 y 1). "auto" = null. */
-export const PASOS_TEMPERATURA: readonly string[] = ["auto", "0", "0.2", "0.4", "0.6", "0.8", "1"];
+/** Cuánto varía al contestar, en tres palabras (el servidor acepta cualquier valor entre 0 y 1). «auto» = null. */
+export const PASOS_TEMPERATURA: readonly string[] = ["0.2", "auto", "0.8"];
+const NOMBRE_PASO: Readonly<Record<string, Clave>> = {
+  "0.2": "restaurantes.ajustesAgente.variedad.parejo",
+  auto: "restaurantes.ajustesAgente.temperatura.automatica",
+  "0.8": "restaurantes.ajustesAgente.variedad.espontaneo",
+};
 
 export function pasoDeTemperatura(t: number | null): string {
   return t === null ? "auto" : String(t);
@@ -47,7 +52,8 @@ export function temperaturaDePaso(paso: string): number | null {
 }
 
 export function rotuloTemperatura(paso: string): string {
-  return paso === "auto" ? tr("restaurantes.ajustesAgente.temperatura.automatica") : Number(paso).toFixed(1);
+  // Un valor que alguien ya tenía se respeta y se dice tal cual: «Personalizado (0.6)».
+  return NOMBRE_PASO[paso] ? tr(NOMBRE_PASO[paso]) : tr("restaurantes.ajustesAgente.variedad.personalizado", { valor: Number(paso).toFixed(1) });
 }
 
 export function ajustesIguales(a: AjustesAgente, b: AjustesAgente): boolean {
