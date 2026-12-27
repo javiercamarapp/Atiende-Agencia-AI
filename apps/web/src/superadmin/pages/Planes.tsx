@@ -5,11 +5,12 @@
 // Un plan NO cobra nada: define el contrato interno del que sale el ingreso esperado del
 // margen. Un precio vacio significa "por configurar" (se muestra «—», nunca 0).
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Textarea, formatMoney, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, Textarea, formatMoney, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { idCorto, paginacionSi } from "../lib/nombres-plataforma.ts";
 import { NOMBRE_VERTICAL } from "../lib/organizaciones.ts";
@@ -287,6 +288,44 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
   const historial = asignaciones.filter((a) => a.estado !== "pending" || a.venceEnMs <= Date.now());
   const nombrePlan = (id: string) => planPorId.get(id)?.nombre ?? id;
 
+  const accionesPlan = (p: Plan) =>
+    disponible ? (
+      <span className="inline-flex flex-wrap justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => abrirPlan(p)}>
+          {t("superadmin.comercial.plan.editar")}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setLimitesDe(p.id);
+            setLError(null);
+            setLValor("");
+          }}
+        >
+          {t("superadmin.comercial.plan.limites")}
+        </Button>
+      </span>
+    ) : null;
+  const accionCuenta = (o: Organizacion) =>
+    disponible && o.status !== "suspended" ? (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setAsignarA(o);
+          setAPlan("");
+          setAMotivo("");
+          setAError(null);
+        }}
+      >
+        {planDeOrg[o.id] ? t("superadmin.comercial.plan.cambiar") : t("superadmin.comercial.plan.asignar")}
+      </Button>
+    ) : null;
+  const planDe = (o: Organizacion) => {
+    const id = planDeOrg[o.id];
+    return id ? nombrePlan(id) : t("superadmin.costos.plan.sinPlan");
+  };
   const colsPlanes: readonly DataTableColumna<Plan>[] = [
     {
       id: "plan",
@@ -315,31 +354,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
             )),
     },
     { id: "cuentas", encabezado: t("superadmin.costos.plan.col.cuentas"), alinear: "right", celda: (p) => p.organizaciones },
-    {
-      id: "acciones",
-      encabezado: "",
-      etiqueta: "",
-      alinear: "right",
-      celda: (p) =>
-        disponible ? (
-          <span className="inline-flex flex-wrap justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => abrirPlan(p)}>
-              {t("superadmin.comercial.plan.editar")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setLimitesDe(p.id);
-                setLError(null);
-                setLValor("");
-              }}
-            >
-              {t("superadmin.comercial.plan.limites")}
-            </Button>
-          </span>
-        ) : null,
-    },
+    { id: "acciones", encabezado: "", etiqueta: "", alinear: "right", celda: accionesPlan },
   ];
   const colsCuentas: readonly DataTableColumna<Organizacion>[] = [
     { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.name}</span> },
@@ -356,21 +371,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       encabezado: "",
       etiqueta: "",
       alinear: "right",
-      celda: (o) =>
-        disponible && o.status !== "suspended" ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setAsignarA(o);
-              setAPlan("");
-              setAMotivo("");
-              setAError(null);
-            }}
-          >
-            {planDeOrg[o.id] ? t("superadmin.comercial.plan.cambiar") : t("superadmin.comercial.plan.asignar")}
-          </Button>
-        ) : null,
+      celda: accionCuenta,
     },
   ];
   const colsHistorial: readonly DataTableColumna<Asignacion>[] = [
@@ -438,7 +439,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           <CardTitle>{t("superadmin.costos.plan.titulo")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.costos.plan.titulo")} columnas={colsPlanes} filas={planes} obtenerId={(p) => p.id} paginacion={paginacionSi(planes, 15)} vacio={{ mensaje: t("superadmin.costos.plan.vacio") }} />
+          <TablaConsola telefono={(p) => ({ titulo: p.nombre, marca: p.activo ? null : <StatusBadge tone="neutral">{t("superadmin.comercial.plan.inactivo")}</StatusBadge>, sub: `${p.precioBaseMxn === null ? t("superadmin.comercial.plan.porConfigurar") : pesos(p.precioBaseMxn)} · ${t("superadmin.costos.plan.col.cuentas")}: ${p.organizaciones} · ${p.limites.length === 0 ? t("superadmin.costos.plan.sinLimites") : p.limites.map(textoLimite).join(", ")}`, fin: accionesPlan(p) })} etiqueta={t("superadmin.costos.plan.titulo")} columnas={colsPlanes} filas={planes} obtenerId={(p) => p.id} paginacion={paginacionSi(planes, 15)} vacio={{ mensaje: t("superadmin.costos.plan.vacio") }} />
         </CardContent>
       </Card>
 
@@ -447,17 +448,23 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           <CardTitle>{t("superadmin.costos.plan.porCuenta")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.costos.plan.porCuenta")} columnas={colsCuentas} filas={orgs} obtenerId={(o) => o.id} paginacion={paginacionSi(orgs, 20)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
+          <TablaConsola telefono={(o) => ({ titulo: o.name, sub: planDe(o), fin: accionCuenta(o) })} etiqueta={t("superadmin.costos.plan.porCuenta")} columnas={colsCuentas} filas={orgs} obtenerId={(o) => o.id} paginacion={paginacionSi(orgs, 20)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
         </CardContent>
       </Card>
 
       {disponible && historial.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle>{t("superadmin.costos.plan.historial")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DataTable etiqueta={t("superadmin.costos.plan.historial")} columnas={colsHistorial} filas={historial} obtenerId={(a) => a.id} paginacion={paginacionSi(historial, 10)} />
+          <CardContent className="py-1.5">
+            <Plegado titulo={t("superadmin.costos.plan.historial")} cuenta={historial.length}>
+              <TablaConsola
+                telefono={(a) => ({ titulo: a.organizacion ?? idCorto(a.organizationId), marca: <StatusBadge tone={statusTone(ACCION_ESTADO_TONES, a.estado === "pending" ? "expired" : a.estado)}>{ETIQUETA_ESTADO[a.estado === "pending" ? "expired" : a.estado]}</StatusBadge>, sub: `${nombrePlan(a.planId)} · ${a.motivo}` })}
+                etiqueta={t("superadmin.costos.plan.historial")}
+                columnas={colsHistorial}
+                filas={historial}
+                obtenerId={(a) => a.id}
+                paginacion={paginacionSi(historial, 10)}
+              />
+            </Plegado>
           </CardContent>
         </Card>
       )}

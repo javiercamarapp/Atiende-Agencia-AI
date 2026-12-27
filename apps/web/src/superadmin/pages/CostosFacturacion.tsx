@@ -1,14 +1,14 @@
 // Consumo y costos: una sola pagina con pestanas que MONTAN las pantallas existentes (Consumo de IA, Facturacion, Costos y margen,
 // P&L, Contratos, Planes y precios) sin duplicar su logica; cada una va sin h1 propio (`incrustada`) y conserva sus confirmaciones,
 // su step-up y su bitacora. La pestana activa vive en la URL (`?tab=`) para poder enlazarla y para que las rutas viejas redirijan a su
-// pestana. Arriba, dos KpiTiles que salen del MISMO endpoint del Resumen (GET /superadmin/consola/resumen): gasto historico de IA y
+// pestana. En Consumo, dos cifras que salen del MISMO endpoint del Resumen (GET /superadmin/consola/resumen): gasto historico de IA y
 // costo de IA por operacion atendida (gasto / operaciones; `null` con su motivo si falta cualquiera de las dos, nunca un cero).
-import { BadgeDollarSign, Workflow } from "lucide-react";
-import { KpiTile, useT } from "@atiende/ui";
+import { useT } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
+import { CifraConsola } from "../components/CifraConsola.tsx";
 import { PaginaConPestanas, pestanaActiva } from "../components/PaginaConPestanas.tsx";
-import { fetchConsolaResumen } from "../lib/consola-client.ts";
+import { fetchConsolaResumen, usd } from "../lib/consola-client.ts";
 import type { ConsolaResumen } from "../lib/consola-client.ts";
 import { useCarga } from "../lib/use-carga.ts";
 import { SuperAdminConsumoIaPage } from "./ConsumoIa.tsx";
@@ -44,37 +44,26 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
   const resumen = carga.estado === "ok" ? carga.data : null;
   const gasto = resumen?.gastoIa.valor ?? null;
   const porOperacion = resumen ? costoPorOperacion(resumen) : null;
-  const puntos = gasto?.serie14d.valor?.map((p) => p.usd);
-  // Una serie toda en cero no dice nada: sin gasto no se dibuja la linea.
-  const serie = puntos?.some((n) => n > 0) ? puntos : undefined;
+  // Las dos cifras son de la IA: solo acompanan a Consumo; las demas pestanas abren con lo suyo.
+  const cifras = (
+    <div className="grid grid-cols-2 gap-3">
+      <CifraConsola etiqueta={t("superadmin.costos.kpi.gasto")} valor={gasto ? usd(gasto.totalUsd) : null} sinDato={cargando ? "Cargando…" : (error ?? resumen?.gastoIa.razon ?? t("superadmin.costos.kpi.sinGasto"))} />
+      <CifraConsola
+        etiqueta={t("superadmin.costos.kpi.porOperacion")}
+        valor={typeof porOperacion?.valor === "number" ? `US$${porOperacion.valor.toFixed(4)}` : null}
+        nota={porOperacion?.nota}
+        sinDato={cargando ? "Cargando…" : (error ?? porOperacion?.razon)}
+      />
+    </div>
+  );
   const props = { apiBaseUrl, token, incrustada: true } as const;
 
   return (
     <PaginaConPestanas
       titulo={t("superadmin.paginas.costos.titulo")}
       descripcion={t("superadmin.paginas.costos.descripcion")}
-      cabecera={
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <KpiTile
-            icono={<BadgeDollarSign className="size-[15px]" strokeWidth={1.75} />}
-            etiqueta={t("superadmin.costos.kpi.gasto")}
-            valor={gasto ? gasto.totalUsd : null}
-            formato="usd"
-            sparkline={serie}
-            vacio={cargando ? "Cargando…" : (error ?? (gasto ? undefined : (resumen?.gastoIa.razon ?? "Sin dato de gasto de IA.")))}
-          />
-          <KpiTile
-            icono={<Workflow className="size-[15px]" strokeWidth={1.75} />}
-            etiqueta={t("superadmin.costos.kpi.porOperacion")}
-            valor={porOperacion?.valor ?? null}
-            formato="usd4"
-            vacio={cargando ? "Cargando…" : (error ?? (porOperacion?.valor === null ? porOperacion.razon : undefined))}
-            nota={porOperacion?.nota}
-          />
-        </div>
-      }
       pestanas={[
-        { valor: "consumo", etiqueta: t("superadmin.paginas.costos.tab.consumo"), contenido: <SuperAdminConsumoIaPage {...props} /> },
+        { valor: "consumo", etiqueta: t("superadmin.paginas.costos.tab.consumo"), contenido: <div className="grid gap-4">{cifras}<SuperAdminConsumoIaPage {...props} /></div> },
         { valor: "facturacion", etiqueta: t("superadmin.paginas.costos.tab.facturacion"), contenido: <SuperAdminFacturacionPage {...props} /> },
         { valor: "costos", etiqueta: t("superadmin.paginas.costos.tab.costos"), contenido: <SuperAdminCostosMargenPage {...props} /> },
         { valor: "pyl", etiqueta: t("superadmin.paginas.costos.tab.pyl"), contenido: <SuperAdminPylVerticalPage {...props} /> },
