@@ -63,7 +63,7 @@ describe("<CfoEstadoResultados /> · captura pendiente", () => {
     await esperarHasta(() => doc("[data-testid=captura-costos]") !== null, "diálogo de captura");
     expect(valorDe(doc("[data-testid=captura-concepto]"))).toBe("nomina");
     expect(valorDe(doc("[data-testid=captura-ambito]"))).toBe(IDS.T3);
-    expect((doc("[data-testid=captura-mes]") as HTMLInputElement).value).toBe("2026-09");
+    expect(doc("[data-testid=captura-mes]")!.getAttribute("data-valor")).toBe("2026-09");
     await esperarHasta(() => doc("[data-testid=captura-historial]")!.textContent!.includes("Todavía no capturas"), "historial vacío");
 
     const guardar = botonEn(document.body, "Guardar costo")!;

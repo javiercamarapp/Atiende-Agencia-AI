@@ -154,7 +154,7 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     expect(sinRitmo.querySelector("[data-testid=eje-marca]")).toBeNull();
     expect(sinRitmo.querySelectorAll("[data-testid=eje-tramo]")).toHaveLength(1);
     expect(b.texto()).toContain("Su ritmo; lo que lo rebasa es el atraso");
-    expect(b.q<HTMLAnchorElement>("[data-testid=reactivacion-nota] a")!.getAttribute("href")).toMatch(/\/campanas$/);
+    expect(b.q("[data-testid=reactivacion-nota] a")!.getAttribute("href")).toMatch(/\/campanas$/);
   });
 
   it("avisa en la pantalla que el cliente se ve como un código y cómo contactarlo", async () => {

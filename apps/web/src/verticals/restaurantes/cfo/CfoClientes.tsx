@@ -14,7 +14,7 @@ import { fetchClientes } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, pesos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
-import { BarrasCfo, BotonPedidos, DIAS_CORTOS, RenglonesCfo, TablaODosLineas, claveCarga, diaCorto, mesCorto } from "./piezas-b.tsx";
+import { BarrasCfo, BotonPedidos, DIAS_CORTOS, RenglonesCfo, claveCarga, diaCorto, mesCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 type Segmento = "nuevo" | "recurrente" | "frecuente";

@@ -54,6 +54,8 @@ export function ZonaArchivo({ id, accept, alElegir, elegido, deshabilitado = fal
         className="sr-only"
         onChange={(e) => {
           alElegir(e.target.files?.[0]);
+          // Volver a elegir el mismo archivo (tras corregirlo) también cuenta.
+          e.target.value = "";
         }}
         {...resto}
       />

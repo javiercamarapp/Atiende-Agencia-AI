@@ -146,7 +146,6 @@ export const restaurantesCfoSrEn: Traduccion<typeof restaurantesCfoSr> = {
   "restaurantes.cfoSr.sucursalAyuda": "Each file belongs to a single branch.",
   "restaurantes.cfoSr.eligeSucursal": "Choose the branch…",
   "restaurantes.cfoSr.tipoReporte": "Report type",
-  "restaurantes.cfoSr.archivo": "File (.csv or .xlsx, up to {mb} MB)",
   "restaurantes.cfoSr.leyendo": "Reading the file…",
   "restaurantes.cfoSr.filasDatos": { one: "{n} data row.", other: "{n} data rows." },
   "restaurantes.cfoSr.descartados": { one: "{n} row won't be sent (a required value doesn't have the format its field expects)", other: "{n} rows won't be sent (a required value doesn't have the format its field expects)" },
@@ -177,4 +176,8 @@ export const restaurantesCfoSrEn: Traduccion<typeof restaurantesCfoSr> = {
   "restaurantes.cfoSr.noEnviadas": "{n} could not be sent",
   "restaurantes.cfoSr.tardaEnCapturar": "Entered in {min} on average",
   "restaurantes.cfoSr.col.porCapturar": "To enter",
+  "restaurantes.cfoSr.archivo.titulo": "File",
+  "restaurantes.cfoSr.archivo.invita": "Drop the file here or choose it",
+  "restaurantes.cfoSr.archivo.ayuda": ".csv or .xlsx, up to {mb} MB",
+  "restaurantes.cfoSr.archivo.cambiar": "Tap to choose another one",
 };

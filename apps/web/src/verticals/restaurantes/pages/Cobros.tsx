@@ -3,7 +3,7 @@
 // Una comparacion sin dato del otro lado se pinta «—» (nunca 0). La importacion pasa por una vista previa que muestra la organizacion y la
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
 import { useCallback, useEffect, useId, useState } from "react";
-import { ChevronDown, Lock, Receipt, Upload } from "lucide-react";
+import { ChevronDown, Receipt, Upload } from "lucide-react";
 import {
   Button,
   CifraKpi,
@@ -23,6 +23,7 @@ import {
   notify,
   useT,
 } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { BarraPartes, partesCuadran, type ParteBarra } from "@atiende/ui/plan/BarraPartes";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { CuadreDia, type FilaCuadre } from "@atiende/ui/plan/CuadreDia";
@@ -105,7 +106,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
         }
       />
       {!puedeVer ? (
-        <EstadoVacio icon={Lock} titulo={t("restaurantes.cobros.sinAcceso")} mensaje={t("restaurantes.cobros.soloGestion")} />
+        <SinAcceso titulo={t("restaurantes.cobros.sinAcceso")} mensaje={t("restaurantes.cobros.soloGestion")} />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2" data-testid="cobros-filtros">

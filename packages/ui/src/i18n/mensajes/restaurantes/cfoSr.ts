@@ -146,7 +146,6 @@ export const restaurantesCfoSr = {
   "restaurantes.cfoSr.sucursalAyuda": "Un archivo corresponde a una sola sucursal.",
   "restaurantes.cfoSr.eligeSucursal": "Elige la sucursal…",
   "restaurantes.cfoSr.tipoReporte": "Tipo de reporte",
-  "restaurantes.cfoSr.archivo": "Archivo (.csv o .xlsx, hasta {mb} MB)",
   "restaurantes.cfoSr.leyendo": "Leyendo el archivo…",
   "restaurantes.cfoSr.filasDatos": { one: "{n} renglón de datos.", other: "{n} renglones de datos." },
   "restaurantes.cfoSr.descartados": { one: "{n} renglón no se enviará (un dato obligatorio no tiene la forma que espera su campo)", other: "{n} renglones no se enviarán (un dato obligatorio no tiene la forma que espera su campo)" },
@@ -177,4 +176,8 @@ export const restaurantesCfoSr = {
   "restaurantes.cfoSr.noEnviadas": "{n} no se pudieron enviar",
   "restaurantes.cfoSr.tardaEnCapturar": "Se capturan en {min}, en promedio",
   "restaurantes.cfoSr.col.porCapturar": "Por capturar",
+  "restaurantes.cfoSr.archivo.titulo": "Archivo",
+  "restaurantes.cfoSr.archivo.invita": "Arrastra el archivo aquí o elígelo",
+  "restaurantes.cfoSr.archivo.ayuda": ".csv o .xlsx, hasta {mb} MB",
+  "restaurantes.cfoSr.archivo.cambiar": "Toca para elegir otro",
 } as const satisfies ModuloEs;

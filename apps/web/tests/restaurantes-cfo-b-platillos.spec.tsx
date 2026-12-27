@@ -49,7 +49,7 @@ describe("<CfoPlatillos />", () => {
     await b.pintar(CfoPlatillos, crearApiCfo());
     await listo();
     expect(b.q("[data-testid=ficha-punto]")).toBeNull();
-    const boton = () => b.qa<HTMLButtonElement>("[data-testid=ranking-top] button").find((x) => x.textContent!.includes("Agua fresca"))!;
+    const boton = () => b.qa("[data-testid=ranking-top] button").find((x) => x.textContent!.includes("Agua fresca")) as HTMLButtonElement;
     click(boton());
     expect(boton().getAttribute("aria-pressed")).toBe("true");
     expect(b.q("[data-testid=ficha-punto]")!.textContent).toContain("Agua fresca 1 L553 · $33,180");
