@@ -4,13 +4,14 @@
 import { useEffect, useState } from "react";
 import { Button, Callout, FormDialog, FormField, Input, notify, useT } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
-import { guardarTelefonoAcceso, normalizarCelular, quitarTelefonoAcceso } from "../lib/login-telefono-client.ts";
+import { guardarTelefonoAcceso, normalizarCelular, quitarPausaTelefonoAcceso, quitarTelefonoAcceso } from "../lib/login-telefono-client.ts";
 
 export function TelefonoAccesoDialogo({
   open,
   onOpenChange,
   repartidor,
   telefonoEnmascarado,
+  enPausa = false,
   apiBaseUrl,
   token,
   propertyId,
@@ -22,6 +23,8 @@ export function TelefonoAccesoDialogo({
   readonly repartidor: { readonly id: string; readonly fullName: string } | null;
   /** "******1234" si ya tiene celular registrado; null si no. */
   readonly telefonoEnmascarado: string | null;
+  /** Se pidieron demasiados códigos para su número: el encargado puede quitar la pausa. */
+  readonly enPausa?: boolean;
   readonly apiBaseUrl: string;
   readonly token: string;
   readonly propertyId: string;
@@ -35,6 +38,7 @@ export function TelefonoAccesoDialogo({
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [quitando, setQuitando] = useState(false);
+  const [reanudando, setReanudando] = useState(false);
   useEffect(() => {
     if (open) {
       setCelular("");
@@ -81,6 +85,21 @@ export function TelefonoAccesoDialogo({
     }
   }
 
+  async function quitarPausa() {
+    if (!repartidor) return;
+    setReanudando(true);
+    setErrorAccion(null);
+    try {
+      await quitarPausaTelefonoAcceso(fetchImpl ?? fetch, apiBaseUrl, token, propertyId, repartidor.id);
+      notify.success(t("restaurantes.staff.cel.pausaQuitada"));
+      onCambio();
+    } catch (err) {
+      setErrorAccion(err instanceof Error ? err.message : t("restaurantes.staff.cel.errorPausa"));
+    } finally {
+      setReanudando(false);
+    }
+  }
+
   return (
     <FormDialog
       open={open}
@@ -90,7 +109,7 @@ export function TelefonoAccesoDialogo({
       onGuardar={() => void guardar()}
       guardando={guardando}
       textoBotonGuardar={t(telefonoEnmascarado ? "restaurantes.staff.cel.cambiar" : "restaurantes.staff.cel.guardar")}
-      bloquearCierre={guardando || quitando}
+      bloquearCierre={guardando || quitando || reanudando}
       footer={
         <div className="flex w-full flex-col-reverse gap-2 md:w-auto md:flex-row">
           {telefonoEnmascarado && (
@@ -106,6 +125,14 @@ export function TelefonoAccesoDialogo({
     >
       <div className="grid gap-3">
         {errorAccion && <Callout tone="danger">{errorAccion}</Callout>}
+        {telefonoEnmascarado && enPausa && (
+          <Callout tone="warning">
+            <p className="m-0">{t("restaurantes.staff.cel.enPausa")}</p>
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void quitarPausa()} loading={reanudando} disabled={guardando || quitando}>
+              {t("restaurantes.staff.cel.quitarPausa")}
+            </Button>
+          </Callout>
+        )}
         <p className="m-0 text-sm text-muted-foreground">{telefonoEnmascarado ? t("restaurantes.staff.cel.registrado", { telefono: telefonoEnmascarado }) : t("restaurantes.staff.cel.sinRegistro")}</p>
         <FormField label={t(telefonoEnmascarado ? "restaurantes.staff.cel.nuevo" : "restaurantes.staff.cel.celular")} hint={t("restaurantes.staff.cel.ayuda")}
  error={errorCampo ?? undefined} required>

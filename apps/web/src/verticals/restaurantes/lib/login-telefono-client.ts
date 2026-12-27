@@ -109,6 +109,8 @@ export async function verificarCodigoCelular(fetchImpl: typeof fetch, apiBaseUrl
 export interface TelefonoAccesoFila {
   readonly userId: string;
   readonly telefonoEnmascarado: string;
+  /** El número llegó a su tope de códigos para celulares nuevos (migración 0123). */
+  readonly enPausa?: boolean;
 }
 
 export async function fetchTelefonosAcceso(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<readonly TelefonoAccesoFila[]> {
@@ -122,4 +124,8 @@ export async function guardarTelefonoAcceso(fetchImpl: typeof fetch, apiBaseUrl:
 
 export async function quitarTelefonoAcceso(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, userId: string): Promise<void> {
   await deleteJson<{ ok: true; quitado: boolean }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/staff/miembros/${userId}/telefono-acceso`, token);
+}
+
+export async function quitarPausaTelefonoAcceso(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, userId: string): Promise<void> {
+  await sendJson<{ ok: true }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/staff/miembros/${userId}/telefono-acceso/quitar-pausa`, token, "POST", {});
 }

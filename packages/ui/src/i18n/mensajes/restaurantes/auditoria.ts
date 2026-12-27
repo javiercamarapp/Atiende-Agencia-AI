@@ -124,6 +124,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.accion.staff.invitado": "Persona invitada",
   "restaurantes.auditoria.accion.staff.perfil_operativo_actualizado": "Perfil de la persona actualizado",
   "restaurantes.auditoria.accion.staff.rol_actualizado": "Rol actualizado",
+  "restaurantes.auditoria.accion.staff.telefono_acceso_pausa_quitada": "Pausa del celular de acceso quitada",
   "restaurantes.auditoria.accion.staff.telefono_acceso_quitado": "Celular de acceso quitado",
   "restaurantes.auditoria.accion.staff.telefono_acceso_registrado": "Celular de acceso registrado",
   "restaurantes.auditoria.accion.sucursal.actualizada": "Sucursal actualizada",

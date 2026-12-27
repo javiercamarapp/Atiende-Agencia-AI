@@ -118,12 +118,14 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
   const [perfilDe, setPerfilDe] = useState<RepartidorMember | null>(null);
   // Celular de acceso (login del repartidor por WhatsApp): null = la base aun no lo soporta -> el control se oculta (nada de maquetas).
   const [telefonos, setTelefonos] = useState<ReadonlyMap<string, string> | null>(null);
+  const [enPausa, setEnPausa] = useState<ReadonlySet<string>>(new Set());
   const [telefonoDe, setTelefonoDe] = useState<RepartidorMember | null>(null);
 
   async function cargarTelefonos() {
     try {
       const filas = await fetchTelefonosAcceso(fetch, apiBaseUrl, token, propertyId);
       setTelefonos(new Map(filas.map((f) => [f.userId, f.telefonoEnmascarado])));
+      setEnPausa(new Set(filas.filter((f) => f.enPausa === true).map((f) => f.userId)));
     } catch {
       setTelefonos(null);
     }
@@ -519,6 +521,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
           }}
           repartidor={telefonoDe}
           telefonoEnmascarado={telefonoDe ? (telefonos.get(telefonoDe.id) ?? null) : null}
+          enPausa={telefonoDe !== null && enPausa.has(telefonoDe.id)}
           apiBaseUrl={apiBaseUrl}
           token={token}
           propertyId={propertyId}

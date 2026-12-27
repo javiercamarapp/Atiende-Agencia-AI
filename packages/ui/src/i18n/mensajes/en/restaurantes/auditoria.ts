@@ -124,6 +124,7 @@ export const restaurantesAuditoriaEn: Traduccion<typeof restaurantesAuditoria> =
   "restaurantes.auditoria.accion.staff.invitado": "Person invited",
   "restaurantes.auditoria.accion.staff.perfil_operativo_actualizado": "Person's profile updated",
   "restaurantes.auditoria.accion.staff.rol_actualizado": "Role updated",
+  "restaurantes.auditoria.accion.staff.telefono_acceso_pausa_quitada": "Sign-in phone pause lifted",
   "restaurantes.auditoria.accion.staff.telefono_acceso_quitado": "Sign-in phone removed",
   "restaurantes.auditoria.accion.staff.telefono_acceso_registrado": "Sign-in phone registered",
   "restaurantes.auditoria.accion.sucursal.actualizada": "Location updated",
