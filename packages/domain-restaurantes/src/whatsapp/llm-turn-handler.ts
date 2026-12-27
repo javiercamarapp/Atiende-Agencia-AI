@@ -22,6 +22,7 @@
 // se protege de forma ESTRUCTURAL (idempotencyKey + dedupeFingerprint de 5
 // min en `createOrder`, ver orders.ts), no dependiendo de que el LLM relea su
 // propio historial de tool_calls.
+import { consultaExterna } from "@atiende/db";
 import { lineasCliente360 } from "../cliente-360/prompt.ts";
 import { randomUUID } from "node:crypto";
 import { MODELO_PREDETERMINADO_ID, idModeloDeListaCerrada, modeloAdmiteRespaldoPorTope, modeloAlternoParaTope } from "../ajustes-agente/modelos.ts";
@@ -791,7 +792,12 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             if (!pendiente) {
               const plazoMs = plazoClasificadorPedidoAparte(deadline - Date.now());
               const clasificar = clasificadorApartePorGateway(gateway, { organizationId, role: options.clasificadorRole! });
-              pendiente = plazoMs > 0 ? clasificar(entrada, { llave: "gateway", plazoMs }).catch(() => null) : Promise.resolve(null);
+              // Lo pide crear_pedido a la mitad de su transaccion: el modelo se consulta fuera de ella (ver `consultaExterna`).
+              pendiente = plazoMs > 0 ? consultaExterna(`aparte:${clave}`, () => clasificar(entrada, { llave: "gateway", plazoMs }).catch(() => null), null) : Promise.resolve(null);
+              pendiente.then(
+                () => undefined,
+                () => intencionesDelTurno.delete(clave), // aun no hay respuesta: la siguiente corrida de la herramienta la vuelve a pedir
+              );
               intencionesDelTurno.set(clave, pendiente);
             }
             return pendiente;
