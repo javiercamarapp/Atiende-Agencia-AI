@@ -287,7 +287,7 @@ function Anillo({ valor, texto }: { valor: number; texto: string }) {
     <svg className="anillo" viewBox="0 0 40 40" aria-hidden="true">
       <circle cx="20" cy="20" r="16" />
       <circle className="v" data-nivel={pct >= 85 ? "alto" : undefined} cx="20" cy="20" r="16" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
-      <text x="20" y="23.5" textAnchor="middle">
+      <text x="20" y="20" dominantBaseline="central" textAnchor="middle" data-corto={texto.length <= 3 ? "" : undefined}>
         {texto}
       </text>
     </svg>
