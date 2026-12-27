@@ -6,7 +6,7 @@ import { InMemoryLlmUsageRepository } from "@atiende/db";
 import { totpAt } from "@atiende/core-auth";
 import { jsonRequestInit } from "./fixtures.ts";
 import { armarConsumoIa } from "../src/production/llm-consumo-ia.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 const RUTA = "/superadmin/gasto-api/consumo-ia";
 
@@ -121,7 +121,7 @@ describe("GET /superadmin/gasto-api/consumo-ia", () => {
   it("exige step-up con factor MFA activo: sin x-stepup-token 403 stepup_required; con el token 200", async () => {
     const { s, sa } = await setup();
     const post = (path: string, body: unknown) => s.app.request(path, { ...jsonRequestInit(body, bearer(sa.token)), method: "POST" });
-    const { secreto } = (await (await post("/superadmin/mfa/enrolar", {})).json()) as { secreto: string };
+    const { secreto } = (await (await post("/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN })).json()) as { secreto: string };
     const { stepUpToken } = (await (await post("/superadmin/mfa/verificar", { codigo: totpAt(secreto, Date.now()) })).json()) as { stepUpToken: string };
     const sin = await get(s, sa.token);
     expect(sin.status).toBe(403);

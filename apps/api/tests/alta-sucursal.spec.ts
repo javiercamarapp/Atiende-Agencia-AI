@@ -7,7 +7,7 @@ import { totpAt } from "@atiende/core-auth";
 import { buildApp } from "../src/app.ts";
 import { isSensitiveRoute } from "../src/superadmin-seguridad/step-up.ts";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 const MOTIVO = "Alta asistida de la primera sucursal durante el onboarding.";
 const ORG_NUEVA = "11111111-1111-4111-8111-111111111111";
@@ -168,7 +168,7 @@ describe("alta asistida por el superadmin", () => {
     const t = await setup();
     const sa = await t.s.superadmin();
     t.repo.seedSuperadmin(sa.id);
-    const enr = (await (await t.app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)))).json()) as { secreto: string };
+    const enr = (await (await t.app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(sa.token)))).json()) as { secreto: string };
     await t.app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(enr.secreto, Date.now()) }, bearer(sa.token)));
     const sin = await t.app.request(`/superadmin/organizaciones/${ORG_NUEVA}/propiedades`, jsonRequestInit({ nombre: "Sucursal Centro", motivo: MOTIVO }, bearer(sa.token)));
     expect(sin.status).toBe(403);

@@ -6,7 +6,7 @@ import { computeTotp, hashInviteToken } from "@atiende/core-auth";
 import { InMemoryStaffSecurityRepository, StaffSecurityUnavailableError } from "@atiende/db";
 import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
-import { authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { CLAVE_DE_PRUEBA, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
 import { jsonRequestInit } from "./fixtures.ts";
 
 async function setup() {
@@ -17,7 +17,7 @@ async function setup() {
   const { owner, admin, otroOrgOwner } = ctx.staff;
   const post = (ruta: string, cuerpo: unknown) => app.request(ruta, jsonRequestInit(cuerpo, { "x-forwarded-for": `10.${randomBytes(3).join(".")}` }));
   const activar = async (token: string) => {
-    const { secret } = (await (await app.request("/auth/2fa/setup", authedJson(token, {}))).json()) as { secret: string };
+    const { secret } = (await (await app.request("/auth/2fa/setup", authedJson(token, { password: CLAVE_DE_PRUEBA }))).json()) as { secret: string };
     const { backupCodes } = (await (await app.request("/auth/2fa/confirm", authedJson(token, { code: computeTotp(secret, Date.now()) }))).json()) as { backupCodes: string[] };
     return { secret, backupCodes, siguiente: () => computeTotp(secret, Date.now() + 30_000) };
   };
@@ -150,7 +150,7 @@ describe("quien ya entró no vuelve a escribirlo", () => {
     const f = await t.activar(t.owner.token);
     expect((await t.post("/auth/refresh", { refreshToken: previa.refreshToken })).status).toBe(200);
     const s = (await (await t.canjear(await t.reto(await t.entrar()), { code: f.siguiente() })).json()) as { token: string; refreshToken: string; organizations: { id: string }[] };
-    expect((await t.app.request("/auth/select-org", authedJson(s.token, { organizationId: s.organizations[0]!.id }))).status).toBe(200);
+    expect((await t.app.request("/auth/select-org", authedJson(s.token, { organizationId: s.organizations[0]!.id, refreshToken: s.refreshToken }))).status).toBe(200);
     expect((await t.post("/auth/refresh", { refreshToken: s.refreshToken })).status).toBe(200);
   });
 });
@@ -158,7 +158,7 @@ describe("quien ya entró no vuelve a escribirlo", () => {
 describe("quien no lo activó, y los fallos", () => {
   it("sin factor (o a medio activar) entra directo y no se consulta nada del segundo factor", async () => {
     const t = await setup();
-    await t.app.request("/auth/2fa/setup", authedJson(t.owner.token, {}));
+    await t.app.request("/auth/2fa/setup", authedJson(t.owner.token, { password: CLAVE_DE_PRUEBA }));
     const espias = (["getTotpStatus", "getTotpSecret", "crearRetoAcceso"] as const).map((m) => vi.spyOn(t.security, m));
     expect((await t.entrar()).status).toBe(200);
     expect((await t.entrar(t.admin)).status).toBe(200);
@@ -170,7 +170,7 @@ describe("quien no lo activó, y los fallos", () => {
     t.core.conSegundoFactor = null;
     expect((await t.entrar()).status).toBe(200);
     expect(await (await t.app.request("/auth/2fa/status", authedJson(t.owner.token))).json()).toMatchObject({ available: false });
-    expect((await t.app.request("/auth/2fa/setup", authedJson(t.owner.token, {}))).status).toBe(503);
+    expect((await t.app.request("/auth/2fa/setup", authedJson(t.owner.token, { password: CLAVE_DE_PRUEBA }))).status).toBe(503);
   });
 
   it("activo y algo falla: nunca una sesión", async () => {

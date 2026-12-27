@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signAccessToken, totpAt } from "@atiende/core-auth";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup, type SeguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup, type SeguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 const MOTIVO = "Cliente en mora de 90 dias, se suspende con doble control del equipo.";
 type Accion = {
@@ -240,7 +240,7 @@ describe("step-up y base sin migrar", () => {
     const ana = await s.superadmin();
     const beto = await s.superadmin();
     s.orgs.seedContract(s.base.organizationId, { contractId: "c", version: 1 });
-    const enr = (await (await s.app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(beto.token)))).json()) as { secreto: string };
+    const enr = (await (await s.app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(beto.token)))).json()) as { secreto: string };
     const ver = (await (await s.app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(enr.secreto, Date.now()) }, bearer(beto.token)))).json()) as { stepUpToken: string };
     const a = await pedirSuspension(s, bearer(ana.token));
 

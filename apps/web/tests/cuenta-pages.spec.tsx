@@ -106,10 +106,14 @@ describe("Seguridad de la cuenta: sesiones activas", () => {
 
   it("dos pasos: activar muestra el QR, confirma con el código y enseña los de recuperación una sola vez", async () => {
     const enviados: unknown[] = [];
+    const altas: unknown[] = [];
     vi.stubGlobal(
       "fetch",
       api({
-        "/auth/2fa/setup": () => res({ secret: "CLAVEPRUEBA", otpauthUrl: "otpauth://totp/Atiende:ana?secret=CLAVEPRUEBA" }, 201),
+        "/auth/2fa/setup": (init) => {
+          altas.push(JSON.parse(init!.body as string));
+          return res({ secret: "CLAVEPRUEBA", otpauthUrl: "otpauth://totp/Atiende:ana?secret=CLAVEPRUEBA" }, 201);
+        },
         "/auth/2fa/confirm": (init) => {
           enviados.push(JSON.parse(init!.body as string));
           return res({ enabled: true, backupCodes: ["AAAAA-BBBBB", "CCCCC-DDDDD"] });
@@ -120,6 +124,14 @@ describe("Seguridad de la cuenta: sesiones activas", () => {
     expect(r.container.textContent).toContain("Al iniciar sesión, además del enlace");
     click(boton(r, "Activar")!);
     await settle();
+    // Primero la contraseña: sin ella no se pide el alta.
+    await submitForm(document.querySelector<HTMLFormElement>('[role="dialog"] form')!);
+    await settle();
+    expect(altas).toEqual([]);
+    changeValue(document.querySelector<HTMLInputElement>("#dos-pasos-verificar")!, PW_ACTUAL);
+    await submitForm(document.querySelector<HTMLFormElement>('[role="dialog"] form')!);
+    await settle();
+    expect(altas).toEqual([{ password: PW_ACTUAL }]);
     expect(document.querySelector('svg[role="img"][aria-label^="Código QR"]')).not.toBeNull();
     const campo = () => document.querySelector<HTMLInputElement>("#dos-pasos-codigo")!;
     changeValue(campo(), "12");
@@ -492,7 +504,14 @@ describe("Seguridad de la cuenta compartida", () => {
     const r = await mountVertical("restaurantes");
     click(boton(r, "Vincular una cuenta de Google")!);
     await settle();
-    expect(cuerpos).toEqual([{ orgSlug: "demo", vertical: "restaurantes" }]);
+    const formulario = () => r.container.querySelector<HTMLInputElement>("#cuenta-google-vincular-pass")!.closest("form")!;
+    await submitForm(formulario());
+    await settle();
+    expect(cuerpos).toEqual([]);
+    changeValue(r.container.querySelector<HTMLInputElement>("#cuenta-google-vincular-pass")!, PW_ACTUAL);
+    await submitForm(formulario());
+    await settle();
+    expect(cuerpos).toEqual([{ orgSlug: "demo", vertical: "restaurantes", password: PW_ACTUAL }]);
     expect(r.container.textContent).toContain("No perteneces a esa organización.");
   });
 

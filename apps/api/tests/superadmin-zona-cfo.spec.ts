@@ -9,7 +9,7 @@ import { buildApp } from "../src/app.ts";
 import { isSensitiveRoute } from "../src/superadmin-seguridad/step-up.ts";
 import { RUTAS_FINANCIERAS } from "../src/superadmin-seguridad/zona-cfo.ts";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 afterEach(() => vi.useRealTimers());
 
@@ -58,7 +58,7 @@ async function setup(opciones: { zona?: InMemoryCfoZoneRepository | null } = {})
     },
     /** Enrola y activa el factor del usuario; devuelve su step-up. */
     async activarMfa(sa: { token: string }) {
-      const enr = await app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)));
+      const enr = await app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(sa.token)));
       expect(enr.status).toBe(201);
       const { secreto } = (await enr.json()) as { secreto: string };
       const ver = await app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(secreto, Date.now()) }, bearer(sa.token)));
