@@ -29,6 +29,12 @@ export function textoValor(tipo: TipoValorKpi, valor: number | null | undefined)
   }
 }
 
+/** De dónde salen las ventas («Ventas por el agente»). El servidor lo manda en español; con la consola en inglés se traducen los dos casos conocidos. */
+export function nombreTitular(titular: { readonly etiqueta: string; readonly origen: string }): string {
+  if (idiomaActivo() !== "en") return titular.etiqueta;
+  return tr(titular.origen === "softrestaurant" ? "restaurantes.cfo.titular.negocio" : "restaurantes.cfo.titular.agente");
+}
+
 export const textoCifra = (c: Cifra | null | undefined, tipo: TipoValorKpi): string => (c ? textoValor(tipo, c.valor) : SIN_DATO);
 
 /** «+12.3 %», «−2.1 puntos», «+3 min»; null = «sin base». */

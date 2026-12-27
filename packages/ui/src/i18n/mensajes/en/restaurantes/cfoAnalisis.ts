@@ -120,4 +120,10 @@ export const restaurantesCfoAnalisisEn: Traduccion<typeof restaurantesCfoAnalisi
   "restaurantes.cfoAnalisis.puntoCurva": "{clientes} of customers: {venta} of sales",
   "restaurantes.cfoAnalisis.ejeClientes": "Customers, from highest to lowest spend",
   "restaurantes.cfoAnalisis.sinPedirDesde": "{dias} without ordering, since {fecha}",
+  "restaurantes.cfoAnalisis.segmento.campeon": "Champions",
+  "restaurantes.cfoAnalisis.segmento.leal": "Loyal",
+  "restaurantes.cfoAnalisis.segmento.en_riesgo_alto_valor": "High value at risk",
+  "restaurantes.cfoAnalisis.segmento.nuevo_prometedor": "Promising new",
+  "restaurantes.cfoAnalisis.segmento.dormido": "Dormant (rest)",
+  "restaurantes.cfoAnalisis.segmento.ocasional": "Occasional",
 };

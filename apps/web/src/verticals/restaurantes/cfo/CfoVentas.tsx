@@ -24,7 +24,7 @@ import type { CeldaHeatmapUi, Clave, PasoCascada } from "@atiende/ui";
 import { fetchVentas } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { granularidadAuto } from "./filtros-url.ts";
-import { ETIQUETA_CONFIANZA, SIN_DATO, entero, etiquetaCanal, etiquetaFormaPago, etiquetaSource, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
+import { ETIQUETA_CONFIANZA, SIN_DATO, entero, etiquetaCanal, etiquetaFormaPago, etiquetaSource, nombreTitular, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
 import { BotonPedidos, RenglonesCfo, DIAS_CORTOS, diaCorto, mesCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
@@ -284,7 +284,7 @@ export function CfoVentas(props: CfoPaginaProps) {
             <AvisosCfo vista={d} />
             {/* Si el titular es la misma suma que ya está en la gráfica, no se dice dos veces. */}
             {d.titular.cifra.valor !== d.ventas.total.serie.reduce((a, p) => a + p.netaCentavos, 0) && <p className="text-xs text-muted-foreground" data-testid="ventas-titular">
-              {d.titular.etiqueta}: <strong className="font-semibold text-foreground tabular-nums">{pesos(d.titular.cifra.valor)}</strong> <ChipDeCifra cifra={d.titular.cifra} mostrarMedido={d.titular.origen === "softrestaurant"} />
+              {nombreTitular(d.titular)}: <strong className="font-semibold text-foreground tabular-nums">{pesos(d.titular.cifra.valor)}</strong> <ChipDeCifra cifra={d.titular.cifra} mostrarMedido={d.titular.origen === "softrestaurant"} />
             </p>}
             <Tendencia d={d} abrir={abrirPedidos} />
             {props.filtros.vista === "sucursal" && <PorSucursal d={d} />}

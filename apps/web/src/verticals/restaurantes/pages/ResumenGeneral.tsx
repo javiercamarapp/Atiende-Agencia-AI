@@ -13,6 +13,7 @@ import { Button, Card, CeldaConBarra, CifraKpi, DataTable, EstadoCargando, Estad
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
+import { nombreTitular } from "../cfo/formato.ts";
 import { CfoNoDisponibleError, CfoSinAccesoError, fetchResumen, type ContextoCfo } from "../cfo/cfo-client.ts";
 import { enlaceDeAccion } from "../cfo/contexto.ts";
 import { ATAJOS_RANGO, atajoActivo, escribirFiltros, hoyLocal, leerFiltros, rangoElegido, type FiltrosCfo } from "../cfo/filtros-url.ts";
@@ -169,7 +170,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
 
         <section aria-label={t("general.kpis.etiqueta")}>
           <FilaKpi>
-            {cifra(d.titular.etiqueta, totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", "dark")}
+            {cifra(nombreTitular(d.titular), totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", "dark")}
             {d.titular.origen === "softrestaurant"
               ? cifra(t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente"), dinero(k("ventas_netas")), "ventas_netas")
               : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : conPct(k("cancelacion_pct")!), "cancelacion_pct")}

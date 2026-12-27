@@ -4,14 +4,14 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Settings2, SquarePen, TriangleAlert } from "lucide-react";
 import type { Cifra, ColumnaPyl, Confianza, ConceptoCosto, LineaId, LineaPyl, EstadoResultadosVista, Granularidad } from "@atiende/domain-restaurantes/cfo";
-import { Button, Cascada, ChartCard, CifraTexto, DataTable, PageContainer, Plegado, Rejilla, Selector, Tarjeta, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
+import { Button, Cascada, ChartCard, CifraTexto, DataTable, PageContainer, Plegado, Rejilla, Selector, Tarjeta, etiquetasTraducidas, idiomaActivo, traductorActivo, useI18n, useT } from "@atiende/ui";
 import type { Clave, PasoCascada } from "@atiende/ui";
 import { restaurantesCfoResultados } from "@atiende/ui/i18n/restaurantes/cfoResultados";
 import { fetchEstadoResultados } from "./cfo-client.ts";
 import { AjustesCfoDialogo } from "./AjustesCfoDialogo.tsx";
 import { CapturaCostosDialogo, ORGANIZACION } from "./CapturaCostosDialogo.tsx";
 import type { CfoPaginaProps } from "./contexto.ts";
-import { ETIQUETA_CONFIANZA, SIN_DATO, etiquetaMes, pesos, porcentaje, textoVariacion } from "./formato.ts";
+import { ETIQUETA_CONFIANZA, SIN_DATO, etiquetaMes, pesos, nombreTitular, porcentaje, textoVariacion } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipConfianza, ChipDeCifra } from "./piezas.tsx";
 import { etiquetaRango } from "./filtros-url.ts";
 import { useCargaCfo } from "./use-carga-cfo.ts";
@@ -36,6 +36,9 @@ const CONCEPTO_DE_LINEA: Readonly<Partial<Record<LineaId, ConceptoCosto>>> = {
 };
 const DERIVADAS: ReadonlySet<LineaId> = new Set<LineaId>(["utilidad_bruta", "ebitda"]);
 const SUBTOTALES: ReadonlySet<LineaId> = new Set<LineaId>(["ventas_netas", "ventas_netas_sin_iva", "utilidad_bruta", "ebitda"]);
+
+/** El servidor nombra cada línea en español; con la consola en inglés se usa su nombre traducido. */
+const nombreLinea = (id: LineaId, delServidor: string | undefined): string => (idiomaActivo() === "en" ? NOMBRE_LINEA[id] : (delServidor ?? NOMBRE_LINEA[id]));
 
 const claveColumna = (c: ColumnaPyl): string => (c.clave === "sucursal" ? (c.propertyId ?? c.nombre) : c.clave);
 const lista = (ids: readonly LineaId[]): string => ids.map((i) => NOMBRE_LINEA[i]).join(", ");
@@ -95,7 +98,7 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
   filas.push({
     id: "titular",
     tipo: "titular",
-    etiqueta: total?.titular.etiqueta ?? tr("restaurantes.cfoResultados.ventas"),
+    etiqueta: total ? nombreTitular(total.titular) : tr("restaurantes.cfoResultados.ventas"),
     celda: (c) => (
       <span className="inline-flex flex-col items-end">
         <span className="inline-flex items-center gap-1">
@@ -112,7 +115,7 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
   if (repetido) filas.pop();
   const ids = (total?.lineas ?? acumulado.columnas[0]?.lineas ?? []).map((l) => l.id);
   for (const id of ids) {
-    filas.push({ id, tipo: "linea", lineaId: id, etiqueta: (total?.lineas.find((l) => l.id === id)?.etiqueta ?? NOMBRE_LINEA[id]), cifra: (c) => { const l = c.lineas.find((x) => x.id === id); return l && !l.faltaCaptura ? l.cifra : null; }, prorrateo: (c) => { const l = c.lineas.find((x) => x.id === id); return Boolean(l?.estimadoPorProrrateo) && !l?.faltaCaptura; }, celda: (c) => celdaLinea(c, c.lineas.find((l) => l.id === id)), variacion: variacionLinea(id) });
+    filas.push({ id, tipo: "linea", lineaId: id, etiqueta: nombreLinea(id, total?.lineas.find((l) => l.id === id)?.etiqueta), cifra: (c) => { const l = c.lineas.find((x) => x.id === id); return l && !l.faltaCaptura ? l.cifra : null; }, prorrateo: (c) => { const l = c.lineas.find((x) => x.id === id); return Boolean(l?.estimadoPorProrrateo) && !l?.faltaCaptura; }, celda: (c) => celdaLinea(c, c.lineas.find((l) => l.id === id)), variacion: variacionLinea(id) });
   }
   filas.push({
     id: "margen",
@@ -408,7 +411,7 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
         <ChartCard titulo={t(d.estadoResultados.granularidad === "mes" ? "restaurantes.cfoResultados.totalPorMes" : d.estadoResultados.granularidad === "semana" ? "restaurantes.cfoResultados.totalPorSemana" : "restaurantes.cfoResultados.totalPorDia")} subtitulo={er.periodos.length > 24 ? t("restaurantes.cfoResultados.ultimos24", { n: er.periodos.length }) : undefined} tamano="S">
           <DataTable<{ readonly id: LineaId; readonly etiqueta: string }>
             etiqueta={t("restaurantes.cfoResultados.porPeriodo")}
-            filas={(periodos[0]?.columnas.find((c) => c.clave === "total")?.lineas ?? []).map((l) => ({ id: l.id, etiqueta: l.etiqueta }))}
+            filas={(periodos[0]?.columnas.find((c) => c.clave === "total")?.lineas ?? []).map((l) => ({ id: l.id, etiqueta: nombreLinea(l.id, l.etiqueta) }))}
             obtenerId={(f) => f.id}
             paginacion={false}
             vista="tabla"

@@ -8,6 +8,7 @@ import type { ComponentProps, ComponentType, LazyExoticComponent, ReactElement, 
 import { REDIRECCIONES_SUPERADMIN } from "./superadmin/rutas.ts";
 import { rutaTrasEntrar } from "./lib/auth-client.ts";
 import { cargaPerezosa, ErrorBoundaryRaiz } from "./lib/carga-perezosa.tsx";
+import type { TablaPantallas } from "./lib/precarga-pantallas.ts";
 import { EstadoCargando, Toaster, VerticalNoEncontrado } from "@atiende/ui/arranque";
 
 // R-37: cada pantalla es su propio chunk (ver lib/carga-perezosa.tsx: reintento, recarga protegida y ErrorBoundary raíz).
@@ -102,35 +103,36 @@ interface ShellRouteProps<Ctx> {
 /** El acceso explica por qué se volvió a él cuando la sesión caducó. */
 const rutaLogin = (loginPath: string, motivo?: "vencida"): string => (motivo ? `${loginPath}?sesion=${motivo}` : loginPath);
 
-/** Fábrica del wrapper de ruta "orgSlug + Shell + página" que se repetía, letra por
- * letra salvo 3 nombres (Shell/loginPath/Page), en ~56 de las 73 funciones de este
- * archivo (rubro 7/8 de la auditoría, "App.tsx con wrappers de ruta casi
- * idénticos"): leer `orgSlug` de useParams, volver al login del vertical si falta
- * (nunca renderizar el Shell sin org), y envolver la página en el Shell de esa
- * vertical con el `onRequireLogin` que la regresa al mismo login. El riesgo real de
- * mantenimiento que esto cerraba: ese guard/redirect es la MISMA lógica de sesión
- * copiada 56 veces -- un ajuste ahí (p. ej. pasar más contexto al guard) antes
- * requería tocar 56 funciones idénticas para no dejar una desincronizada.
+interface MarcoDePantallaProps<Ctx> {
+  readonly Shell: ComponentType<ShellRouteProps<Ctx>> | LazyExoticComponent<ComponentType<ShellRouteProps<Ctx>>>;
+  readonly loginPath: string;
+  readonly pantalla: (ctx: Ctx, params: Readonly<Record<string, string | undefined>>) => ReactNode;
+}
+
+/**
+ * Marco + pantalla de una ruta del panel: lee `orgSlug`, vuelve al login de la vertical si falta (nunca se pinta el marco sin cuenta) y le da a la
+ * pantalla el contexto del marco.
  *
- * Sigue siendo explícito y buscable en cada `const XRoute = shellRoute(...)` de
- * abajo cuál Shell/loginPath/página monta cada ruta -- solo el esqueleto mecánico
- * (hooks + guard + JSX) vive aquí una sola vez. Las rutas con un segmento extra en
- * la URL (orderId/customerId) o con lógica propia (login,
- * registro, redirects de landing) se quedan como función
- * completa a propósito: forzarlas en esta fábrica genérica (parámetros opcionales,
- * ramas condicionales) las haría MENOS legibles que hoy, no más. */
-function shellRoute<Ctx>(Shell: ComponentType<ShellRouteProps<Ctx>> | LazyExoticComponent<ComponentType<ShellRouteProps<Ctx>>>, loginPath: string, renderPage: (ctx: Ctx) => ReactNode): () => ReactElement | null {
-  return function ShellRoute() {
-    const navigate = useNavigate();
-    const { orgSlug } = useParams<{ orgSlug: string }>();
-    if (!orgSlug) return <Navigate to={loginPath} replace />;
-    // `key`: al cambiar de cuenta el panel se monta de cero (nunca una sucursal de una cuenta con la otra).
-    return (
-      <Shell key={orgSlug} apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={(motivo?: "vencida") => void navigate(rutaLogin(loginPath, motivo), { replace: true })}>
-        {renderPage}
-      </Shell>
-    );
-  };
+ * Es UN componente para todas las rutas, y cada ruta le pasa su pantalla: React Router deja en su sitio un elemento del mismo tipo, así que al cambiar
+ * de pantalla el marco sigue montado (menú, sucursal, avisos y sondeos) y solo cambia el contenido. Con un componente por ruta, cada clic desmontaba
+ * todo, volvía a pedir sucursales, avisos y medidores, y dejaba un destello de carga.
+ */
+function MarcoDePantalla<Ctx>({ Shell, loginPath, pantalla }: MarcoDePantallaProps<Ctx>) {
+  const navigate = useNavigate();
+  const params = useParams();
+  const { orgSlug } = params;
+  if (!orgSlug) return <Navigate to={loginPath} replace />;
+  // `key`: al cambiar de cuenta el panel se monta de cero (nunca una sucursal de una cuenta con la otra).
+  return (
+    <Shell key={orgSlug} apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={(motivo?: "vencida") => void navigate(rutaLogin(loginPath, motivo), { replace: true })}>
+      {(ctx) => pantalla(ctx, params)}
+    </Shell>
+  );
+}
+
+/** Elemento de ruta del panel. Se escribe `element={XRoute}`, no `<XRoute />`: envolverlo en otro componente volvería a desmontar el marco en cada pantalla. */
+function shellRoute<Ctx>(Shell: MarcoDePantallaProps<Ctx>["Shell"], loginPath: string, pantalla: MarcoDePantallaProps<Ctx>["pantalla"]): ReactElement {
+  return <MarcoDePantalla Shell={Shell} loginPath={loginPath} pantalla={pantalla} />;
 }
 
 function RestaurantesLoginRoute() {
@@ -166,26 +168,17 @@ const RestaurantesComandasPosRoute = shellRoute(RestaurantesShell, "/restaurante
 const RestaurantesHistorialRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <HistorialPage {...ctx} />);
 const RestaurantesClientesRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesClientesListPage {...ctx} />);
 
-function RestaurantesClienteFichaRoute() {
-  const navigate = useNavigate();
-  const { orgSlug, customerId } = useParams<{ orgSlug: string; customerId: string }>();
-  if (!orgSlug || !customerId) return <Navigate to="/restaurantes/login" replace />;
-  return (
-    <RestaurantesShell apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={(motivo?: "vencida") => void navigate(rutaLogin("/restaurantes/login", motivo), { replace: true })}>
-      {(ctx) => <RestaurantesClienteFichaPage {...ctx} customerId={customerId} />}
-    </RestaurantesShell>
-  );
-}
+const RestaurantesClienteFichaRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx, { customerId }) => (customerId ? <RestaurantesClienteFichaPage {...ctx} customerId={customerId} /> : null));
 
 /** 404 DENTRO del shell de restaurantes (QA-restaurantes-R1-botones-11): una ruta desconocida bajo `/restaurantes/:orgSlug/` conserva el
  * menu y ofrece volver al resumen. Los prefijos que no son un negocio
  * (`/restaurantes/login/...`, enlaces de correo) caen al 404 global. */
-const RestaurantesNoEncontradoShellRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <VerticalNoEncontrado volverA={`/restaurantes/${ctx.orgSlug}`} volverEtiqueta="Volver al resumen" />);
+const RestaurantesNoEncontradoShellRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <VerticalNoEncontrado volverA={`/restaurantes/${ctx.orgSlug}`} />);
 const PREFIJOS_RESTAURANTES_QUE_NO_SON_NEGOCIO: ReadonlySet<string> = new Set(["login", "restablecer-contrasena", "verificar-correo"]);
 function RestaurantesNoEncontradoRoute() {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   if (!orgSlug || PREFIJOS_RESTAURANTES_QUE_NO_SON_NEGOCIO.has(orgSlug)) return <NotFoundPage />;
-  return <RestaurantesNoEncontradoShellRoute />;
+  return RestaurantesNoEncontradoShellRoute;
 }
 const RestaurantesStaffRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <StaffPage {...ctx} />);
 
@@ -358,6 +351,62 @@ const RestaurantesPlanRoute = shellRoute(RestaurantesShell, "/restaurantes/login
 // Seguridad de la cuenta (PL-21): pagina compartida (correo, contrasena, Google, sesiones) en el shell de cada vertical.
 const RestaurantesSeguridadRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <SeguridadCuentaPagina apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} orgSlug={ctx.orgSlug} vertical="restaurantes" />);
 
+/** Lo que se baja por adelantado al apuntar a un enlace del panel (lib/precarga-pantallas.ts). Una ruta que falte aquí solo pierde el adelanto. */
+const estadisticas = {
+  "resumen": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoResumen.tsx"), "CfoResumen"),
+  "ventas": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoVentas.tsx"), "CfoVentas"),
+  "sucursales": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoSucursales.tsx"), "CfoSucursales"),
+  "estado-resultados": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoEstadoResultados.tsx"), "CfoEstadoResultados"),
+  "clientes": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoClientes.tsx"), "CfoClientes"),
+  "analisis-clientes": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoAnalisisClientes.tsx"), "CfoAnalisisClientes"),
+  "platillos": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoPlatillos.tsx"), "CfoPlatillos"),
+  "patrones": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoPatrones.tsx"), "CfoPatrones"),
+  "operacion": cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoOperacion.tsx"), "CfoOperacion"),
+};
+export const PANTALLAS_DEL_PANEL: TablaPantallas = {
+  "": [RestaurantesDashboardPage],
+  "/productos": [ProductosPage],
+  "/sucursales": [SucursalesPage],
+  "/pedidos": [PedidosPage],
+  "/operacion": [OperacionColaPage],
+  "/operacion/nuevo": [OperacionNuevoPedidoPage],
+  "/operacion/viajes": [OperacionViajesPage],
+  "/operacion/agregados": [OperacionAgregadosPage],
+  "/operacion/turno": [OperacionTurnoPage],
+  "/comandas-pos": [RestaurantesComandasPosPage],
+  "/historial": [HistorialPage],
+  "/clientes": [RestaurantesClientesListPage],
+  "/staff": [StaffPage],
+  "/promociones": [PromocionesPage],
+  "/auditoria": [RestaurantesAuditoriaPage],
+  "/configuracion": [RestaurantesConfiguracionPage],
+  "/agente-voz": [RestaurantesAgenteVozPage],
+  "/agente-ajustes": [RestaurantesAjustesAgentePage],
+  "/agente-whatsapp": [RestaurantesIndicadoresWhatsappPage],
+  "/cierres": [RestaurantesCierresPage],
+  "/campanas": [RestaurantesCampanasPage],
+  "/privacidad": [RestaurantesPrivacidadPage],
+  "/privacidad-organizacion": [PrivacidadOrganizacionPage],
+  "/conversaciones": [RestaurantesConversacionesPage],
+  "/turnos": [RestaurantesTurnosPage],
+  "/en-vivo": [RestaurantesEnVivoPage],
+  "/horarios": [RestaurantesHorariosPage],
+  "/reportes/operacion": [RestaurantesIndicadoresOperacionPage],
+  "/reportes/solicitudes": [RestaurantesSolicitudesPage],
+  "/menu/disponibilidad": [RestaurantesDisponibilidadPage],
+  "/finanzas/cobros": [RestaurantesCobrosPage],
+  "/agentes/automatizaciones": [RestaurantesAutomatizacionesPage],
+  "/reparto": [RestaurantesRepartoPage],
+  "/avisos": [RestaurantesAvisosPage],
+  "/copiloto": [RestaurantesCopilotoPage],
+  "/general": [RestaurantesResumenGeneralPage],
+  "/notificaciones": [NotificacionesPagina],
+  "/plan": [PlanYUsoPagina],
+  "/seguridad": [SeguridadCuentaPagina],
+  "/cfo": [RestaurantesCfoPage, estadisticas.resumen],
+  ...Object.fromEntries(Object.entries(estadisticas).map(([slug, pieza]) => [`/cfo/${slug}`, [RestaurantesCfoPage, pieza]])),
+};
+
 /** R-37: con pantallas perezosas, React Router cambia la URL al instante pero confirma la ruta (contenido, barra superior, h1)
  * cuando baja el chunk. Este marcador invisible refleja la ruta ya confirmada, para que las pruebas E2E esperen a la pantalla
  * asentada en vez de leer el DOM a medio navegar. No pinta nada. */
@@ -389,53 +438,53 @@ export function App() {
         <Route path="/restaurantes/verificar-correo" element={<VerificarCorreoPage apiBaseUrl={API_BASE_URL} vertical="restaurantes" />} />
         <Route path="/restaurantes/registro" element={<RestaurantesRegistroPage apiBaseUrl={API_BASE_URL} />} />
         <Route path="/restaurantes/registro/confirmar" element={<RestaurantesRegistroConfirmarPage apiBaseUrl={API_BASE_URL} />} />
-        <Route path="/restaurantes/:orgSlug" element={<RestaurantesDashboardRoute />} />
-        <Route path="/restaurantes/:orgSlug/productos" element={<RestaurantesProductosRoute />} />
-        <Route path="/restaurantes/:orgSlug/sucursales" element={<RestaurantesSucursalesRoute />} />
-        <Route path="/restaurantes/:orgSlug/pedidos" element={<RestaurantesPedidosRoute />} />
-        <Route path="/restaurantes/:orgSlug/operacion" element={<OperacionColaRoute />} />
-        <Route path="/restaurantes/:orgSlug/operacion/nuevo" element={<OperacionNuevoPedidoRoute />} />
-        <Route path="/restaurantes/:orgSlug/operacion/viajes" element={<OperacionViajesRoute />} />
-        <Route path="/restaurantes/:orgSlug/operacion/agregados" element={<OperacionAgregadosRoute />} />
-        <Route path="/restaurantes/:orgSlug/operacion/turno" element={<OperacionTurnoRoute />} />
-        <Route path="/restaurantes/:orgSlug/comandas-pos" element={<RestaurantesComandasPosRoute />} />
-        <Route path="/restaurantes/:orgSlug/historial" element={<RestaurantesHistorialRoute />} />
-        <Route path="/restaurantes/:orgSlug/clientes" element={<RestaurantesClientesRoute />} />
-        <Route path="/restaurantes/:orgSlug/clientes/:customerId" element={<RestaurantesClienteFichaRoute />} />
+        <Route path="/restaurantes/:orgSlug" element={RestaurantesDashboardRoute} />
+        <Route path="/restaurantes/:orgSlug/productos" element={RestaurantesProductosRoute} />
+        <Route path="/restaurantes/:orgSlug/sucursales" element={RestaurantesSucursalesRoute} />
+        <Route path="/restaurantes/:orgSlug/pedidos" element={RestaurantesPedidosRoute} />
+        <Route path="/restaurantes/:orgSlug/operacion" element={OperacionColaRoute} />
+        <Route path="/restaurantes/:orgSlug/operacion/nuevo" element={OperacionNuevoPedidoRoute} />
+        <Route path="/restaurantes/:orgSlug/operacion/viajes" element={OperacionViajesRoute} />
+        <Route path="/restaurantes/:orgSlug/operacion/agregados" element={OperacionAgregadosRoute} />
+        <Route path="/restaurantes/:orgSlug/operacion/turno" element={OperacionTurnoRoute} />
+        <Route path="/restaurantes/:orgSlug/comandas-pos" element={RestaurantesComandasPosRoute} />
+        <Route path="/restaurantes/:orgSlug/historial" element={RestaurantesHistorialRoute} />
+        <Route path="/restaurantes/:orgSlug/clientes" element={RestaurantesClientesRoute} />
+        <Route path="/restaurantes/:orgSlug/clientes/:customerId" element={RestaurantesClienteFichaRoute} />
         {/* Fase 8 — panel real del rol "repartidor" (ver domain-restaurantes/src/
             roles.ts::REPARTIDOR_ROLES), deliberadamente FUERA del nav de
             RestaurantesShell (ver comentario de cabecera de Repartidor.tsx). */}
         <Route path="/restaurantes/:orgSlug/repartidor" element={<RepartidorRuta />} />
-        <Route path="/restaurantes/:orgSlug/staff" element={<RestaurantesStaffRoute />} />
-        <Route path="/restaurantes/:orgSlug/promociones" element={<RestaurantesPromocionesRoute />} />
-        <Route path="/restaurantes/:orgSlug/auditoria" element={<RestaurantesAuditoriaRoute />} />
-        <Route path="/restaurantes/:orgSlug/configuracion" element={<RestaurantesConfiguracionRoute />} />
-        <Route path="/restaurantes/:orgSlug/agente-voz" element={<RestaurantesAgenteVozRoute />} />
-        <Route path="/restaurantes/:orgSlug/agente-ajustes" element={<RestaurantesAjustesAgenteRoute />} />
-        <Route path="/restaurantes/:orgSlug/agente-whatsapp" element={<RestaurantesIndicadoresWhatsappRoute />} />
-        <Route path="/restaurantes/:orgSlug/cierres" element={<RestaurantesCierresRoute />} />
-        <Route path="/restaurantes/:orgSlug/campanas" element={<RestaurantesCampanasRoute />} />
-        <Route path="/restaurantes/:orgSlug/privacidad" element={<RestaurantesPrivacidadRoute />} />
-        <Route path="/restaurantes/:orgSlug/privacidad-organizacion" element={<RestaurantesPrivacidadOrganizacionRoute />} />
-        <Route path="/restaurantes/:orgSlug/conversaciones" element={<RestaurantesConversacionesRoute />} />
-        <Route path="/restaurantes/:orgSlug/turnos" element={<RestaurantesTurnosRoute />} />
-        <Route path="/restaurantes/:orgSlug/en-vivo" element={<RestaurantesEnVivoRoute />} />
-        <Route path="/restaurantes/:orgSlug/horarios" element={<RestaurantesHorariosRoute />} />
-        <Route path="/restaurantes/:orgSlug/reportes/operacion" element={<RestaurantesIndicadoresOperacionRoute />} />
-        <Route path="/restaurantes/:orgSlug/reportes/solicitudes" element={<RestaurantesSolicitudesRoute />} />
-        <Route path="/restaurantes/:orgSlug/menu/disponibilidad" element={<RestaurantesDisponibilidadRoute />} />
-        <Route path="/restaurantes/:orgSlug/finanzas/cobros" element={<RestaurantesCobrosRoute />} />
-        <Route path="/restaurantes/:orgSlug/agentes/automatizaciones" element={<RestaurantesAutomatizacionesRoute />} />
-        <Route path="/restaurantes/:orgSlug/reparto" element={<RestaurantesRepartoRoute />} />
-        <Route path="/restaurantes/:orgSlug/avisos" element={<RestaurantesAvisosRoute />} />
-        <Route path="/restaurantes/:orgSlug/copiloto" element={<RestaurantesCopilotoRoute />} />
-        <Route path="/restaurantes/:orgSlug/cfo/*" element={<RestaurantesCfoRoute />} />
-        <Route path="/restaurantes/:orgSlug/general" element={<RestaurantesResumenGeneralRoute />} />
+        <Route path="/restaurantes/:orgSlug/staff" element={RestaurantesStaffRoute} />
+        <Route path="/restaurantes/:orgSlug/promociones" element={RestaurantesPromocionesRoute} />
+        <Route path="/restaurantes/:orgSlug/auditoria" element={RestaurantesAuditoriaRoute} />
+        <Route path="/restaurantes/:orgSlug/configuracion" element={RestaurantesConfiguracionRoute} />
+        <Route path="/restaurantes/:orgSlug/agente-voz" element={RestaurantesAgenteVozRoute} />
+        <Route path="/restaurantes/:orgSlug/agente-ajustes" element={RestaurantesAjustesAgenteRoute} />
+        <Route path="/restaurantes/:orgSlug/agente-whatsapp" element={RestaurantesIndicadoresWhatsappRoute} />
+        <Route path="/restaurantes/:orgSlug/cierres" element={RestaurantesCierresRoute} />
+        <Route path="/restaurantes/:orgSlug/campanas" element={RestaurantesCampanasRoute} />
+        <Route path="/restaurantes/:orgSlug/privacidad" element={RestaurantesPrivacidadRoute} />
+        <Route path="/restaurantes/:orgSlug/privacidad-organizacion" element={RestaurantesPrivacidadOrganizacionRoute} />
+        <Route path="/restaurantes/:orgSlug/conversaciones" element={RestaurantesConversacionesRoute} />
+        <Route path="/restaurantes/:orgSlug/turnos" element={RestaurantesTurnosRoute} />
+        <Route path="/restaurantes/:orgSlug/en-vivo" element={RestaurantesEnVivoRoute} />
+        <Route path="/restaurantes/:orgSlug/horarios" element={RestaurantesHorariosRoute} />
+        <Route path="/restaurantes/:orgSlug/reportes/operacion" element={RestaurantesIndicadoresOperacionRoute} />
+        <Route path="/restaurantes/:orgSlug/reportes/solicitudes" element={RestaurantesSolicitudesRoute} />
+        <Route path="/restaurantes/:orgSlug/menu/disponibilidad" element={RestaurantesDisponibilidadRoute} />
+        <Route path="/restaurantes/:orgSlug/finanzas/cobros" element={RestaurantesCobrosRoute} />
+        <Route path="/restaurantes/:orgSlug/agentes/automatizaciones" element={RestaurantesAutomatizacionesRoute} />
+        <Route path="/restaurantes/:orgSlug/reparto" element={RestaurantesRepartoRoute} />
+        <Route path="/restaurantes/:orgSlug/avisos" element={RestaurantesAvisosRoute} />
+        <Route path="/restaurantes/:orgSlug/copiloto" element={RestaurantesCopilotoRoute} />
+        <Route path="/restaurantes/:orgSlug/cfo/*" element={RestaurantesCfoRoute} />
+        <Route path="/restaurantes/:orgSlug/general" element={RestaurantesResumenGeneralRoute} />
         <Route path="/restaurantes/:orgSlug/primeros-pasos" element={<AlPanelDeRestaurantes />} />
         <Route path="/restaurantes/:orgSlug/primer-valor" element={<AlPanelDeRestaurantes />} />
-        <Route path="/restaurantes/:orgSlug/notificaciones" element={<RestaurantesNotificacionesRoute />} />
-        <Route path="/restaurantes/:orgSlug/plan" element={<RestaurantesPlanRoute />} />
-        <Route path="/restaurantes/:orgSlug/seguridad" element={<RestaurantesSeguridadRoute />} />
+        <Route path="/restaurantes/:orgSlug/notificaciones" element={RestaurantesNotificacionesRoute} />
+        <Route path="/restaurantes/:orgSlug/plan" element={RestaurantesPlanRoute} />
+        <Route path="/restaurantes/:orgSlug/seguridad" element={RestaurantesSeguridadRoute} />
         <Route path="/restaurantes/:orgSlug/*" element={<RestaurantesNoEncontradoRoute />} />
         {/* Fase 14 — genérica, fuera de cualquier shell/vertical (ver shell/
             AceptarInvitacion.tsx): el invitado todavía no tiene sesión. */}

@@ -10,7 +10,7 @@ import { fetchResumen } from "./cfo-client.ts";
 import { enlaceDeAccion, type CfoPaginaProps } from "./contexto.ts";
 import { etiquetaFecha } from "./filtros-url.ts";
 import { HallazgoTarjeta } from "./HallazgoTarjeta.tsx";
-import { SIN_DATO, pesos, textoCifra, textoValor, textoVariacion, tonoVariacion } from "./formato.ts";
+import { SIN_DATO, nombreTitular, pesos, textoCifra, textoValor, textoVariacion, tonoVariacion } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
 import { diaCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
@@ -87,7 +87,7 @@ function KpiCard({ k, titular }: { readonly k: KpiTarjeta; readonly titular?: Re
       <PieKpi k={k} />
       {titular && (
         <span className="kpi-s" data-testid="cfo-titular">
-          {titular.etiqueta}
+          {nombreTitular(titular)}
           {distinta && (
             <>
               : <strong className="font-semibold tabular-nums">{pesos(titular.cifra.valor)}</strong> <ChipDeCifra cifra={titular.cifra} mostrarMedido={titular.origen === "softrestaurant"} />

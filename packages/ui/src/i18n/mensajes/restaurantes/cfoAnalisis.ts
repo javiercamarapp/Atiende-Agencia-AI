@@ -120,4 +120,10 @@ export const restaurantesCfoAnalisis = {
   "restaurantes.cfoAnalisis.puntoCurva": "{clientes} de los clientes: {venta} de la venta",
   "restaurantes.cfoAnalisis.ejeClientes": "Clientes, del que más compra al que menos",
   "restaurantes.cfoAnalisis.sinPedirDesde": "{dias} sin pedir, desde el {fecha}",
+  "restaurantes.cfoAnalisis.segmento.campeon": "Campeones",
+  "restaurantes.cfoAnalisis.segmento.leal": "Leales",
+  "restaurantes.cfoAnalisis.segmento.en_riesgo_alto_valor": "En riesgo de alto valor",
+  "restaurantes.cfoAnalisis.segmento.nuevo_prometedor": "Nuevos prometedores",
+  "restaurantes.cfoAnalisis.segmento.dormido": "Dormidos (resto)",
+  "restaurantes.cfoAnalisis.segmento.ocasional": "Ocasionales",
 } as const satisfies ModuloEs;

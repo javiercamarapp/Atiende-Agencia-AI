@@ -179,4 +179,6 @@ export const restaurantesCfo = {
   "restaurantes.cfo.avisosUno": "1 aviso de los datos",
   "restaurantes.cfo.avisosN": "{n} avisos de los datos",
   "restaurantes.cfo.filtros.mas": "Filtros",
+  "restaurantes.cfo.titular.agente": "Ventas por el agente",
+  "restaurantes.cfo.titular.negocio": "Ventas del negocio (SoftRestaurant)",
 } as const satisfies ModuloEs;

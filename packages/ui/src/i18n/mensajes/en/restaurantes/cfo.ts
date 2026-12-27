@@ -179,4 +179,6 @@ export const restaurantesCfoEn: Traduccion<typeof restaurantesCfo> = {
   "restaurantes.cfo.avisosUno": "1 data notice",
   "restaurantes.cfo.avisosN": "{n} data notices",
   "restaurantes.cfo.filtros.mas": "Filters",
+  "restaurantes.cfo.titular.agente": "Sales by the agent",
+  "restaurantes.cfo.titular.negocio": "Business sales (SoftRestaurant)",
 };
