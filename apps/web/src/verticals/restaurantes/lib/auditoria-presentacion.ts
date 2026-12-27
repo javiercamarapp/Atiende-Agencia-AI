@@ -36,6 +36,7 @@ function escalar(clave: string, v: unknown): string {
   if (v === false || v === "false") return tr("restaurantes.auditoria.valor.no");
   if (DINERO.has(clave) && Number.isFinite(Number(v))) return `$${formatMoney(Number(v))}`;
   if (clave === "verticalRole") return texto(`restaurantes.auditoria.valor.rol.${String(v)}`) ?? String(v);
+  if (clave === "propinaPolitica") return texto(`restaurantes.auditoria.valor.propina.${String(v)}`) ?? String(v);
   if (Array.isArray(v)) return v.map((x) => (typeof x === "object" && x !== null ? turno(x as Record<string, unknown>) : String(x))).join("; ");
   if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${nombreCampo(k)}: ${escalar(k, x)}`).join(", ");
   return String(v);
@@ -75,6 +76,11 @@ function plano(campo: string | null, v: string | null, sucursales: ReadonlyMap<s
       ? v.replace(/^sin registro previo/, tr("restaurantes.auditoria.valor.sinRegistro"))
       : escalar(unico, v);
   return legible
+    // Invitacion: «correo (rol)».
+    .replace(/(@\S+) \((\w+)\)$/, (todo, correo: string, rol: string) => {
+      const nombre = texto(`restaurantes.auditoria.valor.rol.${rol}`);
+      return nombre === null ? todo : `${correo} (${nombre})`;
+    })
     .replace(/\(sucursal ([0-9a-f-]{36})\)/gi, (_, id: string) => `· ${sucursales.get(id.toLowerCase()) ?? tr("restaurantes.auditoria.valor.otraSucursal")}`)
     .replace(UUID, (id) => sucursales.get(id.toLowerCase()) ?? id);
 }
