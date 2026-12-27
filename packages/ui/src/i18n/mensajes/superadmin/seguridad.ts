@@ -15,6 +15,7 @@ export const superadminSeguridad = {
   "superadmin.seguridad.passTitulo": "Confirma que eres tú",
   "superadmin.seguridad.passNota": "Escribe tu contraseña actual para activar la verificación.",
   "superadmin.seguridad.pass": "Tu contraseña",
+  "superadmin.seguridad.passCancelar": "Cancelar",
   "superadmin.seguridad.passContinuar": "Continuar",
   "superadmin.seguridad.passFalta": "Escribe tu contraseña.",
   "superadmin.seguridad.pasos": "Agrega la cuenta en tu app de autenticación (Google Authenticator, 1Password, Authy) con esta clave y escribe el primer código. La clave solo se muestra ahora.",

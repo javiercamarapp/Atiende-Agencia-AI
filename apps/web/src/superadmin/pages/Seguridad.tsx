@@ -270,7 +270,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setPidePassword(false)} disabled={trabajando}>
-              Cancelar
+              {t("superadmin.seguridad.passCancelar")}
             </Button>
             <Button type="submit" form="form-mfa-password" disabled={trabajando}>
               {t("superadmin.seguridad.passContinuar")}
