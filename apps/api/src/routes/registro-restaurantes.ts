@@ -18,8 +18,10 @@
 //      responde el MISMO 202 generico sin crear nada (el bot no aprende que lo detectaron);
 //   3) dominios de correo desechable rechazados con mensaje honesto;
 //   4) nombres sin enlaces (spam) y con longitud acotada;
-//   5) topes en la base (0077): 3 enlaces vigentes por correo, 10 solicitudes y 3 organizaciones por origen en 24 h, 300 por hora en
-//      toda la plataforma. El origen es un HMAC de la IP con el secreto del servidor: la IP cruda nunca se guarda.
+//   5) reto firmado por el servidor que resuelve el navegador (reto-registro.ts, GET /auth/registro/restaurantes/reto), de un solo uso: sin el no hay
+//      solicitud, y solo lo que lo trae cuenta contra el cupo comun;
+//   6) topes en la base (0077 y 0123): 3 enlaces vigentes por correo, 10 solicitudes y 3 organizaciones por origen en 24 h, y un cortacircuitos por hora
+//      para cada metodo. El origen es un HMAC de la IP con el secreto del servidor: la IP cruda nunca se guarda.
 // La cuenta nace con el correo YA verificado (el enlace o Google lo prueban) y sin contraseña: entra por enlace o Google.
 import { createHmac } from "node:crypto";
 import { Hono, type Context } from "hono";
@@ -44,6 +46,7 @@ import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import { atarNavegador } from "../navegador-oauth.ts";
 import { destinatarioConCupo } from "../topes-correo-acceso.ts";
+import { crearReto, RETO_REGISTRO, verificarReto } from "../reto-registro.ts";
 import { trasResponder } from "../tras-responder.ts";
 import { EXCHANGE_CODE_TTL_MS } from "./auth.ts";
 import type { AppDeps } from "../deps.ts";
@@ -94,6 +97,8 @@ interface IniciarBody {
   readonly sitioWeb?: unknown;
   /** Milisegundos que tardo el formulario en llenarse (lo mide el navegador). */
   readonly msLlenado?: unknown;
+  /** `{ reto, soluciones }`: el reto que entrego el servidor, resuelto. */
+  readonly reto?: unknown;
 }
 
 export interface CapturaRegistroValidada {
@@ -166,6 +171,10 @@ export function origenHash(secreto: string, req: Request): string {
   return createHmac("sha256", secreto).update(`registro-autoservicio:${requestActor(req)}`).digest("hex");
 }
 
+function retoInvalido(): ApiError {
+  return new ApiError(409, "reto_invalido", "No pudimos verificar tu navegador. Recarga la página e intenta de nuevo.");
+}
+
 function noDisponible() {
   return Errors.serviceUnavailable("El registro de restaurantes no está disponible aún en este despliegue.");
 }
@@ -184,6 +193,8 @@ function mapearError(err: unknown): never {
         throw Errors.conflict("Ya existe una cuenta con ese correo: inicia sesión.");
       case "forbidden":
         throw Errors.forbidden();
+      case "reto_usado":
+        throw retoInvalido();
     }
   }
   throw err;
@@ -281,6 +292,8 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
 
   app.get("/auth/registro/restaurantes/estado", (c) => c.json({ disponible: deps.registroAutoservicioRepo !== undefined, google: deps.env.googleOAuth !== null, correo: deps.env.resend.apiKey !== null }));
 
+  app.get("/auth/registro/restaurantes/reto", (c) => c.json(crearReto(deps.env.jwtSecret)));
+
   app.post("/auth/registro/restaurantes/iniciar", async (c) => {
     const L = REGISTRO_RESTAURANTES_LIMITES;
     if (!(await rateLimit(`auth:registro-restaurantes:${requestActor(c.req.raw, "ip")}`, L.porIp.max, L.porIp.windowMs, { category: "auth:password-reset" }))) {
@@ -297,6 +310,9 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
     }
     const repo = deps.registroAutoservicioRepo;
     if (!repo) throw noDisponible();
+    // Se gasta antes de responder (el correo sale despues); la base lo vuelve a exigir unico.
+    const retoHash = verificarReto(deps.env.jwtSecret, body.reto);
+    if (!retoHash || !(await rateLimit(`auth:registro-reto:${retoHash}`, 1, RETO_REGISTRO.ttlMs, { category: "auth:password-reset" }))) throw retoInvalido();
 
     if (captura.metodo === "google") {
       const google = deps.env.googleOAuth;
@@ -304,7 +320,7 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
       const { tokenHash } = generateInviteToken();
       try {
         await deps.engine.withAppSession({ userId: null }, (db) =>
-          repo(db).solicitar({ vertical: "restaurantes", ...captura, correo: null, tokenHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlGoogleMin }),
+          repo(db).solicitar({ vertical: "restaurantes", ...captura, correo: null, tokenHash, retoHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlGoogleMin }),
         );
       } catch (err) {
         mapearError(err);
@@ -329,7 +345,7 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
         }
         const { tokenPlain, tokenHash } = generateInviteToken();
         await deps.engine.withAppSession({ userId: null }, (db) =>
-          repo(db).solicitar({ vertical: "restaurantes", ...captura, tokenHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlCorreoMin }),
+          repo(db).solicitar({ vertical: "restaurantes", ...captura, tokenHash, retoHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlCorreoMin }),
         );
         const url = new URL("/restaurantes/registro/confirmar", deps.env.appBaseUrl);
         url.hash = `token=${tokenPlain}`;

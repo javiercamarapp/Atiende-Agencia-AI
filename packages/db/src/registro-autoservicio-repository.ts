@@ -5,8 +5,10 @@
 // COMPATIBILIDAD CON LA BASE SIN MIGRAR: sin la 0077 (42883/42P01/42703) lanza RegistroAutoservicioNoDisponibleError (la ruta responde
 // 503 honesto «no disponible aún»). Lanza HACIA AFUERA del callback de `withAppSession`: el motor revierte y nada mas corre en ella.
 // Los rechazos de negocio se traducen a RegistroAutoservicioError con un codigo estable:
-//   54000 -> tope (demasiados registros), 22023 -> validation, P0002 -> enlace_invalido, 23505 -> cuenta_existente, 42501 -> forbidden.
+//   54000 -> tope (demasiados registros), 22023 -> validation, P0002 -> enlace_invalido, 23505 -> cuenta_existente, 42501 -> forbidden,
+//   55000 -> reto_usado (0123). Sin la 0123 la solicitud usa la funcion de 10 argumentos: el reto lo verifica y lo gasta la API.
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import { runWithSavepointFallback } from "./savepoint-fallback.ts";
 import { isMigrationPendingError } from "./sql-errors.ts";
 import { slugSucursal } from "./alta-propiedad-repository.ts";
 
@@ -24,7 +26,7 @@ export function correoConFormaValida(correo: string): boolean {
   return punto > 0 && punto < dominio.length - 1;
 }
 
-export type RegistroAutoservicioCodigo = "tope" | "validation" | "enlace_invalido" | "cuenta_existente" | "forbidden";
+export type RegistroAutoservicioCodigo = "tope" | "validation" | "enlace_invalido" | "cuenta_existente" | "forbidden" | "reto_usado";
 
 export class RegistroAutoservicioError extends Error {
   constructor(
@@ -60,6 +62,8 @@ export interface SolicitudRegistroInput {
   /** HMAC de la IP de origen (la IP cruda nunca se guarda). */
   readonly origenHash: string;
   readonly ttlMinutos: number;
+  /** Huella del reto resuelto, ya verificado por la API (0123): cada uno sirve para una solicitud. */
+  readonly retoHash: string;
 }
 
 export interface RegistroCompletado {
@@ -93,6 +97,8 @@ export function traducirErrorRegistroAutoservicio(err: unknown): never {
       throw new RegistroAutoservicioError("enlace_invalido", "El enlace no es válido o ya venció.");
     case "23505":
       throw new RegistroAutoservicioError("cuenta_existente", "Ya existe una cuenta con ese correo.");
+    case "55000":
+      throw new RegistroAutoservicioError("reto_usado", "La verificación ya se usó. Intenta de nuevo.");
     case "42501":
       throw new RegistroAutoservicioError("forbidden", "Operación no permitida.");
     default:
@@ -105,21 +111,25 @@ export class PostgresRegistroAutoservicioRepository implements RegistroAutoservi
 
   async solicitar(input: SolicitudRegistroInput): Promise<{ readonly solicitudId: string }> {
     try {
-      const { rows } = await this.db.query<{ id: string }>(
-        `select core.registro_autoservicio_solicitar($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as id;`,
-        [
-          input.vertical,
-          input.metodo,
-          input.correo,
-          input.nombreNegocio,
-          input.nombreSucursal,
-          input.nombreCompleto,
-          input.zonaHoraria,
-          input.tokenHash,
-          input.origenHash,
-          input.ttlMinutos,
-        ],
-      );
+      const base = [
+        input.vertical,
+        input.metodo,
+        input.correo,
+        input.nombreNegocio,
+        input.nombreSucursal,
+        input.nombreCompleto,
+        input.zonaHoraria,
+        input.tokenHash,
+        input.origenHash,
+        input.ttlMinutos,
+      ];
+      const { rows } = await runWithSavepointFallback({
+        session: this.db,
+        savepointName: "sp_registro_con_reto",
+        primary: () => this.db.query<{ id: string }>(`select core.registro_autoservicio_solicitar($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) as id;`, [...base, input.retoHash]),
+        isRecoverable: isMigrationPendingError,
+        fallback: () => this.db.query<{ id: string }>(`select core.registro_autoservicio_solicitar($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) as id;`, base),
+      });
       const r = rows[0];
       if (!r) throw new Error("registro_autoservicio_solicitar no devolvio la solicitud");
       return { solicitudId: r.id };
@@ -219,11 +229,12 @@ export class InMemoryRegistroAutoservicioRepository implements RegistroAutoservi
     }
     const dia = 24 * 60 * 60_000;
     const delOrigen = this.solicitudes.filter((s) => s.input.origenHash === input.origenHash && s.createdAt > ahora - dia);
-    if (this.solicitudes.filter((s) => s.createdAt > ahora - 60 * 60_000).length >= 300) throw new RegistroAutoservicioError("tope", "Demasiados registros. Intenta de nuevo más tarde.");
+    if (this.solicitudes.some((s) => s.input.retoHash === input.retoHash)) throw new RegistroAutoservicioError("reto_usado", "La verificación ya se usó. Intenta de nuevo.");
     if (delOrigen.length >= 10 || delOrigen.filter((s) => s.organizationId !== null).length >= 3) throw new RegistroAutoservicioError("tope", "Demasiados registros. Intenta de nuevo más tarde.");
     if (correo && this.solicitudes.filter((s) => s.input.correo === correo && s.consumedAt === null && s.expiresAt > ahora).length >= 3) {
       throw new RegistroAutoservicioError("tope", "Demasiados registros. Intenta de nuevo más tarde.");
     }
+    if (this.solicitudes.filter((s) => s.input.metodo === input.metodo && s.createdAt > ahora - 60 * 60_000).length >= 1000) throw new RegistroAutoservicioError("tope", "Demasiados registros. Intenta de nuevo más tarde.");
     const sol: SolicitudMem = { id: this.id(), input: { ...input, correo }, createdAt: ahora, expiresAt: ahora + input.ttlMinutos * 60_000, consumedAt: null, organizationId: null };
     this.solicitudes.push(sol);
     return { solicitudId: sol.id };
