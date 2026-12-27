@@ -3,13 +3,14 @@
 // PATCH products/:id/branch-availability (precio y disponible, con bitacora) y POST autopiloto/agotado (agotado hasta manana, con bitacora) — con la
 // sucursal de la celda en la ruta. El staff la ve en solo lectura.
 import { useEffect, useMemo, useState } from "react";
-import { Button, CargandoLogo, DataTable, EstadoError, EstadoVacio, FormDialog, FormField, Input, PageContainer, PageHeader, StatusBadge, Switch, notify, useT, type DataTableColumna } from "@atiende/ui";
+import { Button, CargandoLogo, DataTable, EstadoError, EstadoVacio, FormDialog, FormField, FotoPlatillo, Input, PageContainer, PageHeader, StatusBadge, Switch, notify, useT, type DataTableColumna } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { setBranchAvailability } from "../lib/catalog-client.ts";
 import { marcarAgotadoHastaManana } from "../lib/autopiloto-client.ts";
+import { fetchFotosCatalogo } from "../lib/fotos-platillo.ts";
 import { fetchMatrizDisponibilidad, type CeldaMatriz, type MatrizDisponibilidad } from "../lib/reportes-ops-client.ts";
 
 type Estado = { readonly fase: "cargando" } | { readonly fase: "error"; readonly mensaje: string } | { readonly fase: "ok"; readonly datos: MatrizDisponibilidad };
@@ -56,6 +57,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [vuelta, setVuelta] = useState(0);
   const [edicion, setEdicion] = useState<Edicion | null>(null);
+  const [fotos, setFotos] = useState<Readonly<Record<string, string>>>({});
 
   useEffect(() => {
     let vivo = true;
@@ -67,6 +69,14 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
       vivo = false;
     };
   }, [apiBaseUrl, token, propertyId, vuelta, fetchImpl]);
+
+  useEffect(() => {
+    let vivo = true;
+    void fetchFotosCatalogo(fetchImpl, apiBaseUrl, token, propertyId).then((f) => vivo && setFotos(f.fotos));
+    return () => {
+      vivo = false;
+    };
+  }, [apiBaseUrl, token, propertyId, fetchImpl]);
 
   const matriz = estado.fase === "ok" && estado.datos.disponible ? estado.datos : null;
   const filas = useMemo(() => (matriz ? agotadosPrimero(filasDeMatriz(matriz)) : []), [matriz]);
@@ -80,9 +90,12 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
         principal: true,
         valorOrden: (p) => p.nombre,
         celda: (p) => (
-          <span className="flex flex-col">
-            <span className="font-medium text-foreground">{p.nombre}</span>
-            <span className="text-xs text-muted-foreground">{p.categoria ?? t("restaurantes.reportesOps.disp.sinCategoria")}</span>
+          <span className="flex items-center gap-3">
+            <FotoPlatillo src={fotos[p.id] ?? null} nombre={p.nombre} categoria={p.categoria} />
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium text-foreground">{p.nombre}</span>
+              <span className="text-xs text-muted-foreground">{p.categoria ?? t("restaurantes.reportesOps.disp.sinCategoria")}</span>
+            </span>
           </span>
         ),
       },
@@ -123,7 +136,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
         },
       })),
     ];
-  }, [matriz, t, f]);
+  }, [matriz, t, f, fotos]);
 
   return (
     <PageContainer padding="none" className="gap-3">

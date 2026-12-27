@@ -1,11 +1,11 @@
 // CFO-08 · pestaña Platillos: más y menos vendidos (unidades o ingreso), mix por categoría, ranking por sucursal, matriz popularidad × ingreso, canasta
 // (pares con soporte y lift), ticket por número de productos, efecto de promociones (estimado) y agotados de hoy con su venta en riesgo.
 // Sin margen por platillo hasta capturar su costo (fase 2). Cifras `null` = «—».
-import { useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { PackageX } from "lucide-react";
 import { agotadoAhora } from "@atiende/domain-restaurantes/cfo";
 import type { ProductosVista, PuntoMatriz, RankingProductoApi } from "@atiende/domain-restaurantes/cfo";
-import { AvisoFila, ChartCard, DataTable, EstadoVacio, PageContainer, Plegado, RadioSegmentado, Rejilla, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
+import { AvisoFila, ChartCard, DataTable, EstadoVacio, FotoPlatillo, PageContainer, Plegado, RadioSegmentado, Rejilla, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
 import { restaurantesCfoPlatillos } from "@atiende/ui/i18n/restaurantes/cfoPlatillos";
 import { fetchProductos } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
@@ -14,8 +14,11 @@ import { MatrizDispersion, ETIQUETA_CUADRANTE } from "./MatrizDispersion.tsx";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
 import { BarrasCfo, BotonPedidos, RenglonesCfo, claveCarga, diaCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
+import { fetchFotosCatalogo } from "../lib/fotos-platillo.ts";
 
 type Metrica = "unidades" | "ingreso";
+/** Fotos reales por platillo. Vacío = nadie ha subido ninguna: la lista va sin cuadros, que no dirían nada. */
+const FotosPlatillos = createContext<Readonly<Record<string, string>>>({});
 const TOPE = 10;
 
 /** Rankings completos a partir de la matriz (todos los platillos con venta), por unidades o por ingreso. */
@@ -33,6 +36,8 @@ export function rankingsDe(matriz: readonly PuntoMatriz[], metrica: Metrica): { 
 
 function ListaRanking({ etiqueta, filas, metrica }: { readonly etiqueta: string; readonly filas: readonly RankingProductoApi[]; readonly metrica: Metrica }) {
   const t = useT(restaurantesCfoPlatillos);
+  const fotos = useContext(FotosPlatillos);
+  const conFotos = Object.keys(fotos).length > 0;
   const unidades = (f: RankingProductoApi) => t("restaurantes.cfoPlatillos.nUnidades", { n: entero(f.unidades) });
   return (
     <RenglonesCfo
@@ -42,6 +47,7 @@ function ListaRanking({ etiqueta, filas, metrica }: { readonly etiqueta: string;
       filas={filas.map((f) => ({
         id: f.productoRef,
         etiqueta: f.nombre,
+        ...(conFotos ? { icono: <FotoPlatillo src={fotos[f.productoRef] ?? fotos[f.productoRef.toLowerCase()] ?? null} nombre={f.nombre} categoria={f.categoria} /> } : {}),
         sub: [metrica === "unidades" ? pesos(f.ingresoCentavos) : unidades(f), f.participacionIngresoPct === null ? "" : t("restaurantes.cfoPlatillos.delIngreso", { pct: porcentaje(f.participacionIngresoPct) })].filter(Boolean).join(" · "),
         valor: metrica === "unidades" ? f.unidades : f.ingresoCentavos,
         texto: metrica === "unidades" ? entero(f.unidades) : pesos(f.ingresoCentavos),
@@ -295,7 +301,16 @@ export function CfoPlatillos(props: CfoPaginaProps) {
   const { api, filtros } = props;
   const t = useT(restaurantesCfoPlatillos);
   const { carga, recargando, recargar } = useCargaCfo(() => fetchProductos(api, filtros), [claveCarga(filtros), api.propertyId, api.token]);
+  const [fotos, setFotos] = useState<Readonly<Record<string, string>>>({});
+  useEffect(() => {
+    let vivo = true;
+    void fetchFotosCatalogo(api.fetchImpl, api.apiBaseUrl, api.token, api.propertyId).then((f) => vivo && setFotos(f.fotos));
+    return () => {
+      vivo = false;
+    };
+  }, [api]);
   return (
+    <FotosPlatillos.Provider value={fotos}>
     <PageContainer padding="none" aria-busy={recargando} data-testid="cfo-platillos">
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfoPlatillos.cargando")}>
         {(d) =>
@@ -330,5 +345,6 @@ export function CfoPlatillos(props: CfoPaginaProps) {
         }
       </CargaCfoVista>
     </PageContainer>
+    </FotosPlatillos.Provider>
   );
 }

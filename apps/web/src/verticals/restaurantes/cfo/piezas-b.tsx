@@ -66,6 +66,8 @@ export function BarrasCfo({ datos, formato, sinDatos, hi, alto = 150 }: { readon
 export interface RenglonCfo {
   readonly id: string;
   readonly etiqueta: string;
+  /** Antes del nombre: la foto del platillo o el logo de la sucursal. */
+  readonly icono?: ReactNode;
   readonly sub?: string;
   readonly valor: number | null;
   readonly texto: string;
@@ -91,6 +93,7 @@ export function RenglonesCfo({ filas, aria, sinDatos, barra = false, max: tope }
       {filas.map((f, i) => {
         const cuerpo = (
           <>
+            {f.icono}
             <span className="sp">
               <span className="li-t block text-ui">{f.etiqueta}</span>
               {f.sub ? <span className="li-s block">{f.sub}</span> : null}

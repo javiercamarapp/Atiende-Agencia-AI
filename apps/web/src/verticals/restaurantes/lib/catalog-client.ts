@@ -1,6 +1,7 @@
 // Lógica de datos de Productos/Categorías (Fase 5) — CRUD real sobre
 // apps/api/src/routes/verticals/restaurantes/admin-catalog.ts.
 import { fetchJson, sendJson } from "./admin-client.ts";
+import { urlDeFoto } from "./fotos-platillo.ts";
 
 export interface Category {
   readonly id: string;
@@ -60,7 +61,7 @@ export async function updateCategory(
 
 export async function fetchProducts(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<readonly Product[]> {
   const body = await fetchJson<{ products: readonly Product[] }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/products`, token);
-  return body.products;
+  return body.products.map((p) => ({ ...p, imageUrl: urlDeFoto(apiBaseUrl, p.imageUrl) }));
 }
 
 export interface NewProductInput {

@@ -53,10 +53,10 @@ export function SelectorProductos({
       <ul className="grid gap-2 sm:grid-cols-2" aria-label={t("restaurantes.captura.resultados")}>
         {resultados.map((p) => (
           <li key={p.id}>
-            <Button type="button" variant="outline" className="h-14 w-full justify-start gap-3 rounded-2xl px-2 pr-4 text-base" onClick={() => agregar(p)} aria-label={t("restaurantes.captura.agregar", { nombre: p.name })}>
-              <FotoPlatillo src={p.imageUrl ?? null} />
-              <span className="min-w-0 flex-1 truncate text-left">{p.name}</span>
-              <span className="shrink-0 font-normal tabular-nums">${formatMoney(precioDe(p))}</span>
+            <Button type="button" variant="outline" className="h-[72px] w-full justify-start gap-3 rounded-[20px] px-2 pr-4 text-base" onClick={() => agregar(p)} aria-label={t("restaurantes.captura.agregar", { nombre: p.name })}>
+              <FotoPlatillo src={p.imageUrl ?? null} tamano={56} nombre={p.name} categoria={p.categoryName} />
+              <span className="line-clamp-2 min-w-0 flex-1 whitespace-normal text-left leading-tight">{p.name}</span>
+              <span className="shrink-0 font-semibold tabular-nums">${formatMoney(precioDe(p))}</span>
             </Button>
           </li>
         ))}

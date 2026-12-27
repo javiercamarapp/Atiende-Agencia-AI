@@ -229,6 +229,19 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       return conStatus(201, { category: c });
     },
   },
+  // Fotos de platillos: la API simulada las devuelve como `data:` para no servir binarios.
+  { metodo: "GET", patron: `${B}/products/fotos`, manejador: (p) => ({ subida: p.estado.obtener<boolean>("rest.fotos.subida", () => true), fotos: Object.fromEntries(lista(p, "rest.productos", PRODUCTOS_SEMILLA).flatMap((x) => (x.imageUrl ? [[x.id, x.imageUrl]] : []))) }) },
+  {
+    metodo: "POST",
+    patron: `${B}/products/:productId/foto`,
+    roles: ["owner", "admin"],
+    manejador: (p) => {
+      const x = lista<Omit<(typeof PRODUCTOS_SEMILLA)[number], "imageUrl"> & { imageUrl: string | null }>(p, "rest.productos", PRODUCTOS_SEMILLA).find((y) => y.id === p.params["productId"]);
+      if (!x) return fallo(404, "not_found", "Producto no encontrado.");
+      x.imageUrl = `data:image/webp;base64,${String((p.cuerpo as { contenidoBase64?: string }).contenidoBase64 ?? "")}`;
+      return { imageUrl: x.imageUrl };
+    },
+  },
   { metodo: "GET", patron: `${B}/products`, manejador: (p) => ({ products: lista(p, "rest.productos", PRODUCTOS_SEMILLA) }) },
   {
     metodo: "POST",
