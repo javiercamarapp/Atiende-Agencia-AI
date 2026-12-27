@@ -97,10 +97,10 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
     ]);
     const deps = { repo: f.repo, turnHandler: handler };
 
-    const primero = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, message: "Quiero 2 coca colas para recoger" });
+    const primero = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "Quiero 2 coca colas para recoger" });
     expect(primero).toMatchObject({ kind: "reply", orderId: null, escalated: false });
 
-    const segundo = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, message: "Si, en efectivo" });
+    const segundo = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "Si, en efectivo" });
     expect(segundo.kind).toBe("reply");
     if (segundo.kind !== "reply") throw new Error("esperaba reply");
     expect(segundo.orderId).not.toBeNull();
@@ -143,12 +143,12 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
       },
     };
     const deps = { repo: f.repo, turnHandler: handler, handoffGate };
-    const queja = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, message: "Quiero poner una queja, mi pedido llego frio" });
+    const queja = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "Quiero poner una queja, mi pedido llego frio" });
     expect(queja).toMatchObject({ kind: "reply", escalated: true });
     expect(gateCalls).toHaveLength(1);
     expect(esTelefonoDemo(gateCalls[0]!.phone)).toBe(true);
 
-    const despues = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, message: "¿Siguen ahi?" });
+    const despues = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "¿Siguen ahi?" });
     expect(despues.kind).toBe("humano");
     expect(await f.repo.claimMessagingOutboxBatch(10, 60)).toEqual([]);
   });
@@ -157,8 +157,8 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
     const f = buildRestaurantFixture();
     const { handler, requests } = scriptedHandler(f.repo, [{ text: "x" }]);
     const deps = { repo: f.repo, turnHandler: handler };
-    await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: "corta", message: "hola" })).rejects.toBeInstanceOf(DemoWidgetValidationError);
-    await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, message: "  " })).rejects.toBeInstanceOf(DemoWidgetValidationError);
+    await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: "corta", phone: demoPhoneForSession("corta"), message: "hola" })).rejects.toBeInstanceOf(DemoWidgetValidationError);
+    await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "  " })).rejects.toBeInstanceOf(DemoWidgetValidationError);
     expect(requests).toHaveLength(0);
   });
 
@@ -166,8 +166,8 @@ describe("runDemoWidgetTurn con el agente de WhatsApp real", () => {
     const f = buildRestaurantFixture();
     const { handler } = scriptedHandler(f.repo, [{ text: "Hola" }]);
     const deps = { repo: f.repo, turnHandler: handler };
-    await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, message: "Hola, soy el visitante A" });
-    await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: "visitante-b-0123456789abcdef", message: "Hola, soy el visitante B" });
+    await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: SESSION, phone: demoPhoneForSession(SESSION), message: "Hola, soy el visitante A" });
+    await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: "visitante-b-0123456789abcdef", phone: demoPhoneForSession("visitante-b-0123456789abcdef"), message: "Hola, soy el visitante B" });
     expect(demoPhoneForSession(SESSION)).not.toBe(demoPhoneForSession("visitante-b-0123456789abcdef"));
   });
 });

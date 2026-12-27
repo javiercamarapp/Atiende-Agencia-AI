@@ -109,6 +109,18 @@ describe("agregados: SQL de aceptar", () => {
     expect(sql).toMatch(/status = 'pendiente'/);
     expect(sql).toMatch(/total = total \+ \$4/);
     expect(sql).not.toMatch(/\$\{|'u-1'/); // nada interpolado
+    expect(r).not.toHaveProperty("transferenciaPorRevisar");
+  });
+  it("aceptar en un pedido por transferencia avisa que la diferencia está por cobrar, también en la base sin la 0125", async () => {
+    let lecturas = 0;
+    const { repo } = montar([
+      { match: /^\s*select a\.id[\s\S]*from restaurantes\.order_amendments a/, respond: () => [lecturas++ === 0 ? FILA : { ...FILA, status: "aceptado", decided_by: "u-1" }] },
+      { match: /select status from restaurantes\.orders[\s\S]*for update/, respond: () => [{ status: "preparando" }] },
+      { match: /update restaurantes\.order_amendments set status = 'aceptado'/, respond: () => [{ id: "a-1" }] },
+      { match: /update restaurantes\.orders set items/, respond: () => [{ id: "ord-1", por_transferencia: true }] },
+      { match: /insert into restaurantes\.order_amendment_events/, respond: () => [] },
+    ]);
+    expect(await repo.decidir("org-1", "a-1", { tipo: "aceptar" }, "u-1", null)).toMatchObject({ resultado: "aplicado", transferenciaPorRevisar: true });
   });
 
   it("aceptar con la solicitud ya resuelta por otra persona: ya_resuelto, SIN tocar el pedido", async () => {
