@@ -17,6 +17,7 @@ import {
   Input,
   Selector,
   PageContainer, PageHeader,
+  Plegado,
   StatusBadge,
   Tabs,
   TabsList,
@@ -29,8 +30,9 @@ import {
 import type { Clave } from "@atiende/ui";
 import { restaurantesComandas } from "@atiende/ui/i18n/restaurantes/comandas";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
-import { ClipboardCopy, RefreshCw } from "lucide-react";
+import { ClipboardCopy, Clock, Info, RefreshCw } from "lucide-react";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
+import { minutosDesde } from "../lib/semaforo.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
 import {
@@ -236,6 +238,10 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
   }
 
   const real = config?.adaptador.esReal === true;
+  /** Minutos que se le dan a una comanda sin capturar: los de su sucursal o, si no puso, los generales. */
+  const umbralDe = (id: string): number | null => (config ? (config.umbralCapturaManual.porSucursal[id] ?? config.umbralCapturaManual.porOmisionMin) : null);
+  // La que más lleva va primero; en las resueltas manda el orden del servidor (la última capturada arriba).
+  const comandas = cola?.disponible ? (filtro === "resueltas" ? cola.comandas : [...cola.comandas].sort((a, b) => Date.parse(a.creadoEn) - Date.parse(b.creadoEn))) : [];
   /** El servidor guarda un código técnico; aquí se dice qué revisar. */
   const motivoLegible = (codigo: string): string =>
     t(
@@ -258,42 +264,16 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
       {config && (
         <section className="stack" aria-label={t("restaurantes.comandas.estadoAria")}>
           {!real && (
-            <Callout tone="warning" titulo={t("restaurantes.comandas.noConectado.titulo")} data-testid="pos-no-conectado">
-              {t("restaurantes.comandas.noConectado.texto")}
-            </Callout>
+            <p className="m-0 flex items-center gap-2 text-ui text-muted-foreground" data-testid="pos-no-conectado">
+              <Info className="size-4 shrink-0" aria-hidden="true" />
+              {t("restaurantes.comandas.noConectado.linea")}
+            </p>
           )}
           {config.disponible === false && (
             <Callout tone="neutral" titulo={t("restaurantes.comandas.sinMigracion.titulo")} data-testid="pos-sin-migracion">
               {t("restaurantes.comandas.sinMigracion.texto")}
             </Callout>
           )}
-          <Card>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-[18px]">
-              <div>
-                <p className="li-t">{t("restaurantes.comandas.modoEfectivo")}</p>
-                <p className="m-0 mt-0.5 text-xs text-muted-foreground" data-testid="pos-modo-actual">
-                  {t(ETIQUETA_MODO[config.modo])}
-                </p>
-              </div>
-              {esAdmin ? (
-                <FormField label={t("restaurantes.comandas.modo.campo")} hint={!real ? t("restaurantes.comandas.modo.deshabilitado") : undefined} className="w-full max-w-xs">
-                  <Selector
-                    id="pos-modo"
-                    size="sm"
-                    value={config.modo}
-                    disabled={!real || guardandoModo}
-                    onChange={(e) => void cambiarModo(e.target.value as ModoPos)}
-                  >
-                    <option value="apagado">{t("restaurantes.comandas.modo.opcion.apagado")}</option>
-                    <option value="sombra">{t("restaurantes.comandas.modo.opcion.sombra")}</option>
-                    <option value="activo">{t("restaurantes.comandas.modo.opcion.activo")}</option>
-                  </Selector>
-                </FormField>
-              ) : (
-                <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.comandas.modo.soloAdmin")}</p>
-              )}
-            </CardContent>
-          </Card>
         </section>
       )}
 
@@ -332,11 +312,24 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
         {colaError && <EstadoError mensaje={colaError} onReintentar={refrescar} />}
         {!cola && !colaError && <EstadoCargando etiqueta={t("restaurantes.comandas.cargando")} />}
         {cola && !cola.disponible && <EstadoVacio mensaje={t("restaurantes.comandas.colaNoDisponible")} />}
-        {cola && cola.disponible && cola.comandas.length === 0 && <EstadoVacio titulo={t("restaurantes.comandas.vacio")} mensaje={t("restaurantes.comandas.vacioAyuda")} />}
+        {cola && cola.disponible && cola.comandas.length === 0 && (
+          <EstadoVacio
+            imagen={filtro === "activas" ? "terminal" : undefined}
+            titulo={t(filtro === "activas" ? "restaurantes.comandas.vacioTodo" : "restaurantes.comandas.vacio")}
+            mensaje={t("restaurantes.comandas.vacioAyuda")}
+            accion={filtro === "activas" ? undefined : (
+              <Button type="button" size="sm" variant="outline" onClick={() => setFiltro("activas")}>
+                {t("restaurantes.comandas.quitarFiltros")}
+              </Button>
+            )}
+          />
+        )}
 
         <div className="grid g3 items-start empty:hidden">
-          {cola?.comandas.map((c) => {
+          {comandas.map((c) => {
             const p = c.comanda;
+            const umbral = CAPTURABLES.has(c.estado) ? umbralDe(c.propertyId) : null;
+            const tarde = umbral !== null && minutosDesde(c.creadoEn, ahoraMs) > umbral;
             return (
               <Card key={c.id} data-testid={`comanda-${c.id}`}>
                 <CardContent className="p-[18px]">
@@ -353,24 +346,36 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                       <StatusBadge tone="neutral" dot={false}>
                         {t(p.tipo === "domicilio" ? "restaurantes.canal.domicilio" : "restaurantes.canal.recoger")}
                       </StatusBadge>
-                      <StatusBadge tone={TONO_ESTADO_COMANDA[c.estado]} data-testid={`estado-${c.id}`}>
+                      <StatusBadge tone={c.estado === "captura_manual" ? "neutral" : TONO_ESTADO_COMANDA[c.estado]} dot={c.estado !== "captura_manual"} data-testid={`estado-${c.id}`}>
                         {ETIQUETA_ESTADO_COMANDA[c.estado]}
                       </StatusBadge>
+                      {tarde ? (
+                        <StatusBadge tone="warning" dot={false} data-testid={`tarde-${c.id}`}>
+                          <Clock className="size-3.5" aria-hidden="true" />
+                          {t("restaurantes.comandas.pasoDe", { min: umbral })}
+                        </StatusBadge>
+                      ) : null}
                     </div>
                   </div>
 
-                  <ul className="m-0 mt-2 list-none p-0 text-sm text-foreground">
+                  {/* La clave es lo que se teclea: va en grande; el nombre solo confirma. */}
+                  <ul className="m-0 mt-3 list-none space-y-2 p-0">
                     {p.items.map((it, i) => (
-                      <li key={i}>
-                        {it.cantidad}× <span className="text-xs">{it.codigo}</span>
-                        {it.nombre ? ` ${it.nombre}` : ""}
-                        {it.modificadores.length > 0 && <span className="text-xs text-muted-foreground"> · {it.modificadores.map((m) => m.nombre ?? m.codigo).join(", ")}</span>}
-                        {it.nota && <span className="text-xs text-muted-foreground">{t("restaurantes.comandas.nota", { nota: it.nota })}</span>}
+                      <li key={i} className="flex items-baseline gap-2">
+                        <span className="min-w-7 shrink-0 text-lg tabular-nums text-foreground">{it.cantidad}×</span>
+                        <span className="min-w-0">
+                          <b className="block text-lg font-bold leading-tight text-foreground [overflow-wrap:anywhere]">{it.codigo}</b>
+                          <span className="text-ui text-muted-foreground">
+                            {it.nombre ?? ""}
+                            {it.modificadores.length > 0 ? ` · ${it.modificadores.map((m) => m.nombre ?? m.codigo).join(", ")}` : ""}
+                            {it.nota ? t("restaurantes.comandas.nota", { nota: it.nota }) : ""}
+                          </span>
+                        </span>
                       </li>
                     ))}
                   </ul>
                   {p.notas && <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.comandas.notas", { notas: p.notas })}</p>}
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-3 text-xs text-muted-foreground">
                     {c.totalPedido !== null ? t("restaurantes.comandas.totalPedido", { total: formatMoney(c.totalPedido) }) : t("restaurantes.comandas.totalNoDisponible")}
                     {p.propina !== undefined && p.propina > 0 ? t("restaurantes.comandas.propina", { propina: formatMoney(p.propina) }) : ""}
                     {t("restaurantes.comandas.cobro", { forma: etiquetaFormaPagoComanda(p.formaPago) })}
@@ -406,9 +411,39 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
         </div>
       </section>
 
-      {esAdmin && config && (
-        <section className="flex flex-col gap-2" aria-label={t("restaurantes.comandas.umbral.titulo")}>
-          <h2 className="sec-t">{t("restaurantes.comandas.umbral.titulo")}</h2>
+      {config && (
+        <section className="card flush" aria-label={t("restaurantes.comandas.ajustes")}>
+          <Plegado titulo={t("restaurantes.comandas.ajustes")} valor={t(`restaurantes.comandas.modo.opcion.${config.modo}`)}>
+            <div className="stack">
+              {!real ? <p className="m-0 max-w-[90ch] text-ui text-muted-foreground">{t("restaurantes.comandas.noConectado.texto")}</p> : null}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="li-t">{t("restaurantes.comandas.modoEfectivo")}</p>
+                <p className="m-0 mt-0.5 text-xs text-muted-foreground" data-testid="pos-modo-actual">
+                  {t(ETIQUETA_MODO[config.modo])}
+                </p>
+              </div>
+              {esAdmin ? (
+                <FormField label={t("restaurantes.comandas.modo.campo")} hint={!real ? t("restaurantes.comandas.modo.deshabilitado") : undefined} className="w-full max-w-xs">
+                  <Selector
+                    id="pos-modo"
+                    size="sm"
+                    value={config.modo}
+                    disabled={!real || guardandoModo}
+                    onChange={(e) => void cambiarModo(e.target.value as ModoPos)}
+                  >
+                    <option value="apagado">{t("restaurantes.comandas.modo.opcion.apagado")}</option>
+                    <option value="sombra">{t("restaurantes.comandas.modo.opcion.sombra")}</option>
+                    <option value="activo">{t("restaurantes.comandas.modo.opcion.activo")}</option>
+                  </Selector>
+                </FormField>
+              ) : (
+                <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.comandas.modo.soloAdmin")}</p>
+              )}
+              </div>
+              {esAdmin ? (
+        <section className="flex flex-col gap-2 border-t border-border pt-4" aria-label={t("restaurantes.comandas.umbral.titulo")}>
+          <h4 className="sec-t">{t("restaurantes.comandas.umbral.titulo")}</h4>
           <p className="m-0 text-xs text-muted-foreground">
             {t("restaurantes.comandas.umbral.texto", { min: config.umbralCapturaManual.porOmisionMin })}
           </p>
@@ -419,7 +454,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
           ) : sucursales.length === 0 ? (
             <EstadoVacio mensaje={t("restaurantes.comandas.umbral.sinSucursales")} />
           ) : (
-            <div className="card filas">
+            <div className="filas [&>.fila]:px-0">
               {sucursales.map((s) => {
                 const actual = config.umbralCapturaManual.porSucursal[s.propertyId];
                 return (
@@ -449,6 +484,10 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
               })}
             </div>
           )}
+        </section>
+              ) : null}
+            </div>
+          </Plegado>
         </section>
       )}
 

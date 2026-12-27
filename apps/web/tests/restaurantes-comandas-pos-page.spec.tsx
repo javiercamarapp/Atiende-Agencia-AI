@@ -102,7 +102,8 @@ describe("ComandasPosPage -- estado del POS", () => {
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
     await esperar();
     expect(q("[data-testid='pos-no-conectado']")!.textContent).toContain("SoftRestaurant aún no está conectado");
-    expect(q("[data-testid='pos-no-conectado']")!.textContent).toContain("captura aquí cada comanda");
+    expect(q("[data-testid='pos-no-conectado']")!.textContent).toContain("Captura a mano");
+    expect(rendered.container.textContent).toContain("captura aquí cada comanda");
     const modo = q("#pos-modo") as HTMLButtonElement;
     expect(modo.disabled).toBe(true);
     expect(q("[data-testid='pos-modo-actual']")!.textContent).toContain("Apagado");
@@ -233,7 +234,7 @@ describe("ComandasPosPage -- cola", () => {
     stub({ comandas: [] });
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
     await esperar();
-    expect(rendered.container.textContent).toContain("No hay comandas en este filtro.");
+    expect(rendered.container.textContent).toContain("Nada por capturar");
   });
 });
 
