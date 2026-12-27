@@ -186,9 +186,8 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
 
   return (
     <PageContainer padding="none">
+      <PageHeader titulo={t("restaurantes.operacion.cola.titulo")} meta={<span aria-live="off">{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
       <div className="mx-auto w-full min-w-0 max-w-3xl space-y-3 pb-6">
-        <PageHeader titulo={t("restaurantes.operacion.cola.titulo")} meta={<span aria-live="off">{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
-
         {sinConexion && (
           <div role="status" className="flex items-center gap-2 rounded-[18px] bg-warning-tint px-4 py-3 text-ui text-warning">
             <WifiOff className="size-5 shrink-0" aria-hidden="true" />
