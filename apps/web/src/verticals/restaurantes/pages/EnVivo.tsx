@@ -10,6 +10,7 @@ import { MapaBase, type FiltroMapa, type LineaMapa, type PuntoMapa } from "@atie
 import { useRutas } from "@atiende/ui/mapa-rutas";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
+import { restaurantesSeguimiento } from "@atiende/ui/i18n/restaurantes/seguimiento";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { fetchCalor, fetchEnVivo, type Calor, type EnVivo, type PedidoVivo, type RepartidorVivo } from "../mapas-client.ts";
 import { etiquetaEstado, textoAntiguedad } from "../lib/en-vivo-presentacion.ts";
@@ -70,7 +71,7 @@ export function geometria(t: T, d: EnVivo, f: FiltroEnVivo, nombreSucursal: stri
         titulo: r.nombre ?? t("restaurantes.enVivo.rep.sinNombre"),
         detalle: textoRepartidor(t, r),
         desactualizado: viejo,
-        nota: viejo ? t("restaurantes.enVivo.haceTiempo", { tiempo: textoAntiguedad(r.ubicacion.antiguedadS) }) : undefined,
+        nota: r.demostracion ? t("restaurantes.seguimiento.demostracion.corta") : viejo ? t("restaurantes.enVivo.haceTiempo", { tiempo: textoAntiguedad(r.ubicacion.antiguedadS) }) : undefined,
         pedidos: pedidosQueLleva(d.pedidos, r.userId).length,
         ...avisoGps(r),
       });
@@ -87,7 +88,7 @@ function textoRepartidor(t: T, r: RepartidorVivo): string {
 const ROLES_LLUVIA: ReadonlySet<string> = new Set(["owner", "admin", "staff"]);
 
 export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role }: RestaurantesShellContext) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(restaurantesEnVivo, restaurantesSeguimiento);
   const tt = t as T;
   const [params, setParams] = useSearchParams();
   const filtroUrl = params.get("filtro") as FiltroEnVivo | null;
@@ -102,7 +103,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
     setParams(sig, { replace: true });
   };
 
-  const vivo = useLecturaViva((senal) => fetchEnVivo(fetch, apiBaseUrl, token, propertyId, senal), propertyId, SONDEO_MAPA_MS);
+  const vivo = useLecturaViva((senal) => fetchEnVivo(fetch, apiBaseUrl, token, propertyId, senal, true), propertyId, SONDEO_MAPA_MS);
   // Mapa de calor: 30 dias, solo cuando se pide (no se sondea: es historico).
   const calor = useLecturaViva((senal) => fetchCalor(fetch, apiBaseUrl, token, propertyId, { dias: 30, alcance }, senal), filtro === "calor" ? `${propertyId}:${alcance}` : "apagado", 10 * 60_000);
 
@@ -147,6 +148,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
         descripcion={t("restaurantes.enVivo.descripcion")}
         acciones={
           <div className="flex flex-wrap items-center gap-3">
+            {crudos?.demostracion ? <StatusBadge tone="info">{t("restaurantes.seguimiento.demostracion")}</StatusBadge> : null}
             {ROLES_LLUVIA.has(role) ? <InterruptorLluvia apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} /> : null}
             {/* Envoltura propia: la hoja pone en una sola linea al padre directo del segmentado; sin ella, a 390 px el interruptor
                 «Lluvia» y el alcance compartian renglon y «Todas mis sucursales» quedaba cortado. Asi la fila se parte en dos. */}
@@ -325,7 +327,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
 
 /** «Hace 34 min · Llega 11:08 p.m.»; pasada la hora prometida, «Demorado». */
 function TiempoEnVivo({ pedido: p }: { readonly pedido: PedidoVivo }) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(restaurantesEnVivo, restaurantesSeguimiento);
   const f = useFormatos();
   const ahora = Date.now();
   const demorado = p.estado === "en_camino" && p.estimatedDeliveryAt !== null && Date.parse(p.estimatedDeliveryAt) < ahora;

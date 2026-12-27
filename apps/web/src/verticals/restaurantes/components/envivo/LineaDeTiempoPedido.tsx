@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CargandoLogo, EstadoError, EstadoVacio, Plegado, RielPedido, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
+import { restaurantesSeguimiento } from "@atiende/ui/i18n/restaurantes/seguimiento";
 import { fetchLineaDeTiempo, type EnVivo, type LineaDeTiempo } from "../../mapas-client.ts";
 import { etiquetaEstado } from "../../lib/en-vivo-presentacion.ts";
 import { MapaDeEntrega, repartidorDelPedido, type TextosEntrega } from "../pedidos/MapaEntrega.tsx";
@@ -27,7 +28,7 @@ interface Props {
 type Estado = { readonly fase: "cargando" } | { readonly fase: "no_disponible" } | { readonly fase: "error"; readonly mensaje: string } | { readonly fase: "ok"; readonly linea: LineaDeTiempo };
 
 export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, vivo = null, nombreSucursal, ahora = 0, onCerrar }: Props) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(restaurantesEnVivo, restaurantesSeguimiento);
   const f = useFormatos();
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [intento, setIntento] = useState(0);
@@ -36,7 +37,7 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, vi
     if (!orderId) return undefined;
     const control = new AbortController();
     setEstado({ fase: "cargando" });
-    fetchLineaDeTiempo(fetch, apiBaseUrl, token, propertyId, orderId, control.signal)
+    fetchLineaDeTiempo(fetch, apiBaseUrl, token, propertyId, orderId, control.signal, true)
       .then((r) => {
         if (!control.signal.aborted) setEstado(r.estado === "ok" ? { fase: "ok", linea: r.datos } : { fase: "no_disponible" });
       })
@@ -68,7 +69,7 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, vi
           <SheetTitle>{linea ? t("restaurantes.enVivo.linea.titulo", { numero: String(linea.numero) }) : t("restaurantes.enVivo.linea.tituloCorto")}</SheetTitle>
           {linea ? (
             <SheetDescription>
-              {[etiquetaEstado(linea.estado), linea.repartidor ? t("restaurantes.enVivo.linea.repartidor", { nombre: linea.repartidor.nombre ?? t("restaurantes.enVivo.rep.sinNombre") }) : null].filter(Boolean).join(" · ")}
+              {[linea.demostracion ? t("restaurantes.seguimiento.demostracion") : null, etiquetaEstado(linea.estado), linea.repartidor ? t("restaurantes.enVivo.linea.repartidor", { nombre: linea.repartidor.nombre ?? t("restaurantes.enVivo.rep.sinNombre") }) : null].filter(Boolean).join(" · ")}
             </SheetDescription>
           ) : null}
         </SheetHeader>

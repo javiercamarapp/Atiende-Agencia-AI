@@ -65,7 +65,7 @@ export function cifrasDeLaBarra(cifras: readonly CifraEnVivo[], alcance: "sucurs
 
 export function BarraEnVivoRestaurantes({ apiBaseUrl, token, propertyId, alcance, filtro, onFiltro }: Props) {
   const t = useT(restaurantesEnVivo);
-  const { estado } = useLecturaViva((senal) => fetchResumenMapas(fetch, apiBaseUrl, token, propertyId, alcance, senal), `${propertyId}:${alcance}`, SONDEO_RESUMEN_MS);
+  const { estado } = useLecturaViva((senal) => fetchResumenMapas(fetch, apiBaseUrl, token, propertyId, alcance, senal, true), `${propertyId}:${alcance}`, SONDEO_RESUMEN_MS);
   const hace = useSegundosDesde(estado.fase === "ok" ? estado.recibidoAt : null);
   if (estado.fase === "no_disponible") return <EstadoVacio variante="fila" compacto titulo={t("restaurantes.enVivo.titulo")} mensaje={t("restaurantes.enVivo.noDisponible")} />;
   if (estado.fase === "error") return <EstadoVacio variante="fila" compacto titulo={t("restaurantes.enVivo.titulo")} mensaje={t("restaurantes.enVivo.error")} />;

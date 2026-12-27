@@ -11,6 +11,7 @@ import type { EntradaLeyenda, LineaMapa, PuntoMapa } from "@atiende/ui/mapa";
 import { useRutas } from "@atiende/ui/mapa-rutas";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
+import { restaurantesSeguimiento } from "@atiende/ui/i18n/restaurantes/seguimiento";
 import type { OrderSummary } from "../../lib/orders-client.ts";
 import { etiquetaEstado, textoAntiguedad } from "../../lib/en-vivo-presentacion.ts";
 import { avanceDePedido, avisoGps, entregasAntes, envejecer } from "../../lib/reparto-vivo.ts";
@@ -139,7 +140,7 @@ function EntregaDePedido({ order, repartidorNombre, apiBaseUrl, token, propertyI
 
 /** Pedido en camino con repartidor: sondea En vivo de la sucursal DEL PEDIDO (la ruta exige membresia ahi; fuera de alcance = 403). */
 function ConPosicion({ order, linea, repartidorUserId, nombreRepartidor, apiBaseUrl, token }: { readonly order: OrderSummary; readonly linea: LineaDeTiempo; readonly repartidorUserId: string; readonly nombreRepartidor: string; readonly apiBaseUrl: string; readonly token: string }) {
-  const vivo = useLecturaViva((senal) => fetchEnVivo(fetch, apiBaseUrl, token, linea.propertyId, senal), `${linea.propertyId}:${order.id}:${repartidorUserId}`, SONDEO_POSICION_MS);
+  const vivo = useLecturaViva((senal) => fetchEnVivo(fetch, apiBaseUrl, token, linea.propertyId, senal, true), `${linea.propertyId}:${order.id}:${repartidorUserId}`, SONDEO_POSICION_MS);
   return <Vista order={order} linea={linea} posicion={vivo.estado} repartidorUserId={repartidorUserId} nombreRepartidor={nombreRepartidor} />;
 }
 
@@ -157,7 +158,7 @@ function Vista({
   readonly repartidorUserId?: string;
   readonly nombreRepartidor: string;
 }) {
-  const t = useT(restaurantesComun, restaurantesPedidos);
+  const t = useT(restaurantesComun, restaurantesPedidos, restaurantesSeguimiento);
   const recibidoAt = posicion?.fase === "ok" ? posicion.recibidoAt : null;
   const pasados = useSegundosDesde(recibidoAt, SONDEO_POSICION_MS) ?? 0;
   const vivo = posicion?.fase === "ok" ? posicion.datos : null;
@@ -230,6 +231,7 @@ function textoRepartidor(t: Traductor, nombre: string, posicion: EstadoLectura<E
   if (posicion === null || posicion.fase === "cargando") return t("restaurantes.pedidos.mapa.rep.consultando", { repartidor: nombre });
   if (posicion.fase === "error") return t("restaurantes.pedidos.mapa.rep.error", { repartidor: nombre });
   if (posicion.fase === "no_disponible" || !r || !r.ubicacion || r.estadoUbicacion === "sin_ubicacion") return t("restaurantes.pedidos.mapa.rep.sinUbicacion", { repartidor: nombre });
+  if (r.demostracion) return `${nombre} · ${t("restaurantes.seguimiento.demostracion")}`;
   const tiempo = textoAntiguedad(r.ubicacion.antiguedadS);
   return t(r.estadoUbicacion === "reciente" ? "restaurantes.pedidos.mapa.rep.reciente" : "restaurantes.pedidos.mapa.rep.desactualizada", { repartidor: nombre, tiempo });
 }

@@ -38,6 +38,7 @@ export const restaurantesSeguimientoEn: Traduccion<typeof restaurantesSeguimient
   "restaurantes.seguimiento.mapa.repartidor": "Courier",
   "restaurantes.seguimiento.mapa.sin": "The map isn't available for this order.",
   "restaurantes.seguimiento.demostracion": "Demo route",
+  "restaurantes.seguimiento.demostracion.corta": "demo",
   "restaurantes.seguimiento.demostracion.nota": "The data and the movement are examples.",
   "restaurantes.seguimiento.sinConexion": "No connection. What you see may be out of date.",
   "restaurantes.seguimiento.error": "Couldn't check your order.",

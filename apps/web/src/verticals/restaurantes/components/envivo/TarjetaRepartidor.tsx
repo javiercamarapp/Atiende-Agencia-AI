@@ -5,6 +5,7 @@ import { AlertTriangle, LocateFixed, Route } from "lucide-react";
 import { Button, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
+import { restaurantesSeguimiento } from "@atiende/ui/i18n/restaurantes/seguimiento";
 import type { EnVivo, RepartidorVivo } from "../../mapas-client.ts";
 import { textoDistancia, type Avance, type Entrega } from "../../lib/reparto-vivo.ts";
 import { textoAntiguedad } from "../../lib/en-vivo-presentacion.ts";
@@ -12,6 +13,8 @@ import { textoAntiguedad } from "../../lib/en-vivo-presentacion.ts";
 type T = (clave: string, params?: Record<string, string | number>) => string;
 
 export function textoGps(t: T, r: RepartidorVivo): string {
+  // No hay GPS detrás: decir «GPS hace 3 s» sería mentir.
+  if (r.demostracion) return t("restaurantes.seguimiento.demostracion");
   return r.estadoUbicacion === "sin_ubicacion" || !r.ubicacion
     ? t("restaurantes.enVivo.rep.sinUbicacion")
     : t(r.estadoUbicacion === "reciente" ? "restaurantes.enVivo.rep.reciente" : "restaurantes.enVivo.rep.desactualizada", { tiempo: textoAntiguedad(r.ubicacion.antiguedadS) });
@@ -22,7 +25,7 @@ const tarde = (e: Avance, ahora: number) => e.prometidaMs !== null && (e.prometi
 
 /** «1.2 km por calle · Llega 11:08 p.m. (estimado)». */
 export function ResumenEntrega({ entrega: e, ahora, conPor = false }: { readonly entrega: Avance; readonly ahora: number; readonly conPor?: boolean }) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(restaurantesEnVivo, restaurantesSeguimiento);
   const f = useFormatos();
   const demorado = tarde(e, ahora);
   const distancia = e.metros === null ? null : textoDistancia(e.metros, f.numero);
@@ -49,7 +52,7 @@ interface Props {
 }
 
 export function TarjetaRepartidor({ repartidor: r, entregas, ahora, siguiendo, onSeguir, onRecorrido }: Props) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(restaurantesEnVivo, restaurantesSeguimiento);
   const estimada = entregas.some((e) => e.llegada?.tipo === "estimada");
   return (
     <div data-testid="tarjeta-repartidor">
@@ -91,7 +94,7 @@ export function TarjetaRepartidor({ repartidor: r, entregas, ahora, siguiendo, o
 
 /** Al lado del mapa en pantalla completa: se lee desde la línea de cocina. */
 export function PanelCocina({ datos, repartos, ahora }: { readonly datos: EnVivo; readonly repartos: readonly { readonly repartidor: RepartidorVivo; readonly entregas: readonly Entrega[] }[]; readonly ahora: number }) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(restaurantesEnVivo, restaurantesSeguimiento);
   const f = useFormatos();
   const [hora, setHora] = useState(() => Date.now());
   useEffect(() => {

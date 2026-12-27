@@ -38,6 +38,7 @@ export const restaurantesSeguimiento = {
   "restaurantes.seguimiento.mapa.repartidor": "Repartidor",
   "restaurantes.seguimiento.mapa.sin": "El mapa no está disponible para este pedido.",
   "restaurantes.seguimiento.demostracion": "Recorrido de demostración",
+  "restaurantes.seguimiento.demostracion.corta": "demostración",
   "restaurantes.seguimiento.demostracion.nota": "Los datos y el movimiento son de ejemplo.",
   "restaurantes.seguimiento.sinConexion": "Sin conexión. Lo que ves puede no estar al día.",
   "restaurantes.seguimiento.error": "No se pudo consultar tu pedido.",
