@@ -18,7 +18,7 @@ import { Button, Callout, EstadoCargando, useT } from "@atiende/ui";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import type { LoginSession } from "../lib/auth-client.ts";
-import { decideLandingPath, logout, persistSession, readPersistedSession, rutaTrasEntrar } from "../lib/auth-client.ts";
+import { decideLandingPath, entradaPedidaAqui, logout, marcarEntradaPedida, olvidarEntradaPedida, persistSession, readPersistedSession, rutaTrasEntrar } from "../lib/auth-client.ts";
 import { SegundoFactorRequerido, lanzarSiPideSegundoFactor } from "../lib/segundo-factor.ts";
 import { SegundoFactorPantalla } from "./SegundoFactorPantalla.tsx";
 import { persistSuperadminSession, readPersistedSuperadminSession } from "../superadmin/lib/auth-client.ts";
@@ -35,8 +35,8 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
   const [error, setError] = useState<string | null>(null);
   /** La cuenta tiene la verificación en dos pasos activa: falta el código. */
   const [reto, setReto] = useState<string | null>(null);
-  /** Ya hay otra cuenta abierta en este navegador: la persona decide si la cambia. */
-  const [cambio, setCambio] = useState<{ readonly actual: string; readonly session: LoginSession; readonly superadmin: boolean } | null>(null);
+  /** Ya hay otra cuenta abierta en este navegador, o el acceso no se pidió aquí (`actual` null): la persona decide si entra. */
+  const [cambio, setCambio] = useState<{ readonly actual: string | null; readonly session: LoginSession; readonly superadmin: boolean } | null>(null);
   // Evita un doble canje si React StrictMode monta el efecto dos veces en
   // desarrollo -- el `code` de la URL es de un solo uso REAL (el backend lo
   // invalida en el primer canje, ver `core.consume_auth_exchange_code`); un
@@ -88,16 +88,18 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
     if (!res.ok || !config) throw new Error("no se pudo resolver la sesión");
     const body = (await res.json()) as { email: string; fullName?: string; organizations: LoginSession["organizations"]; isPlatformSuperadmin?: boolean };
     const session: LoginSession = { token, refreshToken, email: body.email, fullName: body.fullName ?? "", organizations: body.organizations };
-    // El enlace no demuestra que ESTA persona haya pedido entrar: si ya hay otra cuenta abierta, cambiarla lo decide ella.
+    // El enlace no demuestra que ESTA persona haya pedido entrar: si ya hay otra cuenta abierta, o si no se pidió desde este navegador, lo decide ella.
     const abierta = (body.isPlatformSuperadmin ? readPersistedSuperadminSession(window.localStorage) : readPersistedSession(window.localStorage))?.email;
-    if (abierta && abierta.toLowerCase() !== session.email.toLowerCase()) {
-      setCambio({ actual: abierta, session, superadmin: body.isPlatformSuperadmin === true });
+    const esLaAbierta = abierta?.toLowerCase() === session.email.toLowerCase();
+    if (!esLaAbierta && (abierta || !entradaPedidaAqui(window.localStorage))) {
+      setCambio({ actual: abierta ?? null, session, superadmin: body.isPlatformSuperadmin === true });
       return;
     }
     abrir(session, body.isPlatformSuperadmin === true);
   }
 
   function abrir(session: LoginSession, superadmin: boolean) {
+    olvidarEntradaPedida(window.localStorage);
     const config = POR_VERTICAL[vertical ?? ""]!;
     // Back office de plataforma — sin importar por dónde entró (Google/magic link no distinguen), un superadmin
     // real SIEMPRE aterriza en /superadmin, nunca en el landing normal de esa vertical.
@@ -116,15 +118,20 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
       <SegundoFactorPantalla
         apiBaseUrl={apiBaseUrl}
         reto={reto}
-        onSesion={(session) => completar(session).catch(() => setError(t("cuenta.entrada.error")))}
+        onSesion={(session) => {
+          marcarEntradaPedida(window.localStorage); // escribió aquí el código de la cuenta: es suya
+          return completar(session).catch(() => setError(t("cuenta.entrada.error")));
+        }}
         onReiniciar={() => navigate(`/${vertical ?? ""}/login`, { replace: true })}
       />
     );
 
   if (cambio && !error)
     return (
-      <MarcoPublico titulo={t("cuenta.entrada.otraTitulo")}>
-        <Callout tone="warning">{t("cuenta.entrada.otraTexto", { actual: cambio.actual, nueva: cambio.session.email })}</Callout>
+      <MarcoPublico titulo={t(cambio.actual ? "cuenta.entrada.otraTitulo" : "cuenta.entrada.confirmaTitulo")}>
+        <Callout tone="warning">
+          {cambio.actual ? t("cuenta.entrada.otraTexto", { actual: cambio.actual, nueva: cambio.session.email }) : t("cuenta.entrada.confirmaTexto", { nueva: cambio.session.email })}
+        </Callout>
         <Button
           onClick={() => {
             // La que no se abre tampoco se queda viva en el servidor.
@@ -132,7 +139,7 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
             navigate("/", { replace: true });
           }}
         >
-          {t("cuenta.entrada.otraQuedar")}
+          {t(cambio.actual ? "cuenta.entrada.otraQuedar" : "cuenta.entrada.confirmaNo")}
         </Button>
         <Button variant="outline" onClick={() => abrir(cambio.session, cambio.superadmin)}>
           {t("cuenta.entrada.otraSeguir", { nueva: cambio.session.email })}

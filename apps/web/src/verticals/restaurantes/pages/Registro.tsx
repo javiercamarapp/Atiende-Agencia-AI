@@ -9,6 +9,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button, Callout, GoogleIcon, ImagenPase, Input, Label, useT } from "@atiende/ui";
 import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { correoConForma, ERRORES_REGISTRO, fetchRegistroEstado, iniciarRegistro, RegistroError } from "../lib/registro-client.ts";
+import { marcarEntradaPedida } from "../../../lib/auth-client.ts";
 import type { RegistroEstado } from "../lib/registro-client.ts";
 
 export interface RestaurantesRegistroPageProps {
@@ -78,6 +79,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
         msLlenado: Date.now() - montadoEn.current,
       });
       if (metodo === "google" && url) {
+        marcarEntradaPedida(window.localStorage);
         irA(url);
         return;
       }

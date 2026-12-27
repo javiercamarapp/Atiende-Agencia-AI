@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button, Callout, useT } from "@atiende/ui";
 import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
+import { marcarEntradaPedida } from "../../../lib/auth-client.ts";
 import { confirmarRegistro, RegistroError, tokenDelFragmento } from "../lib/registro-client.ts";
 
 export interface RestaurantesRegistroConfirmarPageProps {
@@ -29,6 +30,7 @@ export function RestaurantesRegistroConfirmarPage({ apiBaseUrl, fetchImpl = fetc
     setError(null);
     try {
       const { code } = await confirmarRegistro(fetchImpl, apiBaseUrl, token);
+      marcarEntradaPedida(window.localStorage); // la persona acaba de confirmar aquí con un clic
       navigate(`/restaurantes/auth/google/callback?code=${encodeURIComponent(code)}`, { replace: true });
     } catch (err) {
       setError(err instanceof RegistroError ? err.message : t("restaurantes.publicas.errorInesperado"));
