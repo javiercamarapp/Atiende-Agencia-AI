@@ -94,7 +94,7 @@ function promociones() {
   return [
     { ...base, id: "promo-1", code: "BIENVENIDA10", name: "Bienvenida", type: "percentage", value: 10, minOrderTotal: 150, endsAt: hace(-60 * DIA), maxUses: 100, timesUsed: 12 },
     { ...base, id: "promo-2", code: "MARTES50", name: "Cincuenta pesos menos los martes y los jueves de quincena", type: "fixed", value: 50, daysOfWeek: [2, 4], endsAt: null, maxUses: null, timesUsed: 208 },
-    { ...base, id: "promo-3", code: "PASTOR2X1", name: "Pastor al dos por uno", type: "two_for_one", value: 0, productIds: ["p-1"], endsAt: hace(-9 * DIA), maxUses: 40, timesUsed: 37 },
+    { ...base, id: "promo-3", code: "PASTOR2X1", name: "Pastor al dos por uno", type: "bogo", value: 0, productIds: ["p-1"], endsAt: hace(-9 * DIA), maxUses: 40, timesUsed: 37 },
     { ...base, id: "promo-4", code: "VERANO15", name: "Verano", type: "percentage", value: 15, endsAt: hace(70 * DIA), maxUses: 200, timesUsed: 200 },
   ];
 }
