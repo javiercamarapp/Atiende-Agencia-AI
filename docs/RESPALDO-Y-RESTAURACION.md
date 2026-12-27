@@ -63,8 +63,8 @@ mensual sobre un respaldo real (sección 5).
   uno autenticado con esa llave. Para respaldos anteriores a este cambio: `RESTORE_ALLOW_UNSIGNED=1` (y
   `RESTORE_ALLOW_PLAINTEXT=1` si no están cifrados), solo si te consta que son tuyos.
 - TLS: una base remota siempre va cifrada (`sslmode=require` como mínimo; `disable`, `allow` y `prefer` se
-  rechazan). Descarga el certificado de Supabase (Database → Settings → SSL) y exporta
-  `PGSSLROOTCERT=/ruta/certificado.crt`: con él se usa `verify-full`, que también comprueba el servidor.
+  rechazan). Un origen de Supabase se comprueba siempre (`verify-full`) con `scripts/respaldo/supabase-ca.crt`; para otro
+  proveedor exporta `PGSSLROOTCERT=/ruta/certificado.crt`. Detalle y emergencia: `docs/runbooks/CERTIFICADO-DE-LA-BASE.md`.
 
 ### 4.2 Correr un respaldo
 
@@ -73,7 +73,6 @@ export BACKUP_DATABASE_URL='postgresql://...'      # no se imprime en ningún lo
 export BACKUP_DEST="$HOME/respaldos-atiende"       # disco externo, carpeta sincronizada, etc.
 export BACKUP_ENCRYPT=age BACKUP_AGE_RECIPIENT='age1...'
 export BACKUP_HMAC_KEY_FILE="$HOME/.llaves/atiende-respaldo.hmac"
-export PGSSLROOTCERT="$HOME/.llaves/supabase-ca.crt"
 export BACKUP_PRUNE=1                              # opcional: aplica retención
 bash scripts/respaldo/backup.sh
 ```

@@ -28,6 +28,7 @@
 #                         el manifest, y restore.sh/drill.sh la exigen para restaurar.
 #   PGSSLROOTCERT         certificado de la autoridad del proveedor. Un origen remoto siempre va por
 #                         TLS; con este certificado además se comprueba el servidor (verify-full).
+#                         Supabase no lo necesita: se comprueba con supabase-ca.crt, junto a este script.
 #   BACKUP_ALLOW_PLAINTEXT=1  necesario para respaldar sin cifrar un origen NO local: el dump
 #                         trae datos personales de todos los tenants.
 #   BACKUP_PRUNE=1        aplica la retención después del respaldo (default: no borra nada)

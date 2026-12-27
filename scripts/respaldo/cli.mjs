@@ -2,7 +2,7 @@
 // cli.mjs — pegamento entre los .sh de scripts/respaldo/ y lib.mjs.
 // Subcomandos (todos imprimen a stdout y salen != 0 al fallar):
 //   conn-env                           (stdin: URL) imprime export PG*=... para eval
-//   tls-env                            exige TLS en PG* remotos (sin URL) e imprime export PGSSLMODE
+//   tls-env                            exige TLS en PG* remotos (sin URL) e imprime PGSSLMODE y PGSSLROOTCERT
 //   check-target                       guardia de restauración sobre PGHOST (RESTORE_ALLOW_NON_LOCAL)
 //   is-local-conn                      sale 0 si PGHOST apunta a esta máquina
 //   schemas <lista>                    valida y normaliza la lista de esquemas
@@ -38,9 +38,9 @@ const comillas = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
 /** TLS efectivo (URL, o lo que el operador ya exportó); avisa si se cifra sin comprobar el servidor. */
 function resolverTls(host, sslmode, rootcert) {
   try {
-    const t = tlsParaConexion({ host, sslmode, rootcert });
+    const t = tlsParaConexion({ host, sslmode, rootcert, sinVerificar: process.env.DATABASE_TLS_SIN_VERIFICAR === "1" });
     if (!t.verifica) console.error("respaldo: AVISO: la conexión va cifrada pero no comprueba el servidor; define PGSSLROOTCERT con el certificado de tu proveedor");
-    return t.sslmode;
+    return t;
   } catch (e) {
     die(e.message);
   }
@@ -76,12 +76,14 @@ if (cmd === "conn-env") {
     PGDATABASE: decodeURIComponent(u.pathname.replace(/^\//, "")),
   };
   const rootcert = u.searchParams.get("sslrootcert") || process.env.PGSSLROOTCERT || "";
-  out.PGSSLROOTCERT = rootcert;
-  out.PGSSLMODE = resolverTls(out.PGHOST, u.searchParams.get("sslmode") || process.env.PGSSLMODE, rootcert);
+  const tls = resolverTls(out.PGHOST, u.searchParams.get("sslmode") || process.env.PGSSLMODE, rootcert);
+  out.PGSSLROOTCERT = tls.rootcert;
+  out.PGSSLMODE = tls.sslmode;
   for (const [k, v] of Object.entries(out)) console.log(v === "" ? `unset ${k}` : `export ${k}=${comillas(v)}`);
 } else if (cmd === "tls-env") {
-  const modo = resolverTls(process.env.PGHOST, process.env.PGSSLMODE, process.env.PGSSLROOTCERT);
-  if (modo !== "") console.log(`export PGSSLMODE=${comillas(modo)}`);
+  const { sslmode, rootcert } = resolverTls(process.env.PGHOST, process.env.PGSSLMODE, process.env.PGSSLROOTCERT);
+  if (sslmode !== "") console.log(`export PGSSLMODE=${comillas(sslmode)}`);
+  console.log(rootcert === "" ? "unset PGSSLROOTCERT" : `export PGSSLROOTCERT=${comillas(rootcert)}`);
 } else if (cmd === "check-target") {
   // El destino viaja por entorno (PGHOST), nunca por argv (se vería en ps).
   const raw = process.env.PGHOST;

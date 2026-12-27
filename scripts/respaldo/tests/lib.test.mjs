@@ -15,6 +15,7 @@ import {
   redact,
   reportToMarkdown,
   selectRetention,
+  CERTIFICADO_SUPABASE,
   tlsParaConexion,
 } from "../lib.mjs";
 
@@ -177,12 +178,23 @@ test("evaluateTargets: un drill sintético se marca no representativo", () => {
 
 test("tlsParaConexion: remota siempre cifrada, con certificado se verifica, local como se pida", () => {
   const h = "db.ejemplo.com";
-  assert.deepEqual(tlsParaConexion({ host: h }), { sslmode: "require", verifica: false });
-  assert.deepEqual(tlsParaConexion({ host: h, rootcert: "/ca.pem" }), { sslmode: "verify-full", verifica: true });
+  assert.deepEqual(tlsParaConexion({ host: h }), { sslmode: "require", rootcert: "", verifica: false });
+  assert.deepEqual(tlsParaConexion({ host: h, rootcert: "/ca.pem" }), { sslmode: "verify-full", rootcert: "/ca.pem", verifica: true });
   assert.equal(tlsParaConexion({ host: h, sslmode: "verify-full" }).sslmode, "verify-full");
   for (const debil of ["disable", "allow", "prefer", "otro"]) assert.throws(() => tlsParaConexion({ host: h, sslmode: debil }), /TLS|desconocido/);
   assert.equal(tlsParaConexion({ host: "/tmp/sock" }).sslmode, "");
   assert.equal(tlsParaConexion({ host: "localhost", sslmode: "disable" }).sslmode, "disable");
+});
+
+test("tlsParaConexion: Supabase se comprueba de fábrica, aunque la URL solo pida require", () => {
+  const h = "aws-0-us-east-1.pooler.supabase.com";
+  for (const sslmode of [undefined, "require", "verify-ca"]) {
+    assert.deepEqual(tlsParaConexion({ host: h, sslmode }), { sslmode: "verify-full", rootcert: CERTIFICADO_SUPABASE, verifica: true });
+  }
+  assert.equal(tlsParaConexion({ host: "db.abc.supabase.co", rootcert: "/otra.pem" }).rootcert, "/otra.pem");
+  assert.equal(tlsParaConexion({ host: "supabase.com.ejemplo.net" }).verifica, false);
+  assert.throws(() => tlsParaConexion({ host: h, sslmode: "disable", sinVerificar: true }), /TLS/);
+  assert.deepEqual(tlsParaConexion({ host: h, rootcert: "/ca.pem", sinVerificar: true }), { sslmode: "require", rootcert: "", verifica: false });
 });
 
 test("manifestAutentico: cualquier cambio, otra llave o la falta de marca lo invalidan", () => {
