@@ -267,7 +267,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       email,
       verticalRole,
       acceptUrl,
-      expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(new Date(expiresAt)),
+      expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(expiresAt)),
     });
     await tryEnqueueStaffInviteEmail(deps.restaurantesRepo(c.get("db")), organizationId, invite.id, email, correo);
 

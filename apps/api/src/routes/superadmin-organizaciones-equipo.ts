@@ -145,7 +145,7 @@ export function superadminOrganizacionesEquipoRoutes(deps: AppDeps): Hono<CoreAu
         email: invitacion.email,
         verticalRole: invitacion.verticalRole,
         acceptUrl,
-        expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(new Date(invitacion.expiresAt)),
+        expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(invitacion.expiresAt)),
       });
       // restaurantes, o base sin la llave `vertical` (sin 0070): outbox de restaurantes, como antes.
       const encolado = await deps.engine.withAppSession({ userId: null }, (db) => tryEnqueueStaffInviteEmail(deps.restaurantesRepo(db), organizationId, invitacion.id, invitacion.email, correo));
