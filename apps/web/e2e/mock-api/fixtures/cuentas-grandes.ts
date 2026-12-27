@@ -122,7 +122,7 @@ function propuestas() {
   return [
     { ...base, id: "pr-1", tipo: "agotado", titulo: "Marcar agotado por hoy: Tacos al pastor (orden)", payload: { product_id: "p-1", producto: "Tacos al pastor (orden)" }, imagenUrl: "https://fotos.example.test/p-1.webp", evidencia: { pedidos_cancelados_sin_producto: 2 }, propuestaAt: hace(12), venceAt: hace(-40) },
     { ...base, id: "pr-2", tipo: "aviso_retraso", titulo: "Avisar retraso del pedido #1216", payload: { order_number: 1216, borrador: "Hola, tu pedido #1216 viene con unos 15 minutos de retraso. Te avisamos en cuanto salga. Gracias por tu paciencia." }, evidencia: { minutos_tarde: 15 }, propuestaAt: hace(3), venceAt: hace(-57) },
-    { ...base, id: "pr-3", tipo: "conciliacion", titulo: "Revisar la diferencia de Rappi de la semana pasada", payload: { liquidaciones_centavos: 1_284_500, softrestaurant_centavos: 1_423_000, diferencia_centavos: -138_500 }, evidencia: { diferencia_centavos: -138_500 }, propuestaAt: hace(300), venceAt: hace(-5 * DIA) },
+    { ...base, id: "pr-3", tipo: "diferencia_conciliacion", titulo: "Revisar la diferencia de Rappi de la semana pasada", payload: { liquidaciones_centavos: 1_284_500, softrestaurant_centavos: 1_423_000, diferencia_centavos: -138_500 }, evidencia: { diferencia_centavos: -138_500 }, propuestaAt: hace(300), venceAt: hace(-5 * DIA) },
   ];
 }
 
