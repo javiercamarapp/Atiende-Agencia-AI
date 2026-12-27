@@ -3,7 +3,7 @@
 // callbacks. Contrato: lib/conversaciones-client.ts. Tres estados honestos: cargando, `disponible: false` (la
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
+import { ArrowDown, ArrowLeft, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
 import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, notify, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
 import {
@@ -96,7 +96,17 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
     actividadVista.current.set(claveItem(i), i.actividadEn);
     setConNuevos((previo) => new Set([...previo].filter((k) => k !== claveItem(i))));
     setSeleccion({ canal: i.canal, id: i.conversationId });
+    irADetalle.current = true;
   }, []);
+
+  // En pantallas de una columna el detalle ocupa el lugar de la lista (con «Volver»): el foco va con el, para que se vea y se lea lo que se toco.
+  const irADetalle = useRef(false);
+  const detalleRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!irADetalle.current) return;
+    irADetalle.current = false;
+    if (!window.matchMedia?.("(min-width: 1001px)").matches) detalleRef.current?.focus();
+  }, [seleccion]);
 
   /** Compara la lista recién leída con lo ya visto. La conversación abierta se da por vista: su hilo se actualiza solo. */
   const marcarNuevos = useCallback((items: readonly BandejaItemWire[], avisar: boolean) => {
@@ -252,7 +262,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
 
           {!error && data && data.disponible && data.items.length > 0 && (
             <div className="conv">
-              <section className="card conv-l" aria-label={t("restaurantes.conversaciones.lista")}>
+              <section className={cn("card conv-l", seleccion && "max-[1000px]:hidden")} aria-label={t("restaurantes.conversaciones.lista")}>
                 <ul>
                   {[...data.items, ...(mas?.items ?? [])].map((i) => (
                     <FilaConversacion key={claveItem(i)} item={i} activa={seleccion?.id === i.conversationId} nueva={conNuevos.has(claveItem(i))} onElegir={() => elegir(i)} />
@@ -267,7 +277,12 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
                 )}
               </section>
               {seleccion ? (
-                <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} />
+                <div ref={detalleRef} tabIndex={-1} className="flex min-w-0 flex-col gap-3 focus:outline-none">
+                  <Button type="button" variant="outline" size="sm" className="self-start min-[1001px]:hidden" onClick={() => setSeleccion(null)} iconLeft={<ArrowLeft aria-hidden="true" />}>
+                    {t("restaurantes.conversaciones.volverLista")}
+                  </Button>
+                  <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} />
+                </div>
               ) : (
                 <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.elige")} mensaje={t("restaurantes.conversaciones.eligeAyuda")} />
               )}
@@ -429,7 +444,7 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
   const cerradaPorTiempo = retomar !== null && retomar.motivo !== "ventana_abierta" ? retomar : null;
 
   return (
-    <section className="card text-ui" aria-label={t("restaurantes.conversaciones.titulo")}>
+    <section className="card overflow-hidden text-ui" aria-label={t("restaurantes.conversaciones.titulo")}>
       <div className="conv-h">
         <div className="min-w-0 flex-1">
           <h2 className="sec-t">

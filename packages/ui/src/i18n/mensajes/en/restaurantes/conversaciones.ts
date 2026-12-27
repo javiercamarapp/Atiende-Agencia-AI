@@ -26,6 +26,7 @@ export const restaurantesConversacionesEn: Traduccion<typeof restaurantesConvers
   "restaurantes.conversaciones.sla.faltan": "{sla}: {min} min left (target {objetivo} min)",
   "restaurantes.conversaciones.sla.hace": "{sla}: {min} min ago (target {objetivo} min)",
   "restaurantes.conversaciones.verMas": "Show more conversations",
+  "restaurantes.conversaciones.volverLista": "Back to the list",
   "restaurantes.conversaciones.motivo.evento": "Event or catering",
   "restaurantes.conversaciones.motivo.agregadoRechazado": "Call back: add-on rejected",
   "restaurantes.conversaciones.motivo.agregadoVencido": "Call back: add-on unanswered",
