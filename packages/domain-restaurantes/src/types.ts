@@ -204,6 +204,9 @@ export interface CreateOrderInput {
   readonly branchName?: string;
   readonly customerName: string;
   readonly customerPhone: string;
+  /** El teléfono solo lo dictó quien llama (la línea no lo dio): el pedido se toma, pero no se liga ni escribe en la ficha del titular de ese número, y la
+   * comanda lo dice. Lo pone el servidor, nunca el modelo. */
+  readonly telefonoSinVerificar?: boolean;
   readonly customerAddress?: string;
   /** Fase de correo — ver migrations/011_email_outbox_dispatch.sql: opcional a
    * propósito (restaurantes es voz/WhatsApp-first, ver validateCreateOrderPayload

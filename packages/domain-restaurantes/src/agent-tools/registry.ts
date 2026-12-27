@@ -55,7 +55,7 @@ import { SUCURSALES_QUE_NO_REPARTEN_PM } from "../sugerencia-despacho.ts";
 import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/location.ts";
 import { knownAmountsOfQuote, MARCA_TOTAL_DE_DOS_PEDIDOS, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
 import { matchKnownZone, mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
-import { CATEGORIAS_SIN_SALSA, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
+import { CATEGORIAS_SIN_SALSA, assertSeEnvianADomicilio, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
 import { ENVIO_POR_CONFIRMAR_MENSAJE, type EnvioCotizado } from "../envio-pedido.ts";
 import { acumuladoReciente, evaluarPedidoGrande, motivoAvisoPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande, type MotivoPedidoGrande } from "../pedido-grande.ts";
 import type { PedidoGrandeHook } from "../autopiloto/tipos.ts";
@@ -843,7 +843,8 @@ function textoOpcional(v: unknown): string | undefined {
  * devuelve `undefined` y el pedido sigue exactamente como antes. Si ademas vino un codigo explicito (voz HTTP) manda ese.
  */
 async function compensacionPendiente(repo: RestaurantesRepository, ctx: AgentToolContext): Promise<string | undefined> {
-  if (ctx.modo === "preview" || !ctx.phone) return undefined;
+  // Un número solo dictado en la llamada no identifica a nadie: el descuento es del titular de ese número.
+  if (ctx.modo === "preview" || !ctx.phone || ctx.phoneDeclared) return undefined;
   return (await repo.findCompensationCode(ctx.organizationId, ctx.phone)) ?? undefined;
 }
 
@@ -1072,7 +1073,7 @@ async function escaladaDeVozPorPrisaSinPedido(repo: RestaurantesRepository, ctx:
   if (/^(?:escalada automatica|llamada no atendida por el agente)/.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
   if (!RESUMEN_PRISA.test(resumen) || RESUMEN_QUEJA_DE_PEDIDO.test(resumen)) return false;
   if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return false;
-  if (!ctx.phone) return false;
+  if (!ctx.phone || ctx.phoneDeclared) return false; // un número solo dictado: mismo resultado tenga o no pedidos
   const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
   return !hayPedido;
 }
@@ -1136,7 +1137,7 @@ async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx:
   if (!RESUMEN_VOZ_PRECIO_ESPECIAL.test(resumen) || RESUMEN_VOZ_PRECIO_CON_OTRO_ASUNTO.test(resumen)) return false;
   if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return false;
   // Una reposición o un descuento por un pedido que ya salió es asunto de la sucursal: con un pedido de este teléfono en las últimas 12 h (o si no se puede leer) pasa.
-  if (!ctx.phone) return true;
+  if (!ctx.phone || ctx.phoneDeclared) return true; // un número solo dictado: mismo resultado tenga o no pedidos
   const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
   return !hayPedido;
 }
@@ -1280,8 +1281,11 @@ async function escaladaPorRegateoOTiempoSinPedido(repo: RestaurantesRepository, 
 /** Una tool apunta a otra sucursal que la fijada por el contexto -> se rechaza (aislamiento entre sucursales). */
 async function assertBranchAllowed(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: string, branchName?: string): Promise<void> {
   if (!ctx.lockedPropertyId) return;
-  const branch = await buscarSucursalParaClientes(repo, ctx.organizationId, branchSlug ? { slug: branchSlug } : { name: branchName });
-  if (branch && branch.propertyId !== ctx.lockedPropertyId) {
+  // Se decide sobre el MISMO dato con el que después se busca la sucursal (un slug en blanco cuenta como ausente); sin sucursal reconocida no se sigue.
+  const slug = branchSlug.trim();
+  const branch = await buscarSucursalParaClientes(repo, ctx.organizationId, slug ? { slug } : { name: branchName?.trim() });
+  if (!branch) throw new OrderValidationError(`Sucursal '${slug || (branchName?.trim() ?? "")}' no encontrada o inactiva`);
+  if (branch.propertyId !== ctx.lockedPropertyId) {
     throw new OrderValidationError("Esta llamada o conversación pertenece a otra sucursal; no se puede operar sobre la sucursal indicada.");
   }
 }
@@ -1393,6 +1397,7 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     branchSlug: lenient ? String(input.branch_slug ?? "") : str(input.branch_slug),
     // R12-16: en WhatsApp solo un TEXTO es un nombre. `String({})`, `String(["Ana","Beto"])` o `String(true)` daban «[object Object]», «Ana,Beto» o «true» como nombre del cliente en la comanda.
     customerName: lenient ? (typeof input.customer_name === "string" ? input.customer_name : "") : (str(input.customer_name) ?? ""),
+    ...(ctx.phoneDeclared ? { telefonoSinVerificar: true as const } : {}),
     customerPhone: ctx.phone ?? (lenient ? "" : (str(input.customer_phone) ?? "")),
     // Cerebro v2: recoger no tiene dirección de entrega. El modelo a veces manda ahí el nombre de la sucursal o la dirección guardada del cliente y la comanda la mostraba como entrega.
     customerAddress: ctx.cerebroV2 && ctx.channel === "whatsapp" && input.canal === "recoger" ? undefined : str(input.customer_address),
@@ -3386,12 +3391,15 @@ async function dispatchTool(
       const reason = esEscalada ? `escalada:${normalizarMotivoEscalacion(input.motivo)}` : typeof input.reason === "string" ? input.reason : undefined;
       const motivoEscalada = esEscalada ? normalizarMotivoEscalacion(input.motivo) : null;
       // R16 (T7-017/021/043): el folio, la direccion y los renglones del pedido reciente los pone el SERVIDOR (no el modelo) en las escaladas que hablan de un pedido.
-      const bloquePedido = motivoEscalada && MOTIVOS_AVISO_CON_PEDIDO.has(motivoEscalada) ? await armarBloquePedidoParaAviso(repo, organizationId, ctx.phone) : null;
+      // Con un número solo dictado NO se adjunta el pedido de ese número y el aviso dice que falta verificarlo.
+      const bloquePedido = motivoEscalada && !ctx.phoneDeclared && MOTIVOS_AVISO_CON_PEDIDO.has(motivoEscalada) ? await armarBloquePedidoParaAviso(repo, organizationId, ctx.phone) : null;
       const detalleDelModelo = esEscalada ? (typeof input.resumen === "string" ? input.resumen : undefined) : typeof input.message === "string" ? input.message : undefined;
       // T7-038: si ya hay una cotizacion vigente el aviso no puede decir «no se ha cotizado».
       const totalCotizado = esEscalada && ctx.flow && detalleDelModelo ? (await repo.readOrderFlow(ctx.organizationId, ctx.flow.key).catch(() => null))?.context?.quotedTotal : undefined;
       const detalleModelo = corregirAvisoCotizado(detalleDelModelo, totalCotizado);
-      const mensajeAviso = ctx.avisoUrgente ? conMarcaUrgente(componerMensajeAviso(bloquePedido, detalleModelo, motivoEscalada ?? "")) : componerMensajeAviso(bloquePedido, detalleModelo, motivoEscalada ?? "");
+      const mensajeBase = componerMensajeAviso(bloquePedido, detalleModelo, motivoEscalada ?? "");
+      const mensajeConOrigen = ctx.phoneDeclared ? [AVISO_TELEFONO_DICTADO, mensajeBase].filter(Boolean).join("\n") : mensajeBase;
+      const mensajeAviso = ctx.avisoUrgente ? conMarcaUrgente(mensajeConOrigen) : mensajeConOrigen;
       // Cerebro v2 (suelto B7): dedupe por CATEGORIA contra los avisos abiertos del telefono (30 min, misma sucursal). «cubierto» = no se registra nada;
       // «anexar» = se registra con la razon del aviso abierto para que callback_registrar_agente (047) le agregue la nota en vez de crear otro.
       const plan = esEscalada && ctx.cerebroV2 && ctx.channel === "whatsapp" ? await planDeAvisoV2(repo, ctx, reason ?? "", mensajeAviso ?? "") : null;
@@ -3472,6 +3480,11 @@ async function solicitarAgregadoPedido(repo: RestaurantesRepository, ctx: AgentT
   if (!ctx.agregados) return escalarComoSiempre(`Quiere AGREGAR a su pedido: ${resumenItems}.`);
   const branch = await repo.findBranchById(ctx.organizationId, pedido.propertyId);
   if (!branch) return escalarComoSiempre(`Quiere AGREGAR a su pedido: ${resumenItems}.`);
+  // Las mismas reglas de producto que un pedido nuevo: alcohol, producto de entre semana y «no se envía a domicilio» con el canal REAL del pedido. La cotización
+  // sigue en `recoger` solo para no cobrar envío ni exigir el mínimo por un agregado.
+  await assertProductosDelDia(repo, ctx, branch.slug, input.items);
+  await assertSinAlcoholPm(repo, ctx, input.items);
+  if ((pedido.canal ?? "domicilio") === "domicilio") await assertSeEnvianADomicilio(repo, branch.propertyId, items);
   const quote = await quoteOrder(repo, { organizationId: ctx.organizationId, branchSlug: branch.slug, items, adultConfirmed: input.adult_confirmed === true, canal: "recoger", source: ctx.channel === "voz" ? "voice" : "whatsapp" });
   const renglones = quote.lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, quantity: l.quantity, ...(l.tortilla ? { tortilla: l.tortilla } : {}) }));
   const nota = typeof input.notas === "string" && input.notas.trim() ? sanitizeInlineText(input.notas, 300) : null;
@@ -3593,9 +3606,30 @@ async function pasarNotaDePedidoTelefonico(repo: RestaurantesRepository, ctx: Ag
   return { result: { ok: true, mensaje_al_cliente: MENSAJE_PEDIDO_TELEFONICO_REGISTRADO }, raw: { ok: true }, orderId: null, propertyId: null };
 }
 
+/** Primera línea del aviso cuando el teléfono solo lo dictó quien llama (la línea no dio su número): la sucursal verifica antes de tocar un pedido. */
+export const AVISO_TELEFONO_DICTADO = "TELÉFONO DICTADO EN LA LLAMADA, SIN VERIFICAR: confirme llamando a ese número antes de cambiar, cancelar o entregar un pedido.";
+export const MENSAJE_LLEGADA_SIN_VERIFICAR = "Ya le aviso a la sucursal que usted llegó; en mostrador le piden el nombre o el folio de su pedido.";
+
+/** Llegada avisada desde un número solo dictado: no se consulta si ese número tiene un pedido (la respuesta es la misma lo tenga o no) y el aviso va sin verificar. */
+async function avisarLlegadaSinVerificar(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<AgentToolOutcome> {
+  const identificacion = typeof input.message === "string" ? sanitizeInlineText(input.message, 200) : "";
+  await registerCallbackRequest(repo, {
+    organizationId: ctx.organizationId,
+    propertyId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null,
+    customerName: textoOpcional(input.customer_name)?.trim() || "Cliente",
+    customerPhone: ctx.phone as string,
+    reason: "cliente_llego",
+    sourceEventId: ctx.sourceEventId ? `${ctx.sourceEventId}:cliente_llego`.slice(0, 255) : null,
+    message: [AVISO_TELEFONO_DICTADO, identificacion].filter(Boolean).join("\n"),
+    source: ctx.channel === "voz" ? "voice" : "whatsapp",
+  });
+  return { result: { ok: true, mensaje_al_cliente: MENSAJE_LLEGADA_SIN_VERIFICAR }, raw: { ok: true }, orderId: null, propertyId: null };
+}
+
 /** `registrar_contacto` con `reason: cliente_llego`: solo procede si el cliente tiene un pedido vigente para RECOGER confirmado hace poco (la llegada
  * se valida contra el pedido real, nunca contra lo que diga el modelo). Deja el aviso con la sucursal del pedido y una nota de como identificarlo. */
 async function avisarLlegadaDelCliente(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<AgentToolOutcome> {
+  if (ctx.phoneDeclared) return avisarLlegadaSinVerificar(repo, ctx, input);
   const encontrado = await buscarPedidoRecienteConSucursal(repo, ctx.organizationId, ctx.phone as string);
   const reciente = encontrado?.reciente;
   // Solo con un pedido CONOCIDO para recoger y aun vigente: canal desconocido (base sin migrar o sin dato) o un estado cerrado/con problema no se avisa como llegada.
