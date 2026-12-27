@@ -298,7 +298,9 @@ export interface OutlierApi {
 
 export interface SucursalesVista extends VistaCfoBase {
   readonly tabla: readonly FilaSucursalApi[];
-  readonly total: { readonly pedidos: number; readonly netaCentavos: number; readonly ticket: Cifra; readonly descuentoPct: Cifra; readonly cancelacionPct: Cifra };
+  readonly total: { readonly pedidos: number; readonly netaCentavos: number; readonly ticket: Cifra; readonly descuentoPct: Cifra; readonly cancelacionPct: Cifra;
+    /** Las del conjunto, no un promedio de las filas: las mismas que dan Resumen y Operacion. */
+    readonly entregaPromedioMin: Cifra; readonly entregaP90Min: Cifra; readonly costoPorPedidoAgente: Cifra };
   readonly noAsignado: { readonly costoAgenteCentavos: Cifra } | null;
   readonly ranking: ReadonlyArray<{ readonly posicion: number; readonly propertyId: string; readonly nombre: string; readonly netaCentavos: number }>;
   readonly outliers: readonly OutlierApi[];
