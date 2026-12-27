@@ -405,13 +405,6 @@ export function destinoDesdeEstadoPos(estadoPos: string, canal: CanalPedido | nu
   return null;
 }
 
-export interface ResumenAvancePos {
-  readonly disponible: boolean;
-  readonly consultadas: number;
-  readonly avanzadas: number;
-  readonly sinAdaptadorReal: boolean;
-}
-
 /** Tope por consulta al POS y presupuesto total del paso (la funcion de Vercel muere a los 30 s: el paso debe rendirse antes y seguir). */
 export const TIMEOUT_CONSULTA_POS_MS = 3_000;
 export const PRESUPUESTO_PASO_POS_MS = 12_000;
@@ -495,26 +488,6 @@ export async function aplicarAvancesPos(deps: AutopilotoServicioDeps, estados: r
     }
   }
   return avanzadas;
-}
-
-/**
- * Avance desde el POS: consulta `obtenerEstadoComanda` de las comandas confirmadas y mueve el pedido (con aviso al cliente por el productor de
- * estados). Sin adaptador REAL (`port.esReal = false`) no consulta nada: estado honesto "requiere API de SoftRestaurant". Version de una sola
- * sesion (pruebas); el tick usa `consultarEstadosPos` fuera de la transaccion y `aplicarAvancesPos` en otra.
- */
-export async function avanzarDesdePos(
-  deps: AutopilotoServicioDeps,
-  port: SoftRestaurantPort,
-  sucursalPos: (propertyId: string) => SucursalPos | null,
-  limite = 50,
-  opciones: OpcionesAvancePos = {},
-): Promise<ResumenAvancePos> {
-  if (!port.esReal) return { disponible: true, consultadas: 0, avanzadas: 0, sinAdaptadorReal: true };
-  const c = await deps.auto.comandasParaAvance(limite);
-  if (!c.disponible) return { disponible: false, consultadas: 0, avanzadas: 0, sinAdaptadorReal: false };
-  const { consultadas, estados } = await consultarEstadosPos(c.valor, port, sucursalPos, opciones);
-  const avanzadas = await aplicarAvancesPos(deps, estados);
-  return { disponible: true, consultadas, avanzadas, sinAdaptadorReal: false };
 }
 
 export interface ResumenHandoffs {
