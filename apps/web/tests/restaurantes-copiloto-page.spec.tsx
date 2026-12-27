@@ -109,14 +109,14 @@ describe("RestaurantesCopilotoPage", () => {
     expect(JSON.stringify(posts[0]?.body)).not.toContain("prop-1");
   });
 
-  it("consulta /estado de la sucursal activa y pinta la portada con el h1, los 5 chips y el uso del dia", async () => {
+  it("consulta /estado de la sucursal activa y pinta la portada con el h1, los 5 chips; el uso del dia solo cerca del tope", async () => {
     instalarFetch(estadoOk);
     const root = await montar();
     expect(llamadas[0]?.url).toBe(`${API}/v1/restaurantes/prop-1/admin/chat-datos/estado`);
     expect(root.querySelector("h1")?.textContent).toBe("Pregúntale a tus datos");
     for (const chip of COPILOTO_RESTAURANTES.sugerencias) expect(porTexto(root, chip)).toBeDefined();
     expect(COPILOTO_RESTAURANTES.sugerencias).toHaveLength(5);
-    expect(root.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("12");
+    expect(root.querySelector('[role="progressbar"]')).toBeNull(); // 12 % usado: no hay nada que avisar
   });
 
   it("'Consulta' despliega las categorias de la config con sus preguntas (Ventas, Operación, Menú, Clientes, Finanzas)", async () => {
