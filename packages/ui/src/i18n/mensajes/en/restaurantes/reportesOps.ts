@@ -18,8 +18,6 @@ export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOp
   "restaurantes.reportesOps.ind.detalle": "{n} of {d}",
   "restaurantes.reportesOps.ind.meta": "Target: up to {meta}",
   "restaurantes.reportesOps.ind.sinMeta": "No target",
-  "restaurantes.reportesOps.ind.cumple": "Within your target of {meta}",
-  "restaurantes.reportesOps.ind.noCumple": "Above your target of {meta}",
   "restaurantes.reportesOps.ind.sinProducto": "Cancelled for lack of product",
   "restaurantes.reportesOps.ind.sinProducto.nota": "of {n} cancelled",
   "restaurantes.reportesOps.ind.preparacion": "Preparation time",
@@ -108,4 +106,7 @@ export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOp
   "restaurantes.reportesOps.metas.ponerDe": "Set target: {indicador}",
   "restaurantes.reportesOps.sol.ninguna": "No requests yet",
   "restaurantes.reportesOps.sol.ningunaMensaje": "Imports, closes and exports for your account are listed here.",
+  "restaurantes.reportesOps.ind.enMeta": "right on your goal",
+  "restaurantes.reportesOps.ind.puntosArriba": { one: "{n} point above your goal", other: "{n} points above your goal" },
+  "restaurantes.reportesOps.ind.puntosAbajo": { one: "{n} point below your goal", other: "{n} points below your goal" },
 };
