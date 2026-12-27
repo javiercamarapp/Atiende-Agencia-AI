@@ -54,6 +54,8 @@ export const restaurantesConfiguracionEn: Traduccion<typeof restaurantesConfigur
   "restaurantes.configuracion.zonas.nombre": "Name",
   "restaurantes.configuracion.zonas.latitud": "Latitude",
   "restaurantes.configuracion.zonas.longitud": "Longitude",
+  "restaurantes.configuracion.zonas.faltaNombre": "Enter the area name.",
+  "restaurantes.configuracion.zonas.faltaCoordenada": "Enter the coordinate, for example 21.0619.",
   "restaurantes.configuracion.zonas.agregar": "Add area",
   "restaurantes.configuracion.zonas.cargando": "Loading areas…",
   "restaurantes.configuracion.zonas.vacio": "There are no areas yet.",

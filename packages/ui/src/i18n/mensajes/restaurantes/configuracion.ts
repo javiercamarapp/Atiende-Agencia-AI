@@ -54,6 +54,8 @@ export const restaurantesConfiguracion = {
   "restaurantes.configuracion.zonas.nombre": "Nombre",
   "restaurantes.configuracion.zonas.latitud": "Latitud",
   "restaurantes.configuracion.zonas.longitud": "Longitud",
+  "restaurantes.configuracion.zonas.faltaNombre": "Escribe el nombre de la zona.",
+  "restaurantes.configuracion.zonas.faltaCoordenada": "Escribe la coordenada, por ejemplo 21.0619.",
   "restaurantes.configuracion.zonas.agregar": "Agregar zona",
   "restaurantes.configuracion.zonas.cargando": "Cargando zonas…",
   "restaurantes.configuracion.zonas.vacio": "Todavía no hay zonas.",
