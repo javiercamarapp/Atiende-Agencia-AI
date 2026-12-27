@@ -234,6 +234,12 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
   }
 
   async function handleCrearPuente() {
+    // Un turno a medias no se descarta en silencio: ese dia la sucursal quedaria cerrada en ese horario.
+    const aMedias = puenteCerrado ? -1 : puenteTurnos.findIndex((tu) => Boolean(tu.abre) !== Boolean(tu.cierra));
+    if (aMedias >= 0) {
+      setFallo({ seccion: "puente", mensaje: t(puenteTurnos[aMedias]!.abre ? "restaurantes.reglas.puente.faltaCierre" : "restaurantes.reglas.puente.faltaApertura", { n: aMedias + 1 }) });
+      return;
+    }
     const turnos = puenteCerrado ? [] : puenteTurnos.filter((tu) => tu.abre && tu.cierra);
     if (!puenteDesde || !puenteHasta || (!puenteCerrado && (turnos.length === 0 || turnos.some((tu) => tu.abre === tu.cierra)))) {
       setFallo({ seccion: "puente", mensaje: t("restaurantes.reglas.puente.errorDatos") });
@@ -256,6 +262,12 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       });
       setPuentes((await fetchPuentes(fetch, apiBaseUrl, token, propertyId)).filter((p) => p.branchId === branchId));
       setNotice(t(puenteCerrado ? "restaurantes.reglas.puente.cierreGuardado" : "restaurantes.reglas.puente.guardado"));
+      // Formulario limpio: un segundo clic no crea la misma fecha otra vez.
+      setPuenteDesde("");
+      setPuenteHasta("");
+      setPuenteCerrado(false);
+      setPuenteTurnos((prev) => prev.map(() => ({ abre: "", cierra: "" })));
+      setPuenteMotivo("");
     } catch (err) {
       setFallo({ seccion: "puente", mensaje: err instanceof Error ? err.message : t("restaurantes.reglas.puente.errorGuardar"), reintentar: () => void handleCrearPuente() });
     } finally {

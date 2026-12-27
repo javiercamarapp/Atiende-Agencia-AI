@@ -42,6 +42,8 @@ export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
   "restaurantes.reglas.wa.guardado": "WhatsApp number saved.",
   "restaurantes.reglas.wa.error": "Couldn't save the WhatsApp number.",
   "restaurantes.reglas.puente.errorDatos": "Enter the start date, end date and at least one shift, or check “Closed all day”.",
+  "restaurantes.reglas.puente.faltaCierre": "Shift {n} is missing its closing time.",
+  "restaurantes.reglas.puente.faltaApertura": "Shift {n} is missing its opening time.",
   "restaurantes.reglas.puente.errorFechas": "The end date cannot be before the start date.",
   "restaurantes.reglas.puente.cierreGuardado": "Closure saved.",
   "restaurantes.reglas.puente.guardado": "Special schedule saved.",

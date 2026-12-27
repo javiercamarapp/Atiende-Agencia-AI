@@ -42,6 +42,8 @@ export const restaurantesReglas = {
   "restaurantes.reglas.wa.guardado": "Número de WhatsApp guardado.",
   "restaurantes.reglas.wa.error": "No se pudo guardar el número de WhatsApp.",
   "restaurantes.reglas.puente.errorDatos": "Pon la fecha inicial, la final y al menos un turno, o marca «Cerrado todo el día».",
+  "restaurantes.reglas.puente.faltaCierre": "Al turno {n} le falta la hora de cierre.",
+  "restaurantes.reglas.puente.faltaApertura": "Al turno {n} le falta la hora de apertura.",
   "restaurantes.reglas.puente.errorFechas": "La fecha final no puede ser anterior a la inicial.",
   "restaurantes.reglas.puente.cierreGuardado": "Cierre de fecha guardado.",
   "restaurantes.reglas.puente.guardado": "Puente guardado.",
