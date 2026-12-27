@@ -43,7 +43,6 @@ async function preparar(opciones: { codigos?: boolean; sucursal?: boolean; modo?
     resolverCodigos: mapa,
     resolverSucursal: crearResolverSucursalPos(opciones.sucursal === false ? {} : { [fx.propertyId]: "T2" }),
     ahora,
-    alertar,
     politica: { maxIntentos: 3, baseMs: 30_000, maxMs: 900_000, leaseMs: 120_000 },
   };
   return {
