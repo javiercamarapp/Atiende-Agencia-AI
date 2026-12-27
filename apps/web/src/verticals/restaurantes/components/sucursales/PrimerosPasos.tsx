@@ -29,7 +29,7 @@ export function PrimerosPasos({ apiBaseUrl, token, propertyId, orgSlug, staffFul
   return (
     <PageContainer>
       <PageHeader titulo={t("restaurantes.alta.inicio.hola", { nombre: primerNombreOCorreo(staffFullName, staffEmail) })} descripcion={t("restaurantes.alta.inicio.texto", { sucursal: nombreSucursal })} />
-      <div className="grid items-start min-[700px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid items-start gap-[var(--gap)] min-[700px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Tarjeta etiqueta={t("restaurantes.alta.falta.titulo")}>
         {lectura.fase === "cargando" ? (
           <EstadoCargando etiqueta={t("restaurantes.alta.cargando")} />

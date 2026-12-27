@@ -149,7 +149,11 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                 )}
             </Tarjeta>
           </Rejilla>
-          {editando ? <ReglasSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={propertyId} /> : null}
+          {editando ? (
+            <div className="card px-[18px] pb-[18px] [&>*:first-child]:border-t-0">
+              <ReglasSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={propertyId} />
+            </div>
+          ) : null}
         </>
       ) : null}
     </PageContainer>
