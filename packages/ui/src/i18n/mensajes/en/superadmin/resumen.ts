@@ -9,7 +9,7 @@ export const superadminResumenEn: Traduccion<typeof superadminResumen> = {
   "superadmin.resumen.generar": "Generate now",
   "superadmin.resumen.generando": "Generating…",
   "superadmin.resumen.noDisponible": "The daily report isn't available yet: the database needs an update.",
-  "superadmin.resumen.vacio": "No reports yet. The first one runs on its own each morning, or now with “Generate now”.",
+  "superadmin.resumen.vacio": "The first one goes out on its own every morning, or right now with «Generate now».",
   "superadmin.resumen.error.historial": "Couldn't load the report history.",
   "superadmin.resumen.error.generar": "Couldn't generate the report right now.",
   "superadmin.resumen.delta.sinCambio": "same as yesterday",
@@ -43,4 +43,8 @@ export const superadminResumenEn: Traduccion<typeof superadminResumen> = {
   "superadmin.resumen.enviado": "Sent",
   "superadmin.resumen.noEnviado": "Not sent",
   "superadmin.resumen.volver": "Overview",
+  "superadmin.resumen.sinAlertas": "No alerts",
+  "superadmin.resumen.nAlertas": { one: "1 alert", other: "{n} alerts" },
+  "superadmin.resumen.cifras": "Today's figures",
+  "superadmin.resumen.vacioTitulo": "No reports yet",
 };

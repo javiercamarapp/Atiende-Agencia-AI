@@ -6,11 +6,12 @@
 // NÚMEROS y ALERTAS son siempre deterministas -- un LLM, si se usó, solo
 // redactó la narrativa a partir de esos números ya calculados).
 import { useEffect, useState } from "react";
-import { AlertTriangle, CircleAlert, CircleCheck, Mail, RefreshCw, Sparkles } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { Mail, RefreshCw, Sparkles } from "lucide-react";
+import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Rejilla, StatusBadge, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminResumen } from "@atiende/ui/i18n/superadmin/resumen";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { SEVERIDAD_ALERTA_TONES } from "../lib/status-tones.ts";
 
 // Helpers fuera de React: traducen al idioma activo (la pagina, que usa `useT`, se repinta al cambiarlo).
@@ -88,20 +89,38 @@ function etiquetaSeveridad(s: string): string {
   return (SEVERIDADES as readonly string[]).includes(s) ? tr(`superadmin.resumen.severidad.${s}` as Clave) : s;
 }
 
-function IconoSemaforo({ alertas }: { readonly alertas: readonly Alerta[] }) {
-  if (alertas.length === 0) return <CircleCheck className="w-5 h-5 text-success" strokeWidth={1.75} />;
-  if (alertas.some((a) => a.severidad === "critica")) return <CircleAlert className="w-5 h-5 text-destructive" strokeWidth={1.75} />;
-  return <AlertTriangle className="w-5 h-5 text-warning" strokeWidth={1.75} />;
+/** Cómo amaneció, con palabra: en gris si no hay alertas; ámbar o rojo según la más grave. */
+function EstadoDelDia({ alertas }: { readonly alertas: readonly Alerta[] }) {
+  const t = useT(superadminResumen);
+  if (alertas.length === 0) return <StatusBadge tone="neutral">{t("superadmin.resumen.sinAlertas")}</StatusBadge>;
+  return <StatusBadge tone={alertas.some((a) => a.severidad === "critica") ? "danger" : "warning"}>{t("superadmin.resumen.nAlertas", { count: alertas.length, n: alertas.length })}</StatusBadge>;
 }
 
 function BadgeGeneradoPor({ generadoPor }: { readonly generadoPor: GeneradoPor }) {
   const t = useT(superadminResumen);
   return generadoPor === "llm" ? (
-    <StatusBadge tone="info" dot={false} className="gap-1">
-      <Sparkles className="w-3 h-3" strokeWidth={2} /> {t("superadmin.resumen.generadoLlm")}
+    <StatusBadge tone="neutral" dot={false} className="gap-1">
+      <Sparkles className="size-3" strokeWidth={2} aria-hidden="true" /> {t("superadmin.resumen.generadoLlm")}
     </StatusBadge>
   ) : (
     <StatusBadge tone="neutral" dot={false}>{t("superadmin.resumen.plantilla")}</StatusBadge>
+  );
+}
+
+/** Una cifra del margen: lo que se midió, contra ayer y su detalle. Sin medición dice «No disponible», nunca 0. */
+function CifraMargen({ etiqueta, valor, contraAyer, detalle }: { readonly etiqueta: string; readonly valor: string | null; readonly contraAyer?: string; readonly detalle?: string }) {
+  const t = useT(superadminComun);
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-t border-border py-2.5 first:border-0 first:pt-0 last:pb-0">
+      <dt className="min-w-0 text-ui text-muted-foreground">
+        {etiqueta}
+        {valor !== null && detalle ? <span className="block text-xs">{detalle}</span> : null}
+      </dt>
+      <dd className="shrink-0 text-right">
+        {valor === null ? <span className="text-ui text-muted-foreground">{t("superadmin.comun.noDisponible")}</span> : <span className="text-base font-semibold tabular-nums text-foreground">{valor}</span>}
+        {valor !== null && contraAyer ? <span className="block text-xs text-muted-foreground">{contraAyer}</span> : null}
+      </dd>
+    </div>
   );
 }
 
@@ -109,95 +128,87 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
   const t = useT(superadminComun, superadminResumen);
   const a = resumen.agregados;
   const d = a.deltas;
+  const altas = a.organizacionesStaff;
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5">
-          <IconoSemaforo alertas={a.salud.alertas} />
-          <div>
-            <h2 className="sec-t">{fechaLegible(resumen.fecha)}</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">{t("superadmin.resumen.actualizado", { fecha: new Date(resumen.actualizadoEn).toLocaleString(localeActivo(), FECHA_HORA) })}</p>
+    <Rejilla cols="g21">
+      <Card>
+        <CardContent className="grid gap-5 pt-[18px]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="sec-t">{fechaLegible(resumen.fecha)}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t("superadmin.resumen.actualizado", { fecha: new Date(resumen.actualizadoEn).toLocaleString(localeActivo(), FECHA_HORA) })}</p>
+            </div>
+            <EstadoDelDia alertas={a.salud.alertas} />
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <BadgeGeneradoPor generadoPor={resumen.generadoPor} />
-          {resumen.correoEnviadoEn ? (
-            <StatusBadge tone="success" dot={false} className="gap-1">
-              <Mail className="w-3 h-3" strokeWidth={1.75} /> {t("superadmin.resumen.correoEnviado")}
-            </StatusBadge>
-          ) : (
-            <StatusBadge tone="neutral" dot={false} className="gap-1">
-              <Mail className="w-3 h-3" strokeWidth={1.75} /> {t("superadmin.resumen.sinCorreo")}
-            </StatusBadge>
+
+          <p className="max-w-[72ch] whitespace-pre-line text-base leading-relaxed text-foreground">{resumen.narrativa}</p>
+
+          {a.salud.alertas.length > 0 && (
+            <section>
+              <h3 className="text-xs font-medium text-muted-foreground">{t("superadmin.resumen.alertasOperativa")}</h3>
+              <ul className="lista">
+                {a.salud.alertas.map((al, i) => (
+                  <li key={`${al.titulo}-${i}`} className="li items-start">
+                    <StatusBadge tone={statusTone(SEVERIDAD_ALERTA_TONES, al.severidad)} className="shrink-0">{etiquetaSeveridad(al.severidad)}</StatusBadge>
+                    <div className="sp">
+                      <p className="li-t">{al.titulo}</p>
+                      <p className="li-s">{al.detalle}</p>
+                    </div>
+                    <Button asChild variant="outline" size="sm" className="shrink-0">
+                      <a href={al.href} aria-label={`${t("superadmin.resumen.ver")}: ${al.titulo}`}>
+                        {t("superadmin.resumen.ver")}
+                      </a>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-        </div>
-      </div>
 
-      <p className="max-w-[820px] text-sm text-foreground leading-relaxed whitespace-pre-line">{resumen.narrativa}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <BadgeGeneradoPor generadoPor={resumen.generadoPor} />
+            <StatusBadge tone="neutral" dot={false} className="gap-1">
+              <Mail className="size-3" strokeWidth={1.75} aria-hidden="true" /> {t(resumen.correoEnviadoEn ? "superadmin.resumen.correoEnviado" : "superadmin.resumen.sinCorreo")}
+            </StatusBadge>
+          </div>
+        </CardContent>
+      </Card>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div className="sub">
-          <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.alertas")}</p>
-          <p className="text-lg font-semibold text-foreground">
-            {a.salud.alertas.length} <span className="text-xs font-normal text-muted-foreground">{delta(d?.alertasSalud)}</span>
-          </p>
-        </div>
-        <div className="sub">
-          <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.gastoLlm")}</p>
-          <p className="text-lg font-semibold text-foreground">{moneda(a.gastoLlm.costoHoyMicroUsd)}</p>
-          <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.delTope", { pct: porcentaje(a.gastoLlm.pctTopePlataforma) })}</p>
-        </div>
-        <div className="sub">
-          <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.altasFacturacion")}</p>
-          <p className="text-lg font-semibold text-foreground">
-            {a.facturacion === null ? t("superadmin.comun.noDisponible") : a.facturacion.altas} <span className="text-xs font-normal text-muted-foreground">{delta(d?.facturacionAltas)}</span>
-          </p>
-          <p className="text-xs text-muted-foreground">{a.facturacion === null ? "" : t("superadmin.resumen.kpi.morosos", { n: String(a.facturacion.morososNuevos) })}</p>
-        </div>
-        <div className="sub">
-          <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.prospectos")}</p>
-          <p className="text-lg font-semibold text-foreground">
-            {a.prospectos === null ? t("superadmin.comun.noDisponible") : a.prospectos.altas} <span className="text-xs font-normal text-muted-foreground">{delta(d?.prospectosAltas)}</span>
-          </p>
-          <p className="text-xs text-muted-foreground">{a.prospectos === null ? "" : t("superadmin.resumen.kpi.sinMovimiento", { n: String(a.prospectos.sinMovimiento), dias: String(a.prospectos.umbralSinMovimientoDias) })}</p>
-        </div>
-        <div className="sub">
-          <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.organizaciones")}</p>
-          <p className="text-lg font-semibold text-foreground">
-            {a.organizacionesStaff === null ? t("superadmin.comun.noDisponible") : a.organizacionesStaff.organizacionesNuevas} <span className="text-xs font-normal text-muted-foreground">{delta(d?.organizacionesNuevas)}</span>
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {a.organizacionesStaff === null
-              ? ""
-              : `${t("superadmin.resumen.kpi.staffNuevos", { n: String(a.organizacionesStaff.staffNuevos) })}${a.organizacionesStaff.nombresOrganizacionesNuevas.length > 0 ? ` — ${a.organizacionesStaff.nombresOrganizacionesNuevas.join(", ")}` : ""}`}
-          </p>
-        </div>
-        <div className="sub">
-          <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.breakGlass")}</p>
-          <p className="text-lg font-semibold text-foreground">{a.breakGlassAbiertos === null ? t("superadmin.comun.noDisponible") : a.breakGlassAbiertos}</p>
-        </div>
-      </div>
-
-      {a.salud.alertas.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-muted-foreground">{t("superadmin.resumen.alertasOperativa")}</p>
-          <ul className="flex flex-col gap-2">
-            {a.salud.alertas.map((al, i) => (
-              <li key={`${al.titulo}-${i}`} className="flex items-start gap-3 sub">
-                <StatusBadge tone={statusTone(SEVERIDAD_ALERTA_TONES, al.severidad)}>{etiquetaSeveridad(al.severidad)}</StatusBadge>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">{al.titulo}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{al.detalle}</p>
-                </div>
-                <a href={al.href} aria-label={`${t("superadmin.resumen.ver")}: ${al.titulo}`} className="text-xs font-medium text-primary shrink-0 hover:underline">
-                  {t("superadmin.resumen.ver")}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("superadmin.resumen.cifras")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl>
+            <CifraMargen etiqueta={t("superadmin.resumen.kpi.alertas")} valor={String(a.salud.alertas.length)} contraAyer={delta(d?.alertasSalud)} />
+            <CifraMargen
+              etiqueta={t("superadmin.resumen.kpi.gastoLlm")}
+              valor={a.gastoLlm.costoHoyMicroUsd === null ? null : moneda(a.gastoLlm.costoHoyMicroUsd)}
+              detalle={a.gastoLlm.pctTopePlataforma === null ? undefined : t("superadmin.resumen.kpi.delTope", { pct: porcentaje(a.gastoLlm.pctTopePlataforma) })}
+            />
+            <CifraMargen
+              etiqueta={t("superadmin.resumen.kpi.altasFacturacion")}
+              valor={a.facturacion === null ? null : String(a.facturacion.altas)}
+              contraAyer={delta(d?.facturacionAltas)}
+              detalle={a.facturacion === null ? undefined : t("superadmin.resumen.kpi.morosos", { n: String(a.facturacion.morososNuevos) })}
+            />
+            <CifraMargen
+              etiqueta={t("superadmin.resumen.kpi.prospectos")}
+              valor={a.prospectos === null ? null : String(a.prospectos.altas)}
+              contraAyer={delta(d?.prospectosAltas)}
+              detalle={a.prospectos === null ? undefined : t("superadmin.resumen.kpi.sinMovimiento", { n: String(a.prospectos.sinMovimiento), dias: String(a.prospectos.umbralSinMovimientoDias) })}
+            />
+            <CifraMargen
+              etiqueta={t("superadmin.resumen.kpi.organizaciones")}
+              valor={altas === null ? null : String(altas.organizacionesNuevas)}
+              contraAyer={delta(d?.organizacionesNuevas)}
+              detalle={altas === null ? undefined : [t("superadmin.resumen.kpi.staffNuevos", { n: String(altas.staffNuevos) }), altas.nombresOrganizacionesNuevas.join(", ")].filter(Boolean).join(" · ")}
+            />
+            <CifraMargen etiqueta={t("superadmin.resumen.kpi.breakGlass")} valor={a.breakGlassAbiertos === null ? null : String(a.breakGlassAbiertos)} />
+          </dl>
+        </CardContent>
+      </Card>
+    </Rejilla>
   );
 }
 
@@ -290,21 +301,24 @@ export function SuperAdminResumenPage({ apiBaseUrl, token }: { readonly apiBaseU
       )}
 
       {!disponible ? (
-        <EstadoVacio mensaje={t("superadmin.resumen.noDisponible")} />
+        <EstadoVacio imagen="grafica" mensaje={t("superadmin.resumen.noDisponible")} />
       ) : resumenes.length === 0 ? (
-        <EstadoVacio mensaje={t("superadmin.resumen.vacio")} />
+        <EstadoVacio imagen="grafica" titulo={t("superadmin.resumen.vacioTitulo")} mensaje={t("superadmin.resumen.vacio")} />
       ) : (
         <>
-          <Card>
-            <CardContent className="pt-6">{seleccionado && <TarjetaResumen resumen={seleccionado} />}</CardContent>
-          </Card>
+          {seleccionado && <TarjetaResumen resumen={seleccionado} />}
 
           <Card>
             <CardHeader>
               <CardTitle>{t("superadmin.resumen.historial", { n: resumenes.length })}</CardTitle>
             </CardHeader>
             <CardContent>
-              <DataTable
+              <TablaConsola
+                telefono={(r) => ({
+                  titulo: fechaLegible(r.fecha),
+                  marca: r.agregados.salud.alertas.length > 0 ? <EstadoDelDia alertas={r.agregados.salud.alertas} /> : null,
+                  sub: `${t(r.generadoPor === "llm" ? "superadmin.resumen.generadoLlm" : "superadmin.resumen.plantilla")} · ${t(r.correoEnviadoEn ? "superadmin.resumen.correoEnviado" : "superadmin.resumen.sinCorreo")}`,
+                })}
                 etiqueta={t("superadmin.resumen.historial", { n: resumenes.length })}
                 columnas={columnas}
                 filas={resumenes}
