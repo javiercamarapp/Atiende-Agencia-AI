@@ -8,9 +8,10 @@
 // GastoApi.tsx/Facturacion.tsx: sin librerías de gráficas/fecha nuevas.
 import { useEffect, useState } from "react";
 import { Clock, Inbox, Send } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, PageContainer, StatCard, StatusBadge, statusTone, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, PageContainer, StatCard, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { formatoRelativo } from "../../lib/notificaciones-presentacion.ts";
 import { MensajesSinEntregar } from "../components/MensajesSinEntregar.tsx";
 import { fmtEntero } from "../lib/fichas-client.ts";
 import { nombreCanal, nombreTarea, textoAlerta } from "../lib/nombres-plataforma.ts";
@@ -63,16 +64,7 @@ interface Resumen {
 }
 
 function tiempoRelativo(iso: string | null): string {
-  if (!iso) return "nunca";
-  const ms = Date.now() - new Date(iso).getTime();
-  if (ms < 0) return "hace un momento";
-  const minutos = Math.floor(ms / 60_000);
-  if (minutos < 1) return "hace segundos";
-  if (minutos < 60) return `hace ${minutos} min`;
-  const horas = Math.floor(minutos / 60);
-  if (horas < 24) return `hace ${horas} h`;
-  const dias = Math.floor(horas / 24);
-  return `hace ${dias} d`;
+  return iso ? formatoRelativo(iso) : traductorActivo(superadminOperacion)("superadmin.operacion.salud.nunca");
 }
 
 function duracion(ms: number | null): string {

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, PageContainer, StatusBadge, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
+import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
 import {
   DERECHO_ETIQUETA,
@@ -66,7 +67,7 @@ interface Datos {
 export type SeccionPrivacidad = "arco" | "cuentas" | "purgas";
 
 export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }: { readonly apiBaseUrl: string; readonly token: string; readonly seccion?: SeccionPrivacidad }) {
-  const t = useT(superadminSeguridad);
+  const t = useT(superadminComercial, superadminSeguridad);
   const base = `${apiBaseUrl.replace(/\/$/, "")}/superadmin/privacidad`;
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +83,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
       ]);
       setDatos({ resumen, arco, purgas });
     } catch {
-      setError("No se pudo cargar la privacidad de plataforma.");
+      setError(t("superadmin.comercial.priv.errCarga"));
     }
   }, [base, token]);
 
@@ -91,7 +92,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
   }, [cargar]);
 
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!datos) return <EstadoCargando etiqueta="Cargando privacidad…" />;
+  if (!datos) return <EstadoCargando etiqueta={t("superadmin.comercial.priv.cargando")} />;
 
   if (!datos.resumen.disponible) {
     return (

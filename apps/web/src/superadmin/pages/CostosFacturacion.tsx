@@ -40,7 +40,7 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
   const { carga } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), [apiBaseUrl, token], "No se pudo cargar el resumen de costos.");
 
   const cargando = carga.estado === "cargando";
-  const error = carga.estado === "error" ? `No se pudo cargar: ${carga.mensaje}` : undefined;
+  const error = carga.estado === "error" ? carga.mensaje : undefined;
   const resumen = carga.estado === "ok" ? carga.data : null;
   const gasto = resumen?.gastoIa.valor ?? null;
   const porOperacion = resumen ? costoPorOperacion(resumen) : null;

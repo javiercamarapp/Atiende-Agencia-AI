@@ -289,7 +289,7 @@ describe("error por bloque", () => {
     stubApi({ resumen: "fallo" });
     rendered = await montar();
     expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(9);
-    expect(texto()).toContain("No se pudo cargar: No se pudo cargar el resumen de la consola.");
+    expect(texto()).toContain("No se pudo cargar el resumen de la consola.");
     expect(texto()).toContain("Avisos operativos");
     expect(texto()).toContain("Cocina Casa Azul");
     expect(texto()).not.toContain("US$0");
@@ -299,7 +299,7 @@ describe("error por bloque", () => {
     stubApi({ organizaciones: "fallo" });
     rendered = await montar();
     const region = rendered.container.querySelector('[aria-labelledby="resumen-organizaciones"]')!;
-    expect(region.textContent).toContain("No se pudo cargar");
+    expect(region.textContent).toContain("No se pudieron cargar las cuentas");
     expect(region.textContent).toContain("Reintentar");
     expect(texto()).toContain("US$41.82");
   });

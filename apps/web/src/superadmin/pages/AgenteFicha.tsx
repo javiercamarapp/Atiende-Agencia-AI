@@ -24,7 +24,7 @@ const nulo = (razon: string | undefined, porDefecto: string): { readonly sinDato
 /** Una `StatCard` a partir de la ficha: dato real, "Cargando…", error del bloque o "—" + razon del campo. Nunca un cero inventado. */
 function tarjeta<F extends FichaBase>(ficha: Carga<F>, clave: string, icon: Icono, label: string, medir: (f: F) => Medida) {
   if (ficha.estado === "cargando") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={tr("superadmin.agentes.cargandoCorto")} />;
-  if (ficha.estado === "error") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={tr("superadmin.agentes.noSePudo", { mensaje: ficha.mensaje })} />;
+  if (ficha.estado === "error") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={ficha.mensaje} />;
   const m = medir(ficha.data);
   if ("sinDato" in m) return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={m.sinDato} />;
   return <StatCard key={clave} variante="neutra" icon={icon} label={label} value={m.value} nota={m.nota} />;
@@ -33,7 +33,7 @@ function tarjeta<F extends FichaBase>(ficha: Carga<F>, clave: string, icon: Icon
 function Bloque({ ficha, onReintentar, children }: { readonly ficha: Carga<FichaBase>; readonly onReintentar: () => void; readonly children: (f: FichaBase) => ReactNode }) {
   const t = useT(superadminAgentes);
   if (ficha.estado === "cargando") return <EstadoCargando etiqueta={t("superadmin.agentes.cargandoCorto")} lineas={2} />;
-  if (ficha.estado === "error") return <EstadoError compacto mensaje={t("superadmin.agentes.noSePudo", { mensaje: ficha.mensaje })} onReintentar={onReintentar} />;
+  if (ficha.estado === "error") return <EstadoError compacto mensaje={ficha.mensaje} onReintentar={onReintentar} />;
   return <>{children(ficha.data)}</>;
 }
 

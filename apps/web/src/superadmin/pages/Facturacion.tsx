@@ -13,8 +13,10 @@
 // inventa un número, solo formatea lo que la API ya resolvió.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, Building2, ChevronLeft, ChevronRight, Copy, CreditCard, RefreshCw, TrendingUp } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, formatMoney, statusTone, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, etiquetasTraducidas, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
+import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -88,26 +90,14 @@ interface PaginaBitacora {
 
 const BITACORA_LIMIT = 20;
 
-const NOMBRE_RESULTADO_BITACORA: Record<ResultadoBitacora, string> = {
-  procesado: "Procesado",
-  ignorado: "Ignorado",
-  rechazado: "Rechazado",
-  error: "Error",
-};
+const tr = traductorActivo(superadminComercial);
+const NOMBRE_RESULTADO_BITACORA: Readonly<Record<ResultadoBitacora, string>> = etiquetasTraducidas(["procesado", "ignorado", "rechazado", "error"] as const, (r) => `superadmin.comercial.fact.resultado.${r}` as const, superadminComercial);
 
-const NOMBRE_MOTIVO_BITACORA: Record<string, string> = {
-  aplicado: "Aplicado",
-  duplicado: "Repetido",
-  fuera_de_orden: "Llegó tarde, no se usó",
-  evento_no_reconocido: "No hace falta procesarlo",
-  firma_invalida: "Firma inválida",
-  json_invalido: "Mensaje dañado",
-  tenant_id_ausente: "No dice de qué cuenta es",
-  tenant_no_existe: "La cuenta no existe",
-  customer_no_coincide: "El cliente no coincide",
-  email_no_coincide: "El correo no coincide",
-  error_interno: "Error al procesar",
-};
+const NOMBRE_MOTIVO_BITACORA: Readonly<Record<string, string>> = etiquetasTraducidas(
+  ["aplicado", "duplicado", "fuera_de_orden", "evento_no_reconocido", "firma_invalida", "json_invalido", "tenant_id_ausente", "tenant_no_existe", "customer_no_coincide", "email_no_coincide", "error_interno"] as const,
+  (m) => `superadmin.comercial.fact.motivo.${m}` as const,
+  superadminComercial,
+);
 
 function badgeResultadoBitacora(result: ResultadoBitacora) {
   const tone = result === "procesado" ? "success" : result === "rechazado" || result === "error" ? "danger" : "neutral";
@@ -115,25 +105,21 @@ function badgeResultadoBitacora(result: ResultadoBitacora) {
 }
 
 
-const NOMBRE_ESTADO: Record<EstadoBilling, string> = {
-  sin_suscripcion: "Sin suscripción",
-  activa: "Activa",
-  pago_pendiente: "Moroso",
-  cancelada: "Cancelada",
-};
+const NOMBRE_ESTADO: Readonly<Record<EstadoBilling, string>> = etiquetasTraducidas(["sin_suscripcion", "activa", "pago_pendiente", "cancelada"] as const, (e) => `superadmin.comercial.fact.estado.${e}` as const, superadminComercial);
 
 /** Tipos de aviso de Stripe que Atiende maneja; otro se muestra con su clave. */
-const NOMBRE_EVENTO: Readonly<Record<string, string>> = {
-  "checkout.session.completed": "Pago del enlace",
-  "customer.subscription.created": "Suscripción creada",
-  "customer.subscription.updated": "Suscripción actualizada",
-  "customer.subscription.deleted": "Suscripción cancelada",
-  "invoice.payment_failed": "Pago rechazado",
-  "invoice.payment_succeeded": "Pago recibido",
-  "invoice.paid": "Pago recibido",
-};
+const CLAVE_EVENTO = {
+  "checkout.session.completed": "superadmin.comercial.fact.evento.enlace",
+  "customer.subscription.created": "superadmin.comercial.fact.evento.creada",
+  "customer.subscription.updated": "superadmin.comercial.fact.evento.actualizada",
+  "customer.subscription.deleted": "superadmin.comercial.fact.evento.cancelada",
+  "invoice.payment_failed": "superadmin.comercial.fact.evento.rechazado",
+  "invoice.payment_succeeded": "superadmin.comercial.fact.evento.recibido",
+  "invoice.paid": "superadmin.comercial.fact.evento.recibido",
+} as const;
+const NOMBRE_EVENTO: Readonly<Record<string, string>> = etiquetasTraducidas(Object.keys(CLAVE_EVENTO) as (keyof typeof CLAVE_EVENTO)[], (e) => CLAVE_EVENTO[e], superadminComercial);
 
-const fechaHora = (iso: string) => new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+const fechaHora = (iso: string) => new Date(iso).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
 
 const FILTROS: readonly FiltroEstado[] = ["todos", "activa", "pago_pendiente", "sin_suscripcion", "cancelada"];
 
@@ -143,15 +129,14 @@ function mxn(monto: number | null): string {
 
 function fecha(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString(localeActivo(), { year: "numeric", month: "short", day: "numeric" });
 }
 
 function antiguedad(iso: string): string {
   const dias = Math.floor((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24));
-  const con = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
-  if (dias < 30) return con(dias, "día", "días");
-  if (dias < 365) return con(Math.floor(dias / 30), "mes", "meses");
-  return con(Math.floor(dias / 365), "año", "años");
+  if (dias < 30) return tr("superadmin.comercial.dias", { count: dias });
+  if (dias < 365) return tr("superadmin.comercial.meses", { count: Math.floor(dias / 30) });
+  return tr("superadmin.comercial.anios", { count: Math.floor(dias / 365) });
 }
 
 function badgeEstado(estado: EstadoBilling) {
@@ -165,7 +150,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string; code?: string } | null;
-    const err = new Error(body?.message ?? "No se pudo completar la solicitud.") as Error & { code?: string; status?: number };
+    const err = new Error(body?.message ?? tr("superadmin.comercial.errSolicitud")) as Error & { code?: string; status?: number };
     err.code = body?.code;
     err.status = res.status;
     throw err;
@@ -174,7 +159,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
 }
 
 function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUrl: string; readonly token: string; readonly org: OrganizacionFacturacion; readonly onClose: () => void }) {
-  const t = useT(superadminCostos);
+  const t = useT(comun, superadminComercial, superadminCostos);
   const [priceId, setPriceId] = useState(org.priceId ?? "");
   // Sugerencia inicial real (staff activo per-seat, o lo ya contratado como
   // último recurso) -- nunca por debajo de 1: un checkout de 0 asientos no es
@@ -242,7 +227,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
       anchoClase="max-w-lg"
       footer={
         <Button type="button" variant="outline" onClick={onClose}>
-          Cerrar
+          {t("comun.cerrar")}
         </Button>
       }
     >
@@ -259,7 +244,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
         )}
 
         {!url ? (
-          <form onSubmit={generar} className="flex flex-col gap-3">
+          <form onSubmit={generar} className="flex flex-col gap-3" noValidate>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="checkout-price-id">{t("superadmin.costos.fact.enlacePrecio")}</Label>
               <Input id="checkout-price-id" value={priceId} onChange={(e) => setPriceId(e.target.value)} placeholder="price_..." required />
@@ -287,7 +272,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
               <Input id="checkout-url" readOnly value={url} className="text-xs" />
               <Button type="button" variant="outline" size="sm" onClick={() => void copiar()}>
                 <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
-                {copiado ? "Copiado" : "Copiar"}
+                {copiado ? t("superadmin.comercial.copiado") : t("superadmin.comercial.copiar")}
               </Button>
             </div>
             <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => setUrl(null)}>
@@ -301,7 +286,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
 }
 
 export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Costos y facturación: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean }) {
-  const t = useT(superadminCostos);
+  const t = useT(comun, superadminComercial, superadminCostos);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [organizaciones, setOrganizaciones] = useState<readonly OrganizacionFacturacion[] | null>(null);
   const [eventos, setEventos] = useState<{ eventos: readonly EventoWebhook[]; total: number } | null>(null);
@@ -330,7 +315,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
       const pagina = await fetchJson<PaginaBitacora>(apiBaseUrl, token, `/superadmin/facturacion/webhooks-bitacora?${params.toString()}`);
       setBitacora(pagina);
     } catch {
-      setBitacoraError("No se pudieron cargar los movimientos de Stripe.");
+      setBitacoraError(t("superadmin.comercial.fact.errMov"));
     } finally {
       setBitacoraCargando(false);
     }
@@ -353,7 +338,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
       setOrganizaciones(orgs.organizaciones);
       setEventos(ev);
     } catch {
-      setError("No se pudo cargar la facturación.");
+      setError(t("superadmin.comercial.fact.errCarga"));
     } finally {
       setCargando(false);
     }
@@ -369,7 +354,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
   }, [organizaciones, filtro]);
 
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!resumen || !organizacionesFiltradas || !eventos) return <EstadoCargando etiqueta="Cargando facturación…" />;
+  if (!resumen || !organizacionesFiltradas || !eventos) return <EstadoCargando etiqueta={t("superadmin.comercial.fact.cargando")} />;
 
   const colsCuentas: readonly DataTableColumna<OrganizacionFacturacion>[] = [
     { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.name}</span> },
@@ -416,12 +401,12 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <EncabezadoPagina
         incrustada={incrustada}
-        titulo="Facturación"
+        titulo={t("superadmin.comercial.fact.titulo")}
         descripcion={t("superadmin.costos.fact.descripcion")}
         acciones={
           <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
             <RefreshCw className={cargando ? "animate-spin" : undefined} />
-            {cargando ? "Actualizando…" : "Actualizar"}
+            {cargando ? t("superadmin.comercial.actualizando") : t("superadmin.comercial.actualizar")}
           </Button>
         }
       />
@@ -453,7 +438,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
           </NativeSelect>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.costos.fact.cuentas")} columnas={colsCuentas} filas={organizacionesFiltradas} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizacionesFiltradas, 15)} vacio={{ mensaje: "Ninguna cuenta coincide con este filtro." }} />
+          <DataTable etiqueta={t("superadmin.costos.fact.cuentas")} columnas={colsCuentas} filas={organizacionesFiltradas} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizacionesFiltradas, 15)} vacio={{ mensaje: t("superadmin.comercial.fact.filtroVacio") }} />
         </CardContent>
       </Card>
 
@@ -532,7 +517,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
           {bitacoraError && !bitacora ? (
             <EstadoError compacto mensaje={bitacoraError} onReintentar={() => void cargarBitacora()} />
           ) : bitacoraCargando && !bitacora ? (
-            <EstadoCargando etiqueta="Cargando movimientos…" />
+            <EstadoCargando etiqueta={t("superadmin.comercial.fact.cargandoMov")} />
           ) : !bitacora ? null : !bitacora.disponible ? (
             <>
               <p className="text-sm text-muted-foreground">{t(eventos.eventos.length === 0 ? "superadmin.costos.fact.logSinEventos" : "superadmin.costos.fact.logNoDisponible")}</p>
@@ -553,15 +538,15 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
               {bitacora.total > BITACORA_LIMIT && (
                 <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                   <span>
-                    {bitacoraOffset + 1}–{Math.min(bitacoraOffset + BITACORA_LIMIT, bitacora.total)} de {bitacora.total}
+                    {t("superadmin.comercial.rango", { desde: bitacoraOffset + 1, hasta: Math.min(bitacoraOffset + BITACORA_LIMIT, bitacora.total), total: bitacora.total })}
                   </span>
                   <div className="flex gap-2">
                     <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset === 0 || bitacoraCargando} onClick={() => setBitacoraOffset(Math.max(0, bitacoraOffset - BITACORA_LIMIT))}>
                       <ChevronLeft strokeWidth={1.75} />
-                      Anterior
+                      {t("superadmin.comercial.anterior")}
                     </Button>
                     <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset + BITACORA_LIMIT >= bitacora.total || bitacoraCargando} onClick={() => setBitacoraOffset(bitacoraOffset + BITACORA_LIMIT)}>
-                      Siguiente
+                      {t("superadmin.comercial.siguiente")}
                       <ChevronRight strokeWidth={1.75} />
                     </Button>
                   </div>

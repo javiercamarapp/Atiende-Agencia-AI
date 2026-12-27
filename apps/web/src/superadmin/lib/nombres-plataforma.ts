@@ -1,6 +1,6 @@
 // Nombres legibles de lo que la API manda con su clave interna: rutas de tareas automaticas, roles de agentes, colas de mensajes, titulos de
 // alerta y personas (UUID). Una clave sin nombre conocido se muestra tal cual (nunca se inventa); la clave original va en `title`.
-import { registrarModuloEs } from "@atiende/ui";
+import { localeActivo, registrarModuloEs } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
@@ -88,7 +88,7 @@ export function idCorto(id: string): string {
 }
 
 /** Id de la persona en sesion (`sub` del token); null si el token no lo trae. */
-function idEnSesion(token: string): string | null {
+export function idEnSesion(token: string): string | null {
   try {
     const b64 = (token.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
     const carga = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "="))) as { sub?: unknown };
@@ -109,7 +109,7 @@ export function nombrePersona(t: Traductor, id: string | null, token: string, no
 /** «2026-12» -> «diciembre de 2026». */
 export function mesLegible(mes: string): string {
   const d = new Date(`${mes}-15T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? mes : d.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? mes : d.toLocaleDateString(localeActivo(), { month: "long", year: "numeric" });
 }
 
 /** Paginacion de `DataTable` solo cuando hace falta: una tabla corta no lleva pie «Mostrando 1–3 de 3». */

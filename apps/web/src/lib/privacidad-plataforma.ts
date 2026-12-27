@@ -2,7 +2,11 @@
 // retencion por organizacion, bloqueo y registro de purgas y aviso versionado. Backend:
 // apps/api/src/routes/superadmin-privacidad.ts (/superadmin/privacidad/*) y
 // apps/api/src/routes/privacidad-org.ts (/v1/privacidad/*). Documentacion operativa, NO asesoria legal.
+import { etiquetasTraducidas, localeActivo, traductorActivo } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
+import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
+
+const t = traductorActivo(superadminComercial);
 
 export type EstadoPlazo = "vencida" | "por_vencer" | "en_plazo" | "sin_plazo" | "cerrada";
 
@@ -45,25 +49,17 @@ export interface PlazosReferencia {
   readonly porVencerDias: number;
 }
 
-export const DERECHO_ETIQUETA: Readonly<Record<string, string>> = { acceso: "Acceso", rectificacion: "Rectificación", cancelacion: "Cancelación", oposicion: "Oposición" };
+export const DERECHO_ETIQUETA: Readonly<Record<string, string>> = etiquetasTraducidas(["acceso", "rectificacion", "cancelacion", "oposicion"] as const, (k) => `superadmin.comercial.priv.derecho.${k}` as const, superadminComercial);
 
 export const VERTICAL_ETIQUETA: Readonly<Record<string, string>> = { restaurantes: "Restaurantes" };
 
-export const ESTADO_ARCO_ETIQUETA: Readonly<Record<string, string>> = {
-  por_confirmar: "Por confirmar",
-  abierta: "Recibida",
-  en_proceso: "En proceso",
-  bloqueada: "Bloqueada",
-  resuelta: "Resuelta",
-  rechazada: "Rechazada",
-  cerrada: "Cerrada",
-};
+export const ESTADO_ARCO_ETIQUETA: Readonly<Record<string, string>> = etiquetasTraducidas(["por_confirmar", "abierta", "en_proceso", "bloqueada", "resuelta", "rechazada", "cerrada"] as const, (k) => `superadmin.comercial.priv.estado.${k}` as const, superadminComercial);
 
-export const PLAZO_ETIQUETA: Readonly<Record<EstadoPlazo, string>> = { vencida: "Vencida", por_vencer: "Por vencer", en_plazo: "En plazo", sin_plazo: "Sin plazo", cerrada: "Cerrada" };
+export const PLAZO_ETIQUETA: Readonly<Record<EstadoPlazo, string>> = etiquetasTraducidas(["vencida", "por_vencer", "en_plazo", "sin_plazo", "cerrada"] as const, (k) => `superadmin.comercial.priv.plazo.${k}` as const, superadminComercial);
 
 export const PLAZO_TONO: Readonly<Record<EstadoPlazo, StatusTone>> = { vencida: "danger", por_vencer: "warning", en_plazo: "success", sin_plazo: "neutral", cerrada: "neutral" };
 
-export const PURGA_ETIQUETA: Readonly<Record<string, string>> = { ok: "Ejecutada", simulacion: "Simulación", bloqueada: "Bloqueada", sin_ejecutor: "La corre el sistema" };
+export const PURGA_ETIQUETA: Readonly<Record<string, string>> = etiquetasTraducidas(["ok", "simulacion", "bloqueada", "sin_ejecutor"] as const, (k) => `superadmin.comercial.priv.purga.${k}` as const, superadminComercial);
 
 export const PURGA_TONO: Readonly<Record<string, StatusTone>> = { ok: "success", simulacion: "info", bloqueada: "warning", sin_ejecutor: "neutral" };
 
@@ -77,15 +73,15 @@ export const ORIGEN_ETIQUETA: Readonly<Record<string, string>> = { organizacion:
 /** "vence en 3 días", "venció hace 2 días", "vence hoy". */
 export function textoPlazo(plazo: SolicitudArcoPlataforma["plazo"]): string {
   if (plazo.estado === "cerrada") return "—";
-  if (plazo.diasRestantes === null) return "Sin plazo registrado";
-  if (plazo.estado === "vencida") return plazo.diasRestantes === 0 ? "Venció hoy" : `Venció hace ${Math.abs(plazo.diasRestantes)} día${Math.abs(plazo.diasRestantes) === 1 ? "" : "s"}`;
-  if (plazo.diasRestantes === 0) return "Vence hoy";
-  return `Vence en ${plazo.diasRestantes} día${plazo.diasRestantes === 1 ? "" : "s"}`;
+  if (plazo.diasRestantes === null) return t("superadmin.comercial.priv.sinPlazoReg");
+  if (plazo.estado === "vencida") return plazo.diasRestantes === 0 ? t("superadmin.comercial.priv.vencioHoy") : t("superadmin.comercial.priv.vencio", { count: Math.abs(plazo.diasRestantes) });
+  if (plazo.diasRestantes === 0) return t("superadmin.comercial.priv.venceHoy");
+  return t("superadmin.comercial.priv.vence", { count: plazo.diasRestantes });
 }
 
 export function fechaMs(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return "—";
-  return new Date(ms).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(ms).toLocaleDateString(localeActivo(), { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function etiquetaClase(clase: string | null): string {
@@ -104,7 +100,7 @@ export async function llamarJson<T>(fetchImpl: typeof fetch, url: string, token:
   const res = await fetchImpl(url, { method: init.method ?? "GET", headers, ...(body !== undefined ? { body } : {}) });
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(err?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(err?.message ?? t("superadmin.comercial.errSolicitud"));
   }
   return (await res.json()) as T;
 }

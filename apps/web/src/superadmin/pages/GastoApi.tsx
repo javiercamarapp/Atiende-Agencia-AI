@@ -82,6 +82,14 @@ function BarraTope({ pct, alerta }: { readonly pct: number; readonly alerta: boo
   );
 }
 
+/** Mismos límites que los campos (mínimo US$1; aviso de 1 a 100 %, vacío = 80), dichos en la pantalla y no por el navegador. */
+export function revisarTope(tope: string, aviso: string): string | null {
+  const monto = Number(tope);
+  if (!tope.trim() || !Number.isFinite(monto) || monto < 1) return "Escribe un tope de US$1 o más.";
+  const pct = Number(aviso || 80);
+  return Number.isFinite(pct) && pct >= 1 && pct <= 100 ? null : "El aviso va de 1 a 100 %.";
+}
+
 export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Consumo de IA: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean }) {
   const t = useT(superadminCostos);
   const [from, setFrom] = useState(hace30DiasIso());
@@ -133,16 +141,14 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
     e.preventDefault();
     if (!editando) return;
     const monto = Number(editandoTope);
-    if (!Number.isFinite(monto) || monto <= 0) {
-      setFormError("El tope mensual debe ser un número positivo (USD).");
-      return;
-    }
+    const invalido = revisarTope(editandoTope, editandoAlerta);
+    if (invalido) return setFormError(invalido);
     setFormError(null);
     setGuardando(true);
     try {
       await fetchJson(apiBaseUrl, token, `/superadmin/gasto-api/organizaciones/${editando.organizationId}/tope`, {
         method: "PUT",
-        body: JSON.stringify({ monthlyCapUsd: monto, alertThresholdPct: Number(editandoAlerta) || 80 }),
+        body: JSON.stringify({ monthlyCapUsd: monto, alertThresholdPct: Number(editandoAlerta || 80) }),
       });
       setEditando(null);
       await cargar();
@@ -164,16 +170,14 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
   async function guardarTopePlataforma(e: FormEvent) {
     e.preventDefault();
     const monto = Number(topePlataforma);
-    if (!Number.isFinite(monto) || monto <= 0) {
-      setFormError("El tope global debe ser un número positivo (USD).");
-      return;
-    }
+    const invalido = revisarTope(topePlataforma, alertaPlataforma);
+    if (invalido) return setFormError(invalido);
     setFormError(null);
     setGuardando(true);
     try {
       await fetchJson(apiBaseUrl, token, "/superadmin/gasto-api/plataforma/tope", {
         method: "PUT",
-        body: JSON.stringify({ monthlyCapUsd: monto, alertThresholdPct: Number(alertaPlataforma) || 80 }),
+        body: JSON.stringify({ monthlyCapUsd: monto, alertThresholdPct: Number(alertaPlataforma || 80) }),
       });
       setEditandoPlataforma(false);
       await cargar();
@@ -309,7 +313,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
           </>
         }
       >
-        <form id="form-tope-organizacion" onSubmit={guardarTopeOrganizacion} className="flex flex-col gap-3">
+        <form id="form-tope-organizacion" onSubmit={guardarTopeOrganizacion} className="flex flex-col gap-3" noValidate>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="tope-organizacion-monto">{t("superadmin.costos.gasto.topeMonto")}</Label>
             <Input id="tope-organizacion-monto" type="number" min="1" step="0.01" value={editandoTope} onChange={(e) => setEditandoTope(e.target.value)} required />
@@ -343,7 +347,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false }
           </>
         }
       >
-        <form id="form-tope-plataforma" onSubmit={guardarTopePlataforma} className="flex flex-col gap-3">
+        <form id="form-tope-plataforma" onSubmit={guardarTopePlataforma} className="flex flex-col gap-3" noValidate>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="tope-plataforma-monto">{t("superadmin.costos.gasto.topeMonto")}</Label>
             <Input id="tope-plataforma-monto" type="number" min="1" step="0.01" value={topePlataforma} onChange={(e) => setTopePlataforma(e.target.value)} required />

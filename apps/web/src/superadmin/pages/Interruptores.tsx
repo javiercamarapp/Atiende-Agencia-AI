@@ -166,7 +166,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
           </>
         }
       >
-        <form id="form-interruptor" onSubmit={aplicar} className="flex flex-col gap-3">
+        <form id="form-interruptor" onSubmit={aplicar} className="flex flex-col gap-3" noValidate>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="interruptor-motivo">{t("superadmin.operacion.int.motivo")}</Label>
             <Textarea id="interruptor-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder={t("superadmin.operacion.int.motivoEjemplo")} required />

@@ -9,19 +9,22 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Bell } from "lucide-react";
 import { useT, VerticalShell, VerticalShellEstado } from "@atiende/ui";
-import type { BottomNavItem, SidebarPiePildora, SidebarSection, Traductor } from "@atiende/ui";
+import type { BottomNavItem, Clave, DestinoBusqueda, SidebarPiePildora, SidebarSection, Traductor } from "@atiende/ui";
 import { logout } from "../lib/auth-client.ts";
 import { useNotifications } from "../lib/useNotifications.ts";
 import { MARGEN_RENOVACION_MS, clearSuperadminSession, persistSuperadminSession, readPersistedSuperadminSession, renovarSesionSuperadmin, venceTokenEnMs } from "./lib/auth-client.ts";
 import type { LoginSession } from "./lib/auth-client.ts";
 import { ImpersonacionBanner } from "./components/ImpersonacionBanner.tsx";
 import { AvisoCifrasCerradas, StepUpDialog } from "./components/StepUpDialog.tsx";
-import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN } from "./rutas.ts";
+import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN, PARTE_DIARIO } from "./rutas.ts";
 import { claveRutaSuperadmin } from "./rutas-i18n.ts";
 import { limpiarStepUp } from "./lib/stepup.ts";
 import { nav } from "@atiende/ui/i18n/nav";
 import { shell } from "@atiende/ui/i18n/shell";
 import { consola } from "@atiende/ui/i18n/consola";
+import { superadminOrganizaciones } from "@atiende/ui/i18n/superadmin/organizaciones";
+import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
+import { superadminResumen } from "@atiende/ui/i18n/superadmin/resumen";
 
 export interface SuperAdminShellProps {
   readonly apiBaseUrl: string;
@@ -37,7 +40,39 @@ const etiqueta = (t: Traductor, r: { readonly to: string; readonly label: string
 };
 
 export function construirSecciones(t: Traductor): SidebarSection[] {
-  return [{ title: t("nav.resumen"), siempreAbierto: true, items: PAGINAS_SUPERADMIN.map((i) => ({ ...i, label: etiqueta(t, i) })) }];
+  return [{ title: t("consola.consolaAtiende"), siempreAbierto: true, items: PAGINAS_SUPERADMIN.map((i) => ({ ...i, label: etiqueta(t, i) })) }];
+}
+
+/** Pestañas de cada pagina (`?tab=`), para que el buscador las encuentre: ruta de la pagina, valor de la pestaña y clave de su nombre. */
+const PESTANAS_BUSCABLES: readonly (readonly [ruta: string, valor: string, clave: Clave])[] = [
+  ["/superadmin/organizaciones", "gestion", "superadmin.organizaciones.tab.gestion"],
+  ["/superadmin/organizaciones", "entradas", "superadmin.paginas.cuentas.tab.entradas"],
+  ["/superadmin/agentes", "whatsapp", "superadmin.paginas.agentes.tab.whatsapp"],
+  ["/superadmin/agentes", "modelos", "superadmin.paginas.agentes.tab.modelos"],
+  ["/superadmin/costos-facturacion", "consumo", "superadmin.paginas.costos.tab.consumo"],
+  ["/superadmin/costos-facturacion", "facturacion", "superadmin.paginas.costos.tab.facturacion"],
+  ["/superadmin/costos-facturacion", "costos", "superadmin.paginas.costos.tab.costos"],
+  ["/superadmin/costos-facturacion", "pyl", "superadmin.paginas.costos.tab.pyl"],
+  ["/superadmin/costos-facturacion", "contratos", "superadmin.paginas.costos.tab.contratos"],
+  ["/superadmin/costos-facturacion", "planes", "superadmin.paginas.costos.tab.planes"],
+  ["/superadmin/operacion", "salud", "superadmin.paginas.operacion.tab.salud"],
+  ["/superadmin/operacion", "interruptores", "superadmin.paginas.operacion.tab.interruptores"],
+  ["/superadmin/operacion", "integraciones", "superadmin.paginas.operacion.tab.integraciones"],
+  ["/superadmin/seguridad", "mfa", "superadmin.paginas.seguridad.tab.mfa"],
+  ["/superadmin/seguridad", "denegaciones", "superadmin.paginas.seguridad.tab.denegaciones"],
+  ["/superadmin/privacidad", "arco", "superadmin.paginas.privacidad.tab.arco"],
+  ["/superadmin/privacidad", "cuentas", "superadmin.paginas.privacidad.tab.cuentas"],
+  ["/superadmin/privacidad", "supresion", "superadmin.paginas.privacidad.tab.supresion"],
+  ["/superadmin/privacidad", "purgas", "superadmin.paginas.privacidad.tab.purgas"],
+];
+
+/** Destinos del buscador que no son del menu: las pestañas de cada pagina y el parte diario. */
+export function construirDestinos(t: Traductor): DestinoBusqueda[] {
+  const pestanas = PESTANAS_BUSCABLES.map(([ruta, valor, clave]) => {
+    const pagina = PAGINAS_SUPERADMIN.find((p) => p.to === ruta);
+    return { titulo: t(clave), detalle: pagina ? etiqueta(t, pagina) : undefined, to: `${ruta}?tab=${valor}` };
+  });
+  return [...pestanas, { titulo: t("superadmin.resumen.titulo"), detalle: t("nav.resumen"), to: PARTE_DIARIO }];
 }
 
 /** Barra inferior móvil: los destinos de uso diario; el último lugar es "Más" (lo agrega `VerticalShell`) y lista el menú completo. */
@@ -48,8 +83,9 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   const [loggingOut, setLoggingOut] = useState(false);
   const [resuelto, setResuelto] = useState(false);
   const [recarga, setRecarga] = useState(0);
-  const t = useT(nav, shell, consola);
+  const t = useT(nav, shell, consola, superadminPaginas, superadminOrganizaciones, superadminResumen);
   const SECTIONS = useMemo(() => construirSecciones(t), [t]);
+  const DESTINOS = useMemo(() => construirDestinos(t), [t]);
   const MOBILE_ITEMS = useMemo(() => construirMovil(t), [t]);
   useEffect(() => {
     let vivo = true;
@@ -141,6 +177,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
         vertical="superadmin"
         sections={SECTIONS}
         sidebarPie={pie}
+        destinosBusqueda={DESTINOS}
         mobileItems={MOBILE_ITEMS}
         user={user}
         onLogout={() => void handleLogout()}

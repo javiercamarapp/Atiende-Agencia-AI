@@ -97,7 +97,7 @@ export const superadminCostosEn: Traduccion<typeof superadminCostos> = {
   "superadmin.costos.fact.enlaceNota": "Creates a link for the account to pay its subscription. It charges nothing by itself.",
   "superadmin.costos.fact.enlacePrecio": "Stripe price",
   "superadmin.costos.fact.enlaceAsientos": "Seats",
-  "superadmin.costos.fact.enlaceSugerido": "In use today: {n}",
+  "superadmin.costos.fact.enlaceSugerido": "To bill for the current team: {n}",
   "superadmin.costos.fact.enlaceCrear": "Create link",
   "superadmin.costos.fact.enlaceCreando": "Creating…",
   "superadmin.costos.fact.enlaceOtro": "Create another",

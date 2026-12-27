@@ -162,6 +162,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       id: "acciones",
       encabezado: t("superadmin.organizaciones.col.acciones"),
       etiqueta: "",
+      className: "col-fija-der",
       alinear: "right",
       ocultarEnTarjeta: false,
       celda: (f) => (
@@ -247,6 +248,8 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
               <CardContent>
                 {resumen.estado === "cargando" ? (
                   <p className="text-ui text-muted-foreground">{t("comun.cargando")}</p>
+                ) : resumen.estado === "error" ? (
+                  <p className="text-ui text-muted-foreground">{resumen.mensaje}</p>
                 ) : (
                   <HBars datos={topCosto} formato="usd" sinDatos={noDisponible ? t("superadmin.organizaciones.top.sinMetricas") : t("superadmin.organizaciones.top.sinCosto")} />
                 )}

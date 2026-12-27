@@ -94,7 +94,6 @@ export const superadminAgentes = {
   "superadmin.agentes.wa.titulo": "Agente de WhatsApp y voz",
   "superadmin.agentes.wa.descripcion": "Atiende los mensajes de WhatsApp y las llamadas de los restaurantes.",
   "superadmin.agentes.wa.error": "No se pudo cargar la ficha del agente.",
-  "superadmin.agentes.noSePudo": "No se pudo cargar: {mensaje}",
   "superadmin.agentes.cargandoCorto": "Cargando…",
   "superadmin.agentes.wa.gastado": "Gasto",
   "superadmin.agentes.wa.sinGasto": "Sin dato de gasto.",

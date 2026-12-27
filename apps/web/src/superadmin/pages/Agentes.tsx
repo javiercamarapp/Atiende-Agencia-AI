@@ -238,6 +238,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
     {
       id: "palanca",
       encabezado: t("superadmin.agentes.col.interruptor"),
+      className: "col-fija-der",
       alinear: "right",
       celda: (a) => {
         const sw = a.interruptor;
