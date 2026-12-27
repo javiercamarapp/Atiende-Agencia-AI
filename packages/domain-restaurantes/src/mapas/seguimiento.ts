@@ -31,12 +31,13 @@ export function presentarSeguimiento(c: SeguimientoCrudo, ahoraMs: number): Segu
     venceAt: c.venceAt,
     sucursal: c.sucursal ? { lat: c.sucursal.lat, lng: c.sucursal.lng } : null,
     destino: c.destino ? { lat: c.destino.lat, lng: c.destino.lng, aproximado: c.destino.aproximado } : null,
+    viajeDirecto: c.viajeDirecto === true,
     repartidor:
       c.paso === "en_camino" && !c.conProblema && c.repartidor
         ? {
             nombre: c.repartidor.nombre,
             ubicacion: c.repartidor.ubicacion
-              ? { lat: c.repartidor.ubicacion.lat, lng: c.repartidor.ubicacion.lng, rumbo: c.repartidor.ubicacion.rumbo, antiguedadS: c.repartidor.ubicacion.antiguedadS }
+              ? { lat: c.repartidor.ubicacion.lat, lng: c.repartidor.ubicacion.lng, rumbo: c.repartidor.ubicacion.rumbo, recordedAt: c.repartidor.ubicacion.recordedAt, antiguedadS: c.repartidor.ubicacion.antiguedadS }
               : null,
           }
         : null,
@@ -51,7 +52,7 @@ export function presentarSeguimiento(c: SeguimientoCrudo, ahoraMs: number): Segu
     salioAt: new Date(p.salioMs).toISOString(),
     llegadaEstimadaAt: new Date(p.llegaMs).toISOString(),
     destino,
-    repartidor: { nombre: base.repartidor?.nombre ?? null, ubicacion: { lat: p.lat, lng: p.lng, rumbo: p.rumbo, antiguedadS: 0 } },
+    repartidor: { nombre: base.repartidor?.nombre ?? null, ubicacion: { lat: p.lat, lng: p.lng, rumbo: p.rumbo, recordedAt: new Date(ahoraMs).toISOString(), antiguedadS: 0 } },
     demostracion: true,
   };
 }

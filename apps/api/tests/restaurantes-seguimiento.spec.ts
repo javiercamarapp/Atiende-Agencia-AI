@@ -21,6 +21,7 @@ const CRUDO: SeguimientoCrudo = {
   venceAt: "2026-12-28T00:00:00Z",
   sucursal: { lat: 20.97, lng: -89.62 },
   destino: { lat: 20.98, lng: -89.61, aproximado: false },
+  viajeDirecto: true,
   repartidor: { nombre: "Ramiro", ubicacion: { lat: 20.975, lng: -89.615, rumbo: 45, recordedAt: "2026-12-27T18:25:00Z", antiguedadS: 12 } },
 };
 
@@ -94,8 +95,8 @@ describe("lectura publica", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     expect(r.headers.get("x-robots-tag")).toContain("noindex");
     const cuerpo = (await r.json()) as Record<string, unknown>;
-    expect(Object.keys(cuerpo).sort()).toEqual(["conProblema", "demostracion", "destino", "llegadaEstimadaAt", "paso", "recibidoAt", "repartidor", "restaurante", "salioAt", "sucursal", "sucursalNombre", "venceAt"]);
-    expect(cuerpo.repartidor).toEqual({ nombre: "Ramiro", ubicacion: { lat: 20.975, lng: -89.615, rumbo: 45, antiguedadS: 12 } });
+    expect(Object.keys(cuerpo).sort()).toEqual(["conProblema", "demostracion", "destino", "llegadaEstimadaAt", "paso", "recibidoAt", "repartidor", "restaurante", "salioAt", "sucursal", "sucursalNombre", "venceAt", "viajeDirecto"]);
+    expect(cuerpo.repartidor).toEqual({ nombre: "Ramiro", ubicacion: { lat: 20.975, lng: -89.615, rumbo: 45, recordedAt: "2026-12-27T18:25:00Z", antiguedadS: 12 } });
     expect(cuerpo.demostracion).toBe(false);
     expect(JSON.stringify(cuerpo)).not.toMatch(new RegExp(`${PEDIDO}|Privada|9991234567`));
   });

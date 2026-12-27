@@ -217,6 +217,8 @@ export interface SeguimientoCrudo {
   readonly venceAt: string;
   readonly sucursal: { readonly lat: number; readonly lng: number } | null;
   readonly destino: { readonly lat: number; readonly lng: number; readonly aproximado: boolean } | null;
+  /** El repartidor no lleva otra entrega: la llegada se puede calcular por la ruta directa. */
+  readonly viajeDirecto: boolean;
   readonly repartidor: {
     readonly nombre: string | null;
     readonly ubicacion: { readonly lat: number; readonly lng: number; readonly rumbo: number | null; readonly recordedAt: string; readonly antiguedadS: number } | null;
@@ -235,9 +237,10 @@ export interface SeguimientoPublico {
   readonly venceAt: string;
   readonly sucursal: { readonly lat: number; readonly lng: number } | null;
   readonly destino: { readonly lat: number; readonly lng: number; readonly aproximado: boolean } | null;
+  readonly viajeDirecto: boolean;
   readonly repartidor: {
     readonly nombre: string | null;
-    readonly ubicacion: { readonly lat: number; readonly lng: number; readonly rumbo: number | null; readonly antiguedadS: number } | null;
+    readonly ubicacion: { readonly lat: number; readonly lng: number; readonly rumbo: number | null; readonly recordedAt: string; readonly antiguedadS: number } | null;
   } | null;
   readonly demostracion: boolean;
 }

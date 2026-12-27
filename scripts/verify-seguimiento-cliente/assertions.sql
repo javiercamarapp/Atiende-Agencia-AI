@@ -196,7 +196,7 @@ select public.t_como('');
 select public.t_exigir(restaurantes.seguimiento_publico(repeat('a', 64))->'repartidor'->>'nombre' = 'Ramiro', 'nombre de pila');
 select public.t_exigir((restaurantes.seguimiento_publico(repeat('a', 64))->'repartidor'->'ubicacion'->>'lat')::numeric = 20.975, 'posicion');
 select public.t_exigir(restaurantes.seguimiento_publico(repeat('a', 64))->'destino' = '{"lat": 20.9812, "lng": -89.6112, "aproximado": false}'::jsonb, 'destino redondeado');
-select public.t_exigir((select string_agg(k, ',' order by k) from jsonb_object_keys(restaurantes.seguimiento_publico(repeat('a', 64))) k) = 'con_problema,destino,interno,llegada_estimada_at,paso,recibido_at,repartidor,restaurante,salio_at,sucursal,sucursal_nombre,vence_at', 'claves cerradas');
+select public.t_exigir((select string_agg(k, ',' order by k) from jsonb_object_keys(restaurantes.seguimiento_publico(repeat('a', 64))) k) = 'con_problema,destino,interno,llegada_estimada_at,paso,recibido_at,repartidor,restaurante,salio_at,sucursal,sucursal_nombre,vence_at,viaje_directo', 'claves cerradas');
 select (restaurantes.seguimiento_publico(repeat('a', 64))::text ~* 'secreto|privada|123 4567|988601|988602|00000000-0000-0000-0000-0000000ed814')::int as filtra_deberia_ser_0;
 rollback;
 
@@ -254,3 +254,39 @@ select public.t_como('');
 select (restaurantes.seguimiento_publico(repeat('a', 64))->'interno'->>'es_demo')::boolean::int as con_marca_deberia_ser_1;
 rollback;
 
+\echo '=== C6. con otra entrega en el mismo viaje solo se sabe que no es directo ==='
+begin;
+set local role authenticated;
+select public.t_como('00000000-0000-0000-0000-0000000ed811');
+select public.t_exigir(restaurantes.seguimiento_crear('00000000-0000-0000-0000-0000000ed801', '00000000-0000-0000-0000-0000000ed8c1', repeat('a', 64))->>'resultado' = 'creado', 'se crea');
+select public.t_como('');
+select public.t_exigir((restaurantes.seguimiento_publico(repeat('a', 64))->>'viaje_directo')::boolean, 'directo');
+reset role;
+update restaurantes.orders set status = 'en_camino' where id = '00000000-0000-0000-0000-0000000ed8c2';
+set local role authenticated;
+select public.t_como('');
+select (restaurantes.seguimiento_publico(repeat('a', 64))->>'viaje_directo')::boolean::int as directo_deberia_ser_0;
+rollback;
+
+-- D. Consultas que la API corre con la sesion de la persona (PostgresMapasRepository): paradasRepartidor y pedidosDeDemostracion.
+\echo '=== D1. el repartidor lee sus paradas abiertas con destino y sucursal; otro repartidor, ninguna ==='
+begin;
+set local role authenticated;
+select public.t_como('00000000-0000-0000-0000-0000000ed814');
+select public.t_exigir((select count(*) from restaurantes.orders o left join restaurantes.branch_detail bd on bd.property_id = o.property_id
+  where o.organization_id = '00000000-0000-0000-0000-0000000ed801' and o.assigned_repartidor_id = '00000000-0000-0000-0000-0000000ed814'
+    and o.status in ('preparando', 'listo_para_recoger', 'en_camino') and coalesce(o.canal, 'domicilio') = 'domicilio' and bd.lat = 20.97) = 2, 'sus dos paradas');
+select public.t_como('00000000-0000-0000-0000-0000000ed817');
+select count(*) as ajenas_deberia_ser_0 from restaurantes.orders o where o.assigned_repartidor_id = '00000000-0000-0000-0000-0000000ed814';
+rollback;
+
+\echo '=== D2. pedidos de demostracion: solo con la marca Y telefono del rango ficticio ==='
+begin;
+update restaurantes.orders set customer_phone = '+520001000012' where id = '00000000-0000-0000-0000-0000000ed8c3';
+create temp view t_demo as select o.id from restaurantes.orders o join restaurantes.demo_organization d on d.organization_id = o.organization_id
+  where o.organization_id = '00000000-0000-0000-0000-0000000ed801' and o.property_id = '00000000-0000-0000-0000-0000000ed8a1' and coalesce(o.canal, 'domicilio') = 'domicilio'
+    and left(right(regexp_replace(o.customer_phone, '[^0-9]', '', 'g'), 10), 4) = any (array['0001', '0009']);
+select public.t_exigir((select count(*) from t_demo) = 0, 'cuenta real: ninguno');
+insert into restaurantes.demo_organization (organization_id, seed_version) values ('00000000-0000-0000-0000-0000000ed801', 'verify');
+select count(*) as solo_el_ficticio_deberia_ser_1 from t_demo;
+rollback;

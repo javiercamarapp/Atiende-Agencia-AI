@@ -18,7 +18,7 @@
 --   * seguimiento_publico: SECURITY DEFINER, search_path fijo, revoke de public/anon, grant a authenticated SOLO porque la sesion de sistema corre con
 --     ese rol; exige auth.uid() nulo (un usuario recibe 42501). Forma cerrada: paso, nombre del restaurante y de la sucursal, horas, punto de la sucursal, punto de
 --     entrega redondeado a 4 decimales (~11 m), nombre de pila del repartidor y su ultima posicion. SIN telefono, SIN nombre del cliente, SIN direccion
---     escrita, SIN total ni productos, SIN otros pedidos del viaje. La posicion y el nombre del repartidor salen UNICAMENTE con ESTE pedido
+--     escrita, SIN total ni productos, SIN otros pedidos del viaje (solo si el viaje es directo o no). La posicion y el nombre del repartidor salen UNICAMENTE con ESTE pedido
 --     `en_camino`, con un ping posterior a su salida y de menos de 10 minutos. `interno` (id del pedido y marca demo) es para el servidor: la API lo
 --     consume y no lo devuelve.
 --
@@ -193,6 +193,10 @@ begin
     'sucursal', case when bd.lat is null or bd.lng is null then null else jsonb_build_object('lat', bd.lat, 'lng', bd.lng) end,
     'destino', case when o.destino_fuente is null then null else jsonb_build_object(
       'lat', round(o.destino_lat::numeric, 4), 'lng', round(o.destino_lng::numeric, 4), 'aproximado', o.destino_fuente = 'zona_centroide') end,
+    -- Solo un si o no: con mas entregas en el mismo viaje, calcular la llegada por la ruta directa seria mentir. No dice cuantas ni cuales.
+    'viaje_directo', o.status = 'en_camino' and o.assigned_repartidor_id is not null and not exists (
+      select 1 from restaurantes.orders x
+      where x.organization_id = o.organization_id and x.assigned_repartidor_id = o.assigned_repartidor_id and x.status = 'en_camino' and x.id <> o.id),
     'repartidor', case when o.status <> 'en_camino' or o.assigned_repartidor_id is null then null else jsonb_build_object(
       -- Solo el nombre de pila: ni apellidos, ni id, ni telefono.
       'nombre', (select nullif(left(split_part(btrim(s.full_name), ' ', 1), 40), '') from core.staff_user s where s.id = o.assigned_repartidor_id),
