@@ -121,8 +121,8 @@ describe("Mis entregas del chofer ES/EN", () => {
   it("en ingles la tarjeta sale en ingles con los datos del cliente tal cual", async () => {
     const c = await enIngles(misEntregas());
     const texto = c.textContent ?? "";
-    for (const en of ["1 delivery on the way", "Collect on delivery", "Pays with $", " in change", "4 items · 4 taquitos al pastor", "How to get there: Portón negro", "Cash", "Navigate", "Call", "Delivered", "Couldn't deliver", "Refresh", "22 min"]) expect(texto, en).toContain(en);
-    for (const es of ["entrega en camino", "Paga con", "cambio", "piezas", "Cómo llegar", "Efectivo", "Navegar", "Llamar", "Entregado", "No pude entregar", "Actualizar"]) expect(texto, es).not.toContain(es);
+    for (const en of ["1 delivery on the way", "Collect on delivery", "Pays with $", " in change", "4 items · 4 taquitos al pastor", "How to get there: Portón negro", "Cash", "Google Maps", "Waze", "Call", "Delivered", "Couldn't deliver", "Refresh", "22 min"]) expect(texto, en).toContain(en);
+    for (const es of ["entrega en camino", "Paga con", "cambio", "piezas", "Cómo llegar", "Efectivo", "Navegar al pedido", "Llamar", "Entregado", "No pude entregar", "Actualizar"]) expect(texto, es).not.toContain(es);
     expect(c.querySelector('article[aria-label="Order 145"]')).not.toBeNull();
     expect(c.querySelector('[aria-label="Delivered, order 145"]')).not.toBeNull();
     expect(texto).toContain("Ana R.");

@@ -21,7 +21,8 @@ import { rutasSuperadmin } from "./superadmin.ts";
 import { rutasSuperadminQa5 } from "./superadmin-qa5.ts";
 import { rutasRestaurantesReparto } from "./restaurantes-reparto.ts";
 import { rutasRestaurantesEnvio } from "./restaurantes-envio.ts";
+import { rutasSeguimiento } from "./seguimiento.ts";
 
 // Indice de fixtures. Una ruta que no aparezca aqui responde 404 honesto (`mock_sin_fixture`) y queda
 // marcada `sinFixture` en el registro de peticiones: es el listado de pendientes de cobertura, no un error de la SPA.
-export const todasLasRutas: readonly Ruta[] = [...rutasComunes, ...rutasCuenta, ...rutasRestaurantesCobro, ...rutasRestaurantes, ...rutasRestaurantesAutopiloto, ...rutasRestaurantesCfo, ...rutasRestaurantesCfoB, ...rutasRestaurantesCfoAnalisis, ...rutasOperacionEncargado, ...rutasRestaurantesAgregados, ...rutasOperacionChofer, ...rutasOperacionTurno, ...rutasRestaurantesPanel, ...rutasRestaurantesAlta, ...rutasRestaurantesQaR2, ...rutasRestaurantesQa5, ...rutasRestaurantesMapas, ...rutasRestaurantesReportesOps, ...rutasRestaurantesCobrosPropuestas, ...rutasRestaurantesReparto, ...rutasRestaurantesEnvio, ...rutasSuperadmin, ...rutasSuperadminQa5];
+export const todasLasRutas: readonly Ruta[] = [...rutasComunes, ...rutasCuenta, ...rutasRestaurantesCobro, ...rutasRestaurantes, ...rutasRestaurantesAutopiloto, ...rutasRestaurantesCfo, ...rutasRestaurantesCfoB, ...rutasRestaurantesCfoAnalisis, ...rutasOperacionEncargado, ...rutasRestaurantesAgregados, ...rutasOperacionChofer, ...rutasOperacionTurno, ...rutasRestaurantesPanel, ...rutasRestaurantesAlta, ...rutasRestaurantesQaR2, ...rutasRestaurantesQa5, ...rutasRestaurantesMapas, ...rutasRestaurantesReportesOps, ...rutasRestaurantesCobrosPropuestas, ...rutasRestaurantesReparto, ...rutasRestaurantesEnvio, ...rutasSeguimiento, ...rutasSuperadmin, ...rutasSuperadminQa5];
