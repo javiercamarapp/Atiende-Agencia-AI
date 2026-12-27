@@ -450,6 +450,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                         id: "editar",
                         encabezado: "",
                         alinear: "right" as const,
+                        className: "col-fija-der",
                         celda: (p: Product) => (
                           <Button type="button" size="icon-sm" variant="ghost" aria-label={t("restaurantes.productos.editarAria", { nombre: p.name })} disabled={savingId === p.id} onClick={() => setProductoEditando(p)}>
                             <Pencil className="h-4 w-4" strokeWidth={1.75} />
