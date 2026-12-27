@@ -67,7 +67,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
     await dialogo(page, /Apagar el agente de WhatsApp de esta sucursal/).getByRole("button", { name: "Apagar agente" }).click();
     const [put] = await esperarEscrituras(mock, { metodo: "PUT", ruta: /\/agente-whatsapp$/ });
     expect(cuerpoDe(put)).toEqual({ activo: false });
-    await expect(main(page).getByText(/Agente apagado: los mensajes llegan a Conversaciones/)).toBeVisible();
+    await expect(page.getByText(/Agente apagado: los mensajes llegan a Conversaciones/)).toBeVisible();
     await expect(casilla).not.toBeChecked();
     vigilante.verificar();
   });
@@ -88,9 +88,8 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
   test("staff (no owner/admin) no ve el editor de conocimiento en el agente de voz", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "staff");
     await ir(page, "/agente-voz");
-    await page.getByRole("tab", { name: "Conocimiento" }).click();
+    await expect(page.getByText("El agente de voz lo configura el dueño o un administrador.")).toBeVisible();
     await expect(page.getByTestId("conocimiento-negocio")).toHaveCount(0);
-    await expect(page.getByText("lo administran el dueño o un administrador")).toBeVisible();
     vigilante.verificar();
   });
 });
