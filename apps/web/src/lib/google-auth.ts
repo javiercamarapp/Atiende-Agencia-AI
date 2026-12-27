@@ -39,21 +39,28 @@ export function mensajeGoogleError(codigo: string): string {
   return MENSAJES_GOOGLE_ERROR[codigo] ?? MENSAJES_GOOGLE_ERROR.error_desconocido!;
 }
 
+/** Por qué no salió el enlace, sin códigos ni textos del navegador. */
+function mensajeDeEnvio(status: number, en: boolean): string {
+  if (status === 429) return en ? "You asked for several links in a row. Wait a moment and try again." : "Pediste varios enlaces seguidos. Espera un momento e intenta de nuevo.";
+  if (status === 400 || status === 422) return en ? "Check that your email is spelled correctly." : "Revisa que tu correo esté bien escrito.";
+  return en ? "We couldn’t send the link. Try again in a few minutes." : "No pudimos enviar el enlace. Intenta de nuevo en unos minutos.";
+}
+
 // "Continuar con correo" sin contraseña — backend real en
 // `apps/api/src/routes/auth-magic-link.ts`. `iniciarMagicLink` SIEMPRE resuelve
 // `{ok:true}` si el request llegó (anti-enumeración: el backend responde el
 // mismo 200 exista o no ese correo) — el único caso de error real que expone es
 // "no se pudo contactar al servidor", nunca "ese correo no existe".
-export async function iniciarMagicLink(apiBaseUrl: string, email: string, vertical: string): Promise<{ ok: boolean; error?: string }> {
+export async function iniciarMagicLink(apiBaseUrl: string, email: string, vertical: string, en = false): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/auth/magic-link/iniciar`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, vertical }),
     });
-    return { ok: res.ok, error: res.ok ? undefined : `El servidor respondió ${res.status}.` };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "No se pudo contactar al servidor." };
+    return { ok: res.ok, error: res.ok ? undefined : mensajeDeEnvio(res.status, en) };
+  } catch {
+    return { ok: false, error: en ? "There’s no connection. Check your internet and try again." : "No hay conexión. Revisa tu internet e intenta de nuevo." };
   }
 }
 
@@ -62,6 +69,12 @@ const MENSAJES_MAGIC_LINK_ERROR: Record<string, string> = {
   invalido_o_expirado: "Ese enlace ya se usó o venció (duran 15 minutos). Pide uno nuevo.",
 };
 
-export function mensajeMagicLinkError(codigo: string): string {
+const MENSAJES_MAGIC_LINK_ERROR_EN: Record<string, string> = {
+  invalido: "The link isn’t valid. Try again from here.",
+  invalido_o_expirado: "That link was already used or has expired (they last 15 minutes). Request a new one.",
+};
+
+export function mensajeMagicLinkError(codigo: string, en = false): string {
+  if (en) return MENSAJES_MAGIC_LINK_ERROR_EN[codigo] ?? "We couldn’t sign you in. Try again.";
   return MENSAJES_MAGIC_LINK_ERROR[codigo] ?? "No se pudo completar el inicio de sesión. Vuelve a intentarlo.";
 }

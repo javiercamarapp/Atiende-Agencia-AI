@@ -103,30 +103,41 @@ describe("SeleccionarOrganizacionPage", () => {
   it("lista solo las organizaciones de la vertical y navega a la elegida", () => {
     rendered = montar({ session, vertical: "restaurantes" });
     const botones = [...rendered.container.querySelectorAll("button")];
-    expect(botones.map((b) => b.textContent)).toEqual(["Restaurante Unorol: owner", "Restaurante Dosrol: repartidor"]);
+    expect(botones.map((b) => b.textContent)).toEqual(["Restaurante UnoPropietario", "Restaurante DosRepartidor"]);
     act(() => botones[1]!.click());
     expect(rendered.container.querySelector('[data-testid="ruta"]')?.textContent).toBe("/restaurantes/dos/repartidor");
   });
 
-  it("sin sesion en el estado muestra un mensaje real, no una pantalla en blanco", () => {
-    rendered = montar(null);
-    expect(rendered.container.textContent).toContain("No pudimos recuperar tu sesión");
+  it("al recargar (sin estado) usa la sesión guardada en el navegador", () => {
+    window.localStorage.setItem("atiende.restaurantes.session", JSON.stringify(session));
+    try {
+      rendered = montar(null);
+      expect(rendered.container.querySelectorAll("button")).toHaveLength(2);
+    } finally {
+      window.localStorage.removeItem("atiende.restaurantes.session");
+    }
   });
 
-  it("una vertical sin organizaciones lo dice", () => {
+  it("sin sesión en ninguna parte lo dice y ofrece volver a entrar", () => {
+    rendered = montar(null);
+    expect(rendered.container.textContent).toContain("No pudimos recuperar tu sesión");
+    expect(rendered.container.querySelector('a[href="/restaurantes/login"]')).not.toBeNull();
+  });
+
+  it("sin negocios en la cuenta lo dice", () => {
     rendered = montar({ session, vertical: "tercer_giro" });
-    expect(rendered.container.textContent).toContain("No encontramos ninguna organización de tercer_giro");
+    expect(rendered.container.textContent).toContain("todavía no tiene acceso a ningún negocio");
   });
 });
 
 describe("SinOrganizacionPage", () => {
-  it("SinOrganizacion usa el correo y la vertical del estado cuando existen", () => {
+  it("SinOrganizacion usa el correo del estado y deja entrar con otra cuenta", () => {
     rendered = renderComponent(
       <MemoryRouter initialEntries={[{ pathname: "/sin-organizacion", state: { email: "ana@example.com", vertical: "restaurantes" } }]}>
         <SinOrganizacionPage />
       </MemoryRouter>,
     );
     expect(rendered.container.textContent).toContain("ana@example.com");
-    expect(rendered.container.textContent).toContain("de restaurantes");
+    expect(rendered.container.querySelector("button")?.textContent).toBe("Entrar con otra cuenta");
   });
 });

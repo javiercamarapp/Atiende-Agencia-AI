@@ -1,4 +1,4 @@
-// Página compartida de retorno de "Sign in with Google" — el backend real
+// Página compartida de retorno del acceso (Google o enlace por correo; no se nombra ninguno porque aquí no se sabe cuál fue) — el backend real
 // (`apps/api/src/routes/auth-google.ts`) redirige aquí (`/${vertical}/auth/google/
 // callback?code=...`) tras un login exitoso. Mismo puente para magic-link
 // (`apps/api/src/routes/auth-magic-link.ts::GET /auth/magic-link/verify` redirige
@@ -13,8 +13,9 @@
 // inmediato, al montar, vía `POST /auth/exchange-code` — el token/refreshToken
 // reales solo viajan en el BODY de esa respuesta JSON, nunca en una URL.
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { EstadoCargando, EstadoError } from "@atiende/ui";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Button, Callout, EstadoCargando, useT } from "@atiende/ui";
+import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import type { LoginSession } from "../lib/auth-client.ts";
 import { decideLandingPath, persistSession } from "../lib/auth-client.ts";
@@ -26,12 +27,11 @@ const POR_VERTICAL: Record<string, { decide: (s: LoginSession) => string; persis
   restaurantes: { decide: decideLandingPath, persist: persistSession },
 };
 
-const ERROR_ENTRADA = "No se pudo completar el inicio de sesión con Google. Vuelve a intentarlo.";
-
 export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string }) {
   const { vertical } = useParams<{ vertical: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const t = useT(cuenta);
   const [error, setError] = useState<string | null>(null);
   /** La cuenta tiene la verificación en dos pasos activa: falta el código. */
   const [reto, setReto] = useState<string | null>(null);
@@ -48,13 +48,13 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
 
     const config = vertical ? POR_VERTICAL[vertical] : undefined;
     if (!config) {
-      setError("Vertical desconocida.");
+      setError(t("cuenta.entrada.direccion"));
       return;
     }
 
     const code = searchParams.get("code");
     if (!code) {
-      setError("Google no devolvió una sesión válida. Vuelve a intentarlo desde el login.");
+      setError(t("cuenta.entrada.sinCodigo"));
       return;
     }
 
@@ -73,11 +73,11 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
         await completar((await exchangeRes.json()) as { token: string; refreshToken: string });
       } catch (err) {
         if (err instanceof SegundoFactorRequerido) setReto(err.reto);
-        else setError(ERROR_ENTRADA);
+        else setError(t("cuenta.entrada.error"));
       }
     })();
     // `completar` solo lee props estables de esta misma pagina.
-  }, [apiBaseUrl, navigate, searchParams, vertical]);
+  }, [apiBaseUrl, navigate, searchParams, t, vertical]);
 
   /** Con tokens en la mano: quien es y a donde va. */
   async function completar({ token, refreshToken }: { readonly token: string; readonly refreshToken: string }) {
@@ -94,7 +94,8 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
       return;
     }
     config.persist(window.localStorage, session);
-    navigate(config.decide(session), { replace: true });
+    // El selector de cuentas y «sin acceso» leen la sesión de aquí.
+    navigate(config.decide(session), { replace: true, state: { session, vertical, email: session.email } });
   }
 
   if (reto && !error)
@@ -102,22 +103,27 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
       <SegundoFactorPantalla
         apiBaseUrl={apiBaseUrl}
         reto={reto}
-        onSesion={(session) => completar(session).catch(() => setError(ERROR_ENTRADA))}
+        onSesion={(session) => completar(session).catch(() => setError(t("cuenta.entrada.error")))}
         onReiniciar={() => navigate(`/${vertical ?? ""}/login`, { replace: true })}
       />
     );
 
   if (error) {
     return (
-      <MarcoPublico titulo="Inicio de sesión con Google">
-        <EstadoError titulo="No se pudo iniciar sesión" mensaje={error} onReintentar={() => navigate(`/${vertical ?? ""}/login`, { replace: true })} />
+      <MarcoPublico titulo={t("cuenta.entrada.errorTitulo")}>
+        <Callout tone="danger">{error}</Callout>
+        <Button asChild>
+          <Link to="/restaurantes/login" replace>
+            {t("cuenta.enlace.irALogin")}
+          </Link>
+        </Button>
       </MarcoPublico>
     );
   }
 
   return (
-    <MarcoPublico titulo="Inicio de sesión con Google">
-      <EstadoCargando etiqueta="Completando el inicio de sesión con Google…" />
+    <MarcoPublico titulo={t("cuenta.entrada.titulo")}>
+      <EstadoCargando etiqueta={t("cuenta.entrada.cargando")} />
     </MarcoPublico>
   );
 }

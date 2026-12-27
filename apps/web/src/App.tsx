@@ -29,7 +29,7 @@ const OperacionNuevoPedidoPage = cargaPerezosa(() => import("./verticals/restaur
 const OperacionViajesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/OperacionViajes.tsx"), "OperacionViajesPage");
 const OperacionAgregadosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/OperacionAgregados.tsx"), "OperacionAgregadosPage");
 const OperacionTurnoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/OperacionTurno.tsx"), "OperacionTurnoPage");
-const RepartidorPedidosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Repartidor.tsx"), "RepartidorPedidosPage");
+const RepartidorRuta = cargaPerezosa(() => import("./shell/RepartidorRuta.tsx"), "RepartidorRuta");
 const StaffPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Staff.tsx"), "StaffPage");
 const PromocionesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Promociones.tsx"), "PromocionesPage");
 const RestaurantesAuditoriaPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Auditoria.tsx"), "AuditoriaPage");
@@ -93,9 +93,12 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8787
 interface ShellRouteProps<Ctx> {
   readonly apiBaseUrl: string;
   readonly orgSlug: string;
-  readonly onRequireLogin: () => void;
+  readonly onRequireLogin: (motivo?: "vencida") => void;
   readonly children: (ctx: Ctx) => ReactNode;
 }
+
+/** El acceso explica por qué se volvió a él cuando la sesión caducó. */
+const rutaLogin = (loginPath: string, motivo?: "vencida"): string => (motivo ? `${loginPath}?sesion=${motivo}` : loginPath);
 
 /** Fábrica del wrapper de ruta "orgSlug + Shell + página" que se repetía, letra por
  * letra salvo 3 nombres (Shell/loginPath/Page), en ~56 de las 73 funciones de este
@@ -121,7 +124,7 @@ function shellRoute<Ctx>(Shell: ComponentType<ShellRouteProps<Ctx>> | LazyExotic
     if (!orgSlug) return <Navigate to={loginPath} replace />;
     // `key`: al cambiar de cuenta el panel se monta de cero (nunca una sucursal de una cuenta con la otra).
     return (
-      <Shell key={orgSlug} apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={() => navigate(loginPath, { replace: true })}>
+      <Shell key={orgSlug} apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={(motivo?: "vencida") => void navigate(rutaLogin(loginPath, motivo), { replace: true })}>
         {renderPage}
       </Shell>
     );
@@ -166,7 +169,7 @@ function RestaurantesClienteFichaRoute() {
   const { orgSlug, customerId } = useParams<{ orgSlug: string; customerId: string }>();
   if (!orgSlug || !customerId) return <Navigate to="/restaurantes/login" replace />;
   return (
-    <RestaurantesShell apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={() => navigate("/restaurantes/login", { replace: true })}>
+    <RestaurantesShell apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={(motivo?: "vencida") => void navigate(rutaLogin("/restaurantes/login", motivo), { replace: true })}>
       {(ctx) => <RestaurantesClienteFichaPage {...ctx} customerId={customerId} />}
     </RestaurantesShell>
   );
@@ -271,7 +274,8 @@ function useSuperAdminCtx(): SuperAdminCtx {
  * sola vez y las paginas entran por el `Outlet`; navegar no lo desmonta, asi el panel conserva su conversacion (CHAT-17). */
 function SuperAdminLayoutRoute() {
   const navigate = useNavigate();
-  const alPedirLogin = useCallback(() => navigate("/", { replace: true }), [navigate]);
+  // `sesion=cerrada`: se queda en el acceso aunque en este navegador siga abierta la sesión de un restaurante.
+  const alPedirLogin = useCallback(() => navigate("/restaurantes/login?sesion=cerrada", { replace: true }), [navigate]);
   return (
     <SuperAdminShell apiBaseUrl={API_BASE_URL} onRequireLogin={alPedirLogin}>
       {(ctx) => (
@@ -399,7 +403,7 @@ export function App() {
         {/* Fase 8 — panel real del rol "repartidor" (ver domain-restaurantes/src/
             roles.ts::REPARTIDOR_ROLES), deliberadamente FUERA del nav de
             RestaurantesShell (ver comentario de cabecera de Repartidor.tsx). */}
-        <Route path="/restaurantes/:orgSlug/repartidor" element={<RepartidorPedidosPage />} />
+        <Route path="/restaurantes/:orgSlug/repartidor" element={<RepartidorRuta />} />
         <Route path="/restaurantes/:orgSlug/staff" element={<RestaurantesStaffRoute />} />
         <Route path="/restaurantes/:orgSlug/promociones" element={<RestaurantesPromocionesRoute />} />
         <Route path="/restaurantes/:orgSlug/auditoria" element={<RestaurantesAuditoriaRoute />} />

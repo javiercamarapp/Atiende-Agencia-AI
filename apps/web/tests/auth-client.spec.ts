@@ -133,7 +133,7 @@ describe("decideLandingPath", () => {
 // ninguna UI"): cliente real de POST /auth/accept-invite (routes/auth.ts).
 describe("validateAcceptInviteForm", () => {
   it("exige token, fullName y una contraseña de al menos 8 caracteres", () => {
-    expect(validateAcceptInviteForm({ token: "", fullName: "X", password: "12345678" })).toMatch(/token/i);
+    expect(validateAcceptInviteForm({ token: "", fullName: "X", password: "12345678" })).toMatch(/código de invitación/i);
     expect(validateAcceptInviteForm({ token: "tok", fullName: "  ", password: "12345678" })).toMatch(/nombre/i);
     expect(validateAcceptInviteForm({ token: "tok", fullName: "X", password: "corta" })).toMatch(/8 caracteres/i);
     expect(validateAcceptInviteForm({ token: "tok", fullName: "X", password: "12345678" })).toBeNull();

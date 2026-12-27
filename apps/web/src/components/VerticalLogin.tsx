@@ -3,10 +3,11 @@
 // envía a cuentas existentes, nunca crea una, y reenviarlo espera 60 s. El texto por vertical vive en login-copia.ts.
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { BarChart3, Mail, MessageCircle, Truck } from "lucide-react";
 import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, Input, cn, leerIdioma, useI18n } from "@atiende/ui";
 import { iniciarMagicLink, mensajeGoogleError, mensajeMagicLinkError, urlIniciarGoogleLogin, verificarGoogleConfigurado } from "../lib/google-auth.ts";
+import { decideLandingPath, readPersistedSession } from "../lib/auth-client.ts";
 import { esCorreoValido, type VerticalLoginProps } from "./login-comun.ts";
 import { copiaLogin } from "./login-copia.ts";
 import "../pages/acceso.css";
@@ -21,7 +22,17 @@ export function segundosVisibles(n: number): string {
   return n < 10 ? `\u2007${n}` : String(n);
 }
 
-export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps) {
+/** Motivos por los que se vuelve al acceso con algo que explicar: con cualquiera de ellos se queda en el formulario. */
+const MOTIVOS = ["google_error", "magic_link_error", "sesion"] as const;
+
+/** Con la sesión abierta entra directo al panel; si ya venció, el panel la borra y regresa aquí con el aviso. */
+export function VerticalLogin(props: VerticalLoginProps) {
+  const [params] = useSearchParams();
+  const [sesion] = useState(() => (MOTIVOS.some((m) => params.has(m)) ? null : readPersistedSession(window.localStorage)));
+  return sesion ? <Navigate to={decideLandingPath(sesion)} replace /> : <FormularioAcceso {...props} />;
+}
+
+function FormularioAcceso({ apiBaseUrl, vertical, nombre, descripcion, placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps) {
   const conGoogle = metodos?.google ?? true;
   const conMagicLink = metodos?.magicLink ?? true;
   const [correo, setCorreo] = useState("");
@@ -95,7 +106,7 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
     setEnviadoA(null);
     setEnviando(true);
     try {
-      const resultado = await iniciarMagicLink(apiBaseUrl, correo.trim(), vertical);
+      const resultado = await iniciarMagicLink(apiBaseUrl, correo.trim(), vertical, en);
       if (!resultado.ok) {
         setErrorEnvio(resultado.error ?? tr("No se pudo enviar el enlace. Intenta de nuevo.", "We couldn’t send the link. Try again."));
         return;
@@ -111,7 +122,7 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
 
   const googleError = searchParams.get("google_error");
   const magicLinkError = searchParams.get("magic_link_error");
-  const alertaExterna = googleError ? mensajeGoogleError(googleError) : magicLinkError ? mensajeMagicLinkError(magicLinkError) : null;
+  const alertaExterna = googleError ? mensajeGoogleError(googleError) : magicLinkError ? mensajeMagicLinkError(magicLinkError, en) : searchParams.get("sesion") === "vencida" ? tr("Tu sesión venció. Vuelve a entrar.", "Your session expired. Sign in again.") : null;
   const errorFormulario = errorCorreo ?? errorEnvio;
 
   const ICONOS = [MessageCircle, Truck, BarChart3];
@@ -208,6 +219,12 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
               {(!en && pie) || (
                 <>
                   {tr("¿Tu correo no tiene acceso?", "Does your email need access?")} <strong>{tr("Pide una invitación a tu equipo.", "Ask your team for an invitation.")}</strong>
+                  {copia.registro && (
+                    <>
+                      {" "}
+                      {tr("¿Eres dueño?", "Are you the owner?")} <Link to={copia.registro}>{tr("Crea tu cuenta", "Create your account")}</Link>
+                    </>
+                  )}
                 </>
               )}
             </p>

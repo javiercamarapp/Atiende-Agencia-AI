@@ -11,6 +11,8 @@ export interface CopiaLogin {
   readonly puntos: readonly TextoBilingue[];
   readonly nombreEn: string;
   readonly introEn: string;
+  /** Ruta para crear una cuenta nueva, si la vertical la ofrece. */
+  readonly registro?: string;
 }
 
 export const COPIA_LOGIN: Readonly<Record<string, CopiaLogin>> = {
@@ -24,6 +26,7 @@ export const COPIA_LOGIN: Readonly<Record<string, CopiaLogin>> = {
     ],
     nombreEn: "restaurants",
     introEn: "Your restaurant’s operations, in one place.",
+    registro: "/restaurantes/registro",
   },
 };
 

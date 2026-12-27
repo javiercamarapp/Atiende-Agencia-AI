@@ -43,7 +43,7 @@ export interface AcceptInviteInput {
 }
 
 export function validateAcceptInviteForm(input: AcceptInviteInput): string | null {
-  if (!input.token.trim()) return "Pega el token de invitación que te compartieron.";
+  if (!input.token.trim()) return "Pega el código de invitación que te compartieron.";
   if (!input.fullName.trim()) return "Escribe tu nombre completo.";
   if (input.password.length < 8) return "La contraseña debe tener al menos 8 caracteres.";
   return null;
@@ -64,7 +64,7 @@ export async function acceptInvite(fetchImpl: typeof fetch, apiBaseUrl: string, 
   await lanzarSiPideSegundoFactor(res);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new LoginError(body?.message ?? "No se pudo aceptar la invitación. Verifica el token e intenta de nuevo.");
+    throw new LoginError(body?.message ?? "No se pudo aceptar la invitación. Revisa el código e intenta de nuevo.");
   }
 
   return (await res.json()) as LoginSession;
