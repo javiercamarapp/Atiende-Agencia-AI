@@ -7,7 +7,7 @@
 // y para los bloques de la ficha, `Input` para la búsqueda, `Badge` para el tier,
 // `Button` para volver) — mismo acabado que RestaurantesShell.tsx. La lógica de
 // fetch/estado de abajo es idéntica: solo cambia el JSX.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Dona,
   Button,
@@ -146,15 +146,22 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
     };
   }, [apiBaseUrl, token, propertyId, search, nivel, frecuencia, inactivoDias, branchId, procedencia, segmento, orden, version]);
 
+  // Una pagina pedida con otros filtros no se agrega a la lista de los actuales.
+  const claveLista = JSON.stringify([propertyId, search, filtrosActivos, version]);
+  const claveVigente = useRef(claveLista);
+  claveVigente.current = claveLista;
+
   async function verMas() {
     if (!nextCursor) return;
+    const pedida = claveLista;
     setCargandoMas(true);
     try {
       const page = await fetchCustomers(fetch, apiBaseUrl, token, propertyId, { search: search || undefined, limit: 50, cursor: nextCursor, ...filtrosActivos });
+      if (claveVigente.current !== pedida) return;
       setCustomers((previos) => [...(previos ?? []), ...page.customers]);
       setNextCursor(page.nextCursor);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.clientes.errorCargarMas"));
+      if (claveVigente.current === pedida) setError(err instanceof Error ? err.message : t("restaurantes.clientes.errorCargarMas"));
     } finally {
       setCargandoMas(false);
     }
