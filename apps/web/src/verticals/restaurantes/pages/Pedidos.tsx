@@ -182,7 +182,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   const autoEnCurso = useRef(false);
   // `load` cambia con el filtro de estado; el ciclo de auto-impresión debe refrescar
   // siempre con el filtro vigente, no con el del momento en que se activó.
-  const loadRef = useRef<() => Promise<void>>(async () => undefined);
+  const loadRef = useRef<(silencioso?: boolean) => Promise<void>>(async () => undefined);
+  const errorDeCarga = useRef(false);
   // Generacion de la carga vigente (QA-restaurantes-R1-botones-01): una respuesta vieja (p. ej. la lenta de "Todos" tras
   // elegir "Preparando") se descarta en vez de pisar la lista de la pestana actual.
   const cargaGenRef = useRef(0);
@@ -371,9 +372,11 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
     }
   }
 
-  async function load() {
+  /** `silencioso` = refresco de fondo: no borra un aviso que la persona aun no lee, salvo el de una carga anterior que ya se recupero. */
+  async function load(silencioso = false) {
     const gen = ++cargaGenRef.current;
-    setError(null);
+    if (!silencioso || errorDeCarga.current) setError(null);
+    errorDeCarga.current = false;
     void loadAprobaciones();
     try {
       if (status === "por_aprobar") {
@@ -402,7 +405,9 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         if (status === "pending") fijarLineaBase(page.orders);
       }
     } catch (err) {
-      if (gen === cargaGenRef.current) setError(err instanceof Error ? err.message : t("restaurantes.pedidos.error.pedidos"));
+      if (gen !== cargaGenRef.current) return;
+      errorDeCarga.current = true;
+      setError(err instanceof Error ? err.message : t("restaurantes.pedidos.error.pedidos"));
     }
   }
 
@@ -462,8 +467,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   }, [apiBaseUrl, token, propertyId]);
 
   // R-11 -- tiempo real por sondeo con backoff y pausa con la pestana oculta (ver lib/sondeo-pedidos.ts). Cada
-  // consulta pide SOLO los pendientes (una peticion liviana; el servidor ademas promueve los programados
-  // vencidos); la lista completa se recarga unicamente si aparecio un pedido nuevo o cambio el conjunto.
+  // consulta pide los pendientes (el servidor ademas promueve los programados vencidos) y recarga la lista visible: otra persona pudo
+  // mover un pedido. Solo «Recibido» se ahorra la recarga, porque ya se compara con esa misma consulta de pendientes.
   const sondeo = useSondeoPedidos({
     clave: `${apiBaseUrl}|${propertyId}|${status}`,
     activo: true,
@@ -480,7 +485,6 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         setNuevosAviso((n) => n + nuevos.length);
         if (sonido && sonidoPermitido) reproducirAviso();
       }
-      void loadAprobaciones();
       // La consulta de programados la promueve el servidor (los que ya les toca entrar a cocina pasan a «Recibido»): se revisa cada minuto
       // en cualquier pildora, como el original, y si promovio alguno se recarga la lista.
       let promovio = false;
@@ -497,7 +501,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
           // Mejor esfuerzo: un fallo aqui nunca tumba el sondeo de los pendientes.
         }
       }
-      if (cambio || promovio || status === "programados") await loadRef.current();
+      if (cambio || promovio || (status !== "pending" && status !== "por_aprobar")) await loadRef.current(true);
+      else void loadAprobaciones();
     },
   });
 
@@ -552,6 +557,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
       setError(mensaje);
       if (extra.motivo) setErrorCancelar(mensaje);
       if (extra.incidentNote !== undefined) setErrorIncidencia(mensaje);
+      // Si otra persona ya lo movio, la fila vieja no se queda ofreciendo la misma accion.
+      void load(true);
       return false;
     } finally {
       setChangingId(null);
