@@ -24,7 +24,7 @@ describe.each(Object.entries(CORREOS))("%s", (_id, c) => {
     for (const [, u] of c.html.matchAll(/(?:href|src)="([^"]+)"/g)) expect(u).toMatch(/^https:\/\//);
     const imagenes = [...c.html.matchAll(/<img [^>]+>/g)].map((m) => m[0]);
     // El logotipo siempre; el encabezado, en todos menos en el aviso urgente al dueño y las alertas (lo urgente se lee de entrada).
-    expect(imagenes).toHaveLength(/alerta-plataforma|aviso-duenio/.test(_id) ? 1 : 2);
+    expect(imagenes).toHaveLength(/alerta-plataforma|aviso-duenio|aviso-agente/.test(_id) ? 1 : 2);
     for (const i of imagenes) {
       expect(i).toMatch(/width="\d+" height="\d+" alt="[^"]+"/);
       const archivo = i.match(/app\.useatiende\.ai\/(email\/[^"]+)"/)![1]!;
