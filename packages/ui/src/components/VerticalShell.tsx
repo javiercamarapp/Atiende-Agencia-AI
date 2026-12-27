@@ -484,7 +484,8 @@ export function VerticalShell({
   const [sinH1, setSinH1] = React.useState(false);
   // Titulo de la propia pagina: nombra el encabezado movil cuando la ruta no esta en el menu del rol.
   const [tituloPagina, setTituloPagina] = React.useState("");
-  React.useEffect(() => {
+  // Antes de pintar: medir después dejaba ver la pantalla sin encabezado y luego la bajaba 100 px.
+  React.useLayoutEffect(() => {
     const pagina = mainRef.current?.querySelector(":scope > .sk-pagina");
     if (!pagina) return undefined;
     const medir = () => {
