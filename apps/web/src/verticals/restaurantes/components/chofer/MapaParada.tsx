@@ -4,7 +4,8 @@ import { lazy, Suspense, useMemo } from "react";
 import { RegionCargando, useT } from "@atiende/ui";
 import type { LineaMapa, PuntoMapa } from "@atiende/ui/mapa";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
-import { formatMoney } from "@atiende/ui";
+import { useFormatos } from "@atiende/ui/i18n/formato";
+import { textoDistancia } from "../../lib/reparto-vivo.ts";
 import type { LecturaGps } from "../../lib/envio-ubicacion.ts";
 import { metrosEnRecta } from "../../lib/paradas-client.ts";
 import type { Parada } from "../../lib/paradas-client.ts";
@@ -22,6 +23,7 @@ export interface MapaParadaProps {
 
 export function MapaParada({ orderId, numero, paradas, numeros, posicion }: MapaParadaProps) {
   const t = useT(restaurantesChofer);
+  const f = useFormatos();
   const parada = paradas.find((p) => p.orderId === orderId);
   const destino = parada?.destino ?? null;
   const sucursal = parada?.sucursal ?? null;
@@ -43,14 +45,14 @@ export function MapaParada({ orderId, numero, paradas, numeros, posicion }: Mapa
 
   if (!destino) return <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.chofer.mapa.sinPunto")}</p>;
   const desde = posicion ?? sucursal;
-  const km = desde ? formatMoney(metrosEnRecta(desde, destino) / 1000, 1) : null;
+  const distancia = desde ? textoDistancia(metrosEnRecta(desde, destino), f.numero) : null;
   return (
     <div className="flex flex-col gap-1.5">
       <Suspense fallback={<RegionCargando etiqueta={t("restaurantes.chofer.mapa.aria", { numero: String(numero) })} className="min-h-80 rounded-xl border border-border bg-canvas" />}>
         <MapaBase etiqueta={t("restaurantes.chofer.mapa.aria", { numero: String(numero) })} alto="m" puntos={puntos} lineas={lineas} centro={{ lat: destino.lat, lng: destino.lng }} />
       </Suspense>
       <p className="m-0 text-xs text-muted-foreground">
-        {km === null ? null : t(posicion ? "restaurantes.chofer.mapa.kmDesdeTi" : "restaurantes.chofer.mapa.kmDesdeRestaurante", { km })}
+        {distancia === null ? null : t(posicion ? "restaurantes.chofer.mapa.kmDesdeTi" : "restaurantes.chofer.mapa.kmDesdeRestaurante", { distancia })}
         {destino.fuente === "zona_centroide" ? ` ${t("restaurantes.chofer.mapa.aproximado")}` : null}
       </p>
     </div>

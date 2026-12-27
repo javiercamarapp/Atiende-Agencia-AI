@@ -61,8 +61,9 @@ export function restaurantesSeguimientoRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     const codigo = nuevoCodigoSeguimiento();
     const l = await delEquipo(c, (repo, org, id) => repo.crearSeguimiento(org, id, huellaSeguimiento(codigo)));
     if (!l.disponible) throw Errors.serviceUnavailable(NO_DISPONIBLE);
-    if (l.valor.resultado === "no_aplica") throw Errors.conflict("Solo un pedido a domicilio que sigue abierto puede llevar enlace de seguimiento.");
-    if (l.valor.resultado === "tope") throw Errors.conflict("Este pedido ya tiene 10 enlaces vigentes. Desactívalos para crear otro.");
+    if (l.valor.resultado !== "creado") {
+      throw Errors.conflict(l.valor.resultado === "tope" ? "Este pedido ya tiene 10 enlaces vigentes. Desactívalos para crear otro." : "Solo un pedido a domicilio que sigue abierto puede llevar enlace de seguimiento.");
+    }
     // Sin el codigo ni su huella en el registro.
     logEvent(c, "info", "restaurantes_seguimiento_creado", { actorUserId: c.get("userId"), organizationId: c.get("organizationId"), orderId: c.req.param("orderId") });
     return c.json({ codigo, venceAt: l.valor.venceAt, vigentes: l.valor.vigentes }, 201);
