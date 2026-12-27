@@ -125,14 +125,21 @@ export function cuadroDe(w: number, h: number, posicion: number): { readonly x: 
   return { x: Math.round((w - lado) * p), y: Math.round((h - lado) * p), lado };
 }
 
-/** Safari le pone EXIF a los JPEG que genera: se quitan EXIF, XMP, IPTC y comentarios sin volver a comprimir. */
+/** Bloques que no hacen falta para pintar un JPEG: comentarios y todos los de aplicación menos JFIF (E0), el perfil de color (E2 «ICC_PROFILE») y Adobe (EE). */
+function sobra(b: Uint8Array, i: number): boolean {
+  const marca = b[i + 1]!;
+  if (marca === 0xe2) return String.fromCharCode(...b.subarray(i + 4, i + 15)) !== "ICC_PROFILE";
+  return marca === 0xfe || (marca > 0xe0 && marca <= 0xef && marca !== 0xee);
+}
+
+/** Safari le pone EXIF a los JPEG que genera: se quita lo que no es imagen sin volver a comprimir. Misma regla que comprueba el servidor. */
 export function sinMetadatosJpeg(b: Uint8Array): Uint8Array {
   if (b[0] !== 0xff || b[1] !== 0xd8) return b;
   const trozos: Uint8Array[] = [b.subarray(0, 2)];
   let i = 2;
   while (i + 4 <= b.length && b[i] === 0xff && b[i + 1] !== 0xda) {
     const fin = i + 2 + ((b[i + 2]! << 8) | b[i + 3]!);
-    if (![0xe1, 0xed, 0xfe].includes(b[i + 1]!)) trozos.push(b.subarray(i, fin));
+    if (!sobra(b, i)) trozos.push(b.subarray(i, fin));
     i = fin;
   }
   trozos.push(b.subarray(i));

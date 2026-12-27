@@ -36,6 +36,32 @@ describe("leerFoto y validarFoto", () => {
     expect(validarFoto(png(640, 640, [...be32(0), ...b("acTL"), 0, 0, 0, 0]))).toEqual({ ok: false, motivo: "animada" });
   });
 
+  it("los datos ocultos se encuentran en cualquier parte del archivo, no solo antes de las medidas", () => {
+    const j = [...jpeg(640, 640)];
+    const oculto = [0xff, 0xe1, 0, 8, ...b("Exif"), 0, 0];
+    const finSof = j.indexOf(0xda) - 1;
+    for (const foto of [
+      [...j.slice(0, finSof), ...oculto, ...j.slice(finSof)], // entre las medidas y la imagen
+      [...j, ...oculto, 0xff, 0xd9], // despues de un barrido
+      [...j, 0xff, 0xd9, ...b("lo que sea")], // despues del final
+      [...j.slice(0, 2), 0xff, 0xe2, 0, 6, ...b("MPF"), 0, ...j.slice(2)], // otro bloque de aplicacion
+    ]) expect(validarFoto(new Uint8Array(foto))).toEqual({ ok: false, motivo: "metadatos" });
+    expect(validarFoto(new Uint8Array([...j.slice(0, 2), 0xff, 0xe2, 0, 15, ...b("ICC_PROFILE"), 1, 1, ...j.slice(2), 0xff, 0xd9]))).toMatchObject({ ok: true });
+    for (const bloque of ["tEXt", "tIME", "prVt"]) expect(validarFoto(png(640, 640, [...be32(0), ...b(bloque), 0, 0, 0, 0]))).toEqual({ ok: false, motivo: "metadatos" });
+    expect(validarFoto(b([...png(640, 640)], "lo que sea"))).toEqual({ ok: false, motivo: "metadatos" });
+    expect(validarFoto(webp(vp8(640, 640), b("DATO", le32(2), [0, 0])))).toEqual({ ok: false, motivo: "metadatos" });
+  });
+
+  it("unas medidas que no coinciden con la imagen de adentro no pasan", () => {
+    const lienzo = b("VP8X", le32(10), [0, 0, 0, 0], [639 & 255, 639 >> 8, 0], [639 & 255, 639 >> 8, 0]);
+    expect(validarFoto(webp(lienzo, vp8(640, 640)))).toMatchObject({ ok: true, lado: 640 });
+    expect(validarFoto(webp(lienzo, vp8(16000, 16000)))).toEqual({ ok: false, motivo: "tipo" });
+    expect(validarFoto(png(640, 640, [...be32(13), ...b("IHDR"), ...be32(16000), ...be32(16000), 8, 2, 0, 0, 0, 0, 0, 0, 0]))).toEqual({ ok: false, motivo: "tipo" });
+    const j = [...jpeg(640, 640)];
+    const finSof = j.indexOf(0xda) - 1;
+    expect(validarFoto(new Uint8Array([...j.slice(0, finSof), ...j.slice(j.indexOf(0xc0) - 1, finSof), ...j.slice(finSof)]))).toEqual({ ok: false, motivo: "tipo" });
+  });
+
   it("un archivo cortado o mentiroso no tumba la lectura", () => {
     const j = jpeg(640, 640);
     for (let i = 0; i < j.length; i++) expect(() => validarFoto(j.slice(0, i))).not.toThrow();
