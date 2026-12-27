@@ -216,6 +216,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
           <CardTitle>{t("restaurantes.cobros.tabla.titulo")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
+          {hayCierre || haySr ? <p className="px-4 pb-2 text-xs text-muted-foreground">{t("restaurantes.cobros.tabla.signo")}</p> : null}
           <DataTable<DiaCobros>
             etiqueta={t("restaurantes.cobros.tabla.etiqueta")}
             filas={[...vista.dias]}

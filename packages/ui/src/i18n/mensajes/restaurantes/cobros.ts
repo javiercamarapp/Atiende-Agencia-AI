@@ -23,6 +23,7 @@ export const restaurantesCobros = {
   "restaurantes.cobros.kpi.sinApps": "Sin liquidaciones importadas",
   "restaurantes.cobros.tabla.titulo": "Por día y sucursal",
   "restaurantes.cobros.tabla.etiqueta": "Cobros por día y sucursal",
+  "restaurantes.cobros.tabla.signo": "Las diferencias son lo cobrado en Atiende menos el otro registro: en negativo, el otro tiene más.",
   "restaurantes.cobros.col.dia": "Día",
   "restaurantes.cobros.col.sucursal": "Sucursal",
   "restaurantes.cobros.col.efectivo": "Efectivo",

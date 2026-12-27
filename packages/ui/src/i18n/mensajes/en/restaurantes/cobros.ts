@@ -23,6 +23,7 @@ export const restaurantesCobrosEn: Traduccion<typeof restaurantesCobros> = {
   "restaurantes.cobros.kpi.sinApps": "No settlements imported",
   "restaurantes.cobros.tabla.titulo": "By day and branch",
   "restaurantes.cobros.tabla.etiqueta": "Payments by day and branch",
+  "restaurantes.cobros.tabla.signo": "Differences are what Atiende collected minus the other record: negative means the other one has more.",
   "restaurantes.cobros.col.dia": "Day",
   "restaurantes.cobros.col.sucursal": "Branch",
   "restaurantes.cobros.col.efectivo": "Cash",

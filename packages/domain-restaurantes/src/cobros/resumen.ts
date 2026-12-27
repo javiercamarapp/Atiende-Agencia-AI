@@ -20,7 +20,7 @@ export interface DiaCobros {
   readonly diferenciaCierreCentavos: number | null;
   /** SoftRestaurant vigente sin la forma «plataforma»; null sin archivo de ese dia. */
   readonly softrestaurantCentavos: number | null;
-  /** SoftRestaurant - cobrado (positivo = el POS registra mas que Atiende: incluye comedor y mostrador). */
+  /** cobrado - SoftRestaurant, mismo sentido que el cierre y que el cuadre de Estadisticas (negativo = el POS registra mas: incluye comedor y mostrador). */
   readonly diferenciaSrCentavos: number | null;
   readonly plataformasBrutoCentavos: number | null;
 }
@@ -137,7 +137,7 @@ export function armarResumenCobros(l: LecturaCobrosSql, desde: string, hasta: st
         cierreCentavos: c,
         diferenciaCierreCentavos: c === null ? null : d.cobrado - c,
         softrestaurantCentavos: s,
-        diferenciaSrCentavos: s === null ? null : s - d.cobrado,
+        diferenciaSrCentavos: s === null ? null : d.cobrado - s,
         plataformasBrutoCentavos: plat.get(k) ?? null,
       };
     });
