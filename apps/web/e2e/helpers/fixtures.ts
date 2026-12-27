@@ -26,7 +26,11 @@ function escenarioUnico(info: TestInfo): string {
   return `w${info.workerIndex}${info.testId.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 12)}${azar}`;
 }
 
-export const MARCA_DE_ENTRADA = `if (location.pathname.endsWith("/auth/google/callback")) localStorage.setItem("atiende.entrada.pedida", String(Date.now() + 1_800_000));`;
+/** Entrar desde la pantalla de acceso de este navegador: queda la marca de que se pidió aquí y no hay otra cuenta abierta (una prueba puede cambiar de rol). */
+export const MARCA_DE_ENTRADA = `if (location.pathname.endsWith("/auth/google/callback")) {
+  localStorage.setItem("atiende.entrada.pedida", String(Date.now() + 1_800_000));
+  localStorage.removeItem("atiende.restaurantes.session");
+}`;
 
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern -- Playwright exige la forma desestructurada aunque no se use ninguna fixture
