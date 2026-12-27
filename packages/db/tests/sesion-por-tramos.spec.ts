@@ -30,7 +30,7 @@ vi.mock("pg", () => {
 });
 
 const { openManagedPostgres, SessionClosedError } = await import("../src/managed-postgres-engine.ts");
-const { conSesionPorTramos, motorPorTramos, soltarSesion } = await import("../src/sesion-por-tramos.ts");
+const { conSesionPorTramos, motorPorTramos, soltarSesion, soltarSesionDelTodo } = await import("../src/sesion-por-tramos.ts");
 const { runWithSavepointFallback } = await import("../src/savepoint-fallback.ts");
 
 const claims = { userId: "u-1" };
@@ -43,6 +43,21 @@ beforeEach(() => {
 });
 
 describe("conSesionPorTramos", () => {
+  it("soltarSesionDelTodo solo dice que si cuando la conexion quedo libre de verdad", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x" });
+    await conSesionPorTramos(engine, claims, async ({ db }) => {
+      await db.query("select 1");
+      await db.exec("savepoint a");
+      expect(await soltarSesionDelTodo(db)).toBe(false);
+      expect(reg.activas).toBe(1);
+      await db.exec("release savepoint a");
+      expect(await soltarSesionDelTodo(db)).toBe(true);
+      expect(reg.activas).toBe(0);
+      expect(await soltarSesionDelTodo(db)).toBe(true);
+    });
+    await engine.withAppSession(claims, async (db) => expect(await soltarSesionDelTodo(db)).toBe(false));
+  });
+
   it("suelta la conexion durante la espera y cada tramo repite rol y claims", async () => {
     const engine = openManagedPostgres({ connectionString: "postgres://x" });
     const r = await conSesionPorTramos(engine, claims, async ({ db, soltar }) => {
