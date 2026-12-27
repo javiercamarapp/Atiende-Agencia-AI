@@ -32,4 +32,10 @@ export const datos = {
   "datos.agente.verFicha": "ver ficha",
   "datos.agente.sinCorridas": "Sin corridas registradas.",
   "datos.sinMedir": "sin medir",
+  "datos.cambiosSinGuardar": "Tienes cambios sin guardar",
+  "datos.riel.estimada": "Estimada",
+  "datos.riel.sinHora": "Sin hora",
+  "datos.riel.detenido": "Aquí se detuvo el pedido",
+  "datos.escena.pausar": "Pausar",
+  "datos.escena.repetir": "Ver de nuevo",
 } as const satisfies ModuloEs;

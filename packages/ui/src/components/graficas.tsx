@@ -143,15 +143,17 @@ export interface BarChartSimpleProps {
   readonly etiquetaValor?: (v: number) => string;
   readonly alto?: number;
   readonly sinDatos?: string;
+  /** Índice de la barra con acento (el mejor día, hoy); las demás van en tono claro. */
+  readonly hi?: number;
 }
 
 /** Una magnitud por dia. */
-export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto = 150, sinDatos }: BarChartSimpleProps) {
+export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto = 150, sinDatos, hi }: BarChartSimpleProps) {
   const t = useT(graficas);
   if (datos.length === 0 || datos.every((d) => d.valor === 0)) return <SinDatos texto={sinDatos} />;
   return (
     <div data-testid="bar-chart">
-      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} formato={etiquetaValor} alto={Math.max(alto, 120)} aria={resumenSerie(t, t("graficas.serie.barras"), datos, etiquetaValor)} />
+      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} formato={etiquetaValor} alto={Math.max(alto, 120)} hi={hi} aria={resumenSerie(t, t("graficas.serie.barras"), datos, etiquetaValor)} />
     </div>
   );
 }

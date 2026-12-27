@@ -31,4 +31,10 @@ export const datosEn: Traduccion<typeof datos> = {
   "datos.agente.verFicha": "view details",
   "datos.agente.sinCorridas": "No runs recorded yet.",
   "datos.sinMedir": "not measured",
+  "datos.cambiosSinGuardar": "You have unsaved changes",
+  "datos.riel.estimada": "Estimated",
+  "datos.riel.sinHora": "No time",
+  "datos.riel.detenido": "The order stopped here",
+  "datos.escena.pausar": "Pause",
+  "datos.escena.repetir": "Watch again",
 };

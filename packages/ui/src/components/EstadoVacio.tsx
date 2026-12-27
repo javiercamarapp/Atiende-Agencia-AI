@@ -5,6 +5,7 @@ import { Info } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useT } from "../i18n/proveedor";
 import { comun } from "../i18n/mensajes/comun.ts";
+import { ImagenPase, type NombreImagenPase } from "./ImagenPase";
 
 type IconType = ComponentType<{ className?: string; strokeWidth?: number | string }>;
 
@@ -25,6 +26,7 @@ export function EstadoVacio({
   mensaje,
   accion,
   compacto = false,
+  imagen,
   variante: varianteProp,
   tituloNivel1 = false,
   className,
@@ -35,6 +37,8 @@ export function EstadoVacio({
   accion?: React.ReactNode;
   /** Relleno p-3 en lugar de p-4, para vacíos dentro de una tarjeta o tabla. */
   compacto?: boolean;
+  /** Render de «El pase» para una página sin nada: ocupa el lugar del ícono y quita el borde. Con `compacto` se ignora; en una lista filtrada no va. */
+  imagen?: NombreImagenPase;
   /**
    * "centrado" (el del repo suelto; es el valor por defecto dentro de restaurantes via VarianteEstadoVacioProvider): icono grande tenue centrado, texto debajo, `py-10`.
    * "fila": chip de icono a la izquierda y texto a la derecha, para vacios dentro de una lista o celda.
@@ -48,10 +52,11 @@ export function EstadoVacio({
   const titulo = tituloProp ?? t("comun.sinDatos");
   const porDefecto = useContext(VarianteEstadoVacioContext);
   const variante = varianteProp ?? porDefecto;
+  const conImagen = imagen !== undefined && !compacto;
   const nivel = tituloNivel1 ? ({ role: "heading", "aria-level": 1 } as const) : {};
   return (
-    <div role="status" className={cn("vacio-box", compacto && "py-5", variante === "fila" && "sm:py-6", className)}>
-      <Icon aria-hidden="true" />
+    <div role="status" className={cn("vacio-box", conImagen && "vacio-pase", compacto && "py-5", variante === "fila" && "sm:py-6", className)}>
+      {conImagen ? <ImagenPase nombre={imagen} /> : <Icon aria-hidden="true" />}
       <p {...nivel} className="font-semibold text-foreground">{titulo}</p>
       <p className="max-w-md text-ui">{mensaje}</p>
       {accion ? <div className="mt-2">{accion}</div> : null}
