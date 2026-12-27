@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, CargandoLogo, DataTable, EstadoError, EstadoVacio, FormDialog, FormField, Input, PageContainer, PageHeader, StatusBadge, Switch, notify, useT, type DataTableColumna } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
+import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { setBranchAvailability } from "../lib/catalog-client.ts";
@@ -38,12 +39,19 @@ export function filasDeMatriz(m: Extract<MatrizDisponibilidad, { disponible: tru
   return m.productos.map((p) => ({ ...p, celdas: porProducto.get(p.id) ?? new Map() }));
 }
 
+const conAgotado = (p: FilaProducto): boolean => [...p.celdas.values()].some((c) => !c.disponible);
+
+/** Primero lo que falta en alguna sucursal; el resto, en el orden del menú (puro: con test). */
+export function agotadosPrimero(filas: readonly FilaProducto[]): readonly FilaProducto[] {
+  return [...filas].sort((a, b) => Number(conAgotado(b)) - Number(conAgotado(a)));
+}
+
 export interface DisponibilidadSucursalesPageProps extends RestaurantesShellContext {
   readonly fetchImpl?: typeof fetch;
 }
 
 export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fetchImpl = fetch }: DisponibilidadSucursalesPageProps) {
-  const t = useT(restaurantesReportesOps);
+  const t = useT(restaurantesReportesOps, restaurantesProductos);
   const f = useFormatos();
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [vuelta, setVuelta] = useState(0);
@@ -61,7 +69,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
   }, [apiBaseUrl, token, propertyId, vuelta, fetchImpl]);
 
   const matriz = estado.fase === "ok" && estado.datos.disponible ? estado.datos : null;
-  const filas = useMemo(() => (matriz ? filasDeMatriz(matriz) : []), [matriz]);
+  const filas = useMemo(() => (matriz ? agotadosPrimero(filasDeMatriz(matriz)) : []), [matriz]);
 
   const columnas = useMemo<readonly DataTableColumna<FilaProducto>[]>(() => {
     if (!matriz) return [];
@@ -83,20 +91,32 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
         encabezado: s.nombre,
         celda: (p) => {
           const celda = p.celdas.get(s.id) ?? null;
+          const idCelda = `celda-${p.id}-${s.id}`;
+          // Solo lo que falta lleva color: lo disponible es su precio y lo que no se vende, un guion; el estado se lee en voz alta.
           const contenido = (
-            <span className="flex flex-col items-start gap-0.5" data-testid={`celda-${p.id}-${s.id}`}>
-              {celda ? <span className="text-sm tabular-nums text-foreground">{f.moneda(celda.precio)}</span> : null}
-              <StatusBadge tone={!celda ? "neutral" : celda.disponible ? "success" : "warning"}>
-                {t(!celda ? "restaurantes.reportesOps.disp.noVende" : celda.disponible ? "restaurantes.reportesOps.disp.disponible" : "restaurantes.reportesOps.disp.agotado")}
-              </StatusBadge>
-              {celda && !celda.disponible && celda.agotadoHasta ? (
-                <span className="text-xs text-muted-foreground">{t("restaurantes.reportesOps.disp.agotadoHasta", { fecha: f.fecha(`${celda.agotadoHasta}T12:00:00`, "diaMes") })}</span>
+            <span id={idCelda} className="flex min-h-7 min-w-16 flex-col items-start justify-center gap-1 max-md:items-end" data-testid={idCelda}>
+              {!celda ? (
+                <span className="text-muted-foreground">
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">{t("restaurantes.disp.noVende")}</span>
+                </span>
+              ) : (
+                <span className="text-sm tabular-nums text-foreground">
+                  {f.moneda(celda.precio)}
+                  {celda.disponible ? <span className="sr-only"> {t("restaurantes.disp.disponibleEn")}</span> : null}
+                </span>
+              )}
+              {celda && !celda.disponible ? (
+                <>
+                  <StatusBadge tone="warning">{t("restaurantes.reportesOps.disp.agotado")}</StatusBadge>
+                  {celda.agotadoHasta ? <span className="text-xs text-muted-foreground">{t("restaurantes.reportesOps.disp.agotadoHasta", { fecha: f.fecha(`${celda.agotadoHasta}T12:00:00`, "diaMes") })}</span> : null}
+                </>
               ) : null}
             </span>
           );
           if (!matriz.puedeEditar) return contenido;
           return (
-            <Button variant="ghost" size="xs" className="-mx-3 h-auto py-1" aria-label={t("restaurantes.reportesOps.disp.editar", { producto: p.nombre, sucursal: s.nombre })} onClick={() => setEdicion({ producto: p, sucursal: s, celda })}>
+            <Button variant="ghost" size="xs" className="-mx-3 h-auto py-1 max-md:mx-0 max-md:px-0" aria-label={t("restaurantes.reportesOps.disp.editar", { producto: p.nombre, sucursal: s.nombre })} aria-describedby={idCelda} onClick={() => setEdicion({ producto: p, sucursal: s, celda })}>
               {contenido}
             </Button>
           );
@@ -110,15 +130,15 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
       <PageHeader titulo={t("restaurantes.reportesOps.disp.titulo")} descripcion={t("restaurantes.reportesOps.disp.descripcion")} />
       {estado.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.reportesOps.disp.titulo")} /> : null}
       {estado.fase === "error" ? <EstadoError titulo={t("restaurantes.reportesOps.disp.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} /> : null}
-      {estado.fase === "ok" && !estado.datos.disponible ? <EstadoVacio titulo={t("restaurantes.reportesOps.noDisponible")} mensaje={estado.datos.motivo} /> : null}
+      {estado.fase === "ok" && !estado.datos.disponible ? <EstadoVacio imagen="carta" titulo={t("restaurantes.reportesOps.noDisponible")} mensaje={estado.datos.motivo} /> : null}
       {matriz && !matriz.puedeEditar ? <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.reportesOps.disp.soloLectura")}</p> : null}
-      {matriz ? (
+      {matriz && filas.length === 0 ? <EstadoVacio imagen="carta" titulo={t("restaurantes.productos.sinProductos")} mensaje={t("restaurantes.reportesOps.disp.vacio")} /> : null}
+      {matriz && filas.length > 0 ? (
         <DataTable
           etiqueta={t("restaurantes.reportesOps.disp.tabla")}
           columnas={columnas}
           filas={filas}
           obtenerId={(p) => p.id}
-          vacio={{ mensaje: t("restaurantes.reportesOps.disp.vacio") }}
           paginacion={{ tamano: 25 }}
         />
       ) : null}
