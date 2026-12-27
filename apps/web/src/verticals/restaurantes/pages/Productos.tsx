@@ -415,7 +415,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                           defaultValue={p.branch?.price ?? p.price}
                           onBlur={(e) => void handlePriceChange(p, e.currentTarget)}
                           disabled={savingId === p.id}
-                          className="w-[100px]"
+                          className="w-20 lg:w-[100px]"
                         />
                         {p.branch === null && <span className="text-xs text-muted-foreground">{t("restaurantes.productos.precioBaseNota", { precio: formatMoney(p.price) })}</span>}
                       </div>
@@ -433,6 +433,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       {
                         id: "no-domicilio",
                         encabezado: t("restaurantes.productos.col.noDomicilio"),
+                        className: "th-doble",
                         celda: (p: Product) => (
                           <Checkbox
                             aria-label={t("restaurantes.productos.noDomicilioAria", { nombre: p.name })}
