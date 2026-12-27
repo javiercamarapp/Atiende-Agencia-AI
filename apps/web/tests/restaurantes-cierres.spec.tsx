@@ -4,6 +4,7 @@
 // Cubre: cifras exactas, "—" con su razón (nunca 0 inventado), periodos pendientes con botón REAL que llama al API y recarga, vista de
 // semana con por-día, selección de un cierre anterior, base sin migrar, error con reintento, rol sin acceso y ausencia de PII.
 import { act } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { CierresPage } from "../src/verticals/restaurantes/pages/Cierres.tsx";
 import { click, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
@@ -182,13 +183,15 @@ describe("<CierresPage />", () => {
   });
 
   it("error de servidor: mensaje y reintento que vuelve a pedir", async () => {
-    const fetchMock = vi.fn<(url: string) => Promise<Response>>().mockResolvedValueOnce(res({ status: 500 })).mockResolvedValueOnce(res({ status: 200, body: lista() }));
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>();
+    const cierres = vi.fn<() => Promise<Response>>().mockResolvedValueOnce(res({ status: 500 })).mockResolvedValueOnce(res({ status: 200, body: lista() }));
+    fetchMock.mockImplementation(async (url) => (url.includes("/admin/cierres") ? cierres() : res({ status: 404 })));
     await pintar(fetchMock as unknown as ReturnType<typeof stub>);
     const reintentar = Array.from(rendered!.container.querySelectorAll("button")).find((b) => /reintentar/i.test(b.textContent ?? ""));
     expect(reintentar).toBeDefined();
     click(reintentar!);
     await settle();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(cierres).toHaveBeenCalledTimes(2);
     expect(texto()).toContain("$385.75");
   });
 
@@ -197,5 +200,32 @@ describe("<CierresPage />", () => {
     await pintar(fetchMock, "staff");
     expect(texto()).toContain("Solo el dueño o un administrador ve los cierres");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("efectivo por recibir", () => {
+  const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const hoy = (choferes: unknown[]) => ({
+    corte: { desde: "2026-03-10T06:00:00.000Z", hasta: "2026-03-11T06:00:00.000Z" }, pedidos: { total: 1, porEstado: {} }, puntuales: { pct: null, evaluados: 0, umbralMin: { domicilio: 65, recoger: 35 } },
+    tiempos: { preparacionMinProm: null, entregaMinProm: null, entregaMinP90: null }, cancelados: { total: 0, porMotivo: {} }, porCanal: {}, alertas: { sinAceptar: [], enCaminoMas90: [] },
+    efectivoPorChofer: { disponible: true, choferes }, actualizadoEn: "2026-03-10T20:00:00.000Z",
+  });
+  const montar = async (choferes: unknown[]) => {
+    const f = vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/operacion/hoy") ? hoy(choferes) : lista())));
+    rendered = renderComponent(
+      <MemoryRouter>
+        <CierresPage apiBaseUrl="https://api.test" token="tok" propertyId="prop-1" orgSlug="demo" role="owner" staffFullName={undefined} staffEmail="a@b.c" fetchImpl={f as unknown as typeof fetch} />
+      </MemoryRouter>,
+    );
+    await act(async () => new Promise((ok) => setTimeout(ok, 20)));
+    return rendered.container.querySelector('[data-testid="cierre-efectivo"]');
+  };
+  it("avisa cuánto falta y de cuántos choferes, con enlace a Turno; sin efectivo fuera no dice nada", async () => {
+    const aviso = await montar([{ repartidorId: U(1), nombre: "Ana", entregas: 2, efectivoPorEntregar: 500 }, { repartidorId: U(2), nombre: "Beto", entregas: 1, efectivoPorEntregar: 250.5 }, { repartidorId: U(3), nombre: "Caro", entregas: 1, efectivoPorEntregar: 0 }]);
+    expect(aviso?.textContent).toContain("$750.50");
+    expect(aviso?.textContent).toContain("2 choferes");
+    expect(aviso?.querySelector("a")?.getAttribute("href")).toBe("/restaurantes/demo/operacion/turno");
+    rendered?.unmount();
+    expect(await montar([])).toBeNull();
   });
 });

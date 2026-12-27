@@ -3,12 +3,14 @@
 // terminados que aún no tienen cierre se ofrecen con un botón REAL que llama al API (idempotente: repetirlo devuelve el mismo cierre).
 // Un cierre generado no se recalcula: se rotula con su hora de generación. Sin dato = "—" con su razón (nunca 0 inventado).
 import { useCallback, useEffect, useState } from "react";
-import { Check, Lock } from "lucide-react";
-import { BarChartSimple, Button, ChartCard, CifraTexto, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Rejilla, Tarjeta, cn, notify, useT } from "@atiende/ui";
+import { Link } from "react-router-dom";
+import { Banknote, Check, Lock } from "lucide-react";
+import { AvisoFila, BarChartSimple, Button, ChartCard, CifraTexto, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Rejilla, Tarjeta, cn, formatMoney, notify, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesCierres } from "@atiende/ui/i18n/restaurantes/cierres";
 import { fetchCierres, generarCierre } from "../lib/cierres-client.ts";
 import type { CierreFila, CierreTipo, CierresLista } from "../lib/cierres-client.ts";
+import { fetchOperacionHoy } from "../lib/hoy-client.ts";
 import { RenglonesCfo } from "../cfo/piezas-b.tsx";
 import { desdeError } from "../voz/carga.ts";
 import type { Carga } from "../voz/carga.ts";
@@ -30,7 +32,7 @@ function etiquetaPeriodo(c: Pick<CierreFila, "fechaInicio" | "fechaFin">, t: Tra
   return c.fechaInicio === c.fechaFin ? formatoDia(c.fechaInicio) : t("restaurantes.cierres.periodo", { inicio: formatoDia(c.fechaInicio), fin: formatoDia(c.fechaFin) });
 }
 
-export function CierresPage({ apiBaseUrl, token, propertyId, role, fetchImpl }: RestaurantesShellContext & { readonly fetchImpl?: typeof fetch }) {
+export function CierresPage({ apiBaseUrl, token, propertyId, orgSlug, role, fetchImpl }: RestaurantesShellContext & { readonly fetchImpl?: typeof fetch }) {
   const t = useT(restaurantesCierres);
   const puedeVer = ROLES_CIERRES.has(role);
   const [tipo, setTipo] = useState<CierreTipo>("dia");
@@ -56,6 +58,24 @@ export function CierresPage({ apiBaseUrl, token, propertyId, role, fetchImpl }: 
       cancelado = true;
     };
   }, [apiBaseUrl, token, propertyId, tipo, version, fetchImpl, puedeVer]);
+
+  // El efectivo que todavía traen los choferes se recibe antes de cerrar. Si no se puede leer, no se dice nada: el cierre no depende de esto.
+  const [porEntregar, setPorEntregar] = useState<{ readonly total: number; readonly choferes: number } | null>(null);
+  useEffect(() => {
+    if (!puedeVer) return;
+    let cancelado = false;
+    setPorEntregar(null);
+    fetchOperacionHoy(fetchImpl ?? fetch, apiBaseUrl, token, propertyId, "dia").then(
+      ({ efectivoPorChofer: e }) => {
+        const con = e.choferes.filter((c) => c.efectivoPorEntregar > 0);
+        if (!cancelado && e.disponible && con.length > 0) setPorEntregar({ total: con.reduce((x, c) => x + c.efectivoPorEntregar, 0), choferes: con.length });
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelado = true;
+    };
+  }, [apiBaseUrl, token, propertyId, version, fetchImpl, puedeVer]);
 
   async function generar(fecha: string) {
     setGenerando(fecha);
@@ -94,6 +114,20 @@ export function CierresPage({ apiBaseUrl, token, propertyId, role, fetchImpl }: 
           ) : undefined
         }
       />
+
+      {porEntregar && tipo === "dia" ? (
+        <AvisoFila
+          icono={Banknote}
+          data-testid="cierre-efectivo"
+          accion={
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/restaurantes/${orgSlug}/operacion/turno`}>{t("restaurantes.cierres.efectivo.ver")}</Link>
+            </Button>
+          }
+        >
+          {t("restaurantes.cierres.efectivo", { count: porEntregar.choferes, total: formatMoney(porEntregar.total) })}
+        </AvisoFila>
+      ) : null}
 
       {!puedeVer ? (
         <EstadoVacio icon={Lock} titulo={t("restaurantes.cierres.sinAcceso")} mensaje={t("restaurantes.cierres.soloRoles.inicio")} />

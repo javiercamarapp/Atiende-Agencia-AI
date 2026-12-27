@@ -11,6 +11,8 @@ export const restaurantesCierres = {
   "restaurantes.cierres.error.generar": "No se pudo generar el cierre.",
   "restaurantes.cierres.exito.creado": "Cierre de {periodo} generado.",
   "restaurantes.cierres.exito.existia": "El cierre de {periodo} ya existía.",
+  "restaurantes.cierres.efectivo": { one: "Falta recibir ${total} en efectivo de hoy: lo trae 1 chofer.", other: "Falta recibir ${total} en efectivo de hoy: lo traen {count} choferes." },
+  "restaurantes.cierres.efectivo.ver": "Ver quién",
   "restaurantes.cierres.titulo": "Cierre del día",
   "restaurantes.cierres.descripcion": "Ventas, canales, cancelaciones y tiempos de entrega de cada día.",
   "restaurantes.cierres.tipo.aria": "Tipo de cierre",
