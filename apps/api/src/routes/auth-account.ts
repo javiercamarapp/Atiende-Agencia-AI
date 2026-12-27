@@ -31,6 +31,7 @@ import type { AppDeps } from "../deps.ts";
 const RESET_TTL_MS = 60 * 60_000;
 const SOLICITAR_RATE_LIMIT = { max: 5, windowMs: 5 * 60_000 } as const;
 const CANJE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
+const CANJE_IP_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 const REENVIO_PUBLICO_RATE_LIMIT = { porIp: 10, porCorreo: 3, windowMs: 15 * 60_000 } as const;
 const VERTICALS = ["restaurantes"] as const;
 export type Vertical = (typeof VERTICALS)[number];
@@ -176,7 +177,10 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const body = await readJsonCapped<{ token?: unknown; newPassword?: unknown }>(c.req.raw, 4 * 1024);
     if (typeof body.token !== "string" || body.token.length === 0 || body.token.length > 200) throw Errors.validation("token requerido");
     const newPassword = parseNewPassword(body.newPassword, "newPassword");
-    const allowed = await rateLimit(`auth:password-reset-confirm:${requestActor(c.req.raw, body.token)}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:token-issue" });
+    // Primero por IP sola: el token lo pone quien llama y cada canje cuesta un scrypt.
+    const allowed =
+      (await rateLimit(`auth:password-reset-confirm-ip:${requestActor(c.req.raw)}`, CANJE_IP_RATE_LIMIT.max, CANJE_IP_RATE_LIMIT.windowMs, { category: "auth:token-issue" })) &&
+      (await rateLimit(`auth:password-reset-confirm:${requestActor(c.req.raw, body.token)}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:token-issue" }));
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
     const passwordHash = await hashPassword(newPassword);
