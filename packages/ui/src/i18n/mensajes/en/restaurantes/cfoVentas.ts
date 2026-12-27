@@ -76,4 +76,12 @@ export const restaurantesCfoVentasEn: Traduccion<typeof restaurantesCfoVentas> =
   "restaurantes.cfoVentas.pico": "Peak: {dia} at {hora}, {monto}.",
   "restaurantes.cfoVentas.noCobrado": "Cancellations and tips",
   "restaurantes.cfoVentas.noCobradoSub": "Not part of net sales",
+  "restaurantes.cfoVentas.metricaVentas": "sales",
+  "restaurantes.cfoVentas.contra.periodo_anterior": "the previous period",
+  "restaurantes.cfoVentas.contra.anio_anterior": "the same period last year",
+  "restaurantes.cfoVentas.contra.mismo_dia_semana_4": "the average of the last 4 weeks",
+  "restaurantes.cfoVentas.masQue": "{monto} more than {contra}",
+  "restaurantes.cfoVentas.menosQue": "{monto} less than {contra}",
+  "restaurantes.cfoVentas.igualQue": "The same as {contra}",
+  "restaurantes.cfoVentas.diferencia": "Difference",
 };

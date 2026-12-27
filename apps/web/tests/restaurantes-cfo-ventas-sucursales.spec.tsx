@@ -54,8 +54,8 @@ describe("<CfoVentas />", () => {
   it("accesibilidad: cada gráfica lleva aria-label con cifras y una tabla «Ver datos»", async () => {
     await pintar(CfoVentas, crearApiCfo());
     await listo();
-    expect(q("[data-testid=area-chart] svg[role=img]")!.getAttribute("aria-label")).toMatch(/Ventas netas\. 21 sep: \$[\d,]+/);
-    expect(q("[data-testid=heatmap] svg")!.getAttribute("aria-label")).toMatch(/Mapa de calor de ventas.*Máximo: \$[\d,]+/);
+    expect(q("[data-testid=linea-recorrido]")!.getAttribute("aria-label")).toMatch(/Ventas netas\. 21 sep: \$[\d,]+/);
+    expect(q("[data-testid=heatmap] [role=group]")!.getAttribute("aria-label")).toMatch(/Mapa de calor de ventas.*Máximo: \$[\d,]+/);
     expect(q("[data-testid=cascada]")!.getAttribute("aria-label")).toMatch(/Ventas brutas: \$[\d,]+.*Descuentos de promoción: menos \$[\d,]+/);
     expect(q("ul[aria-label='Ventas por canal y origen']")!.textContent).toMatch(/\$[\d,]+/);
     expect(q("ul[aria-label='Forma de pago']")!.textContent).toMatch(/\$[\d,]+/);
@@ -135,7 +135,7 @@ describe("<CfoVentas />", () => {
     await listo();
     expect(qa("[data-testid=grafica-sin-datos]").length).toBeGreaterThanOrEqual(5);
     expect(q("[data-testid=area-chart]")).toBeNull();
-    expect(q("[data-testid=heatmap] svg")).toBeNull();
+    expect(q("[data-testid=heatmap]")).toBeNull();
     expect(q("[data-testid=cascada]")).toBeNull();
     expect(qa("details[data-testid=tabla-datos-grafica]")).toHaveLength(0);
   });

@@ -89,4 +89,5 @@ export const restaurantesCfoClientes = {
   "restaurantes.cfoClientes.deCada100": "De cada 100 que piden por primera vez, {n} vuelven en 30 días",
   "restaurantes.cfoClientes.recuperadosDeCampana": "Volvieron tras dejar de pedir; {n} después de una campaña",
   "restaurantes.cfoClientes.nClientes": "{n} clientes",
+  "restaurantes.cfoClientes.metricaPedidos": "pedidos",
 } as const satisfies ModuloEs;

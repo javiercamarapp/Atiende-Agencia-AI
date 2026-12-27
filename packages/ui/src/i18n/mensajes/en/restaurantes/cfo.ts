@@ -181,4 +181,10 @@ export const restaurantesCfoEn: Traduccion<typeof restaurantesCfo> = {
   "restaurantes.cfo.filtros.mas": "Filters",
   "restaurantes.cfo.titular.agente": "Sales by the agent",
   "restaurantes.cfo.titular.negocio": "Business sales (SoftRestaurant)",
+  "restaurantes.cfo.filtros.masN": "Filters, {n} on",
+  "restaurantes.cfo.prueba.actual": "This period",
+  "restaurantes.cfo.prueba.normal": "The usual",
+  "restaurantes.cfo.prueba.limite": "The limit",
+  "restaurantes.cfo.prueba.minimo": "The minimum",
+  "restaurantes.cfo.pedidos.historial": "See history",
 };

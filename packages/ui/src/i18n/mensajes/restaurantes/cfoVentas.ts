@@ -76,4 +76,12 @@ export const restaurantesCfoVentas = {
   "restaurantes.cfoVentas.pico": "Lo más fuerte: {dia} a las {hora}, {monto}.",
   "restaurantes.cfoVentas.noCobrado": "Cancelaciones y propinas",
   "restaurantes.cfoVentas.noCobradoSub": "Fuera de las ventas netas",
+  "restaurantes.cfoVentas.metricaVentas": "ventas",
+  "restaurantes.cfoVentas.contra.periodo_anterior": "el periodo anterior",
+  "restaurantes.cfoVentas.contra.anio_anterior": "el mismo periodo del año pasado",
+  "restaurantes.cfoVentas.contra.mismo_dia_semana_4": "el promedio de las últimas 4 semanas",
+  "restaurantes.cfoVentas.masQue": "{monto} más que {contra}",
+  "restaurantes.cfoVentas.menosQue": "{monto} menos que {contra}",
+  "restaurantes.cfoVentas.igualQue": "Lo mismo que {contra}",
+  "restaurantes.cfoVentas.diferencia": "Diferencia",
 } as const satisfies ModuloEs;

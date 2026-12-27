@@ -89,4 +89,5 @@ export const restaurantesCfoClientesEn: Traduccion<typeof restaurantesCfoCliente
   "restaurantes.cfoClientes.deCada100": "Out of every 100 first-time customers, {n} come back within 30 days",
   "restaurantes.cfoClientes.recuperadosDeCampana": "Came back after they stopped ordering; {n} after a campaign",
   "restaurantes.cfoClientes.nClientes": "{n} customers",
+  "restaurantes.cfoClientes.metricaPedidos": "orders",
 };

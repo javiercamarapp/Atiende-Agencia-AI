@@ -1,7 +1,7 @@
 // CFO-07 · marco del apartado CFO (`/restaurantes/:orgSlug/cfo/*`): encabezado, barra de filtros fija (rango, sucursales, comparar, Total / Por
 // sucursal, Exportar), pestañas del registro `paginas.ts` y el drill-down a pedidos. El estado de los filtros vive en la URL
 // (`?desde&hasta&sucursales&comparar[&vista]`) para que un enlace comparta la vista. Fail-closed: sin `cfo.ver` (o con 403) no se pinta ninguna cifra.
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { SearchX } from "lucide-react";
 import type { FiltroPedidosDetalle } from "@atiende/domain-restaurantes/cfo";
@@ -17,6 +17,7 @@ import { PAGINAS_CFO, SLUG_INICIAL_CFO } from "./paginas.ts";
 import { PedidosDrill } from "./PedidosDrill.tsx";
 import { AvisoNoSustitucion, CargaCfoVista, HuecoAvisosCfo, SinAccesoCfo } from "./piezas.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
+import { useAngosto, usePegada, useTiraConMas } from "./use-marco-cfo.ts";
 
 export type CfoLayoutProps = RestaurantesShellContext & {
   readonly fetchImpl?: typeof fetch;
@@ -32,7 +33,6 @@ export function CfoLayout(props: CfoLayoutProps) {
 
 function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, fetchImpl, hoy }: CfoLayoutProps) {
   const t = useT(restaurantesCfo);
-  const navRef = useRef<HTMLElement>(null);
   const [hueco, setHueco] = useState<HTMLElement | null>(null);
   const [sp, setSp] = useSearchParams();
   const slugActual = (useParams()["*"] ?? "").split("/")[0] || SLUG_INICIAL_CFO;
@@ -77,11 +77,10 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   const abrirPedidos = useCallback((f: FiltroPedidosDetalle) => setSp(aplicarDrill(escribirFiltros(sp, filtrosEf), f)), [sp, filtrosEf, setSp]);
 
   const pagina = PAGINAS_CFO.find((p) => p.slug === slugActual) ?? null;
-  // Con nueve pestañas la barra se desplaza: la activa siempre queda a la vista (también al entrar por un enlace).
-  useEffect(() => {
-    // Por referencia y no por aria-label: el rotulo cambia con el idioma.
-    navRef.current?.querySelector("[aria-current=page]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [slugActual, carga.estado]);
+  // Con diez pestañas la tira se desplaza en una sola fila: la activa siempre queda a la vista (también al entrar por un enlace).
+  const [tira, mas] = useTiraConMas(`${slugActual}|${carga.estado}`);
+  const [barra, pegada] = usePegada();
+  const angosto = useAngosto();
   const disponibles = useMemo(() => new Set(PAGINAS_CFO.map((p) => p.slug)), []);
 
   const [exportando, setExportando] = useState<FormatoExportacionCfo | null>(null);
@@ -104,56 +103,70 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
     }
   }
 
+  // Un renglón: qué fechas se ven y los avisos de la pestaña (llegan por portal al `hueco`). En escritorio ocupa el lugar de la descripción; en el teléfono va bajo la barra.
+  const contexto = (
+    <span data-testid="cfo-contexto" className={cn("group/contexto flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground", angosto ? "-my-1.5 hidden min-h-8 has-[[data-avisos]]:flex has-[[data-periodo]]:flex" : "flex")}>
+      {pedido && (
+        <span data-testid="cfo-periodo-con-datos" data-periodo="">
+          {t("restaurantes.cfo.periodoPedido", { pedido: etiquetaRangoCorto(pedido.desde, pedido.hasta, hoyStr), rango: etiquetaRangoCorto(filtrosEf.desde, filtrosEf.hasta, hoyStr) })}
+        </span>
+      )}
+      {pedido && <span aria-hidden="true" className="hidden sm:[&:has(+_:not(:empty))]:inline">·</span>}
+      <span ref={setHueco} />
+      {!angosto && <span className="group-has-[[data-avisos]]/contexto:hidden group-has-[[data-periodo]]/contexto:hidden">{t("restaurantes.cfo.descripcion")}</span>}
+    </span>
+  );
+
   return (
     <PageContainer padding="none" data-testid="cfo-layout">
       <PageHeader
         titulo={t("restaurantes.cfo.titulo")}
-        descripcion={t("restaurantes.cfo.descripcion")}
-        meta={carga.estado === "listo" && !carga.datos.alcance.organizacionCompleta ? <span className="text-xs text-muted-foreground">{t("restaurantes.cfo.tusSucursales", { n: carga.datos.sucursales.length })}</span> : undefined}
+        descripcion={angosto ? undefined : contexto}
+        // En el teléfono la barra de arriba ya dice «Estadísticas»: el título queda para el lector y la primera cifra sube.
+        className="max-[860px]:!sr-only min-[1180px]:-order-2 min-[1180px]:min-h-[3.25rem]"
       />
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>
         {(alcance) => {
-          const paginaProps: CfoPaginaProps = { api, role, orgSlug, base, filtros: filtrosEf, alcance, setFiltros, abrirPedidos, pestanasDisponibles: disponibles, sinWhatsapp: capacidades?.whatsapp === false };
+          const paginaProps: CfoPaginaProps = { api, role, orgSlug, base, filtros: filtrosEf, alcance, setFiltros, abrirPedidos, pedidosDe: pedidosAbiertos(sp) ? filtroDeParams(sp) : null, pestanasDisponibles: disponibles, sinWhatsapp: capacidades?.whatsapp === false };
           const Pagina = pagina?.componente;
           const tabParams = escribirFiltros(quitarDrill(sp), filtrosEf);
           return (
             <>
-              <nav ref={navRef} aria-label={t("restaurantes.cfo.secciones")} className="scrollbar-none -mx-1 overflow-x-auto px-1">
-                <ul className="tabs mb-0 min-w-max flex-nowrap sm:min-w-0 sm:flex-wrap">
-                  {PAGINAS_CFO.map((p) => {
-                    const activa = p.slug === slugActual;
-                    return (
-                      <li key={p.slug}>
-                        <Link
-                          to={`${base}/cfo/${p.slug}?${tabParams.toString()}`}
-                          aria-current={activa ? "page" : undefined}
-                          data-testid={`pestana-${p.slug}`}
-                          className={cn("tab", activa && "on")}
-                        >
-                          {p.etiqueta}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+              <nav ref={tira} aria-label={t("restaurantes.cfo.secciones")} data-mas={mas} className="tabs !mb-0">
+                {PAGINAS_CFO.map((p) => {
+                  const activa = p.slug === slugActual;
+                  return (
+                    <Link key={p.slug} to={`${base}/cfo/${p.slug}?${tabParams.toString()}`} aria-current={activa ? "page" : undefined} data-testid={`pestana-${p.slug}`} className={cn("tab", activa && "on")}>
+                      {p.etiqueta}
+                    </Link>
+                  );
+                })}
               </nav>
-              <FiltrosCfoBarra
-                filtros={filtrosEf}
-                alcance={alcance}
-                hoy={hoyStr}
-                onCambiar={setFiltros}
-                porSucursal={pagina?.porSucursal === true}
-                exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, pdf: !pagina?.soloExcel, exportando, onExportar: (f) => void exportar(f) }}
-              />
-              <p className="hidden min-h-8 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground has-[[data-avisos]]:flex has-[[data-periodo]]:flex" data-testid="cfo-contexto">
-                {pedido && (
-                  <span data-testid="cfo-periodo-con-datos" data-periodo="">
-                    {t("restaurantes.cfo.periodoPedido", { pedido: etiquetaRangoCorto(pedido.desde, pedido.hasta, hoyStr), rango: etiquetaRangoCorto(filtrosEf.desde, filtrosEf.hasta, hoyStr) })}
-                  </span>
+              {/* Desde 1180 px va en el renglón del título (`order` la sube sobre los avisos globales); en todos, al desplazar se queda pegada bajo la barra del marco. */}
+              <div
+                ref={barra}
+                data-testid="cfo-barra"
+                data-pegada={pegada || undefined}
+                className={cn(
+                  "sticky top-[var(--top-h)] z-20 flex min-h-[3.25rem] items-center max-[1179px]:-my-2 max-[860px]:-mx-[14px] max-[860px]:px-[14px] min-[1180px]:-mt-[4.625rem] min-[1180px]:-order-1 min-[1180px]:justify-end",
+                  pegada && "border-b border-border bg-card min-[861px]:px-3",
                 )}
-                {pedido && <span aria-hidden="true" className="hidden sm:[&:has(+_:not(:empty))]:inline">·</span>}
-                <span ref={setHueco} />
-              </p>
+              >
+                {pegada && pagina ? (
+                  <span aria-hidden="true" className="mr-auto hidden font-display text-base font-semibold text-foreground min-[1180px]:block">
+                    {pagina.etiqueta}
+                  </span>
+                ) : null}
+                <FiltrosCfoBarra
+                  filtros={filtrosEf}
+                  alcance={alcance}
+                  hoy={hoyStr}
+                  onCambiar={setFiltros}
+                  porSucursal={pagina?.porSucursal === true}
+                  exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, pdf: !pagina?.soloExcel, exportando, onExportar: (f) => void exportar(f) }}
+                />
+              </div>
+              {angosto && contexto}
               {descartadas && (
                 <Callout tone="warning" data-testid="cfo-sucursal-descartada">
                   {t("restaurantes.cfo.sucursalDescartada", { lo: t(validas && validas.length > 0 ? "restaurantes.cfo.sucursalDescartadaSolo" : "restaurantes.cfo.sucursalDescartadaTodas") })}

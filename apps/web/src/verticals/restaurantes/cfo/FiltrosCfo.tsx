@@ -1,13 +1,14 @@
-// CFO-07 · barra de filtros fija del CFO: rango (atajos + personalizado, máx. 400 días), selector múltiple de sucursales con «Todas»
-// (para el admin acotado dice «Tus N sucursales»), «Comparar contra», conmutador Total / Por sucursal y Exportar.
+// CFO-07 · barra de filtros del CFO en un renglón: rango (atajos y calendario, máx. 400 días), selector múltiple de sucursales con «Todas»
+// (para el admin acotado dice «Tus N sucursales») y «Filtros», que guarda «Comparar contra», Total / Por sucursal y Exportar.
 // Todo es un control real: el estado vive en la URL (la dueña de ese estado es `CfoLayout`), nada es maqueta.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Download, SlidersHorizontal, Store } from "lucide-react";
 import { COMPARAR_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { AlcanceVista, CompararCfo } from "@atiende/domain-restaurantes/cfo";
-import { Button, Checkbox, Input, Selector, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, cn, traductorActivo, useT } from "@atiende/ui";
+import { Button, Checkbox, Selector, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, traductorActivo, useT } from "@atiende/ui";
+import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
-import { ATAJOS_RANGO, ETIQUETA_COMPARAR, atajoActivo, errorDeRango, etiquetaRango, type FiltrosCfo, type VistaCfo } from "./filtros-url.ts";
+import { ATAJOS_RANGO, ETIQUETA_COMPARAR, errorDeRango, type FiltrosCfo, type VistaCfo } from "./filtros-url.ts";
 import type { FormatoExportacionCfo } from "./cfo-client.ts";
 
 export interface ExportarProps {
@@ -52,7 +53,7 @@ function SelectorSucursales({ filtros, alcance, onCambiar }: Pick<FiltrosCfoProp
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 justify-start gap-1.5 sm:flex-none" aria-label={t("restaurantes.cfo.filtros.sucursalesAria", { etiqueta: etiquetaSucursales(alcance, elegidas) })} data-testid="filtro-sucursales">
+        <Button type="button" variant="outline" className="h-11 min-w-0 flex-1 justify-start gap-1.5 px-3 sm:h-9 sm:max-w-56 sm:flex-none" aria-label={t("restaurantes.cfo.filtros.sucursalesAria", { etiqueta: etiquetaSucursales(alcance, elegidas) })} data-testid="filtro-sucursales">
           <Store className="size-3.5" aria-hidden="true" />
           <span className="truncate">{etiquetaSucursales(alcance, elegidas)}</span>
         </Button>
@@ -79,89 +80,37 @@ function SelectorSucursales({ filtros, alcance, onCambiar }: Pick<FiltrosCfoProp
   );
 }
 
-function SelectorRango({ filtros, hoy, onCambiar }: Pick<FiltrosCfoProps, "filtros" | "hoy" | "onCambiar">) {
+function SelectorRango({ filtros, hoy, onCambiar, onError }: Pick<FiltrosCfoProps, "filtros" | "hoy" | "onCambiar"> & { readonly onError: (error: string | null) => void }) {
   const t = useT(restaurantesCfo);
-  const activo = atajoActivo(filtros.desde, filtros.hasta, hoy);
-  const [personalizado, setPersonalizado] = useState(activo === "personalizado");
-  const [desde, setDesde] = useState(filtros.desde);
-  const [hasta, setHasta] = useState(filtros.hasta);
-  // Si la URL cambia desde fuera (enlace compartido, botón Atrás), los campos siguen al estado real.
-  useEffect(() => {
-    setDesde(filtros.desde);
-    setHasta(filtros.hasta);
-    if (atajoActivo(filtros.desde, filtros.hasta, hoy) === "personalizado") setPersonalizado(true);
-  }, [filtros.desde, filtros.hasta, hoy]);
-
-  const error = personalizado ? errorDeRango(desde, hasta) : null;
-  function cambiarAtajo(id: string) {
-    if (id === "personalizado") {
-      setPersonalizado(true);
-      return;
-    }
-    setPersonalizado(false);
-    const a = ATAJOS_RANGO.find((x) => x.id === id);
-    if (a) onCambiar(a.rango(hoy));
-  }
-  function editar(nuevoDesde: string, nuevoHasta: string) {
-    setDesde(nuevoDesde);
-    setHasta(nuevoHasta);
-    if (errorDeRango(nuevoDesde, nuevoHasta) === null) onCambiar({ desde: nuevoDesde, hasta: nuevoHasta });
-  }
   return (
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="cfo-rango" className="sr-only">
-          {t("restaurantes.cfo.filtros.rango")}
-        </label>
-        <Selector id="cfo-rango" size="sm" value={personalizado ? "personalizado" : activo} onChange={(e) => cambiarAtajo(e.target.value)} wrapperClassName="w-full sm:w-40" data-testid="filtro-rango">
-          {ATAJOS_RANGO.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.etiqueta}
-            </option>
-          ))}
-          <option value="personalizado">{t("restaurantes.cfo.filtros.personalizado")}</option>
-        </Selector>
-        {personalizado && (
-          <>
-            <label htmlFor="cfo-desde" className="sr-only">
-              {t("restaurantes.cfo.filtros.desde")}
-            </label>
-            <Input id="cfo-desde" type="date" value={desde} max={hoy} onChange={(e) => editar(e.target.value, hasta)} className="h-[var(--control-sm)] min-w-0 flex-1 sm:w-36 sm:flex-none" aria-invalid={error ? true : undefined} aria-describedby={error ? "cfo-rango-error" : undefined} />
-            <span aria-hidden="true" className="text-xs text-muted-foreground">
-              {t("restaurantes.cfo.filtros.separador")}
-            </span>
-            <label htmlFor="cfo-hasta" className="sr-only">
-              {t("restaurantes.cfo.filtros.hasta")}
-            </label>
-            <Input id="cfo-hasta" type="date" value={hasta} max={hoy} onChange={(e) => editar(desde, e.target.value)} className="h-[var(--control-sm)] min-w-0 flex-1 sm:w-36 sm:flex-none" aria-invalid={error ? true : undefined} aria-describedby={error ? "cfo-rango-error" : undefined} />
-          </>
-        )}
-        {!error && (
-          <p className={cn("text-xs text-muted-foreground", personalizado && "sr-only")} data-testid="rango-actual">
-            {etiquetaRango(filtros.desde, filtros.hasta)}
-          </p>
-        )}
-      </div>
-      {error ? (
-        <p id="cfo-rango-error" role="alert" className="mt-1 text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <CampoFecha
+      rango
+      etiqueta={t("restaurantes.cfo.filtros.rango")}
+      valor={{ desde: filtros.desde, hasta: filtros.hasta }}
+      max={hoy}
+      atajos={ATAJOS_RANGO.map((a) => ({ id: a.id, etiqueta: a.etiqueta, ...a.rango(hoy) }))}
+      alCambiar={(r) => {
+        const error = errorDeRango(r.desde, r.hasta);
+        onError(error);
+        if (error === null) onCambiar({ desde: r.desde, hasta: r.hasta });
+      }}
+      className="h-11 w-auto min-w-0 shrink-0 px-3 max-sm:max-w-[60%] sm:h-9"
+      data-testid="filtro-rango"
+    />
   );
 }
 
-/** Lo que en el teléfono va dentro de «Filtros»: comparación, vista y exportar. `en` separa los id cuando la hoja está abierta. */
-function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: Omit<FiltrosCfoProps, "alcance" | "hoy"> & { readonly en: "barra" | "hoja" }) {
+/** Lo que va dentro de «Filtros»: comparación, vista y exportar. `en` separa los id del globo (escritorio) y de la hoja (teléfono). */
+function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: Omit<FiltrosCfoProps, "alcance" | "hoy"> & { readonly en: "globo" | "hoja" }) {
   const t = useT(restaurantesCfo);
   const idComparar = `cfo-comparar-${en}`;
   return (
     <>
-      <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
-        <label htmlFor={idComparar} className="shrink-0 text-xs text-muted-foreground">
+      <div className="grid w-full gap-1.5">
+        <label htmlFor={idComparar} className="text-xs font-medium text-muted-foreground">
           {t("restaurantes.cfo.filtros.comparar")}
         </label>
-        <Selector id={idComparar} size="sm" value={filtros.comparar} onChange={(e) => onCambiar({ comparar: e.target.value as CompararCfo })} wrapperClassName="w-full sm:w-52" data-testid={en === "barra" ? "filtro-comparar" : "filtro-comparar-hoja"}>
+        <Selector id={idComparar} size="sm" value={filtros.comparar} onChange={(e) => onCambiar({ comparar: e.target.value as CompararCfo })} wrapperClassName="w-full" data-testid={en === "globo" ? "filtro-comparar" : "filtro-comparar-hoja"}>
           {COMPARAR_CFO.map((c) => (
             <option key={c} value={c}>
               {ETIQUETA_COMPARAR[c]}
@@ -169,11 +118,9 @@ function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: O
           ))}
         </Selector>
       </div>
-      {/* Envuelto: el padre directo de un segmentado va en una sola linea (contenido.css §3); sin envoltura esa regla
-          impedia que esta barra de filtros se partiera y en el movil la pagina CFO media ~950 px de ancho. */}
       {porSucursal && <div className="min-w-0 max-w-full">
         <RadioSegmentado<VistaCfo>
-          name={en === "barra" ? "cfo-vista" : "cfo-vista-hoja"}
+          name={en === "globo" ? "cfo-vista" : "cfo-vista-hoja"}
           label={t("restaurantes.cfo.filtros.vista")}
           opciones={[
             { id: "total", rotulo: t("restaurantes.cfo.filtros.total") },
@@ -185,12 +132,12 @@ function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: O
         />
       </div>}
       {exportar.visible && (
-        <div className="flex items-center gap-1.5 md:ml-auto" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
-          <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
+        <div className="flex w-full items-center gap-2 border-t border-border pt-3" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
+          <Button type="button" variant="outline" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="h-11 flex-1 gap-1.5 sm:h-9" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
             <Download className="size-3.5" aria-hidden="true" />
             {t("restaurantes.cfo.filtros.excel")}
           </Button>
-          {exportar.pdf && <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
+          {exportar.pdf && <Button type="button" variant="outline" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="h-11 flex-1 gap-1.5 sm:h-9" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
             <Download className="size-3.5" aria-hidden="true" />
             {t("restaurantes.cfo.filtros.pdf")}
           </Button>}
@@ -202,32 +149,50 @@ function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: O
 
 export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar, porSucursal }: FiltrosCfoProps) {
   const t = useT(restaurantesCfo);
+  const [error, setError] = useState<string | null>(null);
   const secundarios = { filtros, onCambiar, exportar, porSucursal };
+  // Lo que está guardado en «Filtros» y no es lo de siempre se cuenta en el botón: nada cambia las cifras sin decirse.
+  const activos = Number(filtros.comparar !== "periodo_anterior") + Number(porSucursal && filtros.vista === "sucursal");
+  const nombre = activos === 0 ? t("restaurantes.cfo.filtros.mas") : t("restaurantes.cfo.filtros.masN", { n: activos });
+  const contenido = (
+    <>
+      <SlidersHorizontal className="size-4" aria-hidden="true" />
+      <span className="max-[430px]:sr-only">{t("restaurantes.cfo.filtros.mas")}</span>
+      {activos > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-xs font-semibold tabular-nums text-primary-foreground">{activos}</span>}
+    </>
+  );
   return (
-    <section aria-label={t("restaurantes.cfo.filtros.aria")} data-testid="cfo-filtros" className="min-w-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <SelectorRango filtros={filtros} hoy={hoy} onCambiar={onCambiar} />
-        <div className="flex w-full min-w-0 items-center gap-2 sm:contents">
-          <SelectorSucursales filtros={filtros} alcance={alcance} onCambiar={onCambiar} />
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5 sm:hidden" data-testid="filtros-mas">
-                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                {t("restaurantes.cfo.filtros.mas")}
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="bottom" aria-describedby={undefined} data-testid="filtros-hoja" className="flex flex-col items-start gap-4">
-              <SheetHeader>
-                <SheetTitle>{t("restaurantes.cfo.filtros.mas")}</SheetTitle>
-              </SheetHeader>
-              <FiltrosSecundarios en="hoja" {...secundarios} />
-            </SheetContent>
-          </Sheet>
-        </div>
-        <div className="hidden w-full min-w-0 flex-wrap items-center gap-2 sm:flex xl:w-auto xl:flex-1">
-          <FiltrosSecundarios en="barra" {...secundarios} />
-        </div>
-      </div>
+    <section aria-label={t("restaurantes.cfo.filtros.aria")} data-testid="cfo-filtros" className="flex w-full min-w-0 flex-wrap items-center gap-2 min-[1180px]:w-auto">
+      <SelectorRango filtros={filtros} hoy={hoy} onCambiar={onCambiar} onError={setError} />
+      <SelectorSucursales filtros={filtros} alcance={alcance} onCambiar={onCambiar} />
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" className="hidden shrink-0 gap-1.5 px-3 sm:inline-flex sm:h-9" aria-label={nombre} data-testid="filtros-mas-escritorio">
+            {contenido}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="flex w-80 flex-col items-start gap-3" aria-label={t("restaurantes.cfo.filtros.mas")} data-testid="filtros-globo">
+          <FiltrosSecundarios en="globo" {...secundarios} />
+        </PopoverContent>
+      </Popover>
+      <Sheet>
+        <SheetTrigger asChild>
+          <Button type="button" variant="outline" className="h-11 shrink-0 gap-1.5 px-3 sm:hidden" aria-label={nombre} data-testid="filtros-mas">
+            {contenido}
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="bottom" aria-describedby={undefined} data-testid="filtros-hoja" className="flex flex-col items-start gap-4">
+          <SheetHeader>
+            <SheetTitle>{t("restaurantes.cfo.filtros.mas")}</SheetTitle>
+          </SheetHeader>
+          <FiltrosSecundarios en="hoja" {...secundarios} />
+        </SheetContent>
+      </Sheet>
+      {error ? (
+        <p role="alert" data-testid="cfo-rango-error" className="basis-full pb-1.5 text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }

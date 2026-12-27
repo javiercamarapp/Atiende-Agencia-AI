@@ -4,6 +4,7 @@ import type { CostoAgenteApi, EmbudoAgenteApi, EntregasSucursalApi, OperacionVis
 import type { FilaRepartidor } from "@atiende/domain-restaurantes/cfo";
 import { ChartCard, CifraTexto, DataTable, EstadoVacio, FilasEje, Heatmap, PageContainer, Plegado, Rejilla, TablaDatosGrafica, Tarjeta, useT, horaReloj } from "@atiende/ui";
 import { restaurantesCfoOperacion } from "@atiende/ui/i18n/restaurantes/cfoOperacion";
+import { horasDeNegocio } from "@atiende/ui/plan/MapaDiaHora";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { fetchOperacion } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
@@ -58,7 +59,10 @@ function Entregas({ d, abrir }: { readonly d: OperacionVista; readonly abrir: Cf
 }
 
 function PorHora({ d }: { readonly d: OperacionVista }) {
-  const filas = d.entregasPorHora.filter((h) => h.entregados > 0);
+  // En orden de día de negocio, como el mapa de ventas: la madrugada va al final, con el cierre.
+  const conEntregas = d.entregasPorHora.filter((h) => h.entregados > 0);
+  const orden = horasDeNegocio(new Set(conEntregas.map((h) => h.hora)));
+  const filas = [...conEntregas].sort((a, b) => orden.indexOf(a.hora) - orden.indexOf(b.hora));
   const t = useT(restaurantesCfoOperacion);
   const peor = filas.reduce<(typeof filas)[number] | null>((m, h) => (h.tardePct !== null && h.tardePct > (m?.tardePct ?? 0) ? h : m), null);
   return (

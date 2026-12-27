@@ -16,7 +16,7 @@ import { describirFiltro } from "../src/verticals/restaurantes/cfo/contexto.ts";
 import { DIAS_CORTOS, diaCorto } from "../src/verticals/restaurantes/cfo/piezas-b.tsx";
 import { PAGINAS_CFO } from "../src/verticals/restaurantes/cfo/paginas.ts";
 import { API, PROPIEDAD, crearApiCfo } from "./test-utils/cfo-api-simulada.ts";
-import { esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { click, esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -83,7 +83,10 @@ describe("CFO ES/EN", () => {
 
   it.each(PESTANAS)("%s: en ingles no quedan frases fijas del CFO en espanol ni claves crudas", async (pestana) => {
     const c = await montar(pestana, "en");
-    const texto = c.textContent ?? "";
+    // «Comparar contra» y la vista viven en «Filtros».
+    click(c.querySelector<HTMLElement>("[data-testid=filtros-mas-escritorio]")!);
+    await esperarHasta(() => document.body.querySelector("[data-testid=filtros-globo]") !== null, "filtros abiertos");
+    const texto = `${c.textContent ?? ""} ${document.body.querySelector("[data-testid=filtros-globo]")!.textContent ?? ""}`;
     for (const en of ["Sales, branches and results for the period you choose", "Compare with", "Overview", "Sales", "Profit & loss", "Customers", "Dishes", "Customer analysis", "Patterns", "Operations & agent"]) expect(texto, en).toContain(en);
     // «Total / Por sucursal» solo sale en las pestañas que cambian con él.
     expect(texto.includes("By branch"), "By branch").toBe(PAGINAS_CFO.find((p) => p.slug === pestana)!.porSucursal === true);

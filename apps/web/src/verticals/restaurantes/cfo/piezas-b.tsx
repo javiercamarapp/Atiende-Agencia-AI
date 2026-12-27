@@ -74,6 +74,8 @@ export interface RenglonCfo {
   /** Abre los pedidos que respaldan la cifra. */
   readonly onClick?: () => void;
   readonly ariaLabel?: string;
+  /** Sus pedidos están abiertos al lado: queda en acento y los demás bajan. */
+  readonly abierto?: boolean;
 }
 
 /** Renglones con su cifra y, con `barra`, su tamaño frente al mayor (el mayor lleva el acento). El renglón abre sus pedidos. */
@@ -87,6 +89,7 @@ export function RenglonesCfo({ filas, aria, sinDatos, barra = false, max: tope }
   }
   const mayor = Math.max(...filas.map((f) => f.valor ?? 0), 0);
   const primera = filas.findIndex((f) => f.valor === mayor && mayor > 0);
+  const hayAbierto = filas.some((f) => f.abierto);
   const conEnlace = filas.some((f) => f.onClick);
   return (
     <ul className="lista" aria-label={aria} data-testid="renglones-cfo">
@@ -99,14 +102,14 @@ export function RenglonesCfo({ filas, aria, sinDatos, barra = false, max: tope }
               {f.sub ? <span className="li-s block">{f.sub}</span> : null}
             </span>
             <span className="shrink-0 text-right text-ui font-semibold tabular-nums text-foreground [&_.celda-barra]:min-w-24">
-              {barra ? <CeldaConBarra valor={f.valor} max={tope ?? mayor} texto={f.texto} resaltada={i === primera} /> : f.texto}
+              {barra ? <CeldaConBarra valor={f.valor} max={tope ?? mayor} texto={f.texto} resaltada={hayAbierto ? f.abierto === true : i === primera} /> : f.texto}
             </span>
           </>
         );
         return (
-          <li key={f.id} data-testid="renglon-cfo" className="border-b border-border last:border-0">
+          <li key={f.id} data-testid="renglon-cfo" className={cn("border-b border-border last:border-0 motion-safe:transition-opacity motion-safe:duration-[160ms]", hayAbierto && !f.abierto && "opacity-45")}>
             {f.onClick ? (
-              <button type="button" onClick={f.onClick} aria-label={f.ariaLabel ? `${f.ariaLabel}: ${f.texto}` : undefined} className="li min-h-11 w-full border-0 text-left hover:[&_.li-t]:underline">
+              <button type="button" onClick={f.onClick} aria-label={f.ariaLabel ? `${f.ariaLabel}: ${f.texto}` : undefined} aria-pressed={f.abierto || undefined} className={cn("li min-h-11 w-full border-0 text-left hover:[&_.li-t]:underline", f.abierto && "[&_.li-t]:text-primary")}>
                 {cuerpo}
                 <ChevronRight aria-hidden="true" />
               </button>

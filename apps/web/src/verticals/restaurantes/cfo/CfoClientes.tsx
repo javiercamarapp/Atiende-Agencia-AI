@@ -4,7 +4,8 @@
 import { useMemo, useState } from "react";
 import { Settings2 } from "lucide-react";
 import type { ClientesColumna, ClientesVista, CohorteApi } from "@atiende/domain-restaurantes/cfo";
-import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, CifraKpi, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, etiquetasTraducidas, useT, horaReloj } from "@atiende/ui";
+import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, CifraKpi, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, etiquetasTraducidas, useT, horaReloj } from "@atiende/ui";
+import { MapaDiaHora } from "@atiende/ui/plan/MapaDiaHora";
 import { restaurantesCfoClientes } from "@atiende/ui/i18n/restaurantes/cfoClientes";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { AjustesCfoDialogo } from "./AjustesCfoDialogo.tsx";
@@ -255,7 +256,7 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
             </Selector>
           </div>
         </div>
-        <Heatmap celdas={celdas} formato={entero} metrica="pedidos" sinDatos={t("restaurantes.cfoClientes.sinPedidosSegmento")} />
+        <MapaDiaHora celdas={celdas.flatMap((c) => (c.valor === null ? [] : [{ dia: c.fila, hora: c.columna, valor: c.valor }]))} formato={entero} metrica={t("restaurantes.cfoClientes.metricaPedidos")} sinDatos={t("restaurantes.cfoClientes.sinPedidosSegmento")} />
         <TablaDatosGrafica
           titulo={t("restaurantes.cfoClientes.pedidosDe", { segmento: ETIQUETA_SEGMENTO[elegido].toLowerCase() })}
           encabezados={[t("restaurantes.cfoClientes.col.dia"), t("restaurantes.cfoClientes.col.hora"), t("restaurantes.cfoClientes.col.pedidos")]}

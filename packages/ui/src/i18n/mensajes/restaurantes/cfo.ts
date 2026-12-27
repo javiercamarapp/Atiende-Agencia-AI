@@ -181,4 +181,10 @@ export const restaurantesCfo = {
   "restaurantes.cfo.filtros.mas": "Filtros",
   "restaurantes.cfo.titular.agente": "Ventas por el agente",
   "restaurantes.cfo.titular.negocio": "Ventas del negocio (SoftRestaurant)",
+  "restaurantes.cfo.filtros.masN": "Filtros, activos: {n}",
+  "restaurantes.cfo.prueba.actual": "Este periodo",
+  "restaurantes.cfo.prueba.normal": "Lo normal",
+  "restaurantes.cfo.prueba.limite": "El límite",
+  "restaurantes.cfo.prueba.minimo": "El mínimo",
+  "restaurantes.cfo.pedidos.historial": "Ver historial",
 } as const satisfies ModuloEs;

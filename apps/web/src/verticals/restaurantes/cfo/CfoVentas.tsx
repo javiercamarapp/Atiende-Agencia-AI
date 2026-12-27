@@ -1,13 +1,12 @@
 // CFO-07 · pestaña Ventas: tendencia con comparativa, canales, heatmap hora × día, cascada bruta → neta sin IVA, forma de pago, propinas y
 // cancelaciones. Cada pieza lleva su drill-down a la lista de pedidos (sin PII) y su tabla «Ver datos». Cifras `null` = «—», nunca 0.
-import type { CascadaVentas, FiltroPedidosDetalle, VentasColumna, VentasVista } from "@atiende/domain-restaurantes/cfo";
+import type { CascadaVentas, CompararCfo, FiltroPedidosDetalle, VentasColumna, VentasVista } from "@atiende/domain-restaurantes/cfo";
 import {
   BarrasAgrupadas,
   Callout,
   Cascada,
   ChartCard,
   DataTable,
-  Heatmap,
   Linea,
   PageContainer,
   Plegado,
@@ -18,11 +17,12 @@ import {
   useT,
   horaReloj,
 } from "@atiende/ui";
+import { MapaDiaHora } from "@atiende/ui/plan/MapaDiaHora";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { restaurantesCfoVentas } from "@atiende/ui/i18n/restaurantes/cfoVentas";
-import type { CeldaHeatmapUi, Clave, PasoCascada } from "@atiende/ui";
+import type { Clave, PasoCascada } from "@atiende/ui";
 import { fetchVentas } from "./cfo-client.ts";
-import type { CfoPaginaProps } from "./contexto.ts";
+import { esLaAbierta, type CfoPaginaProps } from "./contexto.ts";
 import { granularidadAuto } from "./filtros-url.ts";
 import { ETIQUETA_CONFIANZA, SIN_DATO, entero, etiquetaCanal, etiquetaFormaPago, etiquetaSource, nombreTitular, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
@@ -42,7 +42,21 @@ export function pasosCascada(c: CascadaVentas): PasoCascada[] {
   ];
 }
 
-function Tendencia({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: FiltroPedidosDetalle) => void }) {
+/** `de`: el filtro de la lista de pedidos abierta al lado. */
+interface PiezaVentas {
+  readonly d: VentasVista;
+  readonly abrir: (f: FiltroPedidosDetalle) => void;
+  readonly de?: FiltroPedidosDetalle | null | undefined;
+}
+
+const CONTRA = { periodo_anterior: "restaurantes.cfoVentas.contra.periodo_anterior", anio_anterior: "restaurantes.cfoVentas.contra.anio_anterior", mismo_dia_semana_4: "restaurantes.cfoVentas.contra.mismo_dia_semana_4" } as const satisfies Record<CompararCfo, Clave>;
+
+/** Diferencia de lo que se ve escrito (pesos enteros): restar los centavos daría un peso distinto al de las dos cifras en pantalla. */
+const restar = (a: number, b: number): number => (Math.round(a / 100) - Math.round(b / 100)) * 100;
+/** «+$1,200», «−$1,200»: con su signo, o «$0». */
+const conSigno = (c: number): string => (c === 0 ? pesos(0) : `${c > 0 ? "+" : "−"}${pesos(Math.abs(c))}`);
+
+function Tendencia({ d, abrir, comparar }: { readonly d: VentasVista; readonly abrir: (f: FiltroPedidosDetalle) => void; readonly comparar: CompararCfo }) {
   const t = useT(restaurantesCfoVentas);
   const serie = d.ventas.total.serie;
   const comparativa = d.serieComparativo && d.serieComparativo.length > 1 ? d.serieComparativo.map((p) => p.netaCentavos) : undefined;
@@ -50,6 +64,17 @@ function Tendencia({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
   const mayor = serie.reduce((m, p, i) => (p.netaCentavos > (serie[m]?.netaCentavos ?? 0) ? i : m), 0);
   const suma = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
   const textos = serie.map((p) => `${rotulo(p)}: ${pesos(p.netaCentavos)}`);
+  const dif = comparativa ? restar(suma(serie.map((p) => p.netaCentavos)), suma(comparativa)) : null;
+  const detalle = serie.map((p, i) => {
+    const antes = comparativa?.[i];
+    return {
+      titulo: rotulo(p),
+      filas: [
+        { etiqueta: t("restaurantes.cfoVentas.actual"), texto: pesos(p.netaCentavos), tono: "acento" as const },
+        ...(antes === undefined ? [] : [{ etiqueta: t("restaurantes.cfoVentas.comparado"), texto: pesos(antes), tono: "medio" as const }, { etiqueta: t("restaurantes.cfoVentas.diferencia"), texto: conSigno(restar(p.netaCentavos, antes)) }]),
+      ],
+    };
+  });
   return (
     <ChartCard titulo={t("restaurantes.cfoVentas.tendencia")} subtitulo={t(comparativa ? "restaurantes.cfoVentas.conComparativa" : "restaurantes.cfoVentas.sinComparativa")} tamano="L" accion={<BotonPedidos etiqueta={t("restaurantes.cfoVentas.verPedidos")} ariaLabel={t("restaurantes.cfoVentas.verPedidosPeriodo")} onClick={() => abrir({ es_venta: true })} />}>
       {serie.length === 0 || serie.every((p) => p.netaCentavos === 0) ? (
@@ -61,7 +86,12 @@ function Tendencia({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
         </div>
       ) : (
         <div data-testid="area-chart">
-          <Linea valores={serie.map((p) => p.netaCentavos)} etiquetas={serie.map(rotulo)} textos={textos} {...(comparativa ? { comparativa } : {})} rotulos={[{ indice: mayor, texto: textos[mayor]! }]} alto={200} aria={`${t("restaurantes.cfoVentas.tendencia")}. ${textos.join("; ")}.`} />
+          {dif !== null && (
+            <p className="mb-2 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="ventas-diferencia">
+              {t(dif > 0 ? "restaurantes.cfoVentas.masQue" : dif < 0 ? "restaurantes.cfoVentas.menosQue" : "restaurantes.cfoVentas.igualQue", { monto: pesos(Math.abs(dif)), contra: t(CONTRA[comparar]) })}
+            </p>
+          )}
+          <Linea detalle={detalle} valores={serie.map((p) => p.netaCentavos)} etiquetas={serie.map(rotulo)} textos={textos} {...(comparativa ? { comparativa } : {})} rotulos={[{ indice: mayor, texto: textos[mayor]! }]} alto={200} aria={`${t("restaurantes.cfoVentas.tendencia")}. ${textos.join("; ")}.`} />
           {comparativa ? (
             <p className="leyenda">
               <span><i className="bg-primary" />{t("restaurantes.cfoVentas.actual")}: <b className="font-semibold tabular-nums text-foreground">{pesos(suma(serie.map((p) => p.netaCentavos)))}</b></span>
@@ -79,7 +109,7 @@ function Tendencia({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
   );
 }
 
-function Canales({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: FiltroPedidosDetalle) => void }) {
+function Canales({ d, abrir, de }: PiezaVentas) {
   const t = useT(restaurantesCfoVentas);
   const nombre = (c: (typeof d.porCanal)[number]) => `${etiquetaCanal(c.canal)} · ${etiquetaSource(c.source)}`;
   return (
@@ -88,14 +118,15 @@ function Canales({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: Fi
         barra
         aria={t("restaurantes.cfoVentas.canalOrigen")}
         sinDatos={t("restaurantes.cfoVentas.sinVentasCanal")}
-        filas={d.porCanal.map((c) => ({
+        filas={d.porCanal.map((c) => ({ c, filtro: { es_venta: true, canal: c.canal, source: c.source === "importado" ? "whatsapp" : c.source } as const })).map(({ c, filtro }) => ({
           id: `${c.canal}-${c.source}`,
           etiqueta: nombre(c),
           sub: t("restaurantes.cfoVentas.parteDeVentas", { pct: porcentaje(c.mixVentasPct) }),
           valor: c.netaCentavos,
           texto: pesos(c.netaCentavos),
           ariaLabel: t("restaurantes.cfoVentas.verPedidosDe", { etiqueta: nombre(c) }),
-          onClick: () => abrir({ es_venta: true, canal: c.canal, source: c.source === "importado" ? "whatsapp" : c.source }),
+          onClick: () => abrir(filtro),
+          abierto: esLaAbierta(de, filtro),
         }))}
       />
       <TablaDatosGrafica
@@ -109,9 +140,9 @@ function Canales({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: Fi
 
 const CLAVE_DIA = ["restaurantes.cfo.dia.1", "restaurantes.cfo.dia.2", "restaurantes.cfo.dia.3", "restaurantes.cfo.dia.4", "restaurantes.cfo.dia.5", "restaurantes.cfo.dia.6", "restaurantes.cfo.dia.7"] as const satisfies readonly Clave[];
 
-function MapaCalor({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: FiltroPedidosDetalle) => void }) {
+function MapaCalor({ d, abrir, de }: PiezaVentas) {
   const t = useT(restaurantesCfo, restaurantesCfoVentas);
-  const celdas: CeldaHeatmapUi[] = d.heatmap.map((c) => ({ fila: c.dow - 1, columna: c.hora, valor: c.netaCentavos }));
+  const elegida = de?.dow_negocio !== undefined && de.hora_local !== undefined ? { dia: de.dow_negocio - 1, hora: de.hora_local } : null;
   const pico = d.heatmap.reduce<(typeof d.heatmap)[number] | null>((m, c) => (m === null || c.netaCentavos > m.netaCentavos ? c : m), null);
   return (
     <ChartCard
@@ -120,7 +151,14 @@ function MapaCalor({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
       tamano="M"
       accion={pico ? <BotonPedidos etiqueta={t("restaurantes.cfoVentas.verHoraPico")} ariaLabel={t("restaurantes.cfoVentas.verHoraPicoAria", { dia: String(DIAS_CORTOS[pico.dow - 1]), hora: horaReloj(pico.hora) })} onClick={() => abrir({ es_venta: true, dow_negocio: pico.dow, hora_local: pico.hora })} /> : undefined}
     >
-      <Heatmap celdas={celdas} formato={pesos} metrica="ventas" sinDatos={t("restaurantes.cfoVentas.sinVentasHora")} />
+      <MapaDiaHora
+        celdas={d.heatmap.map((c) => ({ dia: c.dow - 1, hora: c.hora, valor: c.netaCentavos }))}
+        formato={pesos}
+        metrica={t("restaurantes.cfoVentas.metricaVentas")}
+        sinDatos={t("restaurantes.cfoVentas.sinVentasHora")}
+        elegida={elegida}
+        alElegir={(c) => abrir({ es_venta: true, dow_negocio: c.dia + 1, hora_local: c.hora })}
+      />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoVentas.diaHora")}
         encabezados={[t("restaurantes.cfoVentas.col.dia"), t("restaurantes.cfoVentas.col.hora"), t("restaurantes.cfoVentas.col.pedidos"), t("restaurantes.cfoVentas.col.neta")]}
@@ -181,7 +219,7 @@ function CascadaCard({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f
   );
 }
 
-function FormaPago({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: FiltroPedidosDetalle) => void }) {
+function FormaPago({ d, abrir, de }: PiezaVentas) {
   const t = useT(restaurantesCfoVentas);
   const filas = d.formaPago;
   return (
@@ -196,7 +234,7 @@ function FormaPago({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
           sub: t("restaurantes.cfoVentas.nPedidos", { n: entero(f.pedidos) }),
           valor: f.netaCentavos,
           texto: pesos(f.netaCentavos),
-          ...(f.formaPago === "sin_dato" ? {} : { ariaLabel: t("restaurantes.cfoVentas.pagadosCon", { forma: etiquetaFormaPago(f.formaPago).toLowerCase() }), onClick: () => abrir({ es_venta: true, payment_method: f.formaPago }) }),
+          ...(f.formaPago === "sin_dato" ? {} : { ariaLabel: t("restaurantes.cfoVentas.pagadosCon", { forma: etiquetaFormaPago(f.formaPago).toLowerCase() }), onClick: () => abrir({ es_venta: true, payment_method: f.formaPago }), abierto: esLaAbierta(de, { es_venta: true, payment_method: f.formaPago }) }),
         }))}
       />
       <TablaDatosGrafica titulo={t("restaurantes.cfoVentas.formaPago")} encabezados={[t("restaurantes.cfoVentas.formaPago"), t("restaurantes.cfoVentas.col.pedidos"), t("restaurantes.cfoVentas.col.neta")]} filas={filas.map((f) => [etiquetaFormaPago(f.formaPago), entero(f.pedidos), pesosExactos(f.netaCentavos)])} />
@@ -204,7 +242,7 @@ function FormaPago({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
   );
 }
 
-function PropinasYCancelaciones({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: FiltroPedidosDetalle) => void }) {
+function PropinasYCancelaciones({ d, abrir, de }: PiezaVentas) {
   const t = useT(restaurantesCfoVentas);
   const p = d.propinas;
   const c = d.cancelaciones;
@@ -214,8 +252,8 @@ function PropinasYCancelaciones({ d, abrir }: { readonly d: VentasVista; readonl
         <RenglonesCfo
           aria={t("restaurantes.cfoVentas.noCobrado")}
           filas={[
-            { id: "cancelados", etiqueta: t("restaurantes.cfoVentas.cancelados"), sub: c.cancelacionPct.valor === null && c.cancelados === 0 ? t("restaurantes.cfoVentas.sinCancelaciones") : t("restaurantes.cfoVentas.canceladosNota", { monto: pesosExactos(c.canceladosCentavos), pct: textoCifra(c.cancelacionPct, "pct") }), valor: c.cancelados, texto: entero(c.cancelados), ariaLabel: t("restaurantes.cfoVentas.verCancelados"), onClick: () => abrir({ status: "cancelado" }) },
-            { id: "no-recogidos", etiqueta: t("restaurantes.cfoVentas.noRecogidos"), sub: pesosExactos(c.noRecogidosCentavos), valor: c.noRecogidos, texto: entero(c.noRecogidos), ariaLabel: t("restaurantes.cfoVentas.verNoRecogidos"), onClick: () => abrir({ status: "no_recogido" }) },
+            { id: "cancelados", etiqueta: t("restaurantes.cfoVentas.cancelados"), sub: c.cancelacionPct.valor === null && c.cancelados === 0 ? t("restaurantes.cfoVentas.sinCancelaciones") : t("restaurantes.cfoVentas.canceladosNota", { monto: pesosExactos(c.canceladosCentavos), pct: textoCifra(c.cancelacionPct, "pct") }), valor: c.cancelados, texto: entero(c.cancelados), ariaLabel: t("restaurantes.cfoVentas.verCancelados"), onClick: () => abrir({ status: "cancelado" }), abierto: esLaAbierta(de, { status: "cancelado" }) },
+            { id: "no-recogidos", etiqueta: t("restaurantes.cfoVentas.noRecogidos"), sub: pesosExactos(c.noRecogidosCentavos), valor: c.noRecogidos, texto: entero(c.noRecogidos), ariaLabel: t("restaurantes.cfoVentas.verNoRecogidos"), onClick: () => abrir({ status: "no_recogido" }), abierto: esLaAbierta(de, { status: "no_recogido" }) },
             { id: "propinas", etiqueta: t("restaurantes.cfoVentas.propinas"), sub: t(p.tarjetaCentavos.valor === null ? "restaurantes.cfoVentas.sinPropinas" : "restaurantes.cfoVentas.notaPropina"), valor: p.tarjetaCentavos.valor, texto: pesos(p.tarjetaCentavos.valor) },
           ]}
         />
@@ -286,14 +324,14 @@ export function CfoVentas(props: CfoPaginaProps) {
             {d.titular.cifra.valor !== d.ventas.total.serie.reduce((a, p) => a + p.netaCentavos, 0) && <p className="text-xs text-muted-foreground" data-testid="ventas-titular">
               {nombreTitular(d.titular)}: <strong className="font-semibold text-foreground tabular-nums">{pesos(d.titular.cifra.valor)}</strong> <ChipDeCifra cifra={d.titular.cifra} mostrarMedido={d.titular.origen === "softrestaurant"} />
             </p>}
-            <Tendencia d={d} abrir={abrirPedidos} />
+            <Tendencia d={d} abrir={abrirPedidos} comparar={filtros.comparar} />
             {props.filtros.vista === "sucursal" && <PorSucursal d={d} />}
             <Rejilla cols="g3">
-              <Canales d={d} abrir={abrirPedidos} />
-              <FormaPago d={d} abrir={abrirPedidos} />
-              <PropinasYCancelaciones d={d} abrir={abrirPedidos} />
+              <Canales d={d} abrir={abrirPedidos} de={props.pedidosDe} />
+              <FormaPago d={d} abrir={abrirPedidos} de={props.pedidosDe} />
+              <PropinasYCancelaciones d={d} abrir={abrirPedidos} de={props.pedidosDe} />
             </Rejilla>
-            <MapaCalor d={d} abrir={abrirPedidos} />
+            <MapaCalor d={d} abrir={abrirPedidos} de={props.pedidosDe} />
             <CascadaCard d={d} abrir={abrirPedidos} />
             {props.filtros.vista === "sucursal" && <p className="text-xs text-muted-foreground">{t("restaurantes.cfoVentas.sumanTodas")}</p>}
           </>

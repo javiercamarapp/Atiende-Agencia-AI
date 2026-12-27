@@ -1,5 +1,5 @@
-// CFO-07 · pestaña Resumen: cuatro cifras (ventas al frente), resumen narrado con las cifras resaltadas, «Lo más importante» en lista por dinero
-// en juego y el resto de indicadores plegado. Vista «Por sucursal»: las mismas cifras en una tabla KPI × sucursal. Una cifra `null` es «—», nunca 0.
+// CFO-07 · pestaña Resumen: cuatro cifras (ventas al frente), «Lo más importante» en lista (lo urgente arriba, luego por dinero en juego), resumen narrado con las
+// cifras resaltadas y el resto de indicadores plegado. Vista «Por sucursal»: las mismas cifras en una tabla KPI × sucursal. Una cifra `null` es «—», nunca 0.
 import { Fragment, useState, type ReactNode } from "react";
 import type { CriterioOrden, KpiTarjeta, ResumenVista } from "@atiende/domain-restaurantes/cfo";
 import { Button, CifraTexto, DataTable, EstadoVacio, PageContainer, Plegado, RadioSegmentado, Semaforo, Tarjeta, cn, traductorActivo, useT } from "@atiende/ui";
@@ -45,8 +45,11 @@ const tr = traductorActivo(restaurantesCfo);
 /** Indicadores cuyo nombre técnico se dice en palabras; los demás usan la etiqueta del servicio. */
 const NOMBRE_KPI: Readonly<Record<string, Clave>> = { entrega_p90: "restaurantes.cfo.kpi.entrega_p90", mix_domicilio: "restaurantes.cfo.kpi.mix_domicilio" };
 const etiquetaKpi = (k: KpiTarjeta): string => (NOMBRE_KPI[k.id] ? tr(NOMBRE_KPI[k.id]!) : k.etiqueta);
-/** Hallazgos a la vista; el resto se abre con un botón. */
+/** Hallazgos a la vista; el resto se abre con un botón. Los de urgencia alta se ven todos y después caben por lo menos tres. */
 const HALLAZGOS_VISIBLES = 5;
+const DESPUES_DE_ALTAS = 3;
+/** Lo urgente va arriba sea cual sea el orden elegido; dentro de cada grupo manda el orden del servicio. */
+const altasPrimero = (hs: ResumenVista["hallazgos"]) => [...hs.filter((h) => h.urgencia === "alta"), ...hs.filter((h) => h.urgencia !== "alta")];
 
 /** Las cuatro cifras de arriba; las demás van plegadas en «Más indicadores». */
 const PRINCIPALES: readonly string[] = ["ventas_netas", "pedidos", "ticket", "cancelacion_pct"];
@@ -178,7 +181,10 @@ export function CfoResumen(props: CfoPaginaProps) {
   return (
     <PageContainer padding="none" aria-busy={recargando} data-testid="cfo-resumen">
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfoResumen.cargando")}>
-        {(d) => (
+        {(d) => {
+          const hallazgos = altasPrimero(d.hallazgos);
+          const visibles = Math.max(HALLAZGOS_VISIBLES, d.hallazgos.filter((h) => h.urgencia === "alta").length + DESPUES_DE_ALTAS);
+          return (
           <>
             <AvisosCfo vista={d} />
             {d.sinVentasNuevas && (
@@ -202,22 +208,6 @@ export function CfoResumen(props: CfoPaginaProps) {
               </section>
             )}
 
-            <Tarjeta titulo={t("restaurantes.cfoResumen.narrado")}>
-              <div data-testid="cfo-narrativa">
-                {d.narrativa.oraciones.length === 0 ? (
-                  <p className="text-ui text-muted-foreground">{d.narrativa.texto || t("restaurantes.cfoResumen.sinNarrativa")}</p>
-                ) : (
-                  <p className="text-ui leading-relaxed">
-                    {d.narrativa.oraciones.map((o, i) => (
-                      <Fragment key={i}>
-                        {resaltarNarrativa(o.texto, d.narrativa.referencias).map((p, j) => (typeof p === "string" ? <Fragment key={j}>{p.replace(/\d{4}-\d{2}-\d{2}/g, diaCorto)}</Fragment> : <strong key={j} className="font-semibold tabular-nums" data-ref={p.ref}>{p.cifra}</strong>))}{" "}
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-              </div>
-            </Tarjeta>
-
             {d.hallazgos.length === 0 ? (
               <EstadoVacio imagen="reloj" titulo={t("restaurantes.cfoResumen.nadaUrgente")} mensaje={t("restaurantes.cfoResumen.nadaUrgenteMensaje")} />
             ) : (
@@ -239,19 +229,35 @@ export function CfoResumen(props: CfoPaginaProps) {
                 }
               >
                 <ul className="border-t border-border" data-testid="hallazgos" data-orden={orden}>
-                  {(todos ? d.hallazgos : d.hallazgos.slice(0, HALLAZGOS_VISIBLES)).map((h, i) => (
+                  {(todos ? hallazgos : hallazgos.slice(0, visibles)).map((h, i) => (
                     <HallazgoTarjeta key={`${i === 0 ? "primero" : "otro"}-${h.id}`} hallazgo={h} destacada={i === 0} enlace={enlaceDeAccion(h.accion.ruta, base, filtros, pestanasDisponibles)} />
                   ))}
                 </ul>
-                {d.hallazgos.length > HALLAZGOS_VISIBLES && (
+                {hallazgos.length > visibles && (
                   <div className="border-t border-border px-[18px] py-2">
                     <Button type="button" variant="ghost" size="sm" aria-expanded={todos} onClick={() => setTodos((v) => !v)} data-testid="hallazgos-todos">
-                      {todos ? t("restaurantes.cfoResumen.verMenos") : t("restaurantes.cfoResumen.verTodos", { n: d.hallazgos.length - HALLAZGOS_VISIBLES })}
+                      {todos ? t("restaurantes.cfoResumen.verMenos") : t("restaurantes.cfoResumen.verTodos", { n: hallazgos.length - visibles })}
                     </Button>
                   </div>
                 )}
               </Tarjeta>
             )}
+
+            <Tarjeta titulo={t("restaurantes.cfoResumen.narrado")}>
+              <div data-testid="cfo-narrativa">
+                {d.narrativa.oraciones.length === 0 ? (
+                  <p className="text-ui text-muted-foreground">{d.narrativa.texto || t("restaurantes.cfoResumen.sinNarrativa")}</p>
+                ) : (
+                  <p className="text-ui leading-relaxed">
+                    {d.narrativa.oraciones.map((o, i) => (
+                      <Fragment key={i}>
+                        {resaltarNarrativa(o.texto, d.narrativa.referencias).map((p, j) => (typeof p === "string" ? <Fragment key={j}>{p.replace(/\d{4}-\d{2}-\d{2}/g, diaCorto)}</Fragment> : <strong key={j} className="font-semibold tabular-nums" data-ref={p.ref}>{p.cifra}</strong>))}{" "}
+                      </Fragment>
+                    ))}
+                  </p>
+                )}
+              </div>
+            </Tarjeta>
 
             {props.filtros.vista !== "sucursal" && (
               <MasIndicadores kpis={d.kpis.total.kpis.filter((k) => !PRINCIPALES.includes(k.id))}>
@@ -259,7 +265,8 @@ export function CfoResumen(props: CfoPaginaProps) {
               </MasIndicadores>
             )}
           </>
-        )}
+          );
+        }}
       </CargaCfoVista>
     </PageContainer>
   );
