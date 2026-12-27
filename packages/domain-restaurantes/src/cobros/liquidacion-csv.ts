@@ -5,6 +5,9 @@
 import type { CampoLiquidacion, ErrorRenglon, MapeoLiquidacion, RenglonLiquidacionSql } from "./tipos.ts";
 import { CAMPOS_LIQUIDACION, MAX_RENGLONES_LIQUIDACION } from "./tipos.ts";
 
+/** Los reportes de las plataformas traen decenas de columnas, no cientos. */
+export const MAX_COLUMNAS_LIQUIDACION = 200;
+
 export interface TablaCsv {
   readonly encabezados: readonly string[];
   readonly filas: readonly (readonly string[])[];
@@ -33,6 +36,8 @@ export function leerCsv(texto: string): TablaCsv {
     else if (ch === sep) {
       fila.push(celda);
       celda = "";
+      // Un renglon desmedido no es un reporte: se trata como archivo sin encabezado antes de comparar columnas.
+      if (fila.length > MAX_COLUMNAS_LIQUIDACION) return { encabezados: [], filas: [] };
     } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && limpio[i + 1] === "\n") i += 1;
       fila.push(celda);
