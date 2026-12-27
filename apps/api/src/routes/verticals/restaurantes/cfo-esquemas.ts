@@ -67,13 +67,19 @@ export function parsearSucursales(raw: string | undefined): readonly string[] | 
   return unicos;
 }
 
+/** Contra que periodo se compara (sin el parametro, el periodo anterior). */
+export function parsearComparar(raw: string | undefined): CompararCfo {
+  const comparar = raw ?? "periodo_anterior";
+  if (!(COMPARAR_CFO as readonly string[]).includes(comparar)) throw invalido("comparar debe ser periodo_anterior, anio_anterior o mismo_dia_semana_4.");
+  return comparar as CompararCfo;
+}
+
 export function parsearConsulta(q: (k: string) => string | undefined): ConsultaParseada {
   const { desde, hasta } = parsearRango(q("desde"), q("hasta"));
-  const comparar = q("comparar") ?? "periodo_anterior";
-  if (!(COMPARAR_CFO as readonly string[]).includes(comparar)) throw invalido("comparar debe ser periodo_anterior, anio_anterior o mismo_dia_semana_4.");
+  const comparar = parsearComparar(q("comparar"));
   const granularidad = q("granularidad") ?? "dia";
   if (!(GRANULARIDADES_CFO as readonly string[]).includes(granularidad)) throw invalido("granularidad debe ser dia, semana o mes.");
-  return { desde, hasta, sucursales: parsearSucursales(q("sucursales")), comparar: comparar as CompararCfo, granularidad: granularidad as Granularidad, ultimoConDatos: q("ultimo_con_datos") === "1" };
+  return { desde, hasta, sucursales: parsearSucursales(q("sucursales")), comparar, granularidad: granularidad as Granularidad, ultimoConDatos: q("ultimo_con_datos") === "1" };
 }
 
 export function parsearOrden(raw: string | undefined): "impacto" | "urgencia" {
