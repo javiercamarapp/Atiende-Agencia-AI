@@ -35,6 +35,7 @@ y la API entera no arranca. Sin esa marca la variable es opcional: su ausencia d
 | Variable | Dónde se obtiene | Secreta | Habilita | Sin ella | Arranque |
 |---|---|:-:|---|---|:-:|
 | `DATABASE_URL` | Supabase → Project Settings → Database → Connection string, **pooler de transacción** (puerto 6543); el modo sesión se agota con los cold starts de Vercel | Sí | Todo el motor Postgres | `buildProductionDeps()` lanza al arrancar | **Sí** |
+| `DATABASE_CA_CERT` | Supabase → Project Settings → Database → SSL Configuration → certificado (PEM; los saltos de línea pueden ir como `\n`) | No | La conexión a Postgres **verifica** el certificado del servidor | Se cifra, pero sin comprobar quién contesta | No |
 
 Ningún código de servidor lee `SUPABASE_URL`, `SUPABASE_ANON_KEY` ni `SUPABASE_SERVICE_ROLE_KEY`; no se configuran.
 

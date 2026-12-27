@@ -147,6 +147,9 @@ export interface ManagedPostgresConfig {
    *  `false` (deshabilita TLS por completo) únicamente para un túnel local de un solo
    *  uso (nunca en producción real). */
   ssl?: boolean;
+  /** Certificado(s) PEM de la autoridad del proveedor (Supabase: Project Settings → Database → SSL). Con el se VERIFICA que el servidor es quien dice ser
+   *  (cadena y nombre de host); sin el se cifra pero no se autentica al servidor (ver `ssl`). */
+  sslCa?: string;
   poolMax?: number;
   /** Espera maxima (ms) por un cupo de admision antes de lanzar `DatabaseBusyError`. Default 10 000: cabe en `maxDuration` (30 s) junto a un turno. */
   admissionTimeoutMs?: number;
@@ -165,13 +168,24 @@ export interface ManagedPostgresEngine extends TenancyEngine {
   stop(): Promise<void>;
 }
 
-function wrapPgClient(client: pg.PoolClient): TenantDbSession {
+/** La sesion ya termino: su conexion volvio al pool y puede estar atendiendo a otra cuenta. Un trabajo que siguiera vivo (p. ej. abandonado por tiempo) recibe
+ *  este error en vez de consultar dentro de la transaccion de otro. */
+export class SessionClosedError extends Error {
+  constructor() {
+    super("withAppSession: la sesion ya se cerro; no acepta mas consultas");
+    this.name = "SessionClosedError";
+  }
+}
+
+function wrapPgClient(client: pg.PoolClient, abierta: () => boolean): TenantDbSession {
   return {
     async query<T>(sql: string, params?: unknown[]) {
+      if (!abierta()) throw new SessionClosedError();
       const res = await client.query(sql, params as unknown[] | undefined);
       return { rows: res.rows as T[] };
     },
     async exec(sql: string) {
+      if (!abierta()) throw new SessionClosedError();
       await client.query(sql);
     },
   };
@@ -194,6 +208,11 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
         password: config.password,
       };
 
+  if (config.sslCa !== undefined && !/-----BEGIN CERTIFICATE-----/.test(config.sslCa)) {
+    // Un certificado mal pegado no degrada en silencio a una conexion sin verificar.
+    throw new Error("openManagedPostgres: sslCa no es un certificado PEM.");
+  }
+
   const poolMax = config.poolMax ?? 10;
   const limits = admissionLimits(poolMax);
   const admissionTimeoutMs = config.admissionTimeoutMs ?? 10_000;
@@ -205,7 +224,7 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
     max: poolMax,
     connectionTimeoutMillis: config.connectionTimeoutMs ?? 5000,
     statement_timeout: config.statementTimeoutMs ?? 30_000,
-    ssl: config.ssl === false ? undefined : { rejectUnauthorized: false },
+    ssl: config.ssl === false ? undefined : config.sslCa ? { ca: config.sslCa, rejectUnauthorized: true } : { rejectUnauthorized: false },
   });
 
   let poolErrorCount = 0;
@@ -270,12 +289,15 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
 
   async function runSession<T>(claims: { userId: string | null }, fn: (session: TenantDbSession) => Promise<T>): Promise<T> {
     const client = await pool.connect();
+    let abierta = true;
     try {
       await client.query("begin;");
       await client.query("set local role authenticated;");
       await client.query("select set_config('request.jwt.claim.sub', $1, true);", [claims.userId ?? ""]);
-      const session = wrapPgClient(client);
+      const session = wrapPgClient(client, () => abierta);
       const result = await fn(session);
+      // Se cierra ANTES del commit: lo que ya estaba en la cola del cliente corre primero (pg serializa) y nada nuevo puede entrar despues.
+      abierta = false;
       const commitResult = await client.query("commit;");
       client.release();
       if (commitResult.command !== "COMMIT") {
@@ -289,6 +311,7 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
       }
       return result;
     } catch (err) {
+      abierta = false;
       if (err instanceof AbortedTransactionCommitError) throw err;
       await client.query("rollback;").catch(() => undefined);
       client.release(err instanceof Error ? err : new Error(String(err)));
