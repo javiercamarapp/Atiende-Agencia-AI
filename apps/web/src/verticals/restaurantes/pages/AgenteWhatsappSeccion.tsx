@@ -5,7 +5,7 @@
 // textos en blanco. Contrato: lib/agente-whatsapp-client.ts.
 import { useEffect, useMemo, useState } from "react";
 import { Bot } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, FormField, Input, NativeSelect, StatusBadge, Textarea, localeActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Checkbox, EstadoCargando, EstadoError, FormField, Input, NativeSelect, Plegado, StatusBadge, Textarea, localeActivo, useConfirm, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesAgenteWhatsapp } from "@atiende/ui/i18n/restaurantes/agenteWhatsapp";
 import {
@@ -220,18 +220,17 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
   const contador = (valor: string, max: number | undefined) => (max ? `${valor.length}/${max}` : undefined);
 
   return (
-    <div className="flex flex-col gap-4">
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Bot className="h-4 w-4" strokeWidth={1.75} />
-          {t("restaurantes.agenteWhatsapp.titulo")}
-        </CardTitle>
-        <CardDescription>
-          {t("restaurantes.agenteWhatsapp.descripcion")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <div>
+    <Plegado
+      titulo={t("restaurantes.agenteWhatsapp.titulo")}
+      icono={Bot}
+      abierto={error !== null}
+      {...(error
+        ? { falta: t("restaurantes.agenteWhatsapp.noSeCargo") }
+        : { valor: datos ? [formBase.agentName || defaults?.agentName || t("restaurantes.agenteWhatsapp.sinNombre"), formBase.toneStyle || defaults ? TONO_LABEL[formBase.toneStyle || defaults!.toneStyle] : null].filter(Boolean).join(" · ") : "" })}
+    >
+      <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.agenteWhatsapp.descripcion")}</p>
+      <div className="flex flex-col gap-4">
         {error && <EstadoError mensaje={error} onReintentar={() => setRecarga((n) => n + 1)} />}
         {!datos && !error && <EstadoCargando etiqueta={t("restaurantes.agenteWhatsapp.cargando")} />}
         {datos && opciones && (
@@ -382,8 +381,9 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
             )}
 
             {!sin033 && (
-              <section aria-label={t("restaurantes.agenteWhatsapp.historialCambios")} className="flex flex-col gap-2">
-                <h3 className="sec-t">{t("restaurantes.agenteWhatsapp.historial")}</h3>
+              <section aria-label={t("restaurantes.agenteWhatsapp.historialCambios")} >
+              <Plegado titulo={t("restaurantes.agenteWhatsapp.historial")} cuenta={historial.length}>
+              <div className="flex flex-col gap-2">
                 {historial.length === 0 && <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.agenteWhatsapp.historialVacio")}</p>}
                 {historial.map((h) => (
                   <div key={h.version} className="flex flex-wrap items-center justify-between gap-2 card p-2.5 text-sm">
@@ -413,14 +413,16 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                     </Button>
                   </div>
                 ))}
+              </div>
+              </Plegado>
               </section>
             )}
           </>
         )}
         {dialogo}
-      </CardContent>
-    </Card>
-    <ConocimientoNegocio apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} canal="whatsapp" />
+      </div>
+    </Plegado>
+    <ConocimientoNegocio apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} canal="whatsapp" plegado />
     {datos && <WidgetWhatsApp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} borrador={form} {...(nombreSucursal ? { nombreNegocio: nombreSucursal } : {})} />}
     </div>
   );

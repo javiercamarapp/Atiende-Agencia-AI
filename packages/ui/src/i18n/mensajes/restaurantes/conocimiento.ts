@@ -97,4 +97,8 @@ export const restaurantesConocimiento = {
   "restaurantes.conocimiento.auto.caracteres": "Ver contenido ({n} caracteres)",
   "restaurantes.conocimiento.auto.tope": "Usa {usados} de {tope} caracteres. Lo que no cabe, el agente lo consulta durante la llamada.",
   "restaurantes.conocimiento.auto.noSeGeneran": "Lo que no usa",
+  "restaurantes.conocimiento.noSeCargo": "No se pudo cargar",
+  "restaurantes.conocimiento.cuenta": { one: "{count} entrada", other: "{count} entradas" },
+  "restaurantes.conocimiento.porAprobar": { one: "{count} por aprobar", other: "{count} por aprobar" },
+  "restaurantes.conocimiento.vacioCorto": "Vacío",
 } as const satisfies ModuloEs;

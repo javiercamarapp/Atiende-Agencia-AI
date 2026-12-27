@@ -31,7 +31,7 @@ const CASOS: readonly Caso[] = [
   { sub: "/conversaciones", ruta: "/conversaciones?", listo: (p) => p.getByRole("button", { name: /WhatsApp · \+529995550101/ }) },
   { sub: "/privacidad", ruta: "/privacidad/configuracion", listo: (p) => p.getByRole("button", { name: "Guardar" }), bug: "BUG-E2E-REST-003: Privacidad muestra la falla de carga de la configuracion como texto suelto, sin EstadoError ni Reintentar (pages/Privacidad.tsx:119)" },
   { sub: "/agente-whatsapp", ruta: "/whatsapp/kpi", listo: (p) => p.getByLabel("Periodo"), status: 500 },
-  { sub: "/configuracion", ruta: "/config/zonas", listo: (p) => p.getByRole("button", { name: "Quitar zona Centro" }) },
+  { sub: "/configuracion", ruta: "/config/zonas", listo: (p) => p.getByRole("button", { name: /^Zonas conocidas 1 zona/ }) },
   { sub: "/repartidor", ruta: "/repartidor/orders", listo: (p) => p.getByText("Marisol Pech").first(), sinShell: true },
 ];
 

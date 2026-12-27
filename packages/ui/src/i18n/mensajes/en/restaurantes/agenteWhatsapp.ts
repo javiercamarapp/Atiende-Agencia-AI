@@ -76,4 +76,6 @@ export const restaurantesAgenteWhatsappEn: Traduccion<typeof restaurantesAgenteW
   "restaurantes.agenteWhatsapp.cambio": " · Changed: {campos}",
   "restaurantes.agenteWhatsapp.versionCargada": "Version {version} loaded. Review the changes and save them to apply it.",
   "restaurantes.agenteWhatsapp.usarVersion": "Use this version",
+  "restaurantes.agenteWhatsapp.noSeCargo": "Couldn't load",
+  "restaurantes.agenteWhatsapp.sinNombre": "No name of its own",
 };

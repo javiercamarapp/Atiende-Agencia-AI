@@ -16,6 +16,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
 
   test("crear una FAQ en Configuracion, verla en la pestana Conocimiento de voz y en el agente de WhatsApp", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
+    await page.getByRole("button", { name: /^Conocimiento del negocio/ }).click();
     const seccion = page.getByTestId("conocimiento-negocio");
     await expect(seccion.getByText("Todavía no hay información")).toBeVisible();
 
@@ -40,6 +41,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
 
   test("un precio en el texto se rechaza con el mensaje del servidor y no se guarda nada", async ({ page, vigilante }) => {
     await ir(page, "/configuracion");
+    await page.getByRole("button", { name: /^Conocimiento del negocio/ }).click();
     const seccion = page.getByTestId("conocimiento-negocio");
     await seccion.getByRole("button", { name: "Agregar entrada" }).click();
     const form = seccion.getByRole("region", { name: "Nueva entrada" });

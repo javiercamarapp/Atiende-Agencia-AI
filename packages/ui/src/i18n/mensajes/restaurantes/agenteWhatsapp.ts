@@ -76,4 +76,6 @@ export const restaurantesAgenteWhatsapp = {
   "restaurantes.agenteWhatsapp.cambio": " · Cambió: {campos}",
   "restaurantes.agenteWhatsapp.versionCargada": "Se cargó la versión {version}. Revisa los cambios y guárdalos para aplicarla.",
   "restaurantes.agenteWhatsapp.usarVersion": "Usar esta versión",
+  "restaurantes.agenteWhatsapp.noSeCargo": "No se pudo cargar",
+  "restaurantes.agenteWhatsapp.sinNombre": "Sin nombre propio",
 } as const satisfies ModuloEs;

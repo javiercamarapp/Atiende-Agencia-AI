@@ -63,6 +63,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
 
   test("Configuracion > Quitar zona: Cancelar y Escape no escriben; confirmar hace un DELETE", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
+    await page.getByRole("button", { name: /^Zonas conocidas/ }).click();
     const quitar = page.getByRole("button", { name: "Quitar zona Centro" });
     await expect(quitar).toBeVisible();
     await afirmarCancelarNoEscribe(page, mock, quitar, { nombre: /Quitar "Centro"/, ...SIN_FOCO });
@@ -74,6 +75,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
 
   test("Configuracion > Volver al perfil por defecto del agente: Cancelar y Escape no restablecen", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
+    await page.getByRole("button", { name: /^Agente de WhatsApp/ }).click();
     const volver = page.getByRole("button", { name: "Volver al perfil por defecto" });
     await expect(volver).toBeVisible();
     await afirmarCancelarNoEscribe(page, mock, volver, SIN_FOCO);
@@ -82,6 +84,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
 
   test("Configuracion > Volver al perfil por defecto del agente: confirmar hace exactamente un POST /restablecer", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
+    await page.getByRole("button", { name: /^Agente de WhatsApp/ }).click();
     await page.getByRole("button", { name: "Volver al perfil por defecto" }).click();
     await mock.limpiarRegistro();
     await page.getByRole("alertdialog").getByRole("button", { name: "Volver al perfil por defecto" }).click();

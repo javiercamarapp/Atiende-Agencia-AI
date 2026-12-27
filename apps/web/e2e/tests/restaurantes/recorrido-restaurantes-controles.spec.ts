@@ -210,6 +210,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Configuracion: guardar WhatsApp y zona horaria (PUT/PATCH), agregar zona (POST)", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
+    for (const ajuste of [/^WhatsApp/, /^Zona horaria/, /^Zonas conocidas/]) await page.getByRole("button", { name: ajuste }).click();
     await page.locator("#config-whatsapp-phone-number-id, [name=config-whatsapp-phone-number-id]").first().fill("109876543210");
     await mock.limpiarRegistro();
     await page.getByRole("button", { name: "Guardar" }).first().click();
