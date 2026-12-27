@@ -24,6 +24,8 @@ export interface CfoPaginaProps {
   readonly pedidosDe?: FiltroPedidosDetalle | null;
   /** Slugs de las pestañas registradas: una acción que apunta a otra no se enlaza (no hay enlaces muertos). */
   readonly pestanasDisponibles: ReadonlySet<string>;
+  /** Logo de una sucursal; `null` = no tiene y va su inicial. */
+  readonly logoDe?: (propertyId: string) => string | null;
   /** La cuenta no tiene ningún número de WhatsApp conectado. */
   readonly sinWhatsapp?: boolean;
 }

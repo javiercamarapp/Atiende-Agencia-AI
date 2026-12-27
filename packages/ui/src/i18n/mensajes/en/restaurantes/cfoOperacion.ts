@@ -73,4 +73,11 @@ export const restaurantesCfoOperacionEn: Traduccion<typeof restaurantesCfoOperac
   "restaurantes.cfoOperacion.waTitulo": "{n} WhatsApp conversations",
   "restaurantes.cfoOperacion.vozTitulo": "{n} calls",
   "restaurantes.cfoOperacion.masDetalle": "More operations detail",
+  "restaurantes.cfoOperacion.vozTitular": "{con} of {n} calls ended in an order",
+  "restaurantes.cfoOperacion.waTitular": "{con} of {n} WhatsApp conversations ended in an order",
+  "restaurantes.cfoOperacion.parte.pedido": "With an order",
+  "restaurantes.cfoOperacion.parte.sinPedido": "No order",
+  "restaurantes.cfoOperacion.parte.persona": "Handed to a person",
+  "restaurantes.cfoOperacion.parte.colgo": "Hung up",
+  "restaurantes.cfoOperacion.waPersona": "{n} were handed to a person, with or without an order.",
 };

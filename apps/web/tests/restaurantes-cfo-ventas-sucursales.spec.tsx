@@ -225,9 +225,12 @@ describe("<CfoSucursales />", () => {
     await pintar(CfoSucursales, crearApiCfo({ "GET /sucursales": { status: 200, cuerpo: conAtipica } }));
     await listo();
     const primera = base.ranking[0]!;
-    expect(filaDe(primera.propertyId).querySelector("td,th")!.textContent).toBe(`${primera.posicion}${primera.nombre}`);
+    expect([...filaDe(primera.propertyId).querySelectorAll("td:first-child span, th span")].at(-1)!.textContent).toBe(primera.nombre);
+    expect(filaDe(primera.propertyId).querySelector("td,th")!.textContent).toMatch(new RegExp(`^${primera.posicion}`));
     expect(filaDe(primera.propertyId).querySelector(".celda-barra.on")).not.toBeNull();
-    expect(qa(".celda-barra.on")).toHaveLength(1);
+    expect(qa("table .celda-barra.on")).toHaveLength(1);
+    // La lista del teléfono dice lo mismo en su tercera línea, solo en la que se sale.
+    expect(qa("[data-testid=renglon-aviso]")).toHaveLength(1);
     expect(q("[data-testid=cfo-outliers]")!.textContent).toContain("lo normal en tus sucursales es");
     expect(qa("[data-testid=celda-atipica]").map((e) => e.textContent)).toEqual(["Fuera de lo normal"]);
     expect(filaDe(o.propertyId).textContent).toContain("Fuera de lo normal");

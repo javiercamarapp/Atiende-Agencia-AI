@@ -35,4 +35,7 @@ export const restaurantesCfoSucursales = {
   "restaurantes.cfoSucursales.ocultas": " El total incluye también las sucursales ocultas.",
   "restaurantes.cfoSucursales.visibles": "Sucursales visibles",
   "restaurantes.cfoSucursales.visiblesDe": "Sucursales visibles: {n} de {total}",
+  "restaurantes.cfoSucursales.renglon.pedidos": "{n} pedidos",
+  "restaurantes.cfoSucursales.renglon.ticket": "ticket {monto}",
+  "restaurantes.cfoSucursales.renglon.atipica": "{metrica} {valor}, lo normal es {mediana}",
 } as const satisfies ModuloEs;

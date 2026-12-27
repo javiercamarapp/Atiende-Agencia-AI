@@ -1,6 +1,6 @@
 // CFO-08 · piezas compartidas de las pestañas Clientes, Platillos, Patrones, Operación y SoftRestaurant.
 import type { ReactNode } from "react";
-import { ChevronRight, ClipboardList } from "lucide-react";
+import { ChevronRight, ClipboardList, TriangleAlert } from "lucide-react";
 import { Barras, Button, CeldaConBarra, cn, idiomaActivo, traductorActivo } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
@@ -69,6 +69,8 @@ export interface RenglonCfo {
   /** Antes del nombre: la foto del platillo o el logo de la sucursal. */
   readonly icono?: ReactNode;
   readonly sub?: string;
+  /** Tercera línea, solo si algo se sale de lo normal: en ámbar y con ícono. */
+  readonly aviso?: string;
   readonly valor: number | null;
   readonly texto: string;
   /** Abre los pedidos que respaldan la cifra. */
@@ -100,8 +102,9 @@ export function RenglonesCfo({ filas, aria, sinDatos, barra = false, max: tope }
             <span className="sp">
               <span className="li-t block text-ui">{f.etiqueta}</span>
               {f.sub ? <span className="li-s block">{f.sub}</span> : null}
+              {f.aviso ? <span className="mt-0.5 flex items-start gap-1 text-xs font-medium text-warning" data-testid="renglon-aviso"><TriangleAlert aria-hidden="true" className="mt-0.5 !size-3.5 shrink-0" />{f.aviso}</span> : null}
             </span>
-            <span className="shrink-0 text-right text-ui font-semibold tabular-nums text-foreground [&_.celda-barra]:min-w-24">
+            <span className="shrink-0 text-right text-ui font-semibold tabular-nums text-foreground [&_.celda-barra]:min-w-20 sm:[&_.celda-barra]:min-w-24">
               {barra ? <CeldaConBarra valor={f.valor} max={tope ?? mayor} texto={f.texto} resaltada={hayAbierto ? f.abierto === true : i === primera} /> : f.texto}
             </span>
           </>

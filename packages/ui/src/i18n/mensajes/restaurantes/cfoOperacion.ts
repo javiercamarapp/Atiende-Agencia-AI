@@ -73,4 +73,11 @@ export const restaurantesCfoOperacion = {
   "restaurantes.cfoOperacion.waTitulo": "{n} conversaciones de WhatsApp",
   "restaurantes.cfoOperacion.vozTitulo": "{n} llamadas",
   "restaurantes.cfoOperacion.masDetalle": "Más detalle de la operación",
+  "restaurantes.cfoOperacion.vozTitular": "{con} de {n} llamadas terminaron en pedido",
+  "restaurantes.cfoOperacion.waTitular": "{con} de {n} conversaciones de WhatsApp terminaron en pedido",
+  "restaurantes.cfoOperacion.parte.pedido": "Con pedido",
+  "restaurantes.cfoOperacion.parte.sinPedido": "Sin pedido",
+  "restaurantes.cfoOperacion.parte.persona": "Pasaron a una persona",
+  "restaurantes.cfoOperacion.parte.colgo": "Colgaron",
+  "restaurantes.cfoOperacion.waPersona": "{n} pasaron a una persona, con o sin pedido.",
 } as const satisfies ModuloEs;

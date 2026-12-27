@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Settings2, SquarePen, TriangleAlert } from "lucide-react";
 import type { Cifra, ColumnaPyl, Confianza, ConceptoCosto, LineaId, LineaPyl, EstadoResultadosVista, Granularidad } from "@atiende/domain-restaurantes/cfo";
-import { Button, Cascada, ChartCard, CifraTexto, DataTable, PageContainer, Plegado, Rejilla, Selector, Tarjeta, etiquetasTraducidas, idiomaActivo, traductorActivo, useI18n, useT } from "@atiende/ui";
+import { Button, Cascada, ChartCard, CifraTexto, DataTable, PageContainer, Plegado, Rejilla, Selector, Tarjeta, etiquetasTraducidas, idiomaActivo, traductorActivo, useEntradaUnica, useI18n, useT } from "@atiende/ui";
 import type { Clave, PasoCascada } from "@atiende/ui";
 import { restaurantesCfoResultados } from "@atiende/ui/i18n/restaurantes/cfoResultados";
 import { fetchEstadoResultados } from "./cfo-client.ts";
@@ -88,12 +88,22 @@ function variacionPct(actual: number | null, base: number | null): string | null
   return textoVariacion({ tipo: "pct", valor: Math.round(((actual - base) / Math.abs(base)) * 1000) / 10 });
 }
 
+/** Lo que queda (margen, utilidad, ganancia): en pérdida un «−3 %» no dice si va mejor o peor, así que se escribe. */
+function variacionResultado(actual: number | null, base: number | null): string | null {
+  if (actual === null || base === null || base === 0) return null;
+  if (actual < 0 && base > 0) return tr("restaurantes.cfoResultados.pasoAPerdida");
+  if (actual >= 0 && base < 0) return tr("restaurantes.cfoResultados.salioDePerdida");
+  if (actual >= 0) return variacionPct(actual, base);
+  const pct = Math.round(((actual - base) / base) * 1000) / 10;
+  return pct === 0 ? variacionPct(actual, base) : tr(pct > 0 ? "restaurantes.cfoResultados.perdidaCrecio" : "restaurantes.cfoResultados.perdidaBajo", { pct: porcentaje(Math.abs(pct)) });
+}
+
 function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosVista | null): FilaPyl[] {
   const acumulado = d.estadoResultados.acumulado;
   const total = acumulado.columnas.find((c) => c.clave === "total");
   const totalBase = comparativo?.estadoResultados.acumulado.columnas.find((c) => c.clave === "total");
   const filas: FilaPyl[] = [];
-  const variacionLinea = (id: LineaId): string | null => total?.lineas.find((l) => l.id === id)?.faltaCaptura ? null : variacionPct(total?.lineas.find((l) => l.id === id)?.cifra.valor ?? null, totalBase?.lineas.find((l) => l.id === id)?.cifra.valor ?? null);
+  const variacionLinea = (id: LineaId): string | null => total?.lineas.find((l) => l.id === id)?.faltaCaptura ? null : (DERIVADAS.has(id) ? variacionResultado : variacionPct)(total?.lineas.find((l) => l.id === id)?.cifra.valor ?? null, totalBase?.lineas.find((l) => l.id === id)?.cifra.valor ?? null);
 
   filas.push({
     id: "titular",
@@ -128,7 +138,7 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
         {c.margenContribucion.parcial && c.margenContribucion.cifra.valor !== null ? <span className="text-xs text-warning">{tr("restaurantes.cfoResultados.parcial")}</span> : null}
       </span>
     ),
-    variacion: variacionPct(total?.margenContribucion.cifra.valor ?? null, totalBase?.margenContribucion.cifra.valor ?? null),
+    variacion: variacionResultado(total?.margenContribucion.cifra.valor ?? null, totalBase?.margenContribucion.cifra.valor ?? null),
   });
   const memo: Array<[string, (c: ColumnaPyl) => ColumnaPyl["memo"][keyof ColumnaPyl["memo"]]]> = [
     [tr("restaurantes.cfoResultados.memo.cortesias"), (c) => c.memo.cortesias],
@@ -165,7 +175,7 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
 }
 
 /** Ventas sin IVA → insumos → agente → terminal → margen, con las líneas del Total tal como llegan. */
-function pasosMargen(c: ColumnaPyl): PasoCascada[] {
+function pasosMargen(c: ColumnaPyl, capturarNomina: ReactNode): PasoCascada[] {
   const paso = (id: LineaId, clave: Clave, tipo: PasoCascada["tipo"]): PasoCascada => {
     const l = c.lineas.find((x) => x.id === id);
     return { etiqueta: tr(clave), valor: l && !l.faltaCaptura ? l.cifra.valor : null, tipo, ...(l?.faltaCaptura ? { textoSinDato: tr("restaurantes.cfoResultados.capturaPendiente") } : {}) };
@@ -176,6 +186,8 @@ function pasosMargen(c: ColumnaPyl): PasoCascada[] {
     paso("costo_agente", "restaurantes.cfoResultados.paso.agente", "resta"),
     paso("comision_terminal", "restaurantes.cfoResultados.paso.terminal", "resta"),
     { etiqueta: tr("restaurantes.cfoResultados.margenContribucion"), valor: c.margenContribucion.cifra.valor, tipo: "total" },
+    // La nómina no entra en el margen: va después, como el hueco que falta para saber la ganancia. Ya capturada vive en la tabla.
+    ...(c.lineas.find((x) => x.id === "nomina")?.faltaCaptura ? [{ etiqueta: tr("restaurantes.cfoResultados.paso.nomina"), valor: null, tipo: "resta" as const, textoSinDato: tr("restaurantes.cfoResultados.faltaCapturar"), hueco: capturarNomina ?? <></> }] : []),
   ];
 }
 
@@ -288,6 +300,13 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
   }
   const pendienteEnAlgunaColumna = (id: LineaId): boolean => columnas.some((c) => c.lineas.find((l) => l.id === id)?.faltaCaptura);
 
+  const capturarLinea = (id: LineaId, concepto: ConceptoCosto) => {
+    const ambito = primerAmbitoPendiente(id);
+    onCapturar({ concepto, ...(ambito ? { ambito } : {}) });
+  };
+  const margen = total?.margenContribucion.cifra.valor ?? null;
+  const { animar } = useEntradaUnica("cfo.resultados.cascada");
+
   const variacionDisponible = comparativo !== null;
   const periodos = er.periodos.slice(-24);
 
@@ -297,7 +316,27 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
       {total && (
         <Rejilla cols="g21">
           <Tarjeta titulo={t("restaurantes.cfoResultados.cascadaTitulo")}>
-            <Cascada pasos={pasosMargen(total)} formato={pesos} sinDatos={t("restaurantes.cfoResultados.cascadaSinDatos")} />
+            {margen !== null && (
+              <div className="mb-3">
+                <p className="text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="pyl-titular">
+                  {t(margen < 0 ? "restaurantes.cfoResultados.titular.perdida" : "restaurantes.cfoResultados.titular.ganancia", { monto: pesos(Math.abs(margen)) })}
+                </p>
+                <p className="text-xs text-muted-foreground">{t("restaurantes.cfoResultados.titular.nota")}</p>
+              </div>
+            )}
+            <Cascada
+              pasos={pasosMargen(
+                total,
+                puedeCapturar ? (
+                  <Button type="button" size="sm" variant="outline" aria-label={t("restaurantes.cfoResultados.capturarCostosDe", { linea: NOMBRE_LINEA.nomina })} data-testid="cascada-capturar-nomina" onClick={() => capturarLinea("nomina", "nomina")}>
+                    {t("restaurantes.cfoResultados.capturarCostos")}
+                  </Button>
+                ) : null,
+              )}
+              conectores
+              lados
+              animar={animar}
+              formato={pesos} sinDatos={t("restaurantes.cfoResultados.cascadaSinDatos")} />
             {total.margenContribucion.parcial && total.margenContribucion.cifra.valor !== null && (
               <p className="mt-2 text-xs text-warning">{t("restaurantes.cfoResultados.parcialFaltan", { lista: total.margenContribucion.faltan.join(", ") })}</p>
             )}
@@ -357,7 +396,7 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
                       </span>
                       {f.prorrateo !== undefined && visibles.some(f.prorrateo) && <span className="text-xs text-muted-foreground">{t("restaurantes.cfoResultados.prorrateo")}</span>}
                       {necesita && puedeCapturar && f.lineaId && concepto ? (
-                        <Button type="button" size="sm" variant="outline" aria-label={t("restaurantes.cfoResultados.capturarCostosDe", { linea: NOMBRE_LINEA[f.lineaId] })} onClick={() => { const ambito = primerAmbitoPendiente(f.lineaId as LineaId); onCapturar({ concepto, ...(ambito ? { ambito } : {}) }); }}>
+                        <Button type="button" size="sm" variant="outline" aria-label={t("restaurantes.cfoResultados.capturarCostosDe", { linea: NOMBRE_LINEA[f.lineaId] })} onClick={() => capturarLinea(f.lineaId as LineaId, concepto)}>
                           {t("restaurantes.cfoResultados.capturarCostos")}
                         </Button>
                       ) : null}

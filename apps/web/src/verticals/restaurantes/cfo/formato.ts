@@ -12,10 +12,12 @@ export const SIN_DATO = "—";
 const formatoPuntos = (p: number): string => (Number.isInteger(p) ? String(p) : p.toFixed(1));
 const finito = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n);
 
+/** El dominio escribe «-$1,235» con guion; en pantalla el signo es siempre el mismo («−»). */
+const menos = (texto: string): string => texto.replace(/^-/, "−");
 /** Centavos -> «$1,235» (pesos enteros). */
-export const pesos = (c: number | null | undefined): string => (finito(c) ? formatoPesos(c) : SIN_DATO);
+export const pesos = (c: number | null | undefined): string => (finito(c) ? menos(formatoPesos(c)) : SIN_DATO);
 /** Centavos -> «$1,234.56». */
-export const pesosExactos = (c: number | null | undefined): string => (finito(c) ? formatoCentavos(c) : SIN_DATO);
+export const pesosExactos = (c: number | null | undefined): string => (finito(c) ? menos(formatoCentavos(c)) : SIN_DATO);
 export const entero = (n: number | null | undefined): string => (finito(n) ? formatoEntero(n) : SIN_DATO);
 export const porcentaje = (n: number | null | undefined): string => (finito(n) ? conPct(formatoPuntos(n)) : SIN_DATO);
 export const minutos = (n: number | null | undefined): string => (finito(n) ? formatoMinutos(n) : SIN_DATO);

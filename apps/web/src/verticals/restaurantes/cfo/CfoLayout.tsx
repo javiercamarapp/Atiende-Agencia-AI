@@ -31,7 +31,7 @@ export function CfoLayout(props: CfoLayoutProps) {
   return <CfoLayoutConAcceso {...props} />;
 }
 
-function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, fetchImpl, hoy }: CfoLayoutProps) {
+function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, sucursales, fetchImpl, hoy }: CfoLayoutProps) {
   const t = useT(restaurantesCfo);
   const [hueco, setHueco] = useState<HTMLElement | null>(null);
   const [sp, setSp] = useSearchParams();
@@ -127,7 +127,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
       />
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>
         {(alcance) => {
-          const paginaProps: CfoPaginaProps = { api, role, orgSlug, base, filtros: filtrosEf, alcance, setFiltros, abrirPedidos, pedidosDe: pedidosAbiertos(sp) ? filtroDeParams(sp) : null, pestanasDisponibles: disponibles, sinWhatsapp: capacidades?.whatsapp === false };
+          const paginaProps: CfoPaginaProps = { api, role, orgSlug, base, filtros: filtrosEf, alcance, setFiltros, abrirPedidos, pedidosDe: pedidosAbiertos(sp) ? filtroDeParams(sp) : null, pestanasDisponibles: disponibles, sinWhatsapp: capacidades?.whatsapp === false, logoDe: (id) => sucursales?.find((s) => s.propertyId === id)?.logoUrl ?? null };
           const Pagina = pagina?.componente;
           const tabParams = escribirFiltros(quitarDrill(sp), filtrosEf);
           return (

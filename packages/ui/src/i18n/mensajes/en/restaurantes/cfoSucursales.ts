@@ -35,4 +35,7 @@ export const restaurantesCfoSucursalesEn: Traduccion<typeof restaurantesCfoSucur
   "restaurantes.cfoSucursales.ocultas": " The total also includes hidden branches.",
   "restaurantes.cfoSucursales.visibles": "Visible branches",
   "restaurantes.cfoSucursales.visiblesDe": "Visible branches: {n} of {total}",
+  "restaurantes.cfoSucursales.renglon.pedidos": "{n} orders",
+  "restaurantes.cfoSucursales.renglon.ticket": "{monto} avg. ticket",
+  "restaurantes.cfoSucursales.renglon.atipica": "{metrica} {valor}, the usual is {mediana}",
 };

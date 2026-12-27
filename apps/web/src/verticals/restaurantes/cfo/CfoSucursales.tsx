@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { Columns3, Store, TriangleAlert } from "lucide-react";
 import type { Cifra, FilaSucursalApi, OutlierApi, SucursalesVista } from "@atiende/domain-restaurantes/cfo";
-import { AvisoFila, Button, CeldaConBarra, Checkbox, DataTable, EstadoVacio, PageContainer, Popover, PopoverContent, PopoverTrigger, SparklineConsola, Tarjeta, cn, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
+import { AvisoFila, Button, CeldaConBarra, Checkbox, DataTable, EstadoVacio, LogoNegocio, PageContainer, Popover, PopoverContent, PopoverTrigger, SparklineConsola, Tarjeta, cn, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
 import { restaurantesCfoSucursales } from "@atiende/ui/i18n/restaurantes/cfoSucursales";
 import { fetchSucursales } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, minutos, pesos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
+import { TablaODosLineas } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 type MetricaOutlier = OutlierApi["metrica"];
@@ -76,13 +77,13 @@ export function CfoSucursales(props: CfoPaginaProps) {
   return (
     <PageContainer padding="none" aria-busy={recargando} data-testid="cfo-sucursales">
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfoSucursales.cargando")}>
-        {(d) => <Contenido d={d} ocultas={ocultas} onAlternar={alternar} />}
+        {(d) => <Contenido d={d} logoDe={props.logoDe} ocultas={ocultas} onAlternar={alternar} />}
       </CargaCfoVista>
     </PageContainer>
   );
 }
 
-function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; readonly ocultas: ReadonlySet<string>; readonly onAlternar: (id: string) => void }) {
+function Contenido({ d, logoDe, ocultas, onAlternar }: { readonly d: SucursalesVista; readonly logoDe?: CfoPaginaProps["logoDe"]; readonly ocultas: ReadonlySet<string>; readonly onAlternar: (id: string) => void }) {
   const { t, idioma } = useI18n(restaurantesCfoSucursales);
   // `idioma` en las dependencias: el nombre de la fila «Total» se traduce al construirla.
   const todas = useMemo(() => filasDe(d), [d, idioma]);
@@ -95,15 +96,19 @@ function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; re
       </>
     );
   }
+  const logo = (f: FilaTabla) => <LogoNegocio nombre={f.nombre} logoUrl={logoDe?.(f.id) ?? null} />;
   const max = Math.max(...d.tabla.map((s) => s.netaCentavos), 0);
   return (
     <>
       <AvisosCfo vista={d} />
       {d.outliers.length > 0 && (
+        // En el teléfono cada sucursal ya lo dice en su renglón.
+        <div className="max-lg:hidden">
         <AvisoFila icono={TriangleAlert} data-testid="cfo-outliers">
           <span className="font-semibold">{t("restaurantes.cfoSucursales.fueraDeLoNormal")}: </span>
           <span className="font-normal">{d.outliers.map((o) => t("restaurantes.cfoSucursales.outlier", { nombre: o.nombre, metrica: ETIQUETA_METRICA[o.metrica].toLowerCase(), valor: valorMetrica(o.metrica, o.valor), mediana: valorMetrica(o.metrica, o.mediana) })).join(" · ")}</span>
         </AvisoFila>
+        </div>
       )}
 
       <Tarjeta
@@ -129,6 +134,25 @@ function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; re
         }
       >
         <div data-testid="cfo-tabla-sucursales">
+        <div className="max-lg:px-[18px]">
+        <TablaODosLineas
+          barra
+          aria={t("restaurantes.cfoSucursales.ladoALado")}
+          filas={visibles.filter((f) => f.tipo === "sucursal").map((f) => ({
+            id: f.id,
+            etiqueta: f.nombre,
+            icono: logo(f),
+            sub: [
+              t("restaurantes.cfoSucursales.renglon.pedidos", { n: entero(f.pedidos) }),
+              f.ticket?.valor != null ? t("restaurantes.cfoSucursales.renglon.ticket", { monto: textoCifra(f.ticket, "centavos") }) : "",
+              f.participacion?.valor != null ? textoCifra(f.participacion, "pct") : "",
+            ].filter(Boolean).join(" · "),
+            ...(f.atipicas.size > 0 ? { aviso: d.outliers.filter((o) => o.propertyId === f.id).map((o) => t("restaurantes.cfoSucursales.renglon.atipica", { metrica: ETIQUETA_METRICA[o.metrica], valor: valorMetrica(o.metrica, o.valor), mediana: valorMetrica(o.metrica, o.mediana) })).join(" · ") } : {}),
+            valor: f.netaCentavos,
+            texto: pesos(f.netaCentavos),
+          }))}
+          pie={<p className="flex justify-between border-t border-border py-3 text-ui font-semibold text-foreground" data-testid="sucursales-total"><span>{t("restaurantes.cfoSucursales.total")} · {t("restaurantes.cfoSucursales.renglon.pedidos", { n: entero(d.total.pedidos) })}</span><span className="tabular-nums">{pesos(d.total.netaCentavos)}</span></p>}
+          tabla={
         <DataTable<FilaTabla>
           etiqueta={t("restaurantes.cfoSucursales.ladoALado")}
           filas={visibles}
@@ -138,7 +162,7 @@ function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; re
           atributosFila={(f) => ({ "data-fila": f.id, "data-tipo": f.tipo })}
           vacio={{ titulo: t("restaurantes.cfoSucursales.sinVisibles"), mensaje: t("restaurantes.cfoSucursales.sinVisiblesMensaje") }}
           columnas={[
-            { id: "nombre", encabezado: t("restaurantes.cfoSucursales.col.sucursal"), principal: true, celda: (f) => <span className={cn("flex items-baseline gap-2", f.tipo === "total" && "font-semibold")}>{f.posicion !== null ? <span className="w-4 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">{f.posicion}</span> : null}<span>{f.nombre}</span></span> },
+            { id: "nombre", encabezado: t("restaurantes.cfoSucursales.col.sucursal"), principal: true, celda: (f) => <span className={cn("flex items-center gap-2", f.tipo === "total" && "font-semibold")}>{f.posicion !== null ? <span className="w-4 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">{f.posicion}</span> : null}{f.tipo === "sucursal" ? logo(f) : null}<span>{f.nombre}</span></span> },
             { id: "pedidos", encabezado: t("restaurantes.cfoSucursales.col.pedidos"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => entero(f.pedidos) },
             { id: "neta", encabezado: t("restaurantes.cfoSucursales.col.neta"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => <>{f.tipo === "total" ? pesos(f.netaCentavos) : <CeldaConBarra valor={f.netaCentavos} max={max} texto={pesos(f.netaCentavos)} resaltada={f.posicion === 1} />}<Atipica visible={f.atipicas.has("netaCentavos")} /></> },
             { id: "part", encabezado: t("restaurantes.cfoSucursales.col.participacion"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (f) => (f.participacion ? textoCifra(f.participacion, "pct") : SIN_DATO) },
@@ -169,6 +193,9 @@ function Contenido({ d, ocultas, onAlternar }: { readonly d: SucursalesVista; re
             },
           ]}
         />
+          }
+        />
+        </div>
         <p className="px-[18px] py-3 text-xs text-muted-foreground" data-testid="leyenda-total">
           {t("restaurantes.cfoSucursales.totalSuma")}
           {d.noAsignado ? ` ${t("restaurantes.cfoSucursales.noAsignado", { monto: textoCifra(d.noAsignado.costoAgenteCentavos, "centavos") })}` : ""}

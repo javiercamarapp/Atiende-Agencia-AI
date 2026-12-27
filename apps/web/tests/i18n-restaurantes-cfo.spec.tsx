@@ -17,6 +17,7 @@ import { DIAS_CORTOS, diaCorto } from "../src/verticals/restaurantes/cfo/piezas-
 import { PAGINAS_CFO } from "../src/verticals/restaurantes/cfo/paginas.ts";
 import { API, PROPIEDAD, crearApiCfo } from "./test-utils/cfo-api-simulada.ts";
 import { click, esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { olvidarEntradas } from "../../../packages/ui/src/lib/entrada-unica.ts";
 import { prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -63,6 +64,8 @@ function arbol(pestana: string, idioma?: "es" | "en"): ReactElement {
 }
 
 async function montar(pestana: (typeof PESTANAS)[number], idioma?: "es" | "en"): Promise<HTMLElement> {
+  // La entrada animada sale una vez por sesión: cada montaje cuenta como el primero.
+  olvidarEntradas();
   rendered = renderComponent(arbol(pestana, idioma));
   // Lista: su marca de contenido y ningun estado de carga pendiente (SoftRestaurant carga tres bloques por separado).
   await esperarHasta(() => rendered!.container.querySelector(LISTO[pestana]) !== null && rendered!.container.querySelector('[aria-busy="true"]') === null, `pestana ${pestana}`);
