@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { InMemoryTenancyEngine } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { tokenDelCorreo } from "./support/token-invitacion.ts";
 
 interface InviteResponse {
   readonly id: string;
@@ -15,7 +16,6 @@ interface InviteResponse {
   readonly propertyIds: readonly string[] | null;
   readonly status: string;
   readonly expiresAt: string;
-  readonly inviteToken: string;
 }
 
 interface AcceptInviteResponse {
@@ -26,7 +26,7 @@ interface AcceptInviteResponse {
 }
 
 describe("POST /v1/restaurantes/:propertyId/admin/staff/invitaciones", () => {
-  it("owner invita a un nuevo 'staff' -- 201, genera un token real (nunca un insert directo silencioso), queda 'pending'", async () => {
+  it("owner invita a un nuevo 'staff' -- 201, queda 'pending' y la respuesta nunca trae el token", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);
 
@@ -39,7 +39,8 @@ describe("POST /v1/restaurantes/:propertyId/admin/staff/invitaciones", () => {
     expect(body.email).toBe("nuevo-staff@lostaquitos.mx");
     expect(body.verticalRole).toBe("staff");
     expect(body.status).toBe("pending");
-    expect(body.inviteToken.length).toBeGreaterThan(20);
+    expect(JSON.stringify(body)).not.toContain(tokenDelCorreo(ctx.restaurantesRepo, "nuevo-staff@lostaquitos.mx"));
+    expect(body).not.toHaveProperty("inviteToken");
     // El owner tiene propertyIds:null (org-wide) -- el invitado hereda ese MISMO
     // alcance, nunca uno más amplio ni inventado.
     expect(body.propertyIds).toBeNull();
@@ -48,8 +49,7 @@ describe("POST /v1/restaurantes/:propertyId/admin/staff/invitaciones", () => {
     expect(listado.status).toBe(200);
     const listadoBody = (await listado.json()) as { invitations: InviteResponse[] };
     expect(listadoBody.invitations.map((i) => i.email)).toContain("nuevo-staff@lostaquitos.mx");
-    // El token plano NUNCA se repite en el listado -- solo se devolvió una vez, en la
-    // respuesta de creación.
+    // Tampoco el listado lo trae.
     expect(listadoBody.invitations[0]).not.toHaveProperty("inviteToken");
   });
 
@@ -119,12 +119,7 @@ describe("POST /v1/restaurantes/:propertyId/admin/staff/invitaciones", () => {
     expect(res.status).toBe(403);
   });
 
-  // Hallazgo de auditoría cerrado en esta misma pasada: hasta ahora el token solo se
-  // devolvía en la respuesta HTTP, sin ningún canal de envío real -- ver el comentario
-  // de cabecera de admin-staff.ts. Verifica el encolado REAL en
-  // `restaurantes.messaging_outbox` (channel='email'), nunca solo que la respuesta
-  // HTTP siga trayendo el token (eso ya lo cubre el primer test de este describe).
-  it("además de devolver el token, encola el correo real de invitación (channel='email') con el enlace de activación", async () => {
+  it("encola el correo real de invitación (channel='email') con el enlace de activación", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);
 
@@ -133,7 +128,7 @@ describe("POST /v1/restaurantes/:propertyId/admin/staff/invitaciones", () => {
       authedJson(ctx.staff.owner.token, { email: "correo-real@lostaquitos.mx", verticalRole: "staff" }, "POST"),
     );
     expect(res.status).toBe(201);
-    const { inviteToken } = (await res.json()) as InviteResponse;
+    const inviteToken = tokenDelCorreo(ctx.restaurantesRepo, "correo-real@lostaquitos.mx");
 
     const job = ctx.restaurantesRepo.getOutbox().find((o) => o.channel === "email" && o.eventType === "staff.invite");
     expect(job).toBeDefined();
@@ -154,7 +149,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado", () 
       `/v1/restaurantes/${ctx.propertyIdA}/admin/staff/invitaciones`,
       authedJson(ctx.staff.owner.token, { email: "invitado-real@lostaquitos.mx", verticalRole: "repartidor" }, "POST"),
     );
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = tokenDelCorreo(ctx.restaurantesRepo, "invitado-real@lostaquitos.mx");
 
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
@@ -200,7 +196,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado", () 
       `/v1/restaurantes/${ctx.propertyIdA}/admin/staff/invitaciones`,
       authedJson(ctx.staff.owner.token, { email: "una-sola-vez@lostaquitos.mx", verticalRole: "staff" }, "POST"),
     );
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = tokenDelCorreo(ctx.restaurantesRepo, "una-sola-vez@lostaquitos.mx");
 
     const primera = await app.request("/auth/accept-invite", {
       method: "POST",
@@ -254,7 +251,7 @@ describe("DELETE /v1/restaurantes/:propertyId/admin/staff/invitaciones/:inviteId
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: created.inviteToken, fullName: "Tarde", password: "correcto-caballo-batería" }),
+      body: JSON.stringify({ token: tokenDelCorreo(ctx.restaurantesRepo, "revocado@lostaquitos.mx"), fullName: "Tarde", password: "correcto-caballo-batería" }),
     });
     expect(accept.status).toBe(400);
   });
@@ -342,7 +339,7 @@ describe("Jerarquía real (canInviteStaff, @atiende/core-authz) -- un admin nunc
       authedJson(ctx.staff.owner.token, { email: "admin-nuevo@lostaquitos.mx", verticalRole: "admin" }, "POST"),
     );
     expect(inviteAdmin.status).toBe(201);
-    const { inviteToken } = (await inviteAdmin.json()) as InviteResponse;
+    const inviteToken = tokenDelCorreo(ctx.restaurantesRepo, "admin-nuevo@lostaquitos.mx");
 
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
@@ -508,7 +505,8 @@ describe("PATCH /v1/restaurantes/:propertyId/admin/staff/miembros/:userId -- cam
       `/v1/restaurantes/${ctx.propertyIdA}/admin/staff/invitaciones`,
       authedJson(ctx.staff.owner.token, { email: "admin-que-cambia-roles@lostaquitos.mx", verticalRole: "admin" }, "POST"),
     );
-    const { inviteToken } = (await inviteAdmin.json()) as InviteResponse;
+    expect(inviteAdmin.status).toBe(201);
+    const inviteToken = tokenDelCorreo(ctx.restaurantesRepo, "admin-que-cambia-roles@lostaquitos.mx");
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
       headers: { "content-type": "application/json" },

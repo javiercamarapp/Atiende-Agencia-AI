@@ -6,10 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { InMemoryCoreRepository, InMemoryTenancyEngine } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { tokenDelCorreo } from "./support/token-invitacion.ts";
 
-interface InviteResponse {
-  readonly inviteToken: string;
-}
 interface ListadoInvitaciones {
   readonly invitations: ReadonlyArray<{ readonly email: string }>;
 }
@@ -50,7 +48,7 @@ describe("H45 / ac9b380: nadie se auto-escala a superadmin invitando staff", () 
       authedJson(ctx.staff.owner.token, { email: "admin-h45@lostaquitos.mx", verticalRole: "admin" }, "POST"),
     );
     expect(inviteAdmin.status).toBe(201);
-    const { inviteToken } = (await inviteAdmin.json()) as InviteResponse;
+    const inviteToken = tokenDelCorreo(ctx.restaurantesRepo, "admin-h45@lostaquitos.mx");
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -77,7 +75,7 @@ describe("H45 / ac9b380: nadie se auto-escala a superadmin invitando staff", () 
           const aceptada = await app.request("/auth/accept-invite", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ token: ((await res.json()) as InviteResponse).inviteToken, fullName: "Colado", password: "correcto-caballo-batería" }),
+            body: JSON.stringify({ token: tokenDelCorreo(ctx.restaurantesRepo, cuerpo.email!), fullName: "Colado", password: "correcto-caballo-batería" }),
           });
           expect(aceptada.status).toBe(200);
           // El platformRole REAL de la membresia creada (no el `rol` de /auth, que es el verticalRole): jamas superadmin.

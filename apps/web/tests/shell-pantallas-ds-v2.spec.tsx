@@ -11,6 +11,7 @@ import { SeleccionarOrganizacionPage } from "../src/shell/SeleccionarOrganizacio
 import { SinOrganizacionPage } from "../src/shell/SinOrganizacion.tsx";
 import { renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
+import { guardarInvitacionPendiente, leerInvitacionPendiente, persistSession, readPersistedSession } from "../src/lib/auth-client.ts";
 import type { LoginSession } from "../src/lib/auth-client.ts";
 
 let rendered: RenderedComponent | undefined;
@@ -38,41 +39,95 @@ function escribir(el: HTMLInputElement, valor: string) {
 }
 
 describe("AceptarInvitacionPage", () => {
-  it("precarga el token de la URL y NO llama al servidor si las contrasenas no coinciden", () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  const NUEVA = { cuenta: "nueva", correo: "a***@x.mx", organizacion: "Los Taquitos de PM" };
+  const EXISTENTE = { ...NUEVA, cuenta: "existente" };
+  const SESION: LoginSession = { token: "t", refreshToken: "r", email: "ana@x.mx", organizations: [{ id: "o1", slug: "uno", nombre: "Uno", vertical: "restaurantes", rol: "owner" }] };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const boton = (texto: string) => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent === texto);
+  const pulsar = async (texto: string) => {
+    await act(async () => boton(texto)!.click());
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+  };
+
+  /** Monta la pantalla con el token en la URL (o sin él) y espera la consulta. */
+  async function montar(responder: (url: string, init: RequestInit) => Response, ruta = "/aceptar-invitacion?token=abc123") {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => responder(String(url), init ?? {}));
     const onAccepted = vi.fn();
     rendered = renderComponent(
-      <MemoryRouter initialEntries={["/aceptar-invitacion?token=abc123"]}>
-        <AceptarInvitacionPage apiBaseUrl="http://api.test" onAccepted={onAccepted} />
+      <MemoryRouter initialEntries={[ruta]}>
+        <Ubicacion />
+        <Routes>
+          <Route path="/aceptar-invitacion" element={<AceptarInvitacionPage apiBaseUrl="http://api.test" onAccepted={onAccepted} />} />
+          <Route path="*" element={null} />
+        </Routes>
       </MemoryRouter>,
     );
-    const c = rendered.container;
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    const aceptaciones = () => fetchSpy.mock.calls.filter((c) => String(c[0]) === "http://api.test/auth/accept-invite");
+    return { onAccepted, aceptaciones, fetchSpy, c: rendered.container };
+  }
+
+  it("cuenta nueva: consulta el token de la URL, pide nombre y contraseña y NO acepta si las contraseñas no coinciden", async () => {
+    const { c, onAccepted, aceptaciones } = await montar(() => json(NUEVA));
+    expect(c.textContent).toContain("Únete a Los Taquitos de PM");
     const campos = [...c.querySelectorAll("input")];
-    expect(campos).toHaveLength(4);
-    expect(campos[0]!.value).toBe("abc123");
-    escribir(campos[1]!, "Ana Prueba");
-    escribir(campos[2]!, "contrasena-uno");
-    escribir(campos[3]!, "contrasena-dos");
-    act(() => {
-      c.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    });
+    expect(campos).toHaveLength(3);
+    for (const input of campos) expect(c.querySelector(`label[for="${input.id}"]`)).not.toBeNull();
+    escribir(campos[0]!, "Ana Prueba");
+    escribir(campos[1]!, "contrasena-uno");
+    escribir(campos[2]!, "contrasena-dos");
+    await pulsar("Crear cuenta y entrar");
     expect(c.querySelector('[role="alert"]')?.textContent).toBe("Las contraseñas no coinciden.");
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(aceptaciones()).toHaveLength(0);
     expect(onAccepted).not.toHaveBeenCalled();
   });
 
-  it("cada campo tiene etiqueta accesible enlazada", () => {
-    rendered = renderComponent(
-      <MemoryRouter>
-        <AceptarInvitacionPage apiBaseUrl="http://api.test" onAccepted={() => undefined} />
-      </MemoryRouter>,
-    );
-    const etiquetas = [...rendered.container.querySelectorAll("label")].map((l) => l.textContent ?? "");
-    expect(etiquetas.some((t) => t.includes("Código de invitación"))).toBe(true);
-    expect(etiquetas.some((t) => t.includes("Confirma tu contraseña"))).toBe(true);
-    for (const input of rendered.container.querySelectorAll("input")) {
-      expect(rendered.container.querySelector(`label[for="${input.id}"]`)).not.toBeNull();
-    }
+  it("sin código en el enlace lo pide, sin llamar al servidor", async () => {
+    const { c, fetchSpy } = await montar(() => json(NUEVA), "/aceptar-invitacion");
+    expect([...c.querySelectorAll("label")].map((l) => l.textContent)).toEqual([expect.stringContaining("Código de invitación")]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("cuenta existente sin sesión: no hay campos de contraseña; va a iniciar sesión y la invitación queda esperando", async () => {
+    const { c, aceptaciones } = await montar(() => json(EXISTENTE));
+    expect(c.querySelectorAll("input")).toHaveLength(0);
+    expect(boton("Aceptar invitación")).toBeUndefined();
+    await pulsar("Iniciar sesión");
+    expect(c.querySelector('[data-testid="ruta"]')?.textContent).toBe("/restaurantes/login");
+    expect(leerInvitacionPendiente(window.localStorage)).toBe("abc123");
+    expect(aceptaciones()).toHaveLength(0);
+  });
+
+  it("de vuelta con sesión (sin token en la URL): acepta con ella, guarda la sesión nueva y olvida la invitación", async () => {
+    guardarInvitacionPendiente(window.localStorage, "abc123");
+    persistSession(window.localStorage, SESION);
+    const { onAccepted, aceptaciones } = await montar((url) => json(url.endsWith("/consultar") ? EXISTENTE : { ...SESION, token: "t2" }), "/aceptar-invitacion");
+    await pulsar("Aceptar invitación");
+    expect(aceptaciones()).toHaveLength(1);
+    expect((aceptaciones()[0]![1]!.headers as Record<string, string>)["authorization"]).toBe("Bearer t");
+    expect(onAccepted).toHaveBeenCalledWith(expect.objectContaining({ token: "t2" }), "/restaurantes/uno");
+    expect(leerInvitacionPendiente(window.localStorage)).toBeNull();
+  });
+
+  it("con la sesión de otra cuenta: lo explica y ofrece cambiar de cuenta, cerrando la abierta", async () => {
+    persistSession(window.localStorage, SESION);
+    const { c, onAccepted, fetchSpy } = await montar((url) => (url.endsWith("/consultar") ? json(EXISTENTE) : json({ code: "staff_invite_otra_cuenta", message: "Esta invitación es para b***@x.mx." }, 403)));
+    await pulsar("Aceptar invitación");
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain("Esta invitación es para b***@x.mx.");
+    expect(onAccepted).not.toHaveBeenCalled();
+    await pulsar("Entrar con otra cuenta");
+    expect(readPersistedSession(window.localStorage)).toBeNull();
+    expect(fetchSpy.mock.calls.some((l) => String(l[0]).endsWith("/auth/logout"))).toBe(true);
+    expect(c.querySelector('[data-testid="ruta"]')?.textContent).toBe("/restaurantes/login");
+  });
+
+  it("si ya es parte del equipo, ofrece ir a su panel", async () => {
+    persistSession(window.localStorage, SESION);
+    const { c } = await montar((url) => (url.endsWith("/consultar") ? json(EXISTENTE) : json({ code: "staff_invite_ya_miembro", message: "Ya eres parte de este equipo." }, 409)));
+    await pulsar("Aceptar invitación");
+    expect(boton("Aceptar invitación")).toBeUndefined();
+    await pulsar("Ir a mi panel");
+    expect(c.querySelector('[data-testid="ruta"]')?.textContent).toBe("/restaurantes/uno");
   });
 });
 
