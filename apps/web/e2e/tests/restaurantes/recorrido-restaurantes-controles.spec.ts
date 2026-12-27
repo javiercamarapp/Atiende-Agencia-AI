@@ -245,6 +245,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Turnos: Guardar turnos hace un PUT con los turnos", async ({ page, mock, vigilante }) => {
     await ir(page, "/turnos");
+    await main(page).getByRole("button", { name: "Editar Comida" }).click();
     await expect(page.getByLabel("Nombre del turno 1")).toHaveValue("Comida");
     await page.getByLabel("Nombre del turno 1").fill("Comida y cena");
     await mock.limpiarRegistro();
