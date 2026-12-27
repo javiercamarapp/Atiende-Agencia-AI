@@ -12,6 +12,7 @@ import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucu
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import { ExternalLink, MapPin, Pencil, Plus } from "lucide-react";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fetchBranchTimezone } from "../lib/config-client.ts";
 import { fetchAdminBranches, updateBranchDetail } from "../lib/branches-client.ts";
 import type { BranchDetail } from "../lib/branches-client.ts";
@@ -56,7 +57,7 @@ function MapaSucursales({ puntos }: { readonly puntos: readonly PuntoMapa[] }) {
   const espera = <RegionCargando etiqueta={t("restaurantes.sucursales.mapa.cargando")} className="min-h-80 rounded-xl bg-canvas" />;
   return (
     <Tarjeta titulo={t("restaurantes.sucursales.mapa.titulo")}>
-      <div ref={caja}>
+      <div ref={caja} data-carga-diferida="">
         {visible ? (
           <Suspense fallback={espera}>
             <MapaBase etiqueta={t("restaurantes.sucursales.mapa.aria")} alto="m" base="claro" puntos={puntos} centro={{ lat: puntos[0]!.lat, lng: puntos[0]!.lng }} />
@@ -350,7 +351,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
               ) : (
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                   <dt className="text-muted-foreground">{t("restaurantes.sucursales.telefono")}</dt>
-                  <dd className="m-0 text-foreground">{b.phone ?? "—"}</dd>
+                  <dd className="m-0 text-foreground">{b.phone ? telefonoLegible(b.phone) : "—"}</dd>
                   <dt className="text-muted-foreground">{t("restaurantes.sucursales.direccion")}</dt>
                   <dd className="m-0 text-foreground">{b.address ?? "—"}</dd>
                   <dt className="text-muted-foreground">{t("restaurantes.sucursales.coordenadas")}</dt>

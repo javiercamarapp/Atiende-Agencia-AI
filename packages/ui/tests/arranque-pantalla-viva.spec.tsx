@@ -47,4 +47,9 @@ describe("capa de arranque en una pantalla que se actualiza sola", () => {
     await vi.advanceTimersByTimeAsync(ARRANQUE_ESTABLE_MS + 100);
     expect(document.documentElement.dataset.arranque).toBe("suelto");
   });
+  it("lo que espera a que se baje hasta él (el mapa de Sucursales en el teléfono) no tapa la pantalla", async () => {
+    document.querySelector("main")!.innerHTML = '<div data-carga-diferida=""><div aria-busy="true"></div></div>';
+    await vi.advanceTimersByTimeAsync(ARRANQUE_ESTABLE_MS + 100);
+    expect(document.documentElement.dataset.arranque).toBe("suelto");
+  });
 });
