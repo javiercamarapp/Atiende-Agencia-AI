@@ -134,7 +134,7 @@ export function PedidosDrill({ abierto, onCerrar, api, base, filtros, filtroPedi
             <SheetTitle className="text-base">{t("restaurantes.cfo.pedidos.titulo")}</SheetTitle>
             <SheetDescription className="text-xs">
               {/* «8 p.m.» ya trae su punto. */}
-              {`${etiquetaRango(filtros.desde, filtros.hasta)}${chips.length > 0 ? ` · ${chips.join(" · ")}` : t("restaurantes.cfo.pedidos.todos")}${t("restaurantes.cfo.pedidos.sinPii")}`.replace("..", ".")}
+              {`${etiquetaRango(filtros.desde, filtros.hasta)}${chips.length > 0 ? ` · ${chips.join(" · ")}` : t("restaurantes.cfo.pedidos.todos")}${t("restaurantes.cfo.pedidos.sinPii")}`.replaceAll("..", ".")}
             </SheetDescription>
           </SheetHeader>
           {estado.error ? (

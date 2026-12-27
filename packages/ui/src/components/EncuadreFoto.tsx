@@ -7,10 +7,12 @@ import { useState } from "react";
 export function EncuadreFoto({ src, posicion, onPosicion, etiqueta, disabled }: { readonly src: string; readonly posicion: number; readonly onPosicion: (p: number) => void; readonly etiqueta: string; readonly disabled?: boolean }) {
   // Una foto ya cuadrada no tiene nada que correr.
   const [cuadrada, setCuadrada] = useState(true);
+  // Solo la foto elegida en este equipo (URL de objeto del navegador), nunca otra dirección.
+  const local = src.startsWith("blob:") ? `blob:${encodeURI(src.slice(5))}` : undefined;
   return (
     <span className="encuadre" data-testid="encuadre-foto">
       <img
-        src={src}
+        src={local}
         alt=""
         width={96}
         height={96}
