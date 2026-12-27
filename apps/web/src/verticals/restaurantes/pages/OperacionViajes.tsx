@@ -241,7 +241,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
                       rotulo: (
                         <span className="min-w-0 text-center leading-tight">
                           <span className="block truncate text-base">{c.nombre}</span>
-                          <span className="block text-xs font-medium [overflow-wrap:anywhere]">{cargaChofer(c, enCaminoDe(c.id))}</span>
+                          <span className="block whitespace-normal text-xs font-medium [overflow-wrap:anywhere]">{cargaChofer(c, enCaminoDe(c.id))}</span>
                         </span>
                       ),
                     }))}
