@@ -279,6 +279,8 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
   pointer-events: none;
 }
 .at-mapa-seg { display: inline-flex; gap: 2px; max-width: 100%; padding: 3px; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+/* En teléfono no caben todos: el borde se desvanece para que se note que siguen. */
+@media (max-width: 560px) { .at-mapa-seg { padding-right: 24px; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); } }
 .at-mapa-seg button {
   display: inline-flex;
   align-items: center;
