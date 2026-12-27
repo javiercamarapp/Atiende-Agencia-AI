@@ -44,7 +44,7 @@ export function geometria(t: T, d: EnVivo, f: FiltroEnVivo, nombreSucursal: stri
         tipo: "pedido",
         lat: p.destino.lat,
         lng: p.destino.lng,
-        titulo: t("restaurantes.enVivo.pedido", { numero: p.numero }),
+        titulo: t("restaurantes.enVivo.pedido", { numero: String(p.numero) }),
         detalle: [etiquetaEstado(p.estado), p.cliente].filter(Boolean).join(" · "),
         aproximado: p.destino.fuente === "zona_centroide",
       });
@@ -208,7 +208,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
                         onClick={() => cambiar("pedido", p.id)}
                       >
                         <span className="flex min-w-0 flex-col">
-                          <span className="truncate text-sm font-semibold text-foreground">{t("restaurantes.enVivo.pedido", { numero: p.numero })}</span>
+                          <span className="truncate text-sm font-semibold text-foreground">{t("restaurantes.enVivo.pedido", { numero: String(p.numero) })}</span>
                           <span className="truncate text-xs text-muted-foreground">
                             {[p.cliente, p.destino ? (p.destino.fuente === "zona_centroide" ? t("restaurantes.enVivo.ley.aproximado") : null) : t("restaurantes.enVivo.sinDestino")].filter(Boolean).join(" · ")}
                           </span>
