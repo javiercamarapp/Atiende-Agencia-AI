@@ -70,12 +70,16 @@ describe("GET /superadmin/organizaciones/:id/whatsapp-meta", () => {
     expect(JSON.stringify(body)).not.toMatch(/cifrado|hash|appSecret|accessToken/iu);
   });
 
-  it("sin WHATSAPP_CREDENTIALS_KEY: 200 honesto con disponible=false (motivo sin_llave), sin tocar la base", async () => {
-    const { app, session } = montar([], false);
-    const spy = vi.spyOn(session, "query");
+  it("sin WHATSAPP_CREDENTIALS_KEY: 200 honesto con disponible=false (motivo sin_llave) y los numeros de la cuenta, que se siguen asignando", async () => {
+    const { app } = montar(
+      [
+        { match: /whatsapp_meta_listar_credenciales/, respond: () => [] },
+        { match: /whatsapp_meta_listar_numeros/, respond: () => [{ property_id: SUC, property_nombre: "T7", property_estado: "active", phone_number_id: null, credencial_id: null, origen: "sucursal" }] },
+      ],
+      false,
+    );
     const res = await app.request(base);
-    expect(await res.json()).toMatchObject({ disponible: false, motivo: "sin_llave" });
-    expect(spy).not.toHaveBeenCalled();
+    expect(await res.json()).toMatchObject({ disponible: false, motivo: "sin_llave", credenciales: [], numeros: [{ propertyId: SUC }] });
   });
 
   it("base sin migrar (42883): disponible=false (motivo no_migrada) y la sesion sigue sana", async () => {
@@ -196,6 +200,25 @@ describe("PUT .../numeros (asignar)", () => {
     const { app } = montar([{ match: /whatsapp_meta_asignar_numero/, respond: () => pgError("23505") }]);
     expect((await app.request(`${base}/numeros`, json("PUT", { phoneNumberId: "5550009", credencialId: CRED }))).status).toBe(409);
     expect((await app.request(`${base}/numeros`, json("PUT", { phoneNumberId: "abc", credencialId: CRED }))).status).toBe(400);
+  });
+});
+
+describe("PUT .../numeros con un numero para toda la cuenta (206)", () => {
+  it("lo asigna sin la llave de credenciales; con credencial la exige; sucursal y cuenta a la vez es 400", async () => {
+    const { app, session } = montar([{ match: /asignar_numero/, respond: () => [{}] }], false);
+    const spy = vi.spyOn(session, "query");
+    expect((await app.request(`${base}/numeros`, json("PUT", { phoneNumberId: "5550001", numeroDeCuenta: true }))).status).toBe(200);
+    expect(spy.mock.calls.find((c) => /whatsapp_asignar_numero_de_cuenta/.test(String(c[0])))![1]).toEqual([CALLER, ORG, "5550001"]);
+    expect((await app.request(`${base}/numeros`, json("PUT", { phoneNumberId: "5550001", credencialId: CRED, numeroDeCuenta: true }))).status).toBe(503);
+    expect((await app.request(`${base}/numeros`, json("PUT", { phoneNumberId: "5550001", propertyId: SUC, numeroDeCuenta: true }))).status).toBe(400);
+  });
+
+  it("base sin la 206: 503; numero de otra organizacion: 409", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (const [codigo, estado] of [["42883", 503], ["23505", 409]] as const) {
+      const { app } = montar([{ match: /whatsapp_asignar_numero_de_cuenta/, respond: () => pgError(codigo) }, { match: /whatsapp_meta_asignar_numero/, respond: () => [{}] }]);
+      expect((await app.request(`${base}/numeros`, json("PUT", { phoneNumberId: "5550001", numeroDeCuenta: true }))).status).toBe(estado);
+    }
   });
 });
 

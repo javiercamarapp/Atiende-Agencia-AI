@@ -7,6 +7,7 @@ import { RestaurantesConfigUnavailableError } from "@atiende/domain-restaurantes
 import type { RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { buildApp } from "../src/app.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { numerosEnMeta } from "./support/numeros-meta.ts";
 
 const POLITICA_PM = {
   horario: [
@@ -154,7 +155,7 @@ describe("cobertura de entrega — .../sucursales/:branchId/zonas-reparto", () =
 describe("WhatsApp por sucursal — .../sucursales/:branchId/whatsapp", () => {
   it("conectar, leer, rotar y desconectar el numero de una sucursal; el webhook lo resuelve", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
-    const app = buildApp(ctx.deps);
+    const app = buildApp({ ...ctx.deps, ...numerosEnMeta(ctx.deps, { [ctx.organizationId]: ["111111111111", "222222222222", "999999999999"] }) });
     const url = `/v1/restaurantes/${ctx.propertyIdA}/admin/config/sucursales/${ctx.propertyIdB}/whatsapp`;
 
     expect(await (await app.request(url, authedGet(ctx.staff.owner.token))).json()).toEqual({ phoneNumberId: null });
@@ -172,7 +173,7 @@ describe("WhatsApp por sucursal — .../sucursales/:branchId/whatsapp", () => {
 
   it("un numero que ya rutea a otra organizacion -> 409; formato invalido -> 400; staff -> 403", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
-    const app = buildApp(ctx.deps);
+    const app = buildApp({ ...ctx.deps, ...numerosEnMeta(ctx.deps, { [ctx.organizationId]: ["111111111111", "222222222222", "999999999999"] }) });
     await ctx.restaurantesRepo.upsertWhatsappBranchChannel(ctx.otherOrganizationId, ctx.otherPropertyId, "999999999999");
     const url = `/v1/restaurantes/${ctx.propertyIdA}/admin/config/sucursales/${ctx.propertyIdA}/whatsapp`;
 
