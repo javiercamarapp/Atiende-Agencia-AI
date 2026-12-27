@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { cadenciaMinutosPorRuta, minutosEsperadosDeCron, rutasDeCronDeclaradas } from "../src/salud/cadencia.ts";
+import { cadenciaMinutosPorRuta, horaDeCron, minutosEsperadosDeCron, rutasDeCronDeclaradas } from "../src/salud/cadencia.ts";
 
 describe("minutosEsperadosDeCron", () => {
   it("minuto y hora fijos ('0 5 * * *') -> diario, 1440 min", () => {
@@ -69,5 +69,22 @@ describe("cadenciaMinutosPorRuta / rutasDeCronDeclaradas", () => {
     expect(mapa["/internal/restaurantes/voz-huerfanas"]).toBe(30);
     expect(mapa["/internal/restaurantes/email-dispatch"]).toBe(15);
     expect(mapa["/internal/restaurantes/cierres-dia"]).toBe(24 * 60);
+  });
+});
+
+describe("horaDeCron", () => {
+  const en = (e: string, d: string, s: "siguiente" | "previa") => horaDeCron(e, new Date(d), s)?.toISOString() ?? null;
+  it("cada 15 minutos: la siguiente es estricta y la previa incluye la hora exacta", () => {
+    expect(en("*/15 * * * *", "2026-12-27T12:00:00Z", "siguiente")).toBe("2026-12-27T12:15:00.000Z");
+    expect(en("*/15 * * * *", "2026-12-27T12:14:59Z", "previa")).toBe("2026-12-27T12:00:00.000Z");
+  });
+  it("diario, semanal y mensual cruzan de día, de semana y de año", () => {
+    expect(en("20 8 * * *", "2026-12-31T09:00:00Z", "siguiente")).toBe("2027-01-01T08:20:00.000Z");
+    expect(en("0 5 * * 7", "2026-12-27T06:00:00Z", "siguiente")).toBe("2027-01-03T05:00:00.000Z");
+    expect(en("0 5 1 * *", "2026-12-27T06:00:00Z", "siguiente")).toBe("2027-01-01T05:00:00.000Z");
+  });
+  it("un horario que no se sabe leer da null, no una hora inventada", () => {
+    expect(en("0 5,7 * * *", "2026-12-27T06:00:00Z", "siguiente")).toBeNull();
+    expect(en("*/5 * * * *", "ayer", "siguiente")).toBeNull();
   });
 });

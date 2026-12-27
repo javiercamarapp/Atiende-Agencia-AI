@@ -25,7 +25,7 @@ import { rateLimit } from "@atiende/core-ratelimit";
 import { isMigrationPendingError } from "@atiende/db";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { Errors } from "../errors.ts";
-import { cadenciaMinutosPorRuta, rutasDeCronDeclaradas } from "../salud/cadencia.ts";
+import { cadenciaMinutosPorRuta, expresionPorRuta, horaDeCron, rutasDeCronDeclaradas } from "../salud/cadencia.ts";
 import { calcularAlertas, juzgarLatido, type CronConEstado, type CronHeartbeatRow, type OutboxQueueHealthRow } from "../salud/motor.ts";
 import { redactarTexto } from "../alertas/index.ts";
 import { requestActor } from "../http-security.ts";
@@ -56,6 +56,28 @@ function construirEstadoCrons(heartbeats: readonly CronHeartbeatRow[], ahora: Da
       const cadenciaMin = cadencias[cronName] ?? 0;
       return { cronName, estado: juzgarLatido(heartbeat, cadenciaMin, ahora), heartbeat };
     });
+}
+
+interface HorarioCron {
+  /** Minutos entre corridas; `null` = no se sabe leer su horario. */
+  readonly cadenciaMin: number | null;
+  /** La primera corrida que no llego (solo si esta vencido). */
+  readonly esperadaEn: string | null;
+  /** Cuando le toca de nuevo. */
+  readonly siguienteEn: string | null;
+}
+
+/** Cuando debia correr y cuando le toca: sale del horario declarado en vercel.json, nunca de una suposicion sobre corridas pasadas (no se guardan). */
+export function conHorario(crons: readonly CronConEstado[], ahora: Date): readonly (CronConEstado & HorarioCron)[] {
+  const cadencias = cadenciaMinutosPorRuta();
+  const expresiones = expresionPorRuta();
+  return crons.map((c) => {
+    const expresion = expresiones[c.cronName];
+    const ultima = c.heartbeat?.lastStartedAt ?? c.heartbeat?.lastFinishedAt ?? null;
+    const esperada = expresion && ultima && c.estado === "vencido" ? horaDeCron(expresion, new Date(ultima), "siguiente") : null;
+    const siguiente = expresion ? horaDeCron(expresion, ahora, "siguiente") : null;
+    return { ...c, cadenciaMin: cadencias[c.cronName] || null, esperadaEn: esperada?.toISOString() ?? null, siguienteEn: siguiente?.toISOString() ?? null };
+  });
 }
 
 async function leerCronsConEstado(deps: AppDeps, callerId: string): Promise<readonly CronConEstado[] | null> {
@@ -130,7 +152,8 @@ export function superadminSaludRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.get("/superadmin/salud/crons", async (c) => {
     const callerId = c.get("userId");
     const heartbeats = await deps.saludRepo.listCronHeartbeatsForSuperadmin(callerId);
-    return c.json({ crons: construirEstadoCrons(heartbeats, new Date()) });
+    const ahora = new Date();
+    return c.json({ crons: conHorario(construirEstadoCrons(heartbeats, ahora), ahora), ahora: ahora.toISOString() });
   });
 
   app.get("/superadmin/salud/colas", async (c) => {
