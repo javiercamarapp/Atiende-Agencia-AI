@@ -7,7 +7,8 @@
 //   * clonacion de voz: no se construye (Gemini no clona): estado honesto.
 // La voz, el saludo por sucursal y el conocimiento automatico viven aqui mismo como secciones propias.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Selector, PageContainer, PageHeader, RadioSegmentado, StatusBadge, Switch, useT } from "@atiende/ui";
+import { Lock } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, Pila, RadioSegmentado, StatusBadge, Switch, useT } from "@atiende/ui";
 import { restaurantesAjustesAgente } from "@atiende/ui/i18n/restaurantes/ajustesAgente";
 import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { fetchAjustesAgente, guardarAjustesAgente } from "../lib/ajustes-agente-client.ts";
