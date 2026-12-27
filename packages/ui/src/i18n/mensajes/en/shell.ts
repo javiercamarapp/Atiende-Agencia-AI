@@ -92,4 +92,6 @@ export const shellEn: Traduccion<typeof shell> = {
   "shell.mapa.gestos.mac": "Use ⌘ + scroll to zoom the map",
   "shell.mapa.gestos.movil": "Use two fingers to move the map",
   "shell.mapa.atribucion": "Show or hide attribution",
+  "shell.aviso.porAceptar": { one: "{n} order to accept", other: "{n} orders to accept" },
+  "shell.aviso.conversaciones": { one: "{n} conversation is waiting for a person", other: "{n} conversations are waiting for a person" },
 };

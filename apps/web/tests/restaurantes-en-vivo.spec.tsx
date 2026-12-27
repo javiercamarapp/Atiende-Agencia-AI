@@ -166,10 +166,14 @@ describe("medidor de carga de cocina (114)", () => {
   });
   it("abiertos contra el p90 redondeado, con texto corto y nombre accesible", () => {
     expect(medidorDeCarga({ ...base, capacidadP90: 8.6 }, "/restaurantes/demo/pedidos")).toEqual({
-      valor: 6 / 9,
-      texto: "6/9",
+      abiertos: 6,
+      capacidad: 9,
+      titulo: "Cocina",
+      texto: "6 de 9",
+      aviso: null,
       etiqueta: "Cocina: 6 de 9 pedidos abiertos",
       to: "/restaurantes/demo/pedidos",
     });
+    expect([6, 8, 9].map((abiertos) => medidorDeCarga({ ...base, abiertos, capacidadP90: 9 }, "/x")!.aviso)).toEqual([null, "Casi llena", "Llena"]);
   });
 });

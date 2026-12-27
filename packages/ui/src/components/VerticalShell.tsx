@@ -13,7 +13,7 @@ import { EstadoCargando } from "./EstadoCargando";
 import { EstadoError } from "./EstadoError";
 import { EstadoVacio } from "./EstadoVacio";
 import { SelectorIdioma } from "./SelectorIdioma";
-import type { BottomNavItem, CampanaMovilProps, SidebarItem, SidebarPiePildora, SidebarSection, SidebarUser } from "./navegacion/tipos";
+import type { AvisoMenu, BottomNavItem, CampanaMovilProps, SidebarItem, SidebarPiePildora, SidebarSection, SidebarUser } from "./navegacion/tipos";
 import { I18nContexto, useT, type ContextoI18n } from "../i18n/proveedor";
 import { shell } from "../i18n/mensajes/shell.ts";
 import { GrupoNavContext } from "./PageHeader";
@@ -23,6 +23,7 @@ import { moverFocoConFlechas } from "./navegacion/foco";
 import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorGlobal";
 import { Prensa } from "./vivo/Prensa";
 import { Drawer } from "./ui/drawer";
+import { Comandera } from "../plan/Comandera";
 import { cn } from "../lib/utils";
 import { useEntradaUnica } from "../lib/entrada-unica";
 
@@ -208,12 +209,15 @@ export interface AccionRiel {
 
 /** Medidor del riel (carga de cocina). Solo con dato real. */
 export interface MedidorRiel {
-  /** Fraccion 0..1. */
-  readonly valor: number;
-  /** Nombre accesible completo, p. ej. «Carga de cocina: 6 de 9 pedidos abiertos». */
-  readonly etiqueta: string;
-  /** Cifra corta dentro del anillo. */
+  readonly abiertos: number;
+  readonly capacidad: number;
+  /** «Cocina» y «2 de 6», bajo el dibujo. */
+  readonly titulo: string;
   readonly texto: string;
+  /** «Casi llena» o «Llena»; `null` = va bien. */
+  readonly aviso: string | null;
+  /** Nombre accesible completo, p. ej. «Cocina: 6 de 9 pedidos abiertos». */
+  readonly etiqueta: string;
   readonly to?: string;
 }
 
@@ -223,6 +227,8 @@ export interface VerticalShellProps {
   readonly sections: SidebarSection[];
   /** Destinos del dock movil (hasta 4; despues van «Preguntar» y «Más»). */
   readonly mobileItems: BottomNavItem[];
+  /** Lo que espera dentro del cajón «Más»: su número sale en ese botón. */
+  readonly avisoMas?: AvisoMenu | null;
   readonly user: SidebarUser | null;
   /** Filas del menu de cuenta con destino real. */
   readonly sidebarPie?: SidebarPiePildora[];
@@ -281,16 +287,27 @@ function Contador({ n }: { n: number }) {
   ) : null;
 }
 
-function Anillo({ valor, texto }: { valor: number; texto: string }) {
-  const pct = Math.round(Math.min(1, Math.max(0, valor)) * 100);
+/** Lo que espera a alguien, sobre un ícono del dock. Al subir da un golpe de escala, una vez. */
+function NumeroAviso({ aviso }: { aviso: AvisoMenu }) {
+  const previo = React.useRef(aviso.n);
+  const subio = aviso.n > previo.current;
+  React.useEffect(() => {
+    previo.current = aviso.n;
+  }, [aviso.n]);
   return (
-    <svg className="anillo" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="16" />
-      <circle className="v" data-nivel={pct >= 85 ? "alto" : undefined} cx="20" cy="20" r="16" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
-      <text x="20" y="20" dominantBaseline="central" textAnchor="middle" data-corto={texto.length <= 3 ? "" : undefined}>
-        {texto}
-      </text>
-    </svg>
+    <em
+      key={aviso.n}
+      aria-hidden="true"
+      data-testid="numero-aviso"
+      data-urgente={aviso.urgente || undefined}
+      className={cn(
+        "absolute left-1/2 top-0 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs font-bold not-italic leading-none text-white ring-2 ring-card",
+        aviso.urgente ? "bg-destructive" : "bg-primary",
+        subio && "motion-safe:animate-[casilla_200ms_cubic-bezier(.2,.8,.2,1)_both]",
+      )}
+    >
+      {aviso.n > 9 ? "9+" : aviso.n}
+    </em>
   );
 }
 
@@ -300,6 +317,14 @@ function EnlaceMenu({ item, activo, onIr }: { item: SidebarItem; activo: boolean
     <Link to={item.to} className={cn("sk-link", activo && "on")} aria-current={activo ? "page" : undefined} onClick={onIr}>
       <Icono aria-hidden="true" />
       <span>{item.label}</span>
+      {item.aviso ? (
+        <>
+          <em className={cn("contador", !item.aviso.urgente && "!bg-primary")} aria-hidden="true">
+            {item.aviso.n > 99 ? "99+" : item.aviso.n}
+          </em>
+          <span className="sr-only">{item.aviso.etiqueta}</span>
+        </>
+      ) : null}
     </Link>
   );
 }
@@ -426,6 +451,7 @@ export function VerticalShell({
   vertical,
   sections,
   mobileItems,
+  avisoMas,
   user,
   onLogout,
   loggingOut = false,
@@ -639,8 +665,13 @@ export function VerticalShell({
         {medidor ? (
           <>
             <i />
-            <Link to={medidor.to ?? inicio} className="med" data-tip={medidor.etiqueta} aria-label={`${medidor.etiqueta} (${medidor.texto})`} data-testid="riel-medidor">
-              <Anillo valor={medidor.valor} texto={medidor.texto} />
+            <Link to={medidor.to ?? inicio} className="!grid !h-auto !w-[50px] justify-items-center gap-0.5 !rounded-xl py-1.5 text-center text-xs font-semibold leading-tight" data-tip={medidor.etiqueta} aria-label={[medidor.etiqueta, medidor.aviso].filter(Boolean).join(", ")} data-testid="riel-medidor">
+              <Comandera abiertos={medidor.abiertos} capacidad={medidor.capacidad} fondo="oscuro" />
+              <span aria-hidden="true" className="text-white">
+                {medidor.titulo}
+                <span className="block whitespace-nowrap">{medidor.texto}</span>
+              </span>
+              {medidor.aviso ? <span aria-hidden="true" className="text-warning-tint">{medidor.aviso}</span> : null}
             </Link>
           </>
         ) : null}
@@ -650,9 +681,15 @@ export function VerticalShell({
         {mobileItems.slice(0, preguntarHref ? 3 : 4).map((d) => {
           const on = d.end ? pathname === d.to : pathname === d.to || pathname.startsWith(`${d.to}/`);
           return (
-            <Link key={d.to} to={d.to} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+            <Link key={d.to} to={d.to} className={cn("relative", on && "on")} aria-current={on ? "page" : undefined}>
               <d.icon aria-hidden="true" />
               <span>{d.label}</span>
+              {d.aviso ? (
+                <>
+                  <NumeroAviso aviso={d.aviso} />
+                  <span className="sr-only">{d.aviso.etiqueta}</span>
+                </>
+              ) : null}
             </Link>
           );
         })}
@@ -662,9 +699,10 @@ export function VerticalShell({
             <span>{t("shell.preguntar")}</span>
           </Link>
         ) : null}
-        <button type="button" aria-haspopup="dialog" aria-label={t("shell.abrirMasSecciones")} className={!enDock ? "on" : undefined} onClick={() => setMasEn(pathname)}>
+        <button type="button" aria-haspopup="dialog" aria-label={[t("shell.abrirMasSecciones"), avisoMas?.etiqueta].filter(Boolean).join(", ")} className={cn("relative", !enDock && "on")} onClick={() => setMasEn(pathname)}>
           <Ellipsis aria-hidden="true" />
           <span>{t("shell.mas")}</span>
+          {avisoMas ? <NumeroAviso aviso={avisoMas} /> : null}
         </button>
       </nav>
 

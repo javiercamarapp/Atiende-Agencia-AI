@@ -2,20 +2,25 @@
 // esta hora. Solo con dato real: sin la 114, sin historial suficiente (capacidad null), con error o para roles sin lectura, no se dibuja.
 import type { MedidorRiel } from "@atiende/ui";
 import { traductorActivo } from "@atiende/ui";
+import { nivelCocina, type NivelCocina } from "@atiende/ui/plan/Comandera";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { fetchCargaCocina, type CargaCocina } from "../../mapas-client.ts";
 import { useLecturaViva } from "./useLecturaViva.ts";
 
 export const SONDEO_CARGA_MS = 60_000;
 const t = traductorActivo(restaurantesEnVivo);
+const AVISO: Readonly<Record<NivelCocina, () => string | null>> = { normal: () => null, casi: () => t("restaurantes.enVivo.cocina.casi"), llena: () => t("restaurantes.enVivo.cocina.llena") };
 
-/** null = no se dibuja (capacidad desconocida o cero). La fraccion la recorta el anillo. */
+/** null = no se dibuja (capacidad desconocida o cero). */
 export function medidorDeCarga(carga: CargaCocina, to: string): MedidorRiel | null {
   if (carga.capacidadP90 === null || carga.capacidadP90 <= 0) return null;
   const capacidad = Math.max(1, Math.round(carga.capacidadP90));
   return {
-    valor: carga.abiertos / capacidad,
-    texto: `${carga.abiertos}/${capacidad}`,
+    abiertos: carga.abiertos,
+    capacidad,
+    titulo: t("restaurantes.enVivo.cocina.titulo"),
+    texto: t("restaurantes.enVivo.cocina.ocupacion", { abiertos: carga.abiertos, capacidad }),
+    aviso: AVISO[nivelCocina(carga.abiertos, capacidad)](),
     etiqueta: t("restaurantes.enVivo.medidor", { abiertos: carga.abiertos, capacidad }),
     to,
   };

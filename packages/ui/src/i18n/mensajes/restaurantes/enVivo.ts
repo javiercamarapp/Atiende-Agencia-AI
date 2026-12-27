@@ -135,4 +135,8 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.cocina.nadie": "Nadie va en camino en este momento.",
   "restaurantes.enVivo.ley.recorrido": "Lo que ya recorrió",
   "restaurantes.enVivo.ley.falta": "Lo que le falta",
+  "restaurantes.enVivo.cocina.titulo": "Cocina",
+  "restaurantes.enVivo.cocina.ocupacion": "{abiertos} de {capacidad}",
+  "restaurantes.enVivo.cocina.casi": "Casi llena",
+  "restaurantes.enVivo.cocina.llena": "Llena",
 } as const satisfies ModuloEs;

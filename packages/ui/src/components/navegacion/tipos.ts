@@ -3,6 +3,15 @@ import type { ComponentType } from "react";
 
 type IconType = ComponentType<{ className?: string; strokeWidth?: number | string }>;
 
+/** Lo que espera a alguien en un destino. Sin dato no se manda (nunca un cero). */
+export interface AvisoMenu {
+  readonly n: number;
+  /** Alguno ya pasó su tiempo: va en rojo. */
+  readonly urgente: boolean;
+  /** Lo que oye el lector: «2 pedidos por aceptar». */
+  readonly etiqueta: string;
+}
+
 export interface SidebarItem {
   to: string;
   label: string;
@@ -11,6 +20,7 @@ export interface SidebarItem {
   end?: boolean;
   /** Pantallas hermanas de esta tarea: el menu enlaza a la primera y las demas son pestañas bajo el titulo. */
   pestanas?: readonly PestanaNav[];
+  aviso?: AvisoMenu | null;
 }
 
 /** Una pestaña de navegacion (enlace a una pantalla hermana). */
@@ -73,6 +83,7 @@ export interface BottomNavItem {
   icon: IconType;
   /** Activo solo con coincidencia exacta de ruta. */
   end?: boolean;
+  aviso?: AvisoMenu | null;
 }
 
 export interface CampanaMovilProps {

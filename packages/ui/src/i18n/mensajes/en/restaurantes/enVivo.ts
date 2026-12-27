@@ -135,4 +135,8 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.cocina.nadie": "Nobody is on the way right now.",
   "restaurantes.enVivo.ley.recorrido": "Already traveled",
   "restaurantes.enVivo.ley.falta": "Still to go",
+  "restaurantes.enVivo.cocina.titulo": "Kitchen",
+  "restaurantes.enVivo.cocina.ocupacion": "{abiertos} of {capacidad}",
+  "restaurantes.enVivo.cocina.casi": "Nearly full",
+  "restaurantes.enVivo.cocina.llena": "Full",
 };

@@ -31,7 +31,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { MarcaNegocio, SelectorSucursal, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
-import type { BottomNavItem, PestanaNav, SidebarItem, SidebarSection, Traductor } from "@atiende/ui";
+import type { BottomNavItem, MedidorRiel, PestanaNav, SidebarItem, SidebarSection, Traductor } from "@atiende/ui";
 import { VerticalShellConectado } from "../../components/VerticalShellConectado.tsx";
 import type { ChatDatosConexion } from "../../components/PanelChateaConTusDatos.tsx";
 import { cuentaPropia, entrarAlPanel } from "../../lib/entrar-panel.ts";
@@ -55,6 +55,7 @@ import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { accionesRapidas } from "./acciones-rapidas.ts";
 import { useMedidorCocina } from "./components/envivo/useMedidorCocina.ts";
 import { buscarGlobal } from "./mapas-client.ts";
+import { numerosDeBarra, useEsperaPanel, type EsperaPanel, type NumeroDeBarra } from "./lib/use-espera-panel.ts";
 import { etiquetaEstado } from "./lib/en-vivo-presentacion.ts";
 
 const PrimeraSucursal = cargaPerezosa(() => import("./components/sucursales/PrimerosPasos.tsx"), "PrimeraSucursal");
@@ -99,6 +100,10 @@ export interface RestaurantesShellContext {
   readonly recargarSucursales?: () => void;
   /** Que usa la cuenta (voz, transferencias). Ausente o sin el campo = no se sabe: se muestra todo. */
   readonly capacidades?: CapacidadesCuenta;
+  /** Cola y conversaciones en espera que ya lee el marco: el Inicio no las vuelve a pedir. Ausente (pruebas) = la pantalla lee por su cuenta. */
+  readonly espera?: EsperaPanel;
+  /** Carga de la cocina que ya lee el marco; `null` = sin dato. */
+  readonly medidor?: MedidorRiel | null;
 }
 
 export interface RestaurantesShellProps {
@@ -206,11 +211,11 @@ export function tituloDeRuta(t: Traductor, orgSlug: string, pathname: string): s
 }
 
 /** Dock móvil: los destinos de cada día. Después van «Preguntar» y «Más», que lista todo el menú. */
-function buildMobileItems(t: Traductor, orgSlug: string): BottomNavItem[] {
+function buildMobileItems(t: Traductor, orgSlug: string, porAceptar: NumeroDeBarra | null): BottomNavItem[] {
   const base = `/restaurantes/${orgSlug}`;
   return [
     { to: base, label: t("nav.inicio"), icon: LayoutDashboard, end: true },
-    { to: `${base}/pedidos`, label: t("nav.ordenes"), icon: ClipboardList },
+    { to: `${base}/pedidos`, label: t("nav.ordenes"), icon: ClipboardList, aviso: porAceptar && { ...porAceptar, etiqueta: t("shell.aviso.porAceptar", { count: porAceptar.n, n: porAceptar.n }) } },
     { to: `${base}/en-vivo`, label: t("nav.enVivo"), icon: Radio },
     { to: `${base}/productos`, label: t("nav.productos"), icon: UtensilsCrossed },
   ];
@@ -224,11 +229,10 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   useDocumentTitle(t("consola.vertical.restaurantes"), orgSlug);
   const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin, ruta: pathname });
   // Medidor de carga de cocina del riel (114): cuenta pedidos, no ventas, asi que lo ve todo el que opera pedidos; sin dato real no se dibuja.
-  const medidor = useMedidorCocina(
-    s.fase === "listo" && s.session && puedeEn(s.role, "pedidos.gestionar")
-      ? { apiBaseUrl, token: s.session.token, propertyId: s.propertyId, to: `/restaurantes/${orgSlug}/pedidos` }
-      : null,
-  );
+  const conexion = s.fase === "listo" && s.session && puedeEn(s.role, "pedidos.gestionar") ? { apiBaseUrl, token: s.session.token, propertyId: s.propertyId } : null;
+  const medidor = useMedidorCocina(conexion && { ...conexion, to: `/restaurantes/${orgSlug}/pedidos` });
+  // Una sola lectura de lo que espera a alguien: la barra del teléfono y los Inicios comen de aquí.
+  const espera = useEsperaPanel(conexion);
 
   if (s.fase === "resolviendo") return <VerticalShellEstado estado="cargando" mensaje={t("shell.cargando")} />;
   if (s.fase === "sin-sesion") return null; // onRequireLogin ya disparó la redirección
@@ -303,6 +307,13 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   // Sin voz configurada no se anuncia. La plataforma, que es quien la da de alta, la ve siempre que entra a la cuenta.
   const conVoz = capacidades.voz !== false || cuentaPropia(window.localStorage, orgSlug) !== null;
 
+  const numeros = numerosDeBarra(espera);
+  const avisoConversaciones = numeros.conversaciones && { ...numeros.conversaciones, etiqueta: t("shell.aviso.conversaciones", { count: numeros.conversaciones.n, n: numeros.conversaciones.n }) };
+  const secciones = buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), veVentas, puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), operacion, puedeEn(role, "pedidos.agregados"), conVoz).map((sec) => ({
+    ...sec,
+    items: sec.items.map((it) => (it.to === `/restaurantes/${orgSlug}/conversaciones` ? { ...it, aviso: avisoConversaciones } : it)),
+  }));
+
   return (
     <VerticalShellConectado
       medidor={medidor}
@@ -318,8 +329,9 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       vertical="restaurantes"
       copilotoHref={`/restaurantes/${orgSlug}/copiloto`}
       ocultarChat={!veVentas}
-      sections={buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), veVentas, puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), operacion, puedeEn(role, "pedidos.agregados"), conVoz)}
-      mobileItems={buildMobileItems(t, orgSlug)}
+      sections={secciones}
+      mobileItems={buildMobileItems(t, orgSlug, numeros.pedidos)}
+      avisoMas={avisoConversaciones}
       user={{ email: session.email, rol: role, nombre: session.fullName, rolEtiqueta: etiquetaRol(role, t) }}
       onLogout={() => void s.logout()}
       loggingOut={s.loggingOut}
@@ -332,7 +344,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       <VarianteEstadoVacioProvider value="centrado">
         {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
         <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
-        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", sucursales: branches, recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz } })}
+        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", sucursales: branches, recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz }, espera, medidor })}
       </VarianteEstadoVacioProvider>
     </VerticalShellConectado>
   );
