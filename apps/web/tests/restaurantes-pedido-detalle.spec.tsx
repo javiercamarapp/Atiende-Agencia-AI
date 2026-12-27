@@ -91,7 +91,7 @@ describe("PedidoDetalle", () => {
     expect(t).toContain("8 oct 2026, 2:58 p.m.");
     expect(t).toContain("Sucursal Centro");
     expect(t).toContain("Marisol Pech");
-    expect(t).toContain("+529995550101");
+    expect(t).toContain("999 555 0101");
     expect(t).toContain("WhatsApp");
     expect(t).toContain("Calle 60 #412, Centro");
     expect(t).toContain("efectivo");
