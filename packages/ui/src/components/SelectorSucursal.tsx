@@ -170,10 +170,10 @@ export function SelectorSucursal({ etiqueta, opciones, valor, onCambia, id, clas
             {/* Donde la barra ya no enseña la marca del negocio (tableta y teléfono), su logo va aquí y cambia con la sucursal. */}
             {actual && (actual.grupo || actual.logoUrl !== undefined) ? (
               <>
-                <span key={actual.valor} className="shrink-0 min-[1191px]:hidden motion-safe:animate-[fadein_160ms_ease-out_both] [&>*]:!size-6 [&>*]:!rounded-md">
+                <span key={actual.valor} className="shrink-0 min-[1661px]:hidden motion-safe:animate-[fadein_160ms_ease-out_both] [&>*]:!size-6 [&>*]:!rounded-md">
                   <Marca opcion={actual} />
                 </span>
-                <Store aria-hidden="true" className="hidden size-3.5 shrink-0 text-muted-foreground min-[1191px]:block" strokeWidth={1.75} />
+                <Store aria-hidden="true" className="hidden size-3.5 shrink-0 text-muted-foreground min-[1661px]:block" strokeWidth={1.75} />
               </>
             ) : (
               icono
