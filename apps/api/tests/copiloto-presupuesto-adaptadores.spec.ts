@@ -109,11 +109,27 @@ describe("ProductionOrgMonthlyBudgetStore: reserva con rol y aviso al 80 %", () 
 
   it("el subtope del Copiloto lanza MonthlyBudgetExceededError(copilot) SIN el aviso de tope agotado", async () => {
     const m2 = motor((sql) => {
-      if (/reserve_llm_monthly_budget/.test(sql)) throw new Error("llm_monthly_budget_exceeded:copilot:org-1:301:300");
+      if (/reserve_llm_monthly_budget/.test(sql)) throw new Error("llm_monthly_budget_exceeded:copiloto:org-1:301:300");
       return { rows: [] };
     });
     await expect(new ProductionOrgMonthlyBudgetStore(m2.engine).reserve("org-1", "r1", 5, "restaurantes:data_chat")).rejects.toMatchObject({ scope: "copilot", limitMicroUsd: 300 });
     expect(m2.emisiones).toHaveLength(0);
+  });
+
+  it("el tope de una cuenta no se queda con el aviso del mes de la plataforma", async () => {
+    let alcance = "organization";
+    const m = motor((sql) => {
+      if (/reserve_llm_monthly_budget/.test(sql)) throw new Error(`llm_monthly_budget_exceeded:${alcance}:org-1:11:10`);
+      return { rows: [] };
+    });
+    const tope = new ProductionOrgMonthlyBudgetStore(m.engine);
+    await expect(tope.reserve("org-1", "r1", 5, "restaurantes:x")).rejects.toMatchObject({ scope: "organization" });
+    alcance = "platform";
+    await expect(tope.reserve("org-1", "r2", 5, "restaurantes:x")).rejects.toMatchObject({ scope: "platform" });
+    const claves = m.emisiones.map((e) => e.dedupeKey).filter((k) => String(k).startsWith("superadmin.costo.ia_umbral:"));
+    expect(claves).toHaveLength(2);
+    expect(claves[0]).toMatch(/^superadmin\.costo\.ia_umbral:100:\d{4}-\d{2}:org-1$/);
+    expect(claves[1]).toMatch(/^superadmin\.costo\.ia_umbral:100:\d{4}-\d{2}$/);
   });
 
   it("base SIN migrar (42883 en la reserva con rol): cae a la de 3 argumentos, sin lanzar, y no reintenta la de 4 en cada llamada", async () => {
