@@ -141,7 +141,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                 alcance={alcance}
                 hoy={hoyStr}
                 onCambiar={setFiltros}
-                exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, exportando, onExportar: (f) => void exportar(f) }}
+                exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, pdf: !pagina?.soloExcel, exportando, onExportar: (f) => void exportar(f) }}
               />
               {pedido && (
                 <Callout tone="info" data-testid="cfo-periodo-con-datos">

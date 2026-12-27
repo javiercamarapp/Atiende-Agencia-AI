@@ -5,6 +5,7 @@ import { aplicarDrill, describirFiltro, enlaceDeAccion, filtroDeParams, pedidosA
 import { filtrosPorDefecto } from "../src/verticals/restaurantes/cfo/filtros-url.ts";
 import { PAGINAS_CFO } from "../src/verticals/restaurantes/cfo/paginas.ts";
 import { resaltarNarrativa } from "../src/verticals/restaurantes/cfo/CfoResumen.tsx";
+import { VISTAS_EXPORTAR_CFO } from "../../api/src/routes/verticals/restaurantes/cfo-exportar-xlsx.ts";
 import { puedeEn } from "../src/verticals/restaurantes/lib/permisos.ts";
 import { VozNoDisponibleError } from "../src/verticals/restaurantes/lib/voz-client.ts";
 
@@ -96,11 +97,20 @@ describe("cliente del CFO", () => {
     const err = (await guardarCostos(ctx, []).catch((e: unknown) => e)) as Error;
     expect(err.message).toContain("costos[0].concepto no es válido.");
   });
+  it("exportar: toda vista del panel se traduce a una que el API acepta", () => {
+    for (const p of PAGINAS_CFO) {
+      if (p.vistaExportacion === null) continue;
+      const vista = new URL(urlExportarCfo({ apiBaseUrl: "https://api.test", propertyId: "p1" }, F, p.vistaExportacion, "xlsx")).searchParams.get("vista");
+      expect(VISTAS_EXPORTAR_CFO as readonly string[], p.slug).toContain(vista);
+    }
+    expect(PAGINAS_CFO.find((p) => p.slug === "patrones")!.vistaExportacion).toBeNull();
+    expect(PAGINAS_CFO.filter((p) => p.soloExcel).map((p) => p.slug)).toEqual(["platillos", "operacion", "softrestaurant"]);
+  });
   it("exportar: arma la URL de CFO-06 (formato, vista y filtros); 404 -> no disponible; 403 -> sin acceso", async () => {
     const f = { ...F, sucursales: ["s1", "s2"] };
     const url = new URL(urlExportarCfo({ apiBaseUrl: "https://api.test", propertyId: "p1" }, f, "estado_resultados", "xlsx"));
     expect(url.pathname).toBe("/v1/restaurantes/p1/admin/cfo/exportar");
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({ formato: "xlsx", vista: "estado_resultados", desde: F.desde, hasta: F.hasta, comparar: "periodo_anterior", sucursales: "s1,s2" });
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ formato: "xlsx", vista: "estado-resultados", desde: F.desde, hasta: F.hasta, comparar: "periodo_anterior", sucursales: "s1,s2" });
     expect(await descargarExportacionCfo(api({ "/exportar": { status: 404 } }).ctx, F, "ventas", "pdf").catch((e: unknown) => e)).toBeInstanceOf(CfoExportarNoDisponibleError);
     expect(await descargarExportacionCfo(api({ "/exportar": { status: 403 } }).ctx, F, "ventas", "pdf").catch((e: unknown) => e)).toBeInstanceOf(CfoSinAccesoError);
     const ok = await descargarExportacionCfo(api({ "/exportar": { status: 200 } }).ctx, F, "ventas", "pdf");

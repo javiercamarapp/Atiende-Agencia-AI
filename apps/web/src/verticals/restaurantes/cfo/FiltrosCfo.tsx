@@ -13,6 +13,8 @@ import type { FormatoExportacionCfo } from "./cfo-client.ts";
 export interface ExportarProps {
   /** El rol puede exportar (`cfo.exportar`) y la ruta existe (si respondió 404 se oculta). */
   readonly visible: boolean;
+  /** La sección también sale en el PDF. */
+  readonly pdf: boolean;
   readonly exportando: FormatoExportacionCfo | null;
   readonly onExportar: (formato: FormatoExportacionCfo) => void;
 }
@@ -187,10 +189,10 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: 
               <Download className="size-3.5" aria-hidden="true" />
               {t("restaurantes.cfo.filtros.excel")}
             </Button>
-            <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
+            {exportar.pdf && <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
               <Download className="size-3.5" aria-hidden="true" />
               {t("restaurantes.cfo.filtros.pdf")}
-            </Button>
+            </Button>}
           </div>
         )}
       </div>

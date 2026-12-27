@@ -191,8 +191,21 @@ export function guardarCostos(c: ContextoCfo, costos: readonly CostoAGuardar[]):
 
 export type FormatoExportacionCfo = "xlsx" | "pdf";
 
+/** Cada pestaña -> la vista que sabe exportar el API (`VISTAS_EXPORTAR_CFO`). Las que no tienen reporte propio salen en el completo, que las incluye. */
+export const VISTA_EXPORTAR_API: Readonly<Record<VistaExportacionCfo, "completo" | "resumen" | "estado-resultados" | "sucursales">> = {
+  resumen: "resumen",
+  sucursales: "sucursales",
+  estado_resultados: "estado-resultados",
+  ventas: "completo",
+  clientes: "completo",
+  platillos: "completo",
+  patrones: "completo",
+  operacion: "completo",
+  softrestaurant: "completo",
+};
+
 export function urlExportarCfo(c: Pick<ContextoCfo, "apiBaseUrl" | "propertyId">, f: FiltrosCfo, vista: VistaExportacionCfo, formato: FormatoExportacionCfo): string {
-  return `${baseCfo(c.apiBaseUrl, c.propertyId)}/exportar?${consultaApi(f, { formato, vista }).toString()}`;
+  return `${baseCfo(c.apiBaseUrl, c.propertyId)}/exportar?${consultaApi(f, { formato, vista: VISTA_EXPORTAR_API[vista] }).toString()}`;
 }
 
 function nombreDeContentDisposition(valor: string | null, respaldo: string): string {

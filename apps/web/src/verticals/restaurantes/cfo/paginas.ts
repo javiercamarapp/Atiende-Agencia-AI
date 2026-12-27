@@ -20,6 +20,8 @@ export interface PaginaCfo {
   readonly componente: LazyExoticComponent<ComponentType<CfoPaginaProps>>;
   /** Vista que se pide a `/exportar` (CFO-06). null = esta pestaña no exporta y el botón se oculta. */
   readonly vistaExportacion: VistaExportacionCfo | null;
+  /** El PDF no trae esta sección (solo el Excel): se ofrece únicamente Excel. */
+  readonly soloExcel?: true;
 }
 
 const tr = traductorActivo(restaurantesCfo);
@@ -42,10 +44,11 @@ export const PAGINAS_CFO: readonly PaginaCfo[] = [
   pagina("restaurantes.cfo.pagina.clientes", { slug: "clientes", icono: Users, componente: lazy(() => import("./CfoClientes.tsx").then((m) => ({ default: m.CfoClientes }))), vistaExportacion: "clientes" }),
   // Solo lectura (SQL 095). Sin exportación todavía: la vista `analisis_clientes` del exportador queda para una fase posterior (docs/restaurantes/ANALISIS-CLIENTES.md).
   pagina("restaurantes.cfo.pagina.analisisClientes", { slug: "analisis-clientes", icono: ChartNoAxesCombined, componente: lazy(() => import("./CfoAnalisisClientes.tsx").then((m) => ({ default: m.CfoAnalisisClientes }))), vistaExportacion: null }),
-  pagina("restaurantes.cfo.pagina.platillos", { slug: "platillos", icono: UtensilsCrossed, componente: lazy(() => import("./CfoPlatillos.tsx").then((m) => ({ default: m.CfoPlatillos }))), vistaExportacion: "platillos" }),
-  pagina("restaurantes.cfo.pagina.patrones", { slug: "patrones", icono: CalendarRange, componente: lazy(() => import("./CfoPatrones.tsx").then((m) => ({ default: m.CfoPatrones }))), vistaExportacion: "patrones" }),
-  pagina("restaurantes.cfo.pagina.operacion", { slug: "operacion", icono: Truck, componente: lazy(() => import("./CfoOperacion.tsx").then((m) => ({ default: m.CfoOperacion }))), vistaExportacion: "operacion" }),
-  pagina("restaurantes.cfo.pagina.softrestaurant", { slug: "softrestaurant", icono: Monitor, componente: lazy(() => import("./CfoSoftRestaurant.tsx").then((m) => ({ default: m.CfoSoftRestaurant }))), vistaExportacion: "softrestaurant" }),
+  pagina("restaurantes.cfo.pagina.platillos", { slug: "platillos", icono: UtensilsCrossed, componente: lazy(() => import("./CfoPlatillos.tsx").then((m) => ({ default: m.CfoPlatillos }))), vistaExportacion: "platillos", soloExcel: true }),
+  // Los patrones no están en ningún formato del reporte: sin exportación.
+  pagina("restaurantes.cfo.pagina.patrones", { slug: "patrones", icono: CalendarRange, componente: lazy(() => import("./CfoPatrones.tsx").then((m) => ({ default: m.CfoPatrones }))), vistaExportacion: null }),
+  pagina("restaurantes.cfo.pagina.operacion", { slug: "operacion", icono: Truck, componente: lazy(() => import("./CfoOperacion.tsx").then((m) => ({ default: m.CfoOperacion }))), vistaExportacion: "operacion", soloExcel: true }),
+  pagina("restaurantes.cfo.pagina.softrestaurant", { slug: "softrestaurant", icono: Monitor, componente: lazy(() => import("./CfoSoftRestaurant.tsx").then((m) => ({ default: m.CfoSoftRestaurant }))), vistaExportacion: "softrestaurant", soloExcel: true }),
 ];
 
 
