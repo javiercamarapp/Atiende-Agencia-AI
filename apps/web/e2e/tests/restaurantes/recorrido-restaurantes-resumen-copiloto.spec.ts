@@ -14,7 +14,7 @@ test.describe("restaurantes: Resumen @recorrido", () => {
     await expect(main(page).getByText("$18,450.00").first()).toBeVisible();
     await expect(main(page).getByText("96", { exact: true }).first()).toBeVisible();
     await expect(main(page).getByText("$192.20").first()).toBeVisible();
-    await expect(main(page).getByText("76%").first()).toBeVisible();
+    await expect(main(page).getByText("76 %").first()).toBeVisible();
     await expect(main(page).getByRole("link", { name: "Ver pedidos" })).toHaveAttribute("href", `${BASE}/pedidos`);
     await expect(main(page).getByRole("link", { name: /WhatsApp/ }).first()).toHaveAttribute("href", `${BASE}/conversaciones`);
     await afirmarPantallaSana(page, "inicio");
@@ -30,7 +30,7 @@ test.describe("restaurantes: Resumen @recorrido", () => {
     });
     await ir(page, "");
     await expect(main(page).getByText("Tus agentes")).toBeVisible();
-    await expect(main(page).getByText("0%", { exact: true })).toHaveCount(0);
+    await expect(main(page).getByText("0 %", { exact: true })).toHaveCount(0);
     vigilante.verificar();
   });
 

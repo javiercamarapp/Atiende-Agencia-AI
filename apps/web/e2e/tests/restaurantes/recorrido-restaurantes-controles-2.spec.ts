@@ -13,7 +13,7 @@ test.describe("restaurantes: controles, segunda tanda @recorrido", () => {
 
   test("Conversaciones: Tomar, nota interna y Marcar como resuelta hacen su POST", async ({ page, mock, vigilante }) => {
     await ir(page, "/conversaciones");
-    await main(page).getByRole("button", { name: /WhatsApp · \+529995550101/ }).click();
+    await main(page).getByRole("button", { name: /WhatsApp · 999 555 0101/ }).click();
     await main(page).getByRole("button", { name: "Tomar conversación" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/conversaciones/whatsapp/conv-1/tomar" });
     await main(page).getByLabel("Nueva nota").fill("El cliente pide sin cebolla");
@@ -30,7 +30,7 @@ test.describe("restaurantes: controles, segunda tanda @recorrido", () => {
 
   test("Conversaciones: Devolver al agente hace su POST", async ({ page, mock, vigilante }) => {
     await ir(page, "/conversaciones");
-    await main(page).getByRole("button", { name: /WhatsApp · \+529995550101/ }).click();
+    await main(page).getByRole("button", { name: /WhatsApp · 999 555 0101/ }).click();
     await main(page).getByRole("button", { name: "Tomar conversación" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/tomar" });
     await mock.limpiarRegistro();

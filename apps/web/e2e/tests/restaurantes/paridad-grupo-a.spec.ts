@@ -69,7 +69,7 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await expect(dlg).toBeHidden();
     expect((await mock.buscar({ metodo: "PUT", ruta: "/resumen/config" })).length).toBe(1);
     await expect(main(page).getByText(/conversaciones × 6 min; estimación con tu supuesto/)).toBeVisible();
-    await expect(main(page).getByText("Tu meta: 80%", { exact: false })).toBeVisible();
+    await expect(main(page).getByText("Tu meta: 80 %", { exact: false })).toBeVisible();
     vigilante.verificar();
   });
 });
