@@ -31,7 +31,7 @@ export const COPILOTO_RESTAURANTES_EN: CopilotoConfigIngles = {
     "Operación": "Operations",
     "Menú": "Menu",
     "Clientes": "Customers",
-    "CFO": "CFO",
+    "Finanzas": "Finance",
   },
   preguntas: {
     "¿Cuánto vendí esta semana?": "How much did I sell this week?",
@@ -40,7 +40,7 @@ export const COPILOTO_RESTAURANTES_EN: CopilotoConfigIngles = {
     "¿Qué es lo más importante esta semana?": "What matters most this week?",
     "¿Cómo va mi estado de resultados este mes por sucursal?": "How is my income statement this month by location?",
     "¿Cuánto vendí por día en los últimos 7 días?": "How much did I sell per day over the last 7 days?",
-    "¿Cuál es mi ticket medio este mes?": "What is my average ticket this month?",
+    "¿Cuál es mi ticket promedio este mes?": "What is my average ticket this month?",
     "¿Cuánto vendió cada sucursal este mes?": "How much did each location sell this month?",
     "¿Cuántos pedidos tengo por canal este mes?": "How many orders do I have per channel this month?",
     "¿Cuántos clientes recurrentes tuve este mes?": "How many returning customers did I have this month?",
@@ -63,7 +63,7 @@ export const COPILOTO_RESTAURANTES_EN: CopilotoConfigIngles = {
     horas_pico: "Reviewing peak hours",
     clientes_recurrentes: "Reviewing returning customers",
     promociones: "Reviewing promotions",
-    cfo_resumen: "Putting together the CFO summary",
+    cfo_resumen: "Putting together your finance summary",
     cfo_lo_mas_importante: "Finding what matters most",
     cfo_estado_resultados: "Building the income statement",
     cfo_comparar_sucursales: "Comparing your locations",
@@ -91,12 +91,12 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     ],
   },
   sugerencias: SUGERENCIAS_COPILOTO_RESTAURANTES,
-  // Temas alineados con los grupos del panel (equivalencias §3): Ventas, Operación, Menú, Clientes y CFO (5 = una fila en escritorio). Solo lo usa quien
+  // Temas alineados con los grupos del panel (equivalencias §3): Ventas, Operación, Menú, Clientes y Finanzas (5 = una fila en escritorio). Solo lo usa quien
   // tiene `ventas.ver` (owner/admin), que tambien tiene `cfo.ver`.
   categorias: [
     {
       titulo: "Ventas",
-      preguntas: ["¿Cuánto vendí por día en los últimos 7 días?", "¿Cuál es mi ticket medio este mes?", "¿Cuánto vendió cada sucursal este mes?"],
+      preguntas: ["¿Cuánto vendí por día en los últimos 7 días?", "¿Cuál es mi ticket promedio este mes?", "¿Cuánto vendió cada sucursal este mes?"],
     },
     {
       titulo: "Operación",
@@ -111,7 +111,7 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
       preguntas: ["¿Cuántos clientes recurrentes tuve este mes?", "¿Cuántos clientes nuevos tuve este mes?", "¿De qué colonias vienen más pedidos este mes?"],
     },
     {
-      titulo: "CFO",
+      titulo: "Finanzas",
       preguntas: [
         "¿Qué es lo más importante esta semana?",
         "¿Cómo va mi estado de resultados este mes por sucursal?",
@@ -132,7 +132,7 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     "¿Qué porcentaje de mis clientes son frecuentes en los últimos 30 días?": { tool: "cfo_clientes", args: { periodo: "ultimos_30_dias" } },
     "¿Cuánto me cuesta el agente por pedido este mes?": { tool: "cfo_agente", args: { periodo: "este_mes" } },
     "¿Cuánto vendí por día en los últimos 7 días?": { tool: "ventas_por_dia", args: { periodo: "ultimos_7_dias" } },
-    "¿Cuál es mi ticket medio este mes?": { tool: "ticket_medio", args: { periodo: "este_mes" } },
+    "¿Cuál es mi ticket promedio este mes?": { tool: "ticket_medio", args: { periodo: "este_mes" } },
     "¿Cuánto vendió cada sucursal este mes?": { tool: "ventas_por_sucursal", args: { periodo: "este_mes" } },
     "¿Cuántos pedidos tengo por canal este mes?": { tool: "pedidos_por_canal", args: { periodo: "este_mes" } },
     "¿Qué promociones tengo activas y cuántas veces se han usado?": { tool: "promociones" },
@@ -145,12 +145,12 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     ventas_por_dia: "Leyendo las ventas por día",
     ventas_por_sucursal: "Comparando las ventas por sucursal",
     productos_mas_vendidos: "Buscando los productos más vendidos",
-    ticket_medio: "Calculando el ticket medio",
+    ticket_medio: "Calculando el ticket promedio",
     pedidos_por_canal: "Contando los pedidos por canal",
     horas_pico: "Revisando las horas pico",
     clientes_recurrentes: "Revisando clientes recurrentes",
     promociones: "Revisando las promociones",
-    cfo_resumen: "Armando el resumen del CFO",
+    cfo_resumen: "Armando el resumen de tus finanzas",
     cfo_lo_mas_importante: "Buscando lo más importante",
     cfo_estado_resultados: "Armando el estado de resultados",
     cfo_comparar_sucursales: "Comparando tus sucursales",
@@ -182,6 +182,6 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     cfo_softrestaurant: "/restaurantes/:orgSlug/cfo",
   },
   maxCaracteres: 600,
-  textoSinAcceso: "Tu rol no tiene acceso al Copiloto. Pídele acceso al dueño.",
+  textoSinAcceso: "Tu rol no tiene acceso a Pregúntale. Pídele acceso al dueño.",
   en: COPILOTO_RESTAURANTES_EN,
 };

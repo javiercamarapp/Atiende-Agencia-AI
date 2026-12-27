@@ -7,9 +7,9 @@ import { buildRestaurantesDataChatCatalog } from "@atiende/domain-restaurantes";
 import { COPILOTO_RESTAURANTES } from "../src/lib/copiloto/config/restaurantes.ts";
 
 const catalog = buildRestaurantesDataChatCatalog({} as never, { verticalRole: "owner" });
-const CFO = COPILOTO_RESTAURANTES.categorias.find((c) => c.titulo === "CFO")!;
+const CFO = COPILOTO_RESTAURANTES.categorias.find((c) => c.titulo === "Finanzas")!;
 
-describe("config del Copiloto de restaurantes: categoría CFO", () => {
+describe("config del Copiloto de restaurantes: categoría Finanzas", () => {
   it("existe, con 4 o 5 preguntas, y cada una trae consulta directa a una herramienta cfo_* del catálogo con argumentos válidos y periodo", () => {
     expect(CFO).toBeDefined();
     expect(CFO.preguntas.length).toBeGreaterThanOrEqual(4);
