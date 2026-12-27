@@ -1,17 +1,16 @@
 {
-  "name": "Atiende, agencia de AI",
+  "name": "Atiende, pedidos para restaurantes",
   "short_name": "Atiende",
-  "description": "Panel operativo de Atiende, agencia de AI — pedidos por WhatsApp y voz para restaurantes.",
+  "description": "Pedidos por WhatsApp y por teléfono para restaurantes.",
+  "lang": "es-MX",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#1D4ED8",
   "icons": [
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "/iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/iconos/icono-512-enmascarable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
