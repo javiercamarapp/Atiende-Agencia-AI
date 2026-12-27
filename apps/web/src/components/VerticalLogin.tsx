@@ -44,9 +44,7 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
   const idBase = useId();
   const idCorreo = `${idBase}-correo`;
   const idAlerta = `${idBase}-alerta`;
-  const idDisponibilidad = `${idBase}-google`;
   const [googleConfigurado, setGoogleConfigurado] = useState(false);
-  const [comprobandoGoogle, setComprobandoGoogle] = useState(conGoogle);
 
   useEffect(() => {
     if (!conGoogle) return undefined;
@@ -54,7 +52,6 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
     void verificarGoogleConfigurado(apiBaseUrl).then((ok) => {
       if (vivo) {
         setGoogleConfigurado(ok);
-        setComprobandoGoogle(false);
       }
     });
     return () => {
@@ -76,8 +73,8 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
     guardarIdiomaElegido(siguiente);
   }
 
-  const googleHabilitado = conGoogle && googleConfigurado && !comprobandoGoogle;
-  const avisoGoogle = comprobandoGoogle ? tr("Comprobando Google…", "Checking Google…") : tr("Entrar con Google no está disponible por ahora.", "Google sign-in is not available right now.");
+  // Sin Google configurado (o mientras se comprueba) no se ofrece ni se menciona en ningun texto.
+  const googleHabilitado = conGoogle && googleConfigurado;
 
   function irAGoogle() {
     if (!googleHabilitado) return;
@@ -142,18 +139,14 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
             </p>
           )}
 
-          {conGoogle && (
-            <button type="button" onClick={irAGoogle} disabled={!googleHabilitado} aria-describedby={!googleHabilitado ? idDisponibilidad : undefined} className="btn btn-s btn-l">
+          {googleHabilitado && (
+            <button type="button" onClick={irAGoogle} className="btn btn-s btn-l">
               <GoogleIcon />
               {tr("Continuar con Google", "Continue with Google")}
             </button>
           )}
 
-          {conGoogle && conMagicLink && (
-            <p id={idDisponibilidad} className="acc-o">
-              {googleHabilitado ? tr("o", "or") : avisoGoogle}
-            </p>
-          )}
+          {googleHabilitado && conMagicLink && <p className="acc-o">{tr("o", "or")}</p>}
 
           {conMagicLink && (
             <form onSubmit={enviarMagicLink} className="acc-correo" aria-label={tr("Acceder por correo", "Sign in by email")} noValidate>
@@ -205,10 +198,9 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
             <details className="acc-ayuda">
               <summary>{tr("¿Necesitas ayuda para entrar?", "Need help signing in?")}</summary>
               <p>
-                {tr(
-                  "No necesitas contraseña. Usa el correo con el que tu equipo te dio de alta y abre el enlace seguro que recibas, o entra con Google si es ese mismo correo. Revisa también la carpeta de correo no deseado.",
-                  "No password needed. Use the email your team added and open the secure link you receive, or sign in with Google if it is that same email. Check your spam folder too.",
-                )}
+                {tr("No necesitas contraseña. Usa el correo con el que tu equipo te dio de alta y abre el enlace seguro que recibas", "No password needed. Use the email your team added and open the secure link you receive")}
+                {googleHabilitado && tr(", o entra con Google si es ese mismo correo", ", or sign in with Google if it is that same email")}
+                {tr(". Revisa también la carpeta de correo no deseado.", ". Check your spam folder too.")}
               </p>
             </details>
 
@@ -221,10 +213,9 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
             </p>
 
             <p className="acc-nota">
-              {tr(
-                "Acceso reservado a equipos autorizados. Inicia sesión sin contraseña con Google o un enlace seguro en tu correo. Al continuar, aceptas los",
-                "For authorized teams. Sign in without a password using Google or a secure email link. By continuing, you accept the",
-              )}{" "}
+              {tr("Acceso reservado a equipos autorizados. Inicia sesión sin contraseña con", "For authorized teams. Sign in without a password using")}{" "}
+              {googleHabilitado && tr("Google o ", "Google or ")}
+              {tr("un enlace seguro en tu correo. Al continuar, aceptas los", "a secure email link. By continuing, you accept the")}{" "}
               <a href="/terminos">{tr("Términos de Servicio", "Terms of Service")}</a> {tr("y el", "and the")}{" "}
               <a href="/privacidad">{tr("Aviso de Privacidad", "Privacy Notice")}</a> {tr("de atiende.ai.", "of atiende.ai.")}
             </p>

@@ -64,6 +64,7 @@ export const restaurantesSucursales = {
   "restaurantes.sucursales.ctrl.waActivo": "Agente de WhatsApp activo, {sucursal}",
   "restaurantes.sucursales.ctrl.whatsapp": "WhatsApp",
   "restaurantes.sucursales.ctrl.noDisponible": "No disponible aún",
+  "restaurantes.sucursales.ctrl.sinNumero": "Sin número conectado",
   "restaurantes.sucursales.ctrl.volverALeer": "Volver a cargar",
   "restaurantes.sucursales.ctrl.copiarIdAria": "Copiar ID de {sucursal}",
   "restaurantes.sucursales.ctrl.copiarId": "Copiar ID",

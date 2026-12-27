@@ -27,7 +27,6 @@ import {
 import { CfoParametroInvalidoError, CfoSinAccesoError } from "../cfo/repositorio.ts";
 import type { ServicioCfo, ConsultaCfo } from "../cfo/servicio.ts";
 import { formatoEntero } from "../cfo/util.ts";
-import { AVISO_CFO } from "../cfo/estado-resultados.ts";
 import type { AlcanceSucursales, Cifra } from "../cfo/tipos.ts";
 import type { ClientesColumna, SucursalApi, VistaCfoBase } from "../cfo/tipos-api.ts";
 import { puedeEjecutar } from "../roles.ts";
@@ -37,7 +36,7 @@ import { DataChatUnavailableError, type RestaurantesDataChatReader } from "./rea
 const UNAVAILABLE_MESSAGE = "Esa información todavía no está disponible para tu cuenta (falta activar una actualización). Tus tableros siguen funcionando.";
 /** Recordatorio corto (el aviso legal completo es `AVISO_CFO`): el copiloto organiza datos operativos, no sustituye al contador. */
 export const AVISO_CONTADOR_COPILOTO = "Organiza tus datos operativos; no sustituye a tu contador ni da asesoría fiscal.";
-const RUTA_CAPTURA = "CFO > Estado de resultados > Capturar costos";
+const RUTA_CAPTURA = "Estadísticas > Estado de resultados > Capturar costos";
 
 const BRANCH_PARAM: ParamsSpec = {
   sucursal: {
@@ -54,8 +53,8 @@ const valor = (c: Cifra | null | undefined): number | null => c?.valor ?? null;
 const pesosDe = (c: Cifra | null | undefined): number | null => pesos(valor(c));
 
 /** Fuente de las respuestas sin consulta (aclaraciones, no disponible, sin acceso): tambien lleva el aviso de que no sustituye al contador. */
-const FUENTE_CFO = `CFO. ${AVISO_CONTADOR_COPILOTO}`;
-export const MENSAJE_SIN_ACCESO_CFO_COPILOTO = "Tu rol no tiene acceso al CFO.";
+const FUENTE_CFO = `Estadísticas de tu restaurante. ${AVISO_CONTADOR_COPILOTO}`;
+export const MENSAJE_SIN_ACCESO_CFO_COPILOTO = "Tu rol no tiene acceso a las estadísticas.";
 
 function failure(status: DataChatToolResult["status"], message: string, source: string): DataChatToolResult {
   return { status, message, source: source === "CFO" ? FUENTE_CFO : source, scopeLabel: "", columns: [], rows: [] };
@@ -71,11 +70,10 @@ const ETIQUETA_TIPO: Readonly<Record<string, string>> = {
   escalaciones_pico: "pico de escalaciones", participacion_cae: "caída de participación", descuadre_sr: "descuadre con SoftRestaurant",
 };
 
-function fuenteDe(v: Pick<VistaCfoBase, "fuentes" | "avisos">, extra?: string): string {
-  const usadas = v.fuentes.filter((f) => f.disponible).map((f) => `${f.nombre} (${f.confianza})`);
-  const base = usadas.length > 0 ? `CFO: ${usadas.join("; ")}` : "CFO: sin fuentes disponibles en este periodo";
-  const avisos = v.avisos.length > 0 ? ` Avisos: ${v.avisos.slice(0, 3).join(" ")}` : "";
-  return `${base}.${avisos}${extra ? ` ${extra}` : ""} ${AVISO_CONTADOR_COPILOTO}`;
+/** De dónde sale la respuesta, en palabras del dueño: nombres de las fuentes y nada más. Los avisos técnicos se ven en Estadísticas. */
+function fuenteDe(v: Pick<VistaCfoBase, "fuentes">, extra?: string): string {
+  const usadas = v.fuentes.filter((f) => f.disponible).map((f) => f.nombre);
+  return `${usadas.length > 0 ? `${usadas.join(", ")}.` : "Todavía no hay datos de este periodo."}${extra ? ` ${extra}` : ""} ${AVISO_CONTADOR_COPILOTO}`;
 }
 
 function granularidad(period: ResolvedPeriod): ConsultaCfo["granularidad"] {
@@ -104,7 +102,7 @@ async function preparar(reader: RestaurantesDataChatReader, ctx: DataChatToolCon
   if (!b.ok) return failure("needs_clarification", b.message, "CFO");
   const elegida = args["sucursal"] !== undefined && args["sucursal"] !== "";
   const elegidas = elegida ? visible.filter((v) => b.propertyIds?.includes(v.propertyId)) : visible;
-  if (elegidas.length === 0) return { status: "empty", message: "No tienes sucursales activas asignadas para consultar el CFO.", source: FUENTE_CFO, scopeLabel: b.label, columns: [], rows: [] };
+  if (elegidas.length === 0) return { status: "empty", message: "No tienes sucursales activas asignadas para consultar sus estadísticas.", source: FUENTE_CFO, scopeLabel: b.label, columns: [], rows: [] };
   const organizacionCompleta = ctx.scope.allowedPropertyIds === null;
   const sucursales: SucursalApi[] = elegidas.map((v) => ({ propertyId: v.propertyId, nombre: v.name, slug: v.slug }));
   const alcance: AlcanceSucursales = { propertyIds: sucursales.map((s) => s.propertyId), todas: !elegida, organizacionCompleta };
@@ -137,7 +135,7 @@ function cfoTool(
       } catch (err) {
         if (err instanceof DataChatUnavailableError) return failure("unavailable", UNAVAILABLE_MESSAGE, "CFO");
         if (err instanceof CfoSinAccesoError) return failure("needs_clarification", "No encontré esa sucursal entre las que puedes consultar.", "CFO");
-        if (err instanceof CfoParametroInvalidoError) return failure("error", "No pude consultar ese periodo del CFO. Prueba con un rango más corto.", "CFO");
+        if (err instanceof CfoParametroInvalidoError) return failure("error", "No pude consultar ese periodo. Prueba con un rango más corto.", "CFO");
         throw err;
       }
     },
@@ -170,6 +168,9 @@ function resumenSinNombres(oraciones: readonly string[], titulos: readonly strin
   return sinDatos ? "Sin datos de ventas en este periodo." : "Resumen del periodo en la tabla.";
 }
 
+/** Cuenta sin ventas nuevas (historial importado): se dice hasta cuándo hay datos en vez de presentar una caída. */
+const ultimaVentaTexto = (x: { readonly ultimaVenta: string } | null): string => (x ? `Última venta registrada: ${x.ultimaVenta}. ` : "");
+
 const URGENCIAS: Readonly<Record<string, string>> = { alta: "Alta", media: "Media", baja: "Baja" };
 
 export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): readonly DataChatTool[] {
@@ -178,7 +179,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_resumen",
-      label: "CFO: resumen del periodo",
+      label: "Estadísticas: resumen del periodo",
       description: "KPIs clave del CFO (ventas netas, pedidos, ticket) con su variación contra el periodo anterior, y un resumen narrado. Úsala para 'cuánto vendió X ayer/esta semana', 'cómo voy' o 'dame un resumen'.",
     },
     async (p) => {
@@ -200,7 +201,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
         columns,
         rows: [{ ventas: pesosDe(ventas?.valor), pedidos: valor(k("pedidos")?.valor), ticket: pesosDe(k("ticket")?.valor), variacion_ventas: variacion }],
         chart: { kind: "kpi", x: "ventas", y: "ventas" },
-        summary: resumenSinNombres(v.narrativa.oraciones.map((o) => o.texto), v.hallazgos.map((h) => h.titulo), p.nombres, v.narrativa.sinDatos),
+        summary: ultimaVentaTexto(v.sinVentasNuevas) + resumenSinNombres(v.narrativa.oraciones.map((o) => o.texto), v.hallazgos.map((h) => h.titulo), p.nombres, v.narrativa.sinDatos),
       };
     },
   );
@@ -210,7 +211,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_lo_mas_importante",
-      label: "CFO: lo más importante",
+      label: "Estadísticas: lo más importante",
       description: "Hallazgos ordenados por impacto en pesos o por urgencia, cada uno con su cifra y la acción sugerida (caída de ventas, descuentos, cancelaciones, entregas lentas, etc.). Úsala para '¿qué es lo más importante?'.",
       extraParams: { orden: { type: "enum", values: ["impacto", "urgencia"], optional: true, description: "Criterio de orden. Por defecto 'impacto'." } },
     },
@@ -242,7 +243,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
         chart: { kind: "bar", x: "hallazgo", y: "impacto" },
         summary:
           rows.length === 0
-            ? `Sin hallazgos que atender en ${p.period.label}.`
+            ? `${ultimaVentaTexto(v.sinVentasNuevas)}Sin hallazgos que atender en ${p.period.label}.`
             : `${rows.length} hallazgo(s) en ${p.period.label}${mayor ? `; el de mayor impacto es de ${ETIQUETA_TIPO[mayor.tipo] ?? "otro tipo"} (${mxn(mayor.impactoCentavos as number)})` : ""}.`,
       };
     },
@@ -253,8 +254,8 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_estado_resultados",
-      label: "CFO: estado de resultados",
-      description: "Estado de resultados operativo (P&L) por sucursal y total: ventas, costo de ventas, costo del agente, nómina, renta y EBITDA operativo. Las líneas que el dueño aún no captura salen como 'captura pendiente' (nunca 0). Úsala para food cost, nómina, utilidad o 'cómo va mi estado de resultados'.",
+      label: "Estadísticas: estado de resultados",
+      description: "Estado de resultados operativo (P&L) por sucursal y total: ventas, costo de ventas, costo del agente, nómina, renta y ganancia de operación (EBITDA). Las líneas que el dueño aún no captura salen como 'captura pendiente' (nunca 0). Úsala para food cost, nómina, utilidad o 'cómo va mi estado de resultados'.",
     },
     async (p) => {
       const v = await p.servicio.estadoResultados(p.q);
@@ -280,12 +281,12 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
       const ebitda = total.ebitda.valor;
       const partes = [
         ventasNetas?.cifra.valor != null ? `Ventas netas de ${p.period.label}: ${mxn(ventasNetas.cifra.valor)}.` : `Sin ventas registradas en ${p.period.label}.`,
-        ebitda != null ? `EBITDA operativo: ${mxn(ebitda)}.` : `EBITDA operativo incompleto${total.incompleto.length > 0 ? ` (faltan ${total.incompleto.length} línea(s) de captura)` : ""}.`,
+        ebitda != null ? `Ganancia de operación: ${mxn(ebitda)}.` : `Ganancia de operación incompleta${total.incompleto.length > 0 ? ` (falta capturar ${total.incompleto.length} ${total.incompleto.length === 1 ? "costo" : "costos"})` : ""}.`,
         pendientes.length > 0 ? `Captura pendiente: ${pendientes.join(", ")}. Regístrela en ${RUTA_CAPTURA}.` : "",
       ].filter(Boolean);
       return {
         status: ventasNetas?.cifra.valor == null && rows.every((r) => Object.entries(r).every(([k, x]) => k === "linea" || x == null)) ? "empty" : "ok",
-        ...base(p, fuenteDe(v, `Estado de resultados operativo, no contable. ${AVISO_CFO}`)),
+        ...base(p, fuenteDe(v, `Es tu operación, no tu contabilidad.`)),
         columns: cols,
         rows,
         summary: partes.join(" "),
@@ -298,7 +299,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_comparar_sucursales",
-      label: "CFO: comparar sucursales",
+      label: "Estadísticas: comparar sucursales",
       description: "Compara las sucursales lado a lado (ventas, pedidos, participación, ticket, descuento, cancelación), con ranking y las que se salen de lo común. Úsala para 'compara mis sucursales' o '¿qué sucursal vende menos?'.",
     },
     async (p) => {
@@ -350,7 +351,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_clientes",
-      label: "CFO: clientes",
+      label: "Estadísticas: clientes",
       description: "Clientes del periodo: activos, dormidos, perdidos, porcentaje de frecuentes, recompra a 30 días y concentración, por sucursal y del conjunto. Solo conteos y porcentajes, nunca datos personales. Úsala para '¿qué porcentaje de mis clientes son frecuentes?'.",
     },
     async (p) => {
@@ -405,7 +406,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_platillos",
-      label: "CFO: platillos",
+      label: "Estadísticas: platillos",
       description: "Platillos: los más o menos vendidos por unidades o por ingreso, mezcla por categoría o pares de productos que se piden juntos (canasta).",
       extraParams: {
         vista: { type: "enum", values: ["mas_vendidos", "menos_vendidos", "categorias", "canasta"], optional: true, description: "Qué mostrar. Por defecto 'mas_vendidos'." },
@@ -463,7 +464,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_patrones",
-      label: "CFO: patrones de venta",
+      label: "Estadísticas: patrones de venta",
       description: "Patrones: ventas por día de la semana, colonias con más pedidos (solo colonias con al menos 5 pedidos) o pedidos por canal y hora.",
       extraParams: {
         vista: { type: "enum", values: ["dia_semana", "colonias", "canal_hora"], optional: true, description: "Qué patrón mostrar. Por defecto 'dia_semana'." },
@@ -517,7 +518,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_agente",
-      label: "CFO: el agente",
+      label: "Estadísticas: el agente",
       description: "Desempeño del agente de WhatsApp y voz: tasa de cierre (conversaciones que terminan en pedido), costo por pedido y escalaciones a una persona. Úsala para '¿cuánto me cuesta el agente por pedido?'.",
     },
     async (p) => {
@@ -569,7 +570,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
     reader,
     {
       name: "cfo_softrestaurant",
-      label: "CFO: SoftRestaurant",
+      label: "Estadísticas: SoftRestaurant",
       description: "Ventas del negocio según SoftRestaurant (domicilio vs mostrador/presencial) y el cuadre contra lo que registró el agente. Si el dueño aún no importó datos de SoftRestaurant, lo dice. Úsala para '¿cuánto vendí en mostrador?'.",
     },
     async (p) => {
@@ -580,7 +581,7 @@ export function buildCfoDataChatTools(reader: RestaurantesDataChatReader): reado
       const titular = total?.titular;
       const src = fuenteDe(est);
       if (!titular || titular.origen !== "softrestaurant" || !titular.desglose) {
-        const msg = `Todavía no hay ventas importadas de SoftRestaurant en ${p.period.label}, así que no puedo separar mostrador y domicilio. Cuando importe sus reportes en CFO > SoftRestaurant lo verá aquí.`;
+        const msg = `Todavía no hay ventas importadas de SoftRestaurant en ${p.period.label}, así que no puedo separar mostrador y domicilio. Cuando importe sus reportes en Estadísticas > SoftRestaurant lo verá aquí.`;
         return { status: "empty", message: msg, ...base(p, src), columns: [], rows: [], summary: msg };
       }
       const d = titular.desglose;

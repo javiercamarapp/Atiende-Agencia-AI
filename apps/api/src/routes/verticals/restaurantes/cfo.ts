@@ -80,7 +80,7 @@ export interface ContextoCfo {
 export const MENSAJE_SIN_ACCESO_CFO = MENSAJE_SIN_ACCESO;
 
 export function repoCfoDe(deps: AppDeps, c: Context<CoreAuthHonoEnv>): CfoRepository {
-  if (!deps.cfoRestaurantesRepo) throw Errors.serviceUnavailable("El CFO no está disponible en este despliegue.");
+  if (!deps.cfoRestaurantesRepo) throw Errors.serviceUnavailable("Las estadísticas no están disponibles por ahora.");
   return deps.cfoRestaurantesRepo(c.get("db"));
 }
 
@@ -92,7 +92,7 @@ export async function protegidoCfo<T>(f: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof CfoParametroInvalidoError) throw Errors.validation(err.message);
     if (err instanceof CfoSinAccesoError) throw Errors.forbidden(MENSAJE_SIN_ACCESO);
-    if (err instanceof CfoNoDisponibleError) throw Errors.serviceUnavailable("Esta función del CFO todavía no está disponible: falta aplicar la actualización de base de datos correspondiente.");
+    if (err instanceof CfoNoDisponibleError) throw Errors.serviceUnavailable("Esta función de Estadísticas todavía no está disponible en tu cuenta.");
     throw err;
   }
 }
@@ -183,7 +183,7 @@ export function restaurantesCfoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     return protegido(async () => jsonConEtag(c, await (await contexto(c, parsearSucursales(c.req.query("sucursales")))).servicio.alcanceVista()));
   });
 
-  lectura("/resumen", (ctx, q, c) => ctx.servicio.resumen(consultaDe(q), parsearOrden(c.req.query("orden"))));
+  lectura("/resumen", (ctx, q, c) => ctx.servicio.resumen({ ...consultaDe(q), ultimoConDatos: q.ultimoConDatos }, parsearOrden(c.req.query("orden"))));
   lectura("/ventas", (ctx, q) => ctx.servicio.ventasVista(consultaDe(q)));
   lectura("/sucursales", (ctx, q) => ctx.servicio.sucursalesVista(consultaDe(q)));
   lectura("/estado-resultados", (ctx, q) => ctx.servicio.estadoResultados(consultaDe(q)));
@@ -228,7 +228,7 @@ export function restaurantesCfoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     return protegido(async () => {
       const ctx = await contexto(c, null);
       // La configuración es de la ORGANIZACIÓN: un admin acotado la lee pero no la cambia.
-      if (!ctx.alcance.organizacionCompleta) throw Errors.forbidden("Solo el dueño o un administrador de toda la organización puede cambiar la configuración del CFO.");
+      if (!ctx.alcance.organizacionCompleta) throw Errors.forbidden("Solo el dueño o un administrador de toda la organización puede cambiar los ajustes de las estadísticas.");
       await ctx.repo.configGuardar(ctx.organizationId, cambios);
       logEvent(c, "info", "restaurantes_cfo_config_guardada", { actorUserId: c.get("userId"), organizationId: ctx.organizationId, llaves: Object.keys(cambios) });
       // Respuesta con la configuración vigente (servicio nuevo: no reutiliza la lectura memoizada previa).

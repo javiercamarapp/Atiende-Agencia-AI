@@ -70,7 +70,7 @@
    "fuentes": [
     {
      "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
+     "nombre": "Pedidos registrados en Atiende",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-05-01",
@@ -3432,7 +3432,7 @@
    "fuentes": [
     {
      "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
+     "nombre": "Pedidos registrados en Atiende",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-05-01",
@@ -4603,7 +4603,7 @@
    "fuentes": [
     {
      "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
+     "nombre": "Pedidos registrados en Atiende",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-05-01",
@@ -6122,7 +6122,7 @@
    "fuentes": [
     {
      "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
+     "nombre": "Pedidos registrados en Atiende",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-05-01",
@@ -6684,7 +6684,7 @@
    "fuentes": [
     {
      "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
+     "nombre": "Pedidos registrados en Atiende",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-05-01",
@@ -7587,7 +7587,7 @@
    "fuentes": [
     {
      "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
+     "nombre": "Pedidos registrados en Atiende",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-05-01",
@@ -8023,8 +8023,18 @@
    },
    "fuentes": [
     {
+     "id": "pedidos",
+     "nombre": "Pedidos registrados en Atiende",
+     "confianza": "medido",
+     "cobertura": {
+      "desde": "2026-05-01",
+      "hasta": "2026-09-27"
+     },
+     "disponible": true
+    },
+    {
      "id": "agente",
-     "nombre": "Embudo y costo del agente",
+     "nombre": "Conversaciones y costo del agente",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-09-21",
@@ -8041,16 +8051,6 @@
       "hasta": null
      },
      "disponible": false
-    },
-    {
-     "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
-     "confianza": "medido",
-     "cobertura": {
-      "desde": "2026-05-01",
-      "hasta": "2026-09-27"
-     },
-     "disponible": true
     }
    ],
    "avisos": [
@@ -9336,8 +9336,18 @@
    },
    "fuentes": [
     {
+     "id": "pedidos",
+     "nombre": "Pedidos registrados en Atiende",
+     "confianza": "medido",
+     "cobertura": {
+      "desde": "2026-05-01",
+      "hasta": "2026-09-27"
+     },
+     "disponible": true
+    },
+    {
      "id": "agente",
-     "nombre": "Embudo y costo del agente",
+     "nombre": "Conversaciones y costo del agente",
      "confianza": "medido",
      "cobertura": {
       "desde": "2026-09-21",
@@ -9354,16 +9364,6 @@
       "hasta": null
      },
      "disponible": false
-    },
-    {
-     "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
-     "confianza": "medido",
-     "cobertura": {
-      "desde": "2026-05-01",
-      "hasta": "2026-09-27"
-     },
-     "disponible": true
     }
    ],
    "avisos": [
@@ -9875,6 +9875,16 @@
    },
    "fuentes": [
     {
+     "id": "pedidos",
+     "nombre": "Pedidos registrados en Atiende",
+     "confianza": "medido",
+     "cobertura": {
+      "desde": "2026-05-01",
+      "hasta": "2026-09-27"
+     },
+     "disponible": true
+    },
+    {
      "id": "softrestaurant",
      "nombre": "SoftRestaurant (reporte importado)",
      "confianza": "importado",
@@ -9883,16 +9893,6 @@
       "hasta": null
      },
      "disponible": false
-    },
-    {
-     "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
-     "confianza": "medido",
-     "cobertura": {
-      "desde": "2026-05-01",
-      "hasta": "2026-09-27"
-     },
-     "disponible": true
     }
    ],
    "avisos": [
@@ -10028,21 +10028,21 @@
    },
    "fuentes": [
     {
-     "id": "softrestaurant",
-     "nombre": "SoftRestaurant (reporte importado)",
-     "confianza": "importado",
+     "id": "pedidos",
+     "nombre": "Pedidos registrados en Atiende",
+     "confianza": "medido",
      "cobertura": {
-      "desde": "2026-09-21",
+      "desde": "2026-05-01",
       "hasta": "2026-09-27"
      },
      "disponible": true
     },
     {
-     "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
-     "confianza": "medido",
+     "id": "softrestaurant",
+     "nombre": "SoftRestaurant (reporte importado)",
+     "confianza": "importado",
      "cobertura": {
-      "desde": "2026-05-01",
+      "desde": "2026-09-21",
       "hasta": "2026-09-27"
      },
      "disponible": true
@@ -10236,6 +10236,16 @@
    },
    "fuentes": [
     {
+     "id": "pedidos",
+     "nombre": "Pedidos registrados en Atiende",
+     "confianza": "medido",
+     "cobertura": {
+      "desde": "2026-05-01",
+      "hasta": "2026-09-27"
+     },
+     "disponible": true
+    },
+    {
      "id": "softrestaurant",
      "nombre": "SoftRestaurant (reporte importado)",
      "confianza": "importado",
@@ -10244,16 +10254,6 @@
       "hasta": null
      },
      "disponible": false
-    },
-    {
-     "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
-     "confianza": "medido",
-     "cobertura": {
-      "desde": "2026-05-01",
-      "hasta": "2026-09-27"
-     },
-     "disponible": true
     }
    ],
    "avisos": [
@@ -10311,6 +10311,16 @@
    },
    "fuentes": [
     {
+     "id": "pedidos",
+     "nombre": "Pedidos registrados en Atiende",
+     "confianza": "medido",
+     "cobertura": {
+      "desde": "2026-05-01",
+      "hasta": "2026-09-27"
+     },
+     "disponible": true
+    },
+    {
      "id": "softrestaurant",
      "nombre": "SoftRestaurant (reporte importado)",
      "confianza": "importado",
@@ -10319,16 +10329,6 @@
       "hasta": null
      },
      "disponible": false
-    },
-    {
-     "id": "pedidos",
-     "nombre": "Pedidos del agente (WhatsApp y voz)",
-     "confianza": "medido",
-     "cobertura": {
-      "desde": "2026-05-01",
-      "hasta": "2026-09-27"
-     },
-     "disponible": true
     }
    ],
    "avisos": [
@@ -10478,8 +10478,18 @@
   },
   "fuentes": [
    {
+    "id": "pedidos",
+    "nombre": "Pedidos registrados en Atiende",
+    "confianza": "medido",
+    "cobertura": {
+     "desde": "2026-05-01",
+     "hasta": "2026-09-27"
+    },
+    "disponible": true
+   },
+   {
     "id": "agente",
-    "nombre": "Embudo y costo del agente",
+    "nombre": "Conversaciones y costo del agente",
     "confianza": "medido",
     "cobertura": {
      "desde": "2026-09-21",
@@ -10496,16 +10506,6 @@
      "hasta": null
     },
     "disponible": false
-   },
-   {
-    "id": "pedidos",
-    "nombre": "Pedidos del agente (WhatsApp y voz)",
-    "confianza": "medido",
-    "cobertura": {
-     "desde": "2026-05-01",
-     "hasta": "2026-09-27"
-    },
-    "disponible": true
    }
   ],
   "avisos": [

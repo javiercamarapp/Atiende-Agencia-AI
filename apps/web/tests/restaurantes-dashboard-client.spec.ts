@@ -8,6 +8,7 @@ import {
   formatMoney,
   formatPct,
   formatSignedPct,
+  periodoConDatos,
   resolveActivePropertyId,
 } from "../src/verticals/restaurantes/dashboard-client.ts";
 import type { BranchOption } from "../src/verticals/restaurantes/dashboard-client.ts";
@@ -58,6 +59,17 @@ describe("resolveActivePropertyId", () => {
 
   it("selección obsoleta (propertyId que ya no está en la lista) -> cae a la primera, no se queda colgado", () => {
     expect(resolveActivePropertyId(branches, "propertyId-que-ya-no-existe")).toBe("p1");
+  });
+
+  it("sin elección guardada abre la de ventas más recientes, y no salta a otra si después entra un pedido", () => {
+    const con = (a: string | null, b: string | null): readonly BranchOption[] => [{ ...centro, propertyId: "q1", ultimaVenta: a }, { ...norte, propertyId: "q2", ultimaVenta: b }];
+    expect(resolveActivePropertyId(con(null, "2026-10-21T18:00:00.000Z"), null)).toBe("q2");
+    expect(resolveActivePropertyId(con("2026-12-24T18:00:00.000Z", "2026-10-21T18:00:00.000Z"), null)).toBe("q2");
+    expect(resolveActivePropertyId(con("2026-12-24T18:00:00.000Z", null), "q1")).toBe("q1");
+  });
+
+  it("periodoConDatos: el periodo más corto que alcanza la última venta", () => {
+    expect(["2026-12-06", "2026-10-21", "2026-08-01", "2026-02-01", "2023-11-21"].map((d) => periodoConDatos(d, "2026-12-24"))).toEqual(["30", "90", "180", "365", "historico"]);
   });
 
   it("una sola sucursal -> siempre esa, sin importar la selección", () => {

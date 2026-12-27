@@ -45,8 +45,9 @@ export interface SucursalCfo {
 // ---- Canales y enumeraciones -------------------------------------------------------------------------------------------------------------
 
 export type CanalPedido = "domicilio" | "recoger";
-/** `llamada`, `mostrador` y `whatsapp_manual`: capturados por el personal (migracion 199; sin ella salen como `admin`). */
-export type OrigenPedido = "web" | "voice" | "whatsapp" | "admin" | "llamada" | "mostrador" | "whatsapp_manual";
+/** `llamada`, `mostrador` y `whatsapp_manual`: capturados por el personal (migracion 199; sin ella salen como `admin`). `importado`: historial de antes de
+ *  Atiende; en la base dice `whatsapp`, pero lo tomo el personal (el servicio lo separa con `pedidosImportados`). */
+export type OrigenPedido = "web" | "voice" | "whatsapp" | "admin" | "llamada" | "mostrador" | "whatsapp_manual" | "importado";
 export type FormaPagoPedido = "efectivo" | "tarjeta" | "transferencia";
 export type TipoServicioSr = "comedor" | "para_llevar" | "domicilio" | "rapido" | "otro";
 export type TipoLayoutSr = "resumen_servicio" | "cuentas";
@@ -507,3 +508,13 @@ export interface FuenteDatosCfo {
 
 /** Cómo se compara un periodo (diseño §4.1). */
 export type TipoBaseComparacion = "periodo_anterior" | "mismo_periodo_anio_pasado" | "promedio_mismo_dia_4_semanas";
+
+/** Ventas de WhatsApp que se importaron del historial, por sucursal × día × canal × forma de pago (las mismas llaves de `FilaVentasDiarias`). */
+export interface FilaImportados {
+  readonly propertyId: string;
+  readonly diaNegocio: string;
+  readonly canal: CanalPedido;
+  readonly paymentMethod: FormaPagoPedido | null;
+  readonly pedidos: number;
+  readonly netaCentavos: number;
+}

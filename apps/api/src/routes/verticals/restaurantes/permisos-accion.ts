@@ -14,10 +14,10 @@ const MENSAJE_POR_ACCION: Partial<Record<AccionRestaurantes, string>> = {
   "promociones.editar": "Solo el dueño o un administrador puede crear o cambiar promociones.",
   "sucursal.editar": "Solo el dueño o un administrador puede editar los datos de la sucursal.",
   "ventas.ver": "Solo el dueño o un administrador puede ver las cifras de venta.",
-  "cfo.ver": "Tu rol no tiene acceso al CFO.",
-  "cfo.capturar": "Solo el dueño o un administrador puede capturar costos y configurar el CFO.",
+  "cfo.ver": "Tu rol no tiene acceso a las estadísticas.",
+  "cfo.capturar": "Solo el dueño o un administrador puede capturar costos y ajustar las estadísticas.",
   "cfo.importar_sr": "Solo el dueño o un administrador puede importar reportes de SoftRestaurant.",
-  "cfo.exportar": "Solo el dueño o un administrador puede exportar el CFO.",
+  "cfo.exportar": "Solo el dueño o un administrador puede exportar las estadísticas.",
   "pedidos.agregados": "Tu rol no puede validar agregados a pedidos.",
 };
 

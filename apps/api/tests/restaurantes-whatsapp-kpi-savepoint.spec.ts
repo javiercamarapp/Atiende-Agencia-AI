@@ -26,7 +26,7 @@ function pgError(code: string, message: string): Error & { code: string } {
 
 async function construir(handlers: readonly FakeSessionHandler[]) {
   const ctx = await buildRestaurantesKpiTestContext(buildApp);
-  const session = new AbortAwareFakeSession([...handlers, ENTREGA_SIN_DATOS, SIGUIENTE]);
+  const session = new AbortAwareFakeSession([...handlers, ENTREGA_SIN_DATOS, { match: /importacion_historica/, respond: () => [] }, SIGUIENTE]);
   const deps: AppDeps = { ...ctx.deps, whatsappKpiRepo: () => new PostgresWhatsappKpiRepository(session) };
   return { ctx, session, app: envolver(buildApp(deps)), url: `/v1/restaurantes/${ctx.propertyIdA}/admin/whatsapp/kpi` };
 }
@@ -54,6 +54,16 @@ describe("ruta de KPI de WhatsApp contra la base sin migrar, con la transacción
     const r = await (await app.request(`${url}?dias=1`, authedGet(ctx.staff.owner.token))).json();
     expect(r.disponible).toBe(true);
     expect(r.serie[0]).toMatchObject({ conversaciones: 4, conversionPct: 25, handoffPct: 50, pedidos: 2, pedidosOrg: 3, costoLlmOrgCentavosMxn: null, costoLlmPorPedidoCentavosMxn: null });
+  });
+
+  it("los pedidos del historial importado no cuentan como del agente, ni en la sucursal ni en la organización", async () => {
+    const fila = {
+      fecha: "2026-03-10", zona_horaria: "America/Merida", conversaciones: 0, conversaciones_con_pedido: 0, conversaciones_con_handoff: 0,
+      pedidos: 6, handoffs: 0, pedidos_org: "9", org_es_demo: false, costo_llm_org_micro_usd: "0", costo_llm_org_centavos_mxn: null,
+    };
+    const { ctx, app, url } = await construir([{ match: /whatsapp_kpis_diarios/i, respond: () => [fila] }, { match: /importacion_historica/, respond: () => [{ fecha: "2026-03-10", pedidos: "6", pedidos_org: "8" }] }]);
+    const r = await (await app.request(`${url}?dias=1`, authedGet(ctx.staff.owner.token))).json();
+    expect(r.serie[0]).toMatchObject({ pedidos: 0, pedidosOrg: 1 });
   });
 
   it("un error de Postgres que NO es de base sin migrar (42501) no se traga: la ruta falla en vez de mostrar ceros", async () => {

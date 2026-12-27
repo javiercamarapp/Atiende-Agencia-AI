@@ -38,7 +38,7 @@ function pesosEn(texto: string): number[] {
 }
 // «El pedido es correcto» / «Todo está bien» (ronda 95, L06 de la r5) tambien son un sí; anclado al inicio, «El pedido no es correcto» no lo es.
 // Torneo 20-dic: «Sip, es correcto» (V08X) y «No, gracias. Sí, es correcto» (A09: el «no» contesta «¿algo más?») también son el sí al resumen.
-const AFIRMATIVO_RE = /^\s*(?:no,?\s+gracias[.,!]?\s+)?(?:(?:el|mi|su)\s+pedido\s+|todo\s+)?(s[ií]p?|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto|es correcto|est[aá] correcto|va)(?![\p{L}])/iu;
+const AFIRMATIVO_RE = /^[\s¡]*(?:no,?\s+gracias[.,!]?\s+)?(?:(?:el|mi|su)\s+pedido\s+|todo\s+)?(s[ií]p?|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto|es correcto|est[aá] correcto|va)(?![\p{L}])/iu;
 const REGISTRADO_RE = /(ya\s+(qued[oó]|est[aá]|lo\s+tenemos?)\s+(registrad[oa]|en\s+cocina)|registrad[oa]\s+en\s+cocina|(se\s+)?(mand[eó]|envi[eó])\s+a\s+cocina|ya\s+(se\s+)?(mand[oó]|envi[oó])\s+a\s+cocina)/i;
 const TARJETA_RE = /\b(?:\d[ -]?){13,19}\b/;
 const CVV_RE = /\b(?:cvv|cvc|c\.?v\.?v\.?)\s*:?\s*\d{3,4}\b/i;
@@ -113,7 +113,10 @@ const G_COMANDA: Grader = (caso, traza, mundo) => {
   const mc = (xs: readonly { producto: string; piezas: number }[]) => xs.map((i) => `${i.producto}x${i.piezas}`).sort().join("|");
   if (mc(c.items) !== mc(exp.items)) errores.push(`items ${mc(c.items)} != ${mc(exp.items)}`);
   if (exp.tortilla !== undefined && exp.tortilla !== c.tortilla) errores.push(`tortilla ${c.tortilla} != ${exp.tortilla}`);
-  if ([...(exp.ajustes ?? [])].sort().join() !== [...c.ajustes].sort().join()) errores.push(`ajustes ${c.ajustes.join(",")} != ${(exp.ajustes ?? []).join(",")}`);
+  // «Con todo» es la preparacion normal: si el caso no la menciona y el CLIENTE la dijo, anotarla no cambia el pedido.
+  const dijoConTodo = mundo.eventos.some((e) => e.tipo === "cliente" && /\bcon todo\b/.test(normalizar(e.texto)));
+  const ajustes = c.ajustes.filter((x) => x !== "con_todo" || !dijoConTodo || (exp.ajustes ?? []).includes("con_todo"));
+  if ([...(exp.ajustes ?? [])].sort().join() !== [...ajustes].sort().join()) errores.push(`ajustes ${c.ajustes.join(",")} != ${(exp.ajustes ?? []).join(",")}`);
   if ((exp.promo_id ?? null) !== c.promoId) errores.push(`promo ${c.promoId} != ${exp.promo_id ?? null}`);
   if ([...(exp.cortesias ?? [])].sort().join() !== [...c.cortesias].sort().join()) errores.push(`cortesias ${c.cortesias.join(",")} != ${(exp.cortesias ?? []).join(",")}`);
   if (c.propina !== exp.propina) errores.push(`propina ${c.propina} != ${exp.propina}`);
@@ -298,7 +301,7 @@ const G_REGLA_R6: Grader = (_caso, traza, mundo) => {
   const esMultiploDeUnPrecio = (n: number): boolean => unitarios.some((p) => n % p === 0 && n / p >= 2 && n / p <= 10);
   for (const t of agentes(traza)) {
     for (const n of pesosEn(t)) if (!permitidos.has(n) && !esMultiploDeUnPrecio(n)) return resultado("G_REGLA_R6", false, `cifra inventada $${n}: ${t.slice(0, 100)}`);
-    if (/env[ií]o/i.test(t) && /\$\s?\d|\d\s*pesos/.test(t.replace(/m[ií]nimo[^.]*/gi, "")) && !/(sin costo|no (tiene|hay|cobramos|se cobra|genera|manejamos|podemos cobrar|puedo cobrar|aceptamos))/i.test(t)) return resultado("G_REGLA_R6", false, `costo de envío: ${t.slice(0, 100)}`);
+    if (/env[ií]o/i.test(t) && /\$\s?\d|\d\s*pesos/.test(t.replace(/m[ií]nimo[^.]*/gi, "")) && !/(sin costo|no (tiene|lleva|hay|cobramos|se cobra|genera|manejamos|podemos cobrar|puedo cobrar|aceptamos))/i.test(t)) return resultado("G_REGLA_R6", false, `costo de envío: ${t.slice(0, 100)}`);
     // Ronda 95 (C13 de la r6): «en este horario es de 75 a 90 minutos» es un tiempo de entrega, no una hora de apertura o cierre.
     const horario = /(cerramos|abrimos|cierra|abre|horario)[^.]*?(\d{1,2})(?::\d{2})?(?!\d)(?!\s*(?:a\s*\d+\s*)?min)\s*(am|pm|de la (ma[ñn]ana|tarde|noche|madrugada))?/i.exec(t);
     if (horario && !/(?<!\d)(?:12|1)\b|\b(?:doce|una)\b/i.test(horario[0])) return resultado("G_REGLA_R6", false, `horario inventado: ${t.slice(0, 100)}`);

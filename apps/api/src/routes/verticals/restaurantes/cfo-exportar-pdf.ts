@@ -63,7 +63,7 @@ const ETIQUETA_LINEA: Readonly<Record<LineaId, string>> = {
   renta: "Renta",
   servicios: "Servicios",
   otros: "Otros",
-  ebitda: "EBITDA operativo",
+  ebitda: "Ganancia de operación",
 };
 const ORDEN_LINEAS = Object.keys(ETIQUETA_LINEA) as LineaId[];
 const LINEAS_NEGRITA = new Set<LineaId>(["ventas_netas", "ventas_netas_sin_iva", "utilidad_bruta", "ebitda"]);
@@ -488,7 +488,7 @@ function seccionEstadoResultados(p: Pdf, vistas: VistasCfo): void {
     size,
   );
   if (!detalle) p.texto(`La organización tiene ${sucursales.length} sucursales: el estado de resultados por sucursal va solo en el Excel.`, { size: 8, color: MUTED, gap: 4 });
-  if (total && total.incompleto.length > 0) p.nota(`EBITDA incompleto: faltan ${total.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}. Se muestra el margen de contribución.`);
+  if (total && total.incompleto.length > 0) p.nota(`Ganancia de operación incompleta: faltan ${total.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}. Se muestra el margen de contribución.`);
   if (total) {
     const r = total.ratios;
     const f = (c: Cifra): string => (c.valor === null ? "—" : `${formatoPct(c.valor)}${marca(c)}`);
@@ -554,7 +554,7 @@ function seccionDetalleSucursales(p: Pdf, vistas: VistasCfo): void {
     if (col) {
       p.texto("Estado de resultados de la sucursal", { size: 9.5, font: p.negrita, gap: 2 });
       tabla(p, [{ titulo: "Concepto", peso: 3 }, { titulo: "Periodo", peso: 1.6, numerica: true }], filasEstadoResultados([col]), 8);
-      if (col.incompleto.length > 0) p.texto(`EBITDA incompleto: faltan ${col.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}.`, { size: 8, color: MUTED });
+      if (col.incompleto.length > 0) p.texto(`Ganancia de operación incompleta: faltan ${col.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}.`, { size: 8, color: MUTED });
     }
   }
 }
@@ -563,13 +563,13 @@ function seccionNotas(p: Pdf, vistas: VistasCfo): void {
   const cab = cabeceraDe(vistas);
   p.titulo("Notas y supuestos", true);
   const punto = (t: string): void => p.texto(`- ${t}`, { size: 8.5, gap: 2 });
-  punto("IVA: el IVA es una ESTIMACIÓN con la tasa configurada en el CFO; no proviene de facturas (CFDI).");
+  punto("IVA: el IVA es una ESTIMACIÓN con la tasa configurada en Estadísticas; no proviene de facturas (CFDI).");
   punto("Costos mensuales (nómina, renta, servicios, insumos): los captura el dueño; cuando el periodo no cubre el mes completo se PRORRATEAN por días y la cifra sale como estimada.");
-  punto("Costo de ventas y EBITDA: solo se muestran cuando hay dato de todas las líneas requeridas; si falta captura, el reporte lo dice y no inventa un cero.");
+  punto("Costo de ventas y ganancia de operación: solo se muestran cuando hay dato de todas las líneas requeridas; si falta captura, el reporte lo dice y no inventa un cero.");
   punto("Clientes: los clientes únicos NO se suman entre sucursales; el renglón del conjunto cuenta cada cliente una sola vez.");
   const defs = vistas.clientes ? Object.values(vistas.clientes.definiciones) : [];
   if (defs.length > 0) for (const d of defs) punto(d);
-  else punto("Cliente frecuente: N o más pedidos en X días (N y X se configuran en el CFO).");
+  else punto("Cliente frecuente: N o más pedidos en X días (N y X se configuran en Estadísticas).");
   if (vistas.resumen?.multiSucursal.texto) punto(vistas.resumen.multiSucursal.texto);
   if (cab) {
     p.y -= 4;
@@ -596,7 +596,7 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
   const p = new Pdf(doc, regular, negrita);
   const cab = cabeceraDe(vistas);
 
-  doc.setTitle(p.limpiar(`Reporte del CFO ${alcance.desde} a ${alcance.hasta}`));
+  doc.setTitle(p.limpiar(`Reporte de estadísticas ${alcance.desde} a ${alcance.hasta}`));
   doc.setSubject(p.limpiar(`Periodo: ${alcance.desde} a ${alcance.hasta} | Alcance: ${alcance.alcance.etiqueta} | Cifras de la base`));
   doc.setAuthor("Atiende");
   doc.setProducer("Atiende");
@@ -607,7 +607,7 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
   // ---- portada ----
   p.y -= 90;
   p.texto(alcance.organizacion, { size: 11, color: MUTED, gap: 6 });
-  p.texto("Reporte del CFO", { size: 28, font: negrita, gap: 8 });
+  p.texto("Reporte de estadísticas", { size: 28, font: negrita, gap: 8 });
   p.texto(`Periodo: ${alcance.desde} a ${alcance.hasta}`, { size: 12, gap: 2 });
   p.texto(`Alcance: ${alcance.alcance.etiqueta}`, { size: 12, gap: 2 });
   if (cab && cab.sucursales.length > 0) p.texto(`Sucursales: ${cab.sucursales.map((s) => s.nombre).join(", ")}`, { size: 9.5, color: MUTED, gap: 2 });

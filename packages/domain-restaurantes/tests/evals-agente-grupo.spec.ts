@@ -152,7 +152,7 @@ describe("conocimiento del grupo", () => {
     expect(visibles).not.toContain("Value Lunch: días y contenido");
     const { omitidasPorTope } = listarConocimientoVigente(await mundo.repo.listarConocimientoPublicado(mundo.organizationId, null), { propertyId: null, ahora: new Date(), zonaHoraria: "America/Merida" });
     expect(omitidasPorTope).toBe(0);
-    // Mismas entradas y mismo orden que producción (leídas el 21-dic-2026).
+    // Mismas entradas y mismo orden que producción (leídas el 26-dic-2026).
     expect(visibles).toEqual(cargarConocimientoGrupo().produccion.filter((e) => e.sucursal === null).map((e) => e.titulo));
   });
   it("toda entrada propuesta respeta los CHECK de la tabla", () => {

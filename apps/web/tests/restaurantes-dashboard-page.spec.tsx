@@ -221,16 +221,17 @@ describe("Inicio de restaurantes", () => {
   });
 
   it("agentes: con llamadas da las de hoy y del mes; sin la lectura de voz no inventa cifras; una cuenta sin voz no la ve ni la consulta", async () => {
+    const conVoz = { ...CTX, capacidades: { voz: true, vozActiva: true } };
     stubFetch({ voz: true });
-    await montar();
+    await montar(conVoz);
     expect(texto()).toContain("4 llamadas hoy");
     expect(enlace("Agente de voz")).toBe("/restaurantes/demo/agente-voz");
     rendered!.unmount();
     stubFetch({});
-    await montar();
+    await montar(conVoz);
     expect(texto()).not.toContain("llamadas hoy");
     rendered!.unmount();
-    stubFetch({ voz: true });
+    stubFetch({ voz: true, channels: { ...CHANNELS, voice: { orders: 0, completed: 0, cancelled: 0, revenue: 0 } } });
     await montar({ ...CTX, capacidades: { voz: false, transferencias: false } });
     expect(enlace("Agente de voz")).toBeUndefined();
     expect(texto()).not.toContain("Ventas por llamada");
@@ -273,5 +274,56 @@ describe("Inicio de restaurantes", () => {
     expect(texto()).not.toContain("$");
     expect([enlace("Nuevo pedido"), enlace("Cola"), enlace("Viajes"), enlace("Turno")]).toEqual(["/operacion/nuevo", "/operacion", "/operacion/viajes", "/operacion/turno"].map((r) => `/restaurantes/demo${r}`));
     expect(fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => /kpis|chat-datos|resumen|voz/.test(u))).toEqual([]);
+  });
+});
+
+describe("cuenta recién cargada", () => {
+  const VACIO: SalesKpis = { ...SALES_30, revenue: 0, orders: 0, averageOrder: 0, ultimaVenta: "2026-10-21" };
+  const IMPORTADO: ChannelKpis = { ...CHANNELS, totalOrders: 100, voice: { orders: 0, completed: 0, cancelled: 0, revenue: 0 }, whatsapp: { orders: 0, completed: 0, cancelled: 0, revenue: 0 }, importados: { orders: 100, revenue: 9000 }, aiAdoptionPct: 0 };
+  const SIN_NADA = { ...CTX, capacidades: { voz: false, vozActiva: false, whatsapp: false } };
+  const periodos = () => fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("/kpis/sales?")).map((u) => new URL(u).searchParams.get("period"));
+
+  it("con el periodo por omisión vacío abre en el más corto con ventas, lo dice y respeta lo que la persona elija después", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T18:00:00Z") });
+    try {
+      stubFetch({ sales: VACIO, channels: IMPORTADO });
+      rendered = renderPage(SIN_NADA);
+      await esperarCarga();
+      await esperarCarga();
+      expect(periodos()).toEqual(["30", "90"]);
+      const aviso = rendered.container.querySelector("[data-testid=aviso-ultima-venta]")?.textContent ?? "";
+      expect(aviso).toContain("Última venta registrada: 21 oct 2026. Las nuevas aparecerán al conectar tu WhatsApp.");
+      expect(aviso).toMatch(/^Sin ventas en /);
+      const hoy = [...rendered.container.querySelectorAll<HTMLInputElement>("input[name=resumen-periodo]")][0]!;
+      await act(async () => {
+        hoy.click();
+        await flushMicrotasks();
+      });
+      await esperarCarga();
+      expect(periodos()).toEqual(["30", "90", "today"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("los pedidos importados salen aparte (no «los tomó un agente») y sin voz no se habla de llamadas", async () => {
+    stubFetch({ sales: { ...SALES_30, ultimaVenta: "2026-12-06" }, channels: IMPORTADO, pendientes: 2 });
+    rendered = renderPage(SIN_NADA);
+    await esperarCarga();
+    const texto = rendered.container.textContent ?? "";
+    expect(texto).toContain("Antes de Atiende");
+    expect(texto).toContain("0%");
+    expect(texto).not.toMatch(/llamada|Agente de voz/i);
+  });
+
+  it("la voz solo aparece con el agente encendido", async () => {
+    stubFetch({ channels: IMPORTADO });
+    rendered = renderPage({ ...CTX, capacidades: { voz: true, vozActiva: true } });
+    await esperarCarga();
+    expect(rendered.container.textContent).toContain("Agente de voz");
+    rendered.unmount();
+    rendered = renderPage({ ...CTX, capacidades: { voz: true, vozActiva: false } });
+    await esperarCarga();
+    expect(rendered.container.textContent).not.toContain("Agente de voz");
   });
 });

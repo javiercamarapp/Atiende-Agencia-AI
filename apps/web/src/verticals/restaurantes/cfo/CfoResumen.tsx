@@ -3,12 +3,13 @@
 import { Fragment, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import type { CriterioOrden, KpiTarjeta, ResumenVista } from "@atiende/domain-restaurantes/cfo";
-import { Button, Card, CifraTexto, DataTable, EstadoVacio, PageContainer, RadioSegmentado, Semaforo, SectionLabel, cn, traductorActivo, useT } from "@atiende/ui";
+import { Button, Callout, Card, CifraTexto, DataTable, EstadoVacio, PageContainer, RadioSegmentado, Semaforo, SectionLabel, cn, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { restaurantesCfoResumen } from "@atiende/ui/i18n/restaurantes/cfoResumen";
 import type { Clave, EstadoSemaforo } from "@atiende/ui";
 import { fetchResumen } from "./cfo-client.ts";
 import { enlaceDeAccion, type CfoPaginaProps } from "./contexto.ts";
+import { etiquetaFecha } from "./filtros-url.ts";
 import { HallazgoTarjeta } from "./HallazgoTarjeta.tsx";
 import { SIN_DATO, pesos, textoCifra, textoValor, textoVariacion, tonoVariacion } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
@@ -98,7 +99,7 @@ function KpiPorSucursal({ d }: { readonly d: ResumenVista }) {
 
 export function CfoResumen(props: CfoPaginaProps) {
   const { api, filtros, base, pestanasDisponibles } = props;
-  const t = useT(restaurantesCfoResumen);
+  const t = useT(restaurantesCfo, restaurantesCfoResumen);
   const [todos, setTodos] = useState(false);
   const [orden, setOrden] = useState<CriterioOrden>("impacto");
   const clave = `${filtros.desde}|${filtros.hasta}|${filtros.sucursales?.join(",") ?? ""}|${filtros.comparar}`;
@@ -110,6 +111,11 @@ export function CfoResumen(props: CfoPaginaProps) {
         {(d) => (
           <>
             <AvisosCfo vista={d} />
+            {d.sinVentasNuevas && (
+              <Callout tone="info" data-testid="cfo-ultima-venta">
+                {t(props.sinWhatsapp ? "restaurantes.cfo.ultimaVenta.conectar" : "restaurantes.cfo.ultimaVenta", { fecha: etiquetaFecha(d.sinVentasNuevas.ultimaVenta) })}
+              </Callout>
+            )}
 
             <section aria-labelledby="cfo-kpis" className="space-y-2.5">
               <div className="flex flex-wrap items-end justify-between gap-2">

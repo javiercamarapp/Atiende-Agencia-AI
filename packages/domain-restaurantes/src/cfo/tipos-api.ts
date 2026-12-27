@@ -195,6 +195,10 @@ export interface ResumenVista extends VistaCfoBase {
   readonly narrativa: ResumenNarrado;
   /** Clientes que compraron en 2+ sucursales (no aditivo). null = sin dato de clientes. */
   readonly multiSucursal: { readonly clientes: number | null; readonly texto: string | null };
+  /** Ninguna sucursal recibe ventas nuevas (historial importado, sin canal conectado): hasta qué día hay ventas. `null` = no aplica. */
+  readonly sinVentasNuevas: { readonly ultimaVenta: string } | null;
+  /** El rango pedido no tenía ventas y se pidió `ultimoConDatos`: `periodo` es el último con datos y aquí va el que se pidió. */
+  readonly periodoPedido: { readonly desde: string; readonly hasta: string } | null;
 }
 
 // ---- /ventas -----------------------------------------------------------------------------------------------------------------------------

@@ -204,22 +204,38 @@ describe("GET /v1/restaurantes/:orgSlug/admin/branches — helper de descubrimie
       return ((await r.json()) as { branches: Array<{ capacidades: unknown }> }).branches[0]!.capacidades;
     };
     // Sin puerto de voz ni agente configurado: no se sabe nada y el panel muestra todo como antes.
-    expect(await leer(buildApp(ctx.deps))).toEqual({});
-    expect(await leer()).toEqual({ voz: false });
+    expect(await leer(buildApp(ctx.deps))).toEqual({ whatsapp: false });
+    expect(await leer()).toEqual({ voz: false, vozActiva: false, whatsapp: false });
     // La fila que siembra el alta (apagada, sin instrucciones ni saludo) no cuenta como configurada; con instrucciones, si, aunque este apagada.
     const config = { habilitado: false, proveedor: "gemini-3.8-live" as const, voiceId: "Kore", comportamiento: "", mensajeInicial: "" };
     await vozRepo.upsertConfig(ctx.organizationId, ctx.propertyIdA, config);
-    expect(await leer()).toEqual({ voz: false });
+    expect(await leer()).toEqual({ voz: false, vozActiva: false, whatsapp: false });
     await vozRepo.upsertConfig(ctx.organizationId, ctx.propertyIdA, { ...config, comportamiento: "Contesta amable" });
-    expect(await leer()).toEqual({ voz: true });
+    expect(await leer()).toEqual({ voz: true, vozActiva: false, whatsapp: false });
+    await vozRepo.upsertConfig(ctx.organizationId, ctx.propertyIdA, { ...config, habilitado: true });
+    expect(await leer()).toEqual({ voz: true, vozActiva: true, whatsapp: false });
     vozRepo.migrada = false;
-    expect(await leer()).toEqual({});
+    expect(await leer()).toEqual({ whatsapp: false });
 
     const agente = { perfil: "taqueria_pm" as const, agentName: "Agente", businessName: "Negocio", toneStyle: null, deliveryTimeText: null } as unknown as WhatsAppAgentConfigInput;
     await ctx.restaurantesRepo.upsertWhatsAppAgentConfig(ctx.organizationId, null, agente);
-    expect(await leer()).toEqual({ transferencias: false });
+    expect(await leer()).toEqual({ transferencias: false, whatsapp: false });
     await ctx.restaurantesRepo.upsertWhatsAppAgentConfig(ctx.organizationId, null, { ...agente, perfil: "generico" });
-    expect(await leer()).toEqual({ transferencias: true });
+    expect(await leer()).toEqual({ transferencias: true, whatsapp: false });
+    await ctx.restaurantesRepo.upsertWhatsappChannelConfig(ctx.organizationId, "1234567890");
+    expect(await leer()).toEqual({ transferencias: true, whatsapp: true });
+  });
+
+  it("cada sucursal dice cuándo fue su última venta y las ventas del periodo dicen la última aunque quede fuera", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const app = buildApp(ctx.deps);
+    ctx.restaurantesRepo.seedOrder(makeOrder({ organizationId: ctx.organizationId, propertyId: ctx.propertyIdA, total: 100 }));
+    const ultima = await ctx.restaurantesRepo.lastSaleByBranch(ctx.organizationId, null);
+    const { branches } = (await (await app.request("/v1/restaurantes/los-taquitos-de-pm/admin/branches", authedGet(ctx.staff.owner.token))).json()) as { branches: Array<{ propertyId: string; ultimaVenta: string | null }> };
+    expect(ultima.size).toBeGreaterThan(0);
+    for (const b of branches) expect(b.ultimaVenta, b.propertyId).toBe(ultima.get(b.propertyId)?.toISOString() ?? null);
+    const ventas = (await (await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/kpis/sales?period=today`, authedGet(ctx.staff.owner.token))).json()) as { ultimaVenta: string };
+    expect(ventas.ultimaVenta).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it("staff sin membership en esa organización -> 403", async () => {

@@ -13,6 +13,8 @@ const FILA = {
   whatsapp_orders: "1", whatsapp_completed: "1", whatsapp_cancelled: "0", whatsapp_revenue: "150",
 };
 const SIGUIENTE: FakeSessionHandler = { match: /select 1 as siguiente_query_del_request/, respond: () => [{ ok: true }] };
+/** El historial importado se descuenta aparte; aquí la cuenta no tiene. */
+const SIN_IMPORTADOS: FakeSessionHandler = { match: /importacion_historica/, respond: () => [{ orders: "0", completed: "0", cancelled: "0", revenue: "0" }] };
 
 function pgError(code: string, message: string): Error & { code: string } {
   const err = new Error(message) as Error & { code: string };
@@ -22,7 +24,7 @@ function pgError(code: string, message: string): Error & { code: string } {
 
 describe("getChannelStats con periodo", () => {
   it("base migrada: usa orders_channel_stats_periodo y marca acotadoAPeriodo=true", async () => {
-    const s = new AbortAwareFakeSession([{ match: /orders_channel_stats_periodo/i, respond: () => [FILA] }]);
+    const s = new AbortAwareFakeSession([{ match: /orders_channel_stats_periodo/i, respond: () => [FILA] }, SIN_IMPORTADOS]);
     const r = await new PostgresRestaurantesRepository(s).getChannelStats(ORG, null, RANGO);
     expect(r.acotadoAPeriodo).toBe(true);
     expect(r.totalRevenue).toBe(450);
@@ -33,6 +35,7 @@ describe("getChannelStats con periodo", () => {
     const s = new AbortAwareFakeSession([
       { match: /orders_channel_stats_periodo/i, respond: () => pgError("42883", "function restaurantes.orders_channel_stats_periodo does not exist") },
       { match: /orders_channel_stats\(\$1, \$2::uuid\[\]\)/i, respond: () => [FILA] },
+      SIN_IMPORTADOS,
       SIGUIENTE,
     ]);
     const r = await new PostgresRestaurantesRepository(s).getChannelStats(ORG, null, RANGO);
@@ -48,9 +51,20 @@ describe("getChannelStats con periodo", () => {
   });
 
   it("sin periodo: va directo al historico (acotadoAPeriodo=false), sin savepoint", async () => {
-    const s = new AbortAwareFakeSession([{ match: /orders_channel_stats\(\$1, \$2::uuid\[\]\)/i, respond: () => [FILA] }]);
+    const s = new AbortAwareFakeSession([{ match: /orders_channel_stats\(\$1, \$2::uuid\[\]\)/i, respond: () => [FILA] }, SIN_IMPORTADOS]);
     const r = await new PostgresRestaurantesRepository(s).getChannelStats(ORG, null);
     expect(r.acotadoAPeriodo).toBe(false);
     expect(s.calls.some((c) => c.startsWith("savepoint"))).toBe(false);
+  });
+
+  it("los pedidos importados del historial salen de WhatsApp y se declaran aparte; los totales no cambian", async () => {
+    const s = new AbortAwareFakeSession([
+      { match: /orders_channel_stats_periodo/i, respond: () => [{ ...FILA, whatsapp_orders: "5", whatsapp_completed: "4", whatsapp_revenue: "750.50", total_orders: "7" }] },
+      { match: /importacion_historica/, respond: () => [{ orders: "4", completed: "4", cancelled: "0", revenue: "600.25" }] },
+    ]);
+    const r = await new PostgresRestaurantesRepository(s).getChannelStats(ORG, null, RANGO);
+    expect(r.whatsapp).toEqual({ orders: 1, completed: 0, cancelled: 0, revenue: 150.25 });
+    expect(r.importados).toEqual({ orders: 4, revenue: 600.25 });
+    expect(r.totalOrders).toBe(7);
   });
 });

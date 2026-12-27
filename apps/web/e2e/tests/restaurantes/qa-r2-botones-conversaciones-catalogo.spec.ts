@@ -76,7 +76,7 @@ test.describe("restaurantes R2 botones: Conversaciones y Callbacks @recorrido", 
   test("Callbacks: Resolver con Escape no escribe; Tomar y Resolver con nota hacen su POST", async ({ page, mock, vigilante }) => {
     await ir(page, "/conversaciones");
     await main(page).getByRole("tab", { name: "Llamadas por devolver" }).click();
-    await expect(main(page).getByText("Sin llamadas por devolver")).toBeVisible();
+    await expect(main(page).getByText("Nadie por contactar")).toBeVisible();
     await mock.agregarAEstado("rest.callbacks", callback("cb-1", "Rosa Callback", "nuevo"));
     await elegirValor(main(page).getByLabel("Mostrar"), "todos");
     await expect(main(page).getByText("Rosa Callback", { exact: false })).toBeVisible();
@@ -84,13 +84,13 @@ test.describe("restaurantes R2 botones: Conversaciones y Callbacks @recorrido", 
     await main(page).getByRole("button", { name: "Tomar", exact: true }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/callbacks/cb-1/estado" }, 1);
     await main(page).getByRole("button", { name: "Resolver", exact: true }).click();
-    const d = dialogo(page, /Resolver la llamada/);
+    const d = dialogo(page, /Resolver el caso/);
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden();
     expect((await mock.buscar({ metodo: "POST", ruta: "/callbacks/cb-1/estado" })).length, "Escape no resuelve").toBe(1);
     await main(page).getByRole("button", { name: "Resolver", exact: true }).click();
-    await dialogo(page, /Resolver la llamada/).getByRole("textbox").fill("Se le repuso el pedido");
-    await dialogo(page, /Resolver la llamada/).getByRole("button", { name: "Marcar como resuelto" }).click();
+    await dialogo(page, /Resolver el caso/).getByRole("textbox").fill("Se le repuso el pedido");
+    await dialogo(page, /Resolver el caso/).getByRole("button", { name: "Marcar como resuelto" }).click();
     const cambios = await esperarEscrituras(mock, { metodo: "POST", ruta: "/callbacks/cb-1/estado" }, 2);
     expect(cuerpoDe(cambios[1])).toMatchObject({ accion: "resolver", nota: "Se le repuso el pedido" });
     vigilante.verificar();
@@ -99,7 +99,7 @@ test.describe("restaurantes R2 botones: Conversaciones y Callbacks @recorrido", 
   test("QA-R2-botones-06: doble clic en un resultado de intento ('No contestó') registra UN solo intento", async ({ page, mock }) => {
     await ir(page, "/conversaciones");
     await main(page).getByRole("tab", { name: "Llamadas por devolver" }).click();
-    await expect(main(page).getByText("Sin llamadas por devolver")).toBeVisible();
+    await expect(main(page).getByText("Nadie por contactar")).toBeVisible();
     await mock.agregarAEstado("rest.callbacks", callback("cb-2", "Doble Intento", "en_curso"));
     await elegirValor(main(page).getByLabel("Mostrar"), "todos");
     await expect(main(page).getByText("Doble Intento", { exact: false })).toBeVisible();

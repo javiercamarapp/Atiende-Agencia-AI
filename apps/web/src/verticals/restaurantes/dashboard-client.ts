@@ -28,6 +28,10 @@ export const PERIOD_OPTIONS: ReadonlyArray<{ readonly id: StatsPeriod; readonly 
 export interface CapacidadesCuenta {
   /** `false` = ninguna sucursal tiene el agente de voz configurado. */
   readonly voz?: boolean;
+  /** `true` = alguna sucursal tiene el agente de voz encendido. */
+  readonly vozActiva?: boolean;
+  /** `false` = ningun numero de WhatsApp conectado. */
+  readonly whatsapp?: boolean;
   /** `false` = el agente de esta cuenta no recibe transferencias ni hay datos bancarios capturados. */
   readonly transferencias?: boolean;
 }
@@ -38,6 +42,8 @@ export interface BranchOption {
   readonly slug: string;
   /** 113: logo publico de la sucursal; ausente/null (base sin migrar o sin logo) = monograma. */
   readonly logoUrl?: string | null;
+  /** Ultima venta directa (ISO); `null` o ausente = ninguna. Decide con cual sucursal abre el panel. */
+  readonly ultimaVenta?: string | null;
   /** Que usa la cuenta (señales del servidor). Campo ausente = no se sabe: se muestra todo, como antes. */
   readonly capacidades?: CapacidadesCuenta;
   /** "inactive" solo llega a dueño/administración de una cuenta que todavía no tiene ninguna sucursal activa. */
@@ -54,6 +60,8 @@ export interface SalesKpis {
   readonly customersChangePct: number | null;
   readonly avgOrderChangePct: number | null;
   readonly periodLabel: string;
+  /** Dia de la ultima venta registrada (`YYYY-MM-DD`), aunque quede fuera del periodo. */
+  readonly ultimaVenta?: string | null;
 }
 
 export interface SalesTrendPoint {
@@ -67,6 +75,8 @@ export interface ChannelKpis {
   readonly totalRevenue: number;
   readonly voice: { readonly orders: number; readonly completed: number; readonly cancelled: number; readonly revenue: number };
   readonly whatsapp: { readonly orders: number; readonly completed: number; readonly cancelled: number; readonly revenue: number };
+  /** Historial importado: lo tomo el personal, no el agente. */
+  readonly importados?: { readonly orders: number; readonly revenue: number };
   readonly whatsappConversations: { readonly total: number; readonly withOrder: number; readonly averageMessages: number };
   readonly aiAdoptionPct: number | null;
   readonly aiRevenuePct: number | null;
@@ -152,11 +162,26 @@ export async function fetchBranches(fetchImpl: typeof fetch, apiBaseUrl: string,
   return body.branches;
 }
 
-// Sucursal activa: respeta la elegida en el selector y cae a la primera como default (o si la persistida ya no existe).
+/** Con cual sucursal abrio esta pestaña cada cuenta (llave = sus sucursales): si entra un pedido en otra, el panel no salta de sucursal al navegar. */
+const aperturas = new Map<string, string>();
+
+// Sucursal activa: la elegida en el selector; sin eleccion guardada (o si ya no existe), la de ventas mas recientes y, sin ventas, la primera.
 export function resolveActivePropertyId(branches: readonly BranchOption[], selectedPropertyId: string | null): string | null {
   if (branches.length === 0) return null;
   if (selectedPropertyId !== null && branches.some((b) => b.propertyId === selectedPropertyId)) return selectedPropertyId;
-  return branches[0]!.propertyId;
+  const llave = branches.map((b) => b.propertyId).join();
+  const previa = aperturas.get(llave);
+  if (previa !== undefined) return previa;
+  const inicial = branches.reduce((a, b) => ((b.ultimaVenta ?? "") > (a.ultimaVenta ?? "") ? b : a)).propertyId;
+  aperturas.set(llave, inicial);
+  return inicial;
+}
+
+const DIAS_PERIODO: ReadonlyArray<readonly [StatsPeriod, number]> = [["30", 30], ["90", 90], ["180", 180], ["365", 365]];
+/** El periodo mas corto que alcanza la ultima venta (para abrir donde si hay datos). */
+export function periodoConDatos(ultimaVenta: string, hoy: string): StatsPeriod {
+  const dias = Math.round((Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${ultimaVenta}T00:00:00Z`)) / 86_400_000);
+  return DIAS_PERIODO.find(([, n]) => dias < n)?.[0] ?? "historico";
 }
 
 /** Canales de los ultimos 30 dias (misma ruta que el Resumen): lo usa el Resumen del agente de voz. */

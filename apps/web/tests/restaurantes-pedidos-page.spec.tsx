@@ -530,7 +530,7 @@ describe("PedidosPage: programadas", () => {
 });
 
 describe("PedidosPage: mapa y detalle", () => {
-  it("«Entrega en curso» encendido con datos reales: el primer pedido, su linea de tiempo y el mapa con sucursal y cliente; sin «Simulado»", async () => {
+  it("tarjeta de entrega con datos reales: el primer pedido (aún en cocina: «Entrega por salir», no «en curso»), su linea de tiempo y el mapa con sucursal y cliente; sin «Simulado»", async () => {
     stubFetch({
       byStatus: { pending: [PEDIDO_PENDING] },
       linea: { disponible: true, orderId: "ord-1", numero: 1001, propertyId: "prop-1", estado: "pending", canal: "domicilio", createdAt: "x", listoAt: null, salioAt: null, deliveredAt: null, estimatedDeliveryAt: null, origen: { lat: 20.9671, lng: -89.6237 }, destino: { lat: 20.98, lng: -89.61, fuente: "cliente_ubicacion" }, repartidor: null, eventos: [] },
@@ -538,7 +538,8 @@ describe("PedidosPage: mapa y detalle", () => {
     rendered = renderPage();
     await esperarCarga();
     const tarjeta = rendered.container.querySelector('[data-testid="mapa-entrega"]')!;
-    expect(tarjeta.textContent).toContain("Entrega en curso");
+    expect(tarjeta.textContent).toContain("Entrega por salir");
+    expect(tarjeta.textContent).not.toContain("Entrega en curso");
     expect(tarjeta.textContent).toContain("Juan Pérez");
     expect(rendered.container.textContent).not.toContain("Simulado");
     expect(llamadas("GET", "/admin/mapas/pedidos/ord-1/linea-de-tiempo")).toHaveLength(1);

@@ -99,6 +99,8 @@ export interface EntradaHallazgos {
   readonly metricas: readonly MetricasSucursalHallazgos[];
   /** Umbral absoluto opcional del costo del agente por pedido (centavos). */
   readonly costoAgentePedidoMaxCentavos?: number | null;
+  /** Sucursales que ya no reciben ventas (historial importado, sin canal conectado): ahí no hay caída, solo dejaron de llegar datos. */
+  readonly sinCanalVivo?: ReadonlySet<string>;
   /** Mínimo de pedidos para evaluar el ticket (default 30). */
   readonly pedidosMinimosTicket?: number;
 }
@@ -182,6 +184,9 @@ function etiquetaBase(periodo: { desde: string; hasta: string }): string {
   return periodo.desde === periodo.hasta ? `su promedio de los ${nombreDiaPlural(diaSemanaIso(periodo.desde))}` : "su promedio de las 4 semanas previas";
 }
 
+/** Hallazgos que comparan contra antes o cuentan días sin pedir: sin ventas nuevas siempre saldrían, y serían falsos. */
+const COMPARATIVOS: ReadonlySet<TipoHallazgo> = new Set(["caida_ventas", "ticket_baja", "participacion_cae", "frecuentes_dormidos", "costo_agente_alto", "cierre_agente_bajo"]);
+
 // ---- Detección ---------------------------------------------------------------------------------------------------------------------------
 
 /**
@@ -197,6 +202,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
   const baseTxt = etiquetaBase(entrada.periodo);
   const ruta = (pestana: string, id: string): string => rutaCfo(pestana, { sucursal: id, desde, hasta });
   const push = (h: Omit<Hallazgo, "id" | "sucursal"> & { propertyId: string }): void => {
+    if (COMPARATIVOS.has(h.tipo) && entrada.sinCanalVivo?.has(h.propertyId)) return;
     out.push({ ...h, id: `${h.tipo}:${h.propertyId}`, sucursal: nom(h.propertyId) });
   };
 

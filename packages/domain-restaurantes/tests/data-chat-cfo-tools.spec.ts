@@ -49,7 +49,8 @@ describe("cada herramienta contra el servicio del CFO", () => {
     for (const name of CFO_TOOLS) {
       const r = await tool(reader, name).run(ctx(), SEMANA);
       expect(["ok", "empty"], `${name}: ${r.message ?? ""}`).toContain(r.status);
-      expect(r.source, name).toMatch(/CFO/);
+      // En palabras del dueño: ni siglas, ni avisos de la base, ni el nivel de confianza interno.
+      expect(r.source, name).not.toMatch(/CFO|EBITDA|actualizaci|\(medido\)|Avisos:/);
       expect(r.source, name).toMatch(/no sustituye a tu contador/);
       expect(r.scopeLabel, name).toBe("todas tus sucursales");
       expect(r.periodLabel, name).toContain("semana pasada");
@@ -93,11 +94,11 @@ describe("cada herramienta contra el servicio del CFO", () => {
     expect(costo["c0"]).toBeNull();
     const nomina = r.rows.find((x) => String(x["linea"]).startsWith("Nómina"))!;
     expect(String(nomina["linea"])).toContain("captura pendiente");
-    expect(r.rows.find((x) => String(x["linea"]).startsWith("EBITDA"))!["c0"]).toBeNull();
-    expect(r.summary).toMatch(/EBITDA operativo incompleto/);
+    expect(r.rows.find((x) => String(x["linea"]).startsWith("Ganancia de operación"))!["c0"]).toBeNull();
+    expect(r.summary).toMatch(/Ganancia de operación incompleta/);
     expect(r.summary).toMatch(/Captura pendiente/);
-    expect(r.summary).toContain("CFO > Estado de resultados > Capturar costos");
-    expect(r.source).toMatch(/No sustituye a tu contabilidad/);
+    expect(r.summary).toContain("Estadísticas > Estado de resultados > Capturar costos");
+    expect(r.source).toMatch(/no sustituye a tu contador/);
     // 7 sucursales + total: las columnas tienen el nombre de la sucursal.
     expect(r.columns.map((c) => c.label)).toContain("Altabrisa");
   });

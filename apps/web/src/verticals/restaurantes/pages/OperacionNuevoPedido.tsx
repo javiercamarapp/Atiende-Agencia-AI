@@ -32,6 +32,29 @@ function Opciones<T extends string>({ etiqueta, valor, opciones, alCambiar }: { 
   );
 }
 
+/** La barra de guardar va fija abajo: el campo con el foco se sube lo que haga falta para que nunca quede debajo de ella. */
+function useSinTaparElFoco(activa: boolean) {
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!activa) return undefined;
+    const destapar = () => {
+      const campo = document.activeElement;
+      const b = barra.current;
+      if (!b || !(campo instanceof HTMLElement) || b.contains(campo) || !b.parentElement?.contains(campo)) return;
+      const tapado = campo.getBoundingClientRect().bottom + 12 - b.getBoundingClientRect().top;
+      if (tapado > 0) window.scrollBy({ top: tapado });
+    };
+    // Tambien al cambiar el alto visible: en el telefono el teclado sube la barra despues de enfocar.
+    document.addEventListener("focusin", destapar);
+    window.visualViewport?.addEventListener("resize", destapar);
+    return () => {
+      document.removeEventListener("focusin", destapar);
+      window.visualViewport?.removeEventListener("resize", destapar);
+    };
+  }, [activa]);
+  return barra;
+}
+
 export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlug }: RestaurantesShellContext) {
   const t = useT(restaurantesCaptura);
   const [form, setForm] = useState<FormularioCaptura>(() => formularioVacio(propertyId));
@@ -156,6 +179,8 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
       setEnviando(false);
     }
   }
+
+  const barra = useSinTaparElFoco(resultado === null);
 
   function reiniciar() {
     intento.current = null;
@@ -316,7 +341,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
           <Switch id="confirmar-ya" checked={form.confirmarYa} onCheckedChange={(confirmarYa) => cambiar({ confirmarYa })} />
         </label>
 
-        <div className="sticky bottom-0 z-10 -mx-1 space-y-2 border-t border-border bg-background p-2 max-[860px]:bottom-[84px]">
+        <div ref={barra} data-barra-guardar className="sticky bottom-0 z-10 -mx-1 space-y-2 border-t border-border bg-background p-2 max-[860px]:bottom-[84px]">
           {falta.length > 0 && (
             <p className="text-sm text-muted-foreground" data-testid="faltantes">
               <StatusBadge tone="warning" dot={false} className="mr-1.5 text-sm">

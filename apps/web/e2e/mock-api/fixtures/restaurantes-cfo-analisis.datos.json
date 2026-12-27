@@ -41,7 +41,7 @@
   "fuentes": [
    {
     "id": "pedidos",
-    "nombre": "Pedidos del agente (WhatsApp y voz)",
+    "nombre": "Pedidos registrados en Atiende",
     "confianza": "medido",
     "cobertura": {
      "desde": null,
@@ -472,7 +472,7 @@
   "fuentes": [
    {
     "id": "pedidos",
-    "nombre": "Pedidos del agente (WhatsApp y voz)",
+    "nombre": "Pedidos registrados en Atiende",
     "confianza": "medido",
     "cobertura": {
      "desde": null,
@@ -489,27 +489,27 @@
   "secciones": {
    "resumen": {
     "disponible": false,
-    "motivo": "No disponible aún: requiere aplicar la actualización 095 de la base de datos.",
+    "motivo": "Todavía no está disponible en tu cuenta.",
     "datos": null
    },
    "segmentos": {
     "disponible": false,
-    "motivo": "No disponible aún: requiere aplicar la actualización 095 de la base de datos.",
+    "motivo": "Todavía no está disponible en tu cuenta.",
     "datos": null
    },
    "concentracion": {
     "disponible": false,
-    "motivo": "No disponible aún: requiere aplicar la actualización 095 de la base de datos.",
+    "motivo": "Todavía no está disponible en tu cuenta.",
     "datos": null
    },
    "intervalo": {
     "disponible": false,
-    "motivo": "No disponible aún: requiere aplicar la actualización 095 de la base de datos.",
+    "motivo": "Todavía no está disponible en tu cuenta.",
     "datos": null
    },
    "reactivacion": {
     "disponible": false,
-    "motivo": "No disponible aún: requiere aplicar la actualización 095 de la base de datos (y la 052 de marketing para el consentimiento).",
+    "motivo": "Todavía no está disponible en tu cuenta.",
     "datos": null
    },
    "afinidad": {
@@ -548,7 +548,7 @@
    },
    "tortilla": {
     "disponible": false,
-    "motivo": "No disponible aún: requiere aplicar la actualización 095 de la base de datos.",
+    "motivo": "Todavía no está disponible en tu cuenta.",
     "datos": null
    }
   },
@@ -643,7 +643,7 @@
   "fuentes": [
    {
     "id": "pedidos",
-    "nombre": "Pedidos del agente (WhatsApp y voz)",
+    "nombre": "Pedidos registrados en Atiende",
     "confianza": "medido",
     "cobertura": {
      "desde": null,

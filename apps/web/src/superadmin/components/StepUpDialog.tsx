@@ -122,7 +122,7 @@ export function StepUpDialog() {
           )}
           {enrolar && (
             <p className="text-sm text-muted-foreground">
-              ¿Aún no enrolas tu autenticador? <Link to="/superadmin/seguridad" className="underline" onClick={cerrar}>Ve a Seguridad (MFA)</Link>.
+              ¿Todavía no conectas tu app de autenticación? <Link to="/superadmin/seguridad" className="underline" onClick={cerrar}>Ve a Seguridad</Link>.
             </p>
           )}
           <div className="flex justify-end gap-2">

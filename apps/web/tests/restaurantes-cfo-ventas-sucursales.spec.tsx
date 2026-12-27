@@ -151,7 +151,7 @@ describe("<CfoVentas />", () => {
     click(boton("Ver no recogidos"));
     expect(abrir).toHaveBeenLastCalledWith({ status: "no_recogido" });
     const canal = base.porCanal[0]!;
-    click(boton(`Ver pedidos de ${canal.canal === "domicilio" ? "Domicilio" : "Para recoger"} · ${{ web: "En línea", voice: "Voz", whatsapp: "WhatsApp", admin: "Equipo", llamada: "Teléfono (equipo)", mostrador: "Mostrador", whatsapp_manual: "WhatsApp (equipo)" }[canal.source]}`));
+    click(boton(`Ver pedidos de ${canal.canal === "domicilio" ? "Domicilio" : "Para recoger"} · ${{ web: "En línea", voice: "Voz", whatsapp: "WhatsApp", admin: "Equipo", llamada: "Teléfono (equipo)", mostrador: "Mostrador", whatsapp_manual: "WhatsApp (equipo)", importado: "Antes de Atiende" }[canal.source]}`));
     expect(abrir).toHaveBeenLastCalledWith({ canal: canal.canal, source: canal.source });
     const pico = base.heatmap.reduce((m, c) => (c.netaCentavos > m.netaCentavos ? c : m));
     click(qa("button").find((b) => b.getAttribute("aria-label")?.startsWith("Ver pedidos de la hora pico"))!);

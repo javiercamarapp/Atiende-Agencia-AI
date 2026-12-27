@@ -42,7 +42,7 @@ describe("libro de Excel del CFO", () => {
     const { vistas, alcance } = await armarVistas();
     const bytes = construirLibroCfo(vistas, alcance, GENERADO);
     const filas = await parsearXlsx(bytes);
-    expect(filas[0]).toEqual(["Reporte del CFO"]);
+    expect(filas[0]).toEqual(["Reporte de estadísticas"]);
     expect(filas.some((f) => f[0] === "Periodo" && f[1] === "2026-08-31 a 2026-09-27")).toBe(true);
     expect(filas.flat().join(" ")).toContain("no sustituye a su contabilidad");
     const { nombres } = await abrir(bytes);
@@ -97,7 +97,7 @@ describe("libro de Excel del CFO", () => {
     const { hoja } = await abrir(construirLibroCfo(vistas, alcance, GENERADO));
     const xml = await hoja("Estado de resultados");
     const col = vistas.estadoResultados!.estadoResultados.acumulado.columnas[0]!;
-    for (const [etiqueta, id] of [["Utilidad bruta", "utilidad_bruta"], ["EBITDA operativo", "ebitda"]] as const) {
+    for (const [etiqueta, id] of [["Utilidad bruta", "utilidad_bruta"], ["Ganancia de operación", "ebitda"]] as const) {
       const valor = col.lineas.find((l) => l.id === id)!.cifra.valor;
       expect(valor, id).not.toBeNull();
       const c = celda(xml, `B${filaDe(xml, etiqueta)}`);
@@ -134,9 +134,9 @@ describe("libro de Excel del CFO", () => {
     expect(c.texto).toBe("—");
     expect(c.v).toBeNull();
     // El EBITDA incompleto tampoco se rellena con 0.
-    const e = celda(xml, `B${filaDe(xml, "EBITDA operativo")}`);
+    const e = celda(xml, `B${filaDe(xml, "Ganancia de operación")}`);
     expect(e.texto).toBe("—");
-    expect(xml.includes("EBITDA incompleto")).toBe(true);
+    expect(xml.includes("Ganancia de operación incompleta")).toBe(true);
   });
 
   it("estimado y capturado llevan fondo propio y la portada trae la leyenda", async () => {

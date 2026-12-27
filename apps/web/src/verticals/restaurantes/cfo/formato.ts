@@ -59,7 +59,7 @@ export const ETIQUETA_CONFIANZA: Readonly<Record<Confianza, string>> = etiquetas
 );
 
 const ETIQUETA_CANAL = etiquetasTraducidas<"domicilio" | "recoger">(["domicilio", "recoger"], (c) => `restaurantes.cfo.canal.${c}` as const, restaurantesCfo);
-const ETIQUETA_SOURCE = etiquetasTraducidas<"web" | "voice" | "whatsapp" | "admin" | "llamada" | "mostrador" | "whatsapp_manual">(["web", "voice", "whatsapp", "admin", "llamada", "mostrador", "whatsapp_manual"], (s) => `restaurantes.cfo.source.${s}` as const, restaurantesCfo);
+const ETIQUETA_SOURCE = etiquetasTraducidas<"web" | "voice" | "whatsapp" | "admin" | "llamada" | "mostrador" | "whatsapp_manual" | "importado">(["web", "voice", "whatsapp", "admin", "llamada", "mostrador", "whatsapp_manual", "importado"], (s) => `restaurantes.cfo.source.${s}` as const, restaurantesCfo);
 export const etiquetaCanal = (c: string): string => (Object.hasOwn(ETIQUETA_CANAL, c) ? ETIQUETA_CANAL[c as "domicilio"] : c);
 export const etiquetaSource = (s: string): string => (Object.hasOwn(ETIQUETA_SOURCE, s) ? ETIQUETA_SOURCE[s as "web"] : s);
 export const etiquetaFormaPago = (f: string): string => tr(f === "efectivo" ? "restaurantes.cfo.pago.efectivo" : f === "tarjeta" ? "restaurantes.cfo.pago.tarjeta" : f === "transferencia" ? "restaurantes.cfo.pago.transferencia" : "restaurantes.cfo.pago.sinDato");

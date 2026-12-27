@@ -45,7 +45,7 @@ import { AvisoEnCaminoConfigRechazadaError, mapearContextoAvisoEnCamino } from "
 import { PostgresMapasRepository } from "./mapas/postgres-repository.ts";
 import type { Destino } from "./mapas/tipos.ts";
 import { ESTADOS_TRANSFERENCIA_POR_REVISAR, estadoPagoTransferencia, PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
-import { SQL_FUENTES_PLATAFORMA } from "./pedido-historico.ts";
+import { SQL_FUENTES_PLATAFORMA, sqlEsImportado } from "./pedido-historico.ts";
 import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
@@ -2074,6 +2074,17 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return min === null ? null : new Date(min);
   }
 
+  async lastSaleByBranch(organizationId: string, propertyIds: readonly string[] | null): Promise<ReadonlyMap<string, Date>> {
+    const { rows } = await this.db.query<{ property_id: string; ultima: string }>(
+      `select o.property_id, max(o.created_at) as ultima from restaurantes.orders o
+        where o.organization_id = $1 and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
+          and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ${SQL_FUENTES_PLATAFORMA}
+        group by 1;`,
+      [organizationId, propertyIds ? [...propertyIds] : null],
+    );
+    return new Map(rows.map((r) => [r.property_id, new Date(r.ultima)]));
+  }
+
   async getChannelStats(organizationId: string, propertyIds: readonly string[] | null, range?: KpiDateRange): Promise<ChannelStatsRow> {
     type ChannelRaw = {
       total_orders: string;
@@ -2113,13 +2124,35 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       : await historico();
     const row = rows[0];
     if (!row) return { acotadoAPeriodo: acotado, totalOrders: 0, totalRevenue: 0, voice: { orders: 0, completed: 0, cancelled: 0, revenue: 0 }, whatsapp: { orders: 0, completed: 0, cancelled: 0, revenue: 0 } };
+    const imp = Number(row.whatsapp_orders) > 0 ? await this.importadosDeWhatsapp(organizationId, props, acotado ? range : undefined) : { orders: 0, completed: 0, cancelled: 0, revenue: 0 };
     return {
       acotadoAPeriodo: acotado,
       totalOrders: Number(row.total_orders),
       totalRevenue: Number(row.total_revenue),
       voice: { orders: Number(row.voice_orders), completed: Number(row.voice_completed), cancelled: Number(row.voice_cancelled), revenue: Number(row.voice_revenue) },
-      whatsapp: { orders: Number(row.whatsapp_orders), completed: Number(row.whatsapp_completed), cancelled: Number(row.whatsapp_cancelled), revenue: Number(row.whatsapp_revenue) },
+      whatsapp: {
+        orders: Number(row.whatsapp_orders) - imp.orders,
+        completed: Number(row.whatsapp_completed) - imp.completed,
+        cancelled: Number(row.whatsapp_cancelled) - imp.cancelled,
+        revenue: Math.round((Number(row.whatsapp_revenue) - imp.revenue) * 100) / 100,
+      },
+      ...(imp.orders > 0 ? { importados: { orders: imp.orders, revenue: imp.revenue } } : {}),
     };
+  }
+
+  /** Lo que `orders_channel_stats` cuenta como WhatsApp pero se importo del historial: mismos conteos y mismo rango por `created_at`. */
+  private async importadosDeWhatsapp(organizationId: string, props: readonly string[] | null, range?: KpiDateRange): Promise<{ readonly orders: number; readonly completed: number; readonly cancelled: number; readonly revenue: number }> {
+    const { rows } = await this.db.query<{ orders: string; completed: string; cancelled: string; revenue: string }>(
+      `select count(*) as orders, count(*) filter (where o.status in ('completado', 'entregado')) as completed,
+              count(*) filter (where o.status = 'cancelado') as cancelled, coalesce(sum(o.total) filter (where o.status <> 'cancelado'), 0) as revenue
+         from restaurantes.orders o
+        where o.organization_id = $1 and o.source = 'whatsapp' and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
+          and ($3::timestamptz is null or o.created_at >= $3::timestamptz) and ($4::timestamptz is null or o.created_at < $4::timestamptz)
+          and ${sqlEsImportado("o")};`,
+      [organizationId, props, range?.start.toISOString() ?? null, range?.end.toISOString() ?? null],
+    );
+    const r = rows[0];
+    return { orders: Number(r?.orders ?? 0), completed: Number(r?.completed ?? 0), cancelled: Number(r?.cancelled ?? 0), revenue: Number(r?.revenue ?? 0) };
   }
 
   async getWhatsappConversationStats(organizationId: string, propertyIds: readonly string[] | null): Promise<WhatsAppConversationStatsRow> {

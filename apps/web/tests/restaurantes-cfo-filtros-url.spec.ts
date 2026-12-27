@@ -1,6 +1,6 @@
 // CFO-07 · filtros del CFO en la URL: atajos de rango, validación (máx. 400 días como el API), ida y vuelta URL <-> filtros y query del API.
 import { describe, expect, it } from "vitest";
-import { ATAJOS_RANGO, MAX_DIAS_CFO, atajoActivo, consultaApi, diasEntre, errorDeRango, escribirFiltros, etiquetaFecha, etiquetaRango, filtrosPorDefecto, granularidadAuto, hoyLocal, leerFiltros, sumarDias } from "../src/verticals/restaurantes/cfo/filtros-url.ts";
+import { ATAJOS_RANGO, MAX_DIAS_CFO, atajoActivo, consultaApi, diasEntre, errorDeRango, escribirFiltros, etiquetaFecha, etiquetaRango, filtrosPorDefecto, granularidadAuto, hoyLocal, leerFiltros, sumarDias, rangoElegido, ultimoPeriodoConDatos } from "../src/verticals/restaurantes/cfo/filtros-url.ts";
 
 const HOY = "2026-09-28"; // lunes
 const ID1 = "00000000-0000-4000-8000-0000000000a1";
@@ -108,5 +108,18 @@ describe("consulta del API y formato", () => {
     expect(etiquetaRango("2026-09-01", "2026-09-01")).toBe("1 sep 2026");
     expect(hoyLocal(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
     expect(sumarDias("2026-02-28", 1)).toBe("2026-03-01");
+  });
+});
+
+describe("abrir donde hay datos", () => {
+  it("rangoElegido distingue un enlace con fechas del periodo por omisión", () => {
+    expect(rangoElegido(new URLSearchParams("desde=2026-12-01&hasta=2026-12-07"))).toBe(true);
+    for (const x of ["", "desde=2026-12-01", "desde=2026-12-09&hasta=2026-12-01"]) expect(rangoElegido(new URLSearchParams(x)), x).toBe(false);
+  });
+  it("ultimoPeriodoConDatos conserva el largo y solo se mueve si no queda ninguna venta dentro", () => {
+    const semana = { desde: "2026-12-18", hasta: "2026-12-24" };
+    expect(ultimoPeriodoConDatos(semana, "2026-12-06")).toEqual({ desde: "2026-11-30", hasta: "2026-12-06" });
+    expect(ultimoPeriodoConDatos(semana, "2026-12-18")).toBeNull();
+    expect(ultimoPeriodoConDatos(semana, null)).toBeNull();
   });
 });

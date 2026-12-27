@@ -314,6 +314,8 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
   };
   for (let turno = 0; turno < MAX_TURNOS; turno++) {
     const hilo: MensajeDelHilo[] = agente.flatMap((m) => ((m.role === "user" || m.role === "assistant") && m.content.trim() !== "" ? [{ role: m.role, content: m.content }] : []));
+    // El cliente simulado que ya dijo lo mismo tres veces se atoro: seguir gasta sin probar nada (el caso se califica con lo que hubo).
+    if (mundo.eventos.filter((e) => e.tipo === "cliente" && e.texto.trim() === siguienteCliente.trim()).length >= 3) break;
     mundo.cliente(siguienteCliente);
     agente.push({ role: "user", content: siguienteCliente });
     cliente.push({ role: "assistant", content: siguienteCliente });

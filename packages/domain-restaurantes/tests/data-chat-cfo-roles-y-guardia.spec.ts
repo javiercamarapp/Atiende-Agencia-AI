@@ -38,12 +38,12 @@ describe("rol: solo cfo.ver (owner/admin) ve y usa las herramientas cfo_*", () =
     expect(buildRestaurantesDataChatCatalog(new CfoFakeReader()).tools.some((t) => t.name.startsWith("cfo_"))).toBe(false);
   });
 
-  it.each(["staff", "repartidor", "superadmin", "", undefined] as const)("aunque llegue a la herramienta, el rol %s recibe 'Tu rol no tiene acceso al CFO.' y no se toca el CFO", async (rol) => {
+  it.each(["staff", "repartidor", "superadmin", "", undefined] as const)("aunque llegue a la herramienta, el rol %s recibe 'Tu rol no tiene acceso a las estadísticas.' y no se toca el CFO", async (rol) => {
     const reader = new CfoFakeReader();
     for (const t of buildRestaurantesDataChatTools(reader).filter((x) => x.name.startsWith("cfo_"))) {
       const r: DataChatToolResult = await t.run(ctx(scopeDe(rol)), SEMANA);
       expect(r.status, t.name).toBe("unavailable");
-      expect(r.message, t.name).toBe("Tu rol no tiene acceso al CFO.");
+      expect(r.message, t.name).toBe("Tu rol no tiene acceso a las estadísticas.");
       expect(r.rows, t.name).toEqual([]);
       expect(r.source, t.name).toMatch(/no sustituye a tu contador/);
     }

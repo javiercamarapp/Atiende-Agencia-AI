@@ -81,6 +81,8 @@ export async function borrarConocimiento(fetchImpl: typeof fetch, apiBaseUrl: st
 export interface InterruptorAgenteWhatsapp {
   readonly disponible: boolean;
   readonly agenteActivo: boolean;
+  /** `false` = no hay un numero de WhatsApp que atender aunque el agente este encendido. Ausente = no se sabe. */
+  readonly numeroConectado?: boolean;
 }
 
 const interruptor = (apiBaseUrl: string, propertyId: string, branchId: string) => `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/config/sucursales/${branchId}/agente-whatsapp`;

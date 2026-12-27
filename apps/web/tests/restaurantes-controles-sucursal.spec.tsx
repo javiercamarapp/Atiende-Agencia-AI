@@ -24,7 +24,7 @@ const WA = `https://api.test/v1/restaurantes/${ORG}/admin/config/sucursales/${BR
 const VOZ = `https://api.test/v1/restaurantes/${BRANCH}/admin/voz/config`;
 type Llamada = { method: string; url: string; body?: unknown };
 
-function stub(calls: Llamada[], opciones: { vozConfigurada?: boolean; fallaWhatsapp?: boolean; fallaVoz?: boolean; editarVozAntesDelPut?: boolean } = {}) {
+function stub(calls: Llamada[], opciones: { vozConfigurada?: boolean; fallaWhatsapp?: boolean; fallaVoz?: boolean; numeroConectado?: boolean; editarVozAntesDelPut?: boolean } = {}) {
   let waActivo = true;
   let voz = { disponible: true, configurada: opciones.vozConfigurada !== false, habilitado: true, proveedor: "gemini-3.8-live", voiceId: "Kore", comportamiento: "Atiende con calidez", mensajeInicial: "Hola", mensajeInicialInterrumpible: true };
   vi.stubGlobal(
@@ -32,11 +32,11 @@ function stub(calls: Llamada[], opciones: { vozConfigurada?: boolean; fallaWhats
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       calls.push({ method, url, body: init?.body ? JSON.parse(init.body as string) : undefined });
-      if (url === WA && method === "GET") return json({ disponible: true, agenteActivo: waActivo });
+      if (url === WA && method === "GET") return json({ disponible: true, agenteActivo: waActivo, ...(opciones.numeroConectado === undefined ? {} : { numeroConectado: opciones.numeroConectado }) });
       if (url === WA && method === "PUT") {
         if (opciones.fallaWhatsapp) return json({ message: "No se pudo guardar" }, 500);
         waActivo = (JSON.parse(init!.body as string) as { activo: boolean }).activo;
-        return json({ disponible: true, agenteActivo: waActivo });
+        return json({ disponible: true, agenteActivo: waActivo, ...(opciones.numeroConectado === undefined ? {} : { numeroConectado: opciones.numeroConectado }) });
       }
       if (url === VOZ && method === "GET") {
         const r = json(voz);
@@ -180,5 +180,14 @@ describe("controles de sucursal (voz, WhatsApp, copiar ID)", () => {
     click(copiar);
     await settle();
     expect(writeText).toHaveBeenCalledWith(BRANCH);
+  });
+});
+
+describe("WhatsApp encendido sin número", () => {
+  it.each([[false, true], [true, false], [undefined, false]])("numeroConectado=%s -> avisa: %s", async (numeroConectado, avisa) => {
+    stub([], { numeroConectado });
+    rendered = render();
+    await settle();
+    expect((rendered.container.textContent ?? "").includes("Sin número conectado")).toBe(avisa);
   });
 });

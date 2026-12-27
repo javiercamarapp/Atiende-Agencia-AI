@@ -4,7 +4,7 @@
 // TODO número sale de un endpoint real: /admin/mapas/{resumen,en-vivo} para el momento y /admin/kpis/* para el periodo. Sin dato =
 // «sin dato»; el delta solo existe con periodo comparable. Lo complementario (zona, voz, bandeja) es "best effort": si falla, su
 // bloque lo dice y el resto no se afecta. El repartidor no tiene Inicio: el marco ya lo manda a /repartidor.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, Settings2, Sparkles, Users } from "lucide-react";
 import {
@@ -44,7 +44,7 @@ import {
 } from "@atiende/ui";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
-import { fetchDashboardData, formatInt, formatMoney, PERIOD_OPTIONS } from "../dashboard-client.ts";
+import { fetchDashboardData, formatInt, formatMoney, PERIOD_OPTIONS, periodoConDatos } from "../dashboard-client.ts";
 import type { DashboardData, StatsPeriod } from "../dashboard-client.ts";
 import { fetchProducts } from "../lib/catalog-client.ts";
 import { fetchResumenConfig, guardarResumenConfig, horasAhorradas } from "../lib/resumen-config-client.ts";
@@ -55,6 +55,7 @@ import { fetchTransferenciasPorVerificar } from "../lib/orders-client.ts";
 import { fetchVozKpi } from "../lib/voz-kpi-client.ts";
 import type { VozKpi } from "../lib/voz-kpi-client.ts";
 import { actividadMasReciente, cuandoEnZona, deltaDe, fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
+import { etiquetaFecha, hoyLocal } from "../cfo/filtros-url.ts";
 import { etiquetaEstado, textoAntiguedad, textoCentavos, textoMinutos } from "../lib/en-vivo-presentacion.ts";
 import { fetchEnVivo, fetchResumenMapas } from "../mapas-client.ts";
 import { useLecturaViva } from "../components/envivo/useLecturaViva.ts";
@@ -134,9 +135,13 @@ export function RestaurantesDashboardPage(ctx: RestaurantesShellContext) {
 
 function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades }: RestaurantesShellContext) {
   const { t } = useI18n(restaurantesResumen, restaurantesEnVivo);
-  const conVoz = capacidades?.voz !== false;
+  /** Solo si la cuenta tiene el agente de voz encendido; sin esa señal (servidor anterior), lo que diga `voz`. */
+  const vozEncendida = capacidades?.vozActiva ?? capacidades?.voz === true;
   const conTransferencias = capacidades?.transferencias !== false;
   const [period, setPeriod] = useState<StatsPeriod>("30");
+  /** El periodo por omision estaba vacio y se abrio en otro. En cuanto la persona elige, manda ella. */
+  const [periodoVacio, setPeriodoVacio] = useState<StatsPeriod | null>(null);
+  const eligio = useRef(false);
   const [data, setData] = useState<DashboardData | null>(null);
   const [extras, setExtras] = useState<Extras>(EXTRAS_VACIOS);
   /** `undefined` = cargando, `null` = no se pudo leer. */
@@ -151,7 +156,17 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
       setLoading(true);
       setError(null);
       try {
-        setData(await fetchDashboardData(fetch, apiBaseUrl, token, propertyId, p));
+        const d = await fetchDashboardData(fetch, apiBaseUrl, token, propertyId, p);
+        if (d.sales.orders === 0 && d.sales.ultimaVenta && !eligio.current) {
+          const conDatos = periodoConDatos(d.sales.ultimaVenta, hoyLocal());
+          if (conDatos !== p) {
+            eligio.current = true;
+            setPeriodoVacio(p);
+            setPeriod(conDatos);
+            return;
+          }
+        }
+        setData(d);
       } catch (err) {
         setError(err instanceof Error ? err.message : t("restaurantes.resumen.errorKpis"));
       } finally {
@@ -176,14 +191,14 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   useEffect(() => {
     let vivo = true;
     void cargarCfg();
-    void cargarExtras(apiBaseUrl, token, propertyId, { voz: conVoz, transferencias: conTransferencias }).then((e) => vivo && setExtras(e));
+    void cargarExtras(apiBaseUrl, token, propertyId, { voz: vozEncendida, transferencias: conTransferencias }).then((e) => vivo && setExtras(e));
     fetchProducts(fetch, apiBaseUrl, token, propertyId)
       .then((p) => vivo && setProductos(p.length))
       .catch(() => vivo && setProductos(null));
     return () => {
       vivo = false;
     };
-  }, [apiBaseUrl, token, propertyId, cargarCfg, conVoz, conTransferencias]);
+  }, [apiBaseUrl, token, propertyId, cargarCfg, vozEncendida, conTransferencias]);
 
   const { estado: ahora } = useLecturaViva((s) => fetchResumenMapas(fetch, apiBaseUrl, token, propertyId, "sucursal", s), `resumen:${propertyId}`, SONDEO_MS);
   const { estado: enCurso } = useLecturaViva((s) => fetchEnVivo(fetch, apiBaseUrl, token, propertyId, s), `en-curso:${propertyId}`, SONDEO_MS);
@@ -215,6 +230,17 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   }
 
   const { sales, channels, customers, trend } = data;
+  // Con ventas por llamada en el periodo se muestran aunque hoy el agente de voz este apagado: son dinero real.
+  const conVoz = vozEncendida || channels.voice.orders > 0;
+  const importados = channels.importados?.orders ?? 0;
+  const nombrePeriodo = (p: StatsPeriod) => (PERIOD_OPTIONS.find((o) => o.id === p)?.label ?? p).toLowerCase();
+  // Sin numero conectado las ventas nuevas no pueden entrar: se dice hasta cuando hay y que falta, en vez de dejar un cero sin explicacion.
+  const avisoVentas = [
+    periodoVacio !== null ? t("restaurantes.resumen.periodoConDatos", { pedido: nombrePeriodo(periodoVacio), mostrado: nombrePeriodo(period) }) : null,
+    sales.ultimaVenta && (capacidades?.whatsapp === false || sales.orders === 0)
+      ? t(capacidades?.whatsapp === false ? "restaurantes.resumen.ultimaVenta.conectar" : "restaurantes.resumen.ultimaVenta", { fecha: etiquetaFecha(sales.ultimaVenta) })
+      : null,
+  ].filter((x): x is string => x !== null);
   const historico = period === "historico";
   const etiquetaPeriodo = PERIOD_OPTIONS.find((o) => o.id === period)?.label ?? period;
   const r = ahora.fase === "ok" ? ahora.datos : null;
@@ -222,10 +248,11 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   const notaVivo = ahora.fase === "cargando" ? t("restaurantes.resumen.cargandoCorto") : ahora.fase === "ok" ? undefined : t("restaurantes.resumen.sinLecturaVivo");
 
   const pedidosIa = channels.voice.orders + channels.whatsapp.orders;
-  const otros = Math.max(0, channels.totalOrders - pedidosIa);
+  const otros = Math.max(0, channels.totalOrders - pedidosIa - importados);
   const canales = [
     { etiqueta: t("restaurantes.resumen.whatsapp"), valor: channels.whatsapp.orders },
     { etiqueta: t("restaurantes.resumen.voz"), valor: channels.voice.orders },
+    { etiqueta: t("restaurantes.resumen.importados"), valor: importados },
     { etiqueta: t("restaurantes.resumen.otrosCanales"), valor: otros },
   ].filter((c) => c.valor > 0);
   const metaPedidos = resumenCfg?.config.metaPedidosIaPct ?? null;
@@ -247,7 +274,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
 
   const pendientes = [
     ...(extras.pendientes
-      ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: extras.pendientes, n: formatInt(extras.pendientes) }), sub: t("restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }]
+      ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: extras.pendientes, n: formatInt(extras.pendientes) }), sub: t(capacidades?.voz === false ? "restaurantes.resumen.atencion.tomaHumanaDetalleWa" : "restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }]
       : []),
     ...(extras.transferencias
       ? [{ id: "transferencias", icono: Landmark, titulo: t("restaurantes.resumen.atencion.transferencia", { count: extras.transferencias, n: formatInt(extras.transferencias) }), sub: t("restaurantes.resumen.atencion.transferenciaDetalle"), to: `${base}/pedidos?filtro=transferencia` }]
@@ -409,7 +436,12 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                 ) : null}
                 {sales.periodLabel}
               </p>
-              <RadioSegmentado name="resumen-periodo" label={t("restaurantes.resumen.periodo")} opciones={PERIOD_OPTIONS.map((o) => ({ id: o.id, rotulo: <span title={o.label}>{t(`restaurantes.resumen.periodoCorto.${o.id}`)}</span> }))} value={period} onChange={setPeriod} className="mb-3 max-[480px]:[&_label]:px-2" />
+              {avisoVentas.length > 0 && (
+                <p className="sm" data-testid="aviso-ultima-venta">
+                  {avisoVentas.join(" ")}
+                </p>
+              )}
+              <RadioSegmentado name="resumen-periodo" label={t("restaurantes.resumen.periodo")} opciones={PERIOD_OPTIONS.map((o) => ({ id: o.id, rotulo: <span title={o.label}>{t(`restaurantes.resumen.periodoCorto.${o.id}`)}</span> }))} value={period} onChange={(p) => { eligio.current = true; setPeriodoVacio(null); setPeriod(p); }} className="mb-3 max-[480px]:[&_label]:px-2" />
               {error !== null ? (
                 <p role="alert" className="sm">
                   {error}{" "}

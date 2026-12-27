@@ -87,7 +87,7 @@ function Canales({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: Fi
         <div className="mt-2 flex flex-wrap items-center gap-1">
           <span className="text-xs text-muted-foreground">{t("restaurantes.cfoVentas.verPedidosGrupo")}</span>
           {filas.map((f) => (
-            <BotonPedidos key={f.id} etiqueta={f.etiqueta} ariaLabel={t("restaurantes.cfoVentas.verPedidosDe", { etiqueta: f.etiqueta })} onClick={() => abrir({ canal: f.canal, source: f.source })} />
+            <BotonPedidos key={f.id} etiqueta={f.etiqueta} ariaLabel={t("restaurantes.cfoVentas.verPedidosDe", { etiqueta: f.etiqueta })} onClick={() => abrir({ canal: f.canal, source: f.source === "importado" ? "whatsapp" : f.source })} />
           ))}
         </div>
       )}

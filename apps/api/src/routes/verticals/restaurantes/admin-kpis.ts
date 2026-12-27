@@ -26,6 +26,7 @@ import {
   getChannelKpis,
   getCustomerKpis,
   horasAbiertasHoy,
+  diaLocalSucursal,
 } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository, StatsPeriod } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
@@ -70,6 +71,8 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     const ahora = new Date();
     const { zonaHoraria } = await contextoDeTiempo(repo, organizationId, propertyIds, c.req.param("propertyId"), branchId, "7", ahora);
     const summary = await getSalesKpis(repo, organizationId, propertyIds, period, ahora, zonaHoraria);
+    // Sin ventas en el periodo, el panel necesita saber si las hay antes (cuenta recien cargada) para abrir en el ultimo periodo con datos.
+    const ultimaVenta = [...(await repo.lastSaleByBranch(organizationId, propertyIds)).values()].sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     return c.json({
       revenue: summary.revenue,
       orders: summary.orders,
@@ -80,6 +83,7 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
       customersChangePct: summary.customersChangePct,
       avgOrderChangePct: summary.avgOrderChangePct,
       periodLabel: summary.periodLabel,
+      ultimaVenta: ultimaVenta ? diaLocalSucursal(ultimaVenta, zonaHoraria).fecha : null,
     });
   });
 
@@ -168,7 +172,12 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     const branches = await repo.listBranchesForOrganization(org.id);
     if (branches.length > 0) {
       const capacidades = await leerCapacidadesDeCuenta(deps, repo, org.id, branches.map((b) => b.propertyId));
-      return c.json({ branches: branches.map((b) => ({ propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null, capacidades })) });
+      const ventas = await repo.lastSaleByBranch(org.id, branches.map((b) => b.propertyId));
+      return c.json({
+        branches: branches.map((b) => ({
+          propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null, ultimaVenta: ventas.get(b.propertyId)?.toISOString() ?? null, capacidades,
+        })),
+      });
     }
     // Alta autoservicio: una organizacion recien registrada solo tiene su primera sucursal INACTIVA (0071/0077). Sin este respaldo el
     // panel quedaba en «no tiene ninguna sucursal configurada» y el dueño no podia ni configurarla. Solo cuando NO hay ninguna activa

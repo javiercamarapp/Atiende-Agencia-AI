@@ -248,7 +248,7 @@ describe("<CfoAnalisisClientes /> estados", () => {
       const bloque = b.q(`[data-testid=bloque-${id}]`)!;
       expect(bloque.getAttribute("data-estado"), id).toBe("no_disponible");
       expect(bloque.textContent, id).toMatch(/No disponible aún/);
-      expect(bloque.textContent, id).toMatch(/095/);
+      expect(bloque.textContent, id).toContain("Todavía no está disponible en tu cuenta.");
     }
     expect(b.q("[data-testid=bloque-afinidad]")!.getAttribute("data-estado")).toBe("listo");
     expect(b.q("table[aria-label='Productos que se piden juntos, en detalle']")).not.toBeNull();

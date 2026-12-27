@@ -88,3 +88,22 @@ test.describe("operacion encargado: nuevo pedido", () => {
     vigilante.verificar();
   });
 });
+
+test("Nuevo pedido en 390×844: ningún campo con el foco queda debajo de la barra de guardar", async ({ page, iniciarSesion }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await iniciarSesion("restaurantes", "staff");
+  await page.goto("/restaurantes/taqueria-el-faro/operacion/nuevo");
+  const barra = page.locator("[data-barra-guardar]");
+  await expect(barra).toBeVisible();
+  const campos = page.locator("main input:visible, main textarea:visible, main [role=switch]:visible");
+  const total = await campos.count();
+  expect(total).toBeGreaterThan(4);
+  for (let i = 0; i < total; i++) {
+    const campo = campos.nth(i);
+    if (!(await campo.isEnabled())) continue;
+    await campo.focus();
+    await expect
+      .poll(async () => campo.evaluate((el, b) => el.getBoundingClientRect().bottom <= b!.getBoundingClientRect().top + 1, await barra.elementHandle()), { message: `campo ${i}` })
+      .toBe(true);
+  }
+});

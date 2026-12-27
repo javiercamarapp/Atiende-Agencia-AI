@@ -82,7 +82,7 @@ export function InicioOperativo({ apiBaseUrl, token, propertyId, orgSlug, role, 
     ...(p?.transferencias
       ? [{ id: "transferencias", icono: Landmark, titulo: t("restaurantes.resumen.atencion.transferencia", { count: p.transferencias, n: formatInt(p.transferencias) }), sub: t("restaurantes.resumen.atencion.transferenciaDetalle"), to: `${base}/pedidos?filtro=transferencia` }]
       : []),
-    ...(p?.conversaciones ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: p.conversaciones, n: formatInt(p.conversaciones) }), sub: t("restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }] : []),
+    ...(p?.conversaciones ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: p.conversaciones, n: formatInt(p.conversaciones) }), sub: t(capacidades?.voz === false ? "restaurantes.resumen.atencion.tomaHumanaDetalleWa" : "restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }] : []),
     ...(conProblema > 0 ? [{ id: "problema", icono: Package, titulo: t("restaurantes.resumen.atencion.problema", { count: conProblema, n: formatInt(conProblema) }), sub: t("restaurantes.resumen.atencion.problemaDetalle"), to: `${base}/en-vivo?filtro=problema` }] : []),
   ];
   const sabePendientes = pedidos !== null || (p !== null && (p.agregados !== null || p.transferencias !== null || p.conversaciones !== null));

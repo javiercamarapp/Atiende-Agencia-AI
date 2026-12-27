@@ -18,8 +18,8 @@ test.describe("restaurantes resumen general @humo", () => {
   test("el dueño ve las 7 sucursales (Galerías incluida), la franja de datos y lo que requiere su atención", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(URL_GENERAL);
-    await afirmarPantallaSana(page, "Resumen general");
-    await expect(page.getByRole("heading", { level: 1, name: "Resumen general" })).toBeVisible();
+    await afirmarPantallaSana(page, "Todo el grupo");
+    await expect(page.getByRole("heading", { level: 1, name: "Todo el grupo" })).toBeVisible();
     await expect(page.locator(`main a[href="${BASE}/general"]`)).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("resumen-general-datos")).toContainText("3 de 4");
     await expect(page.getByTestId("resumen-general-datos")).toContainText("SoftRestaurant");
@@ -56,7 +56,7 @@ test.describe("restaurantes resumen general @humo", () => {
     await iniciarSesion("restaurantes", "staff");
     await page.goto(URL_GENERAL);
     await expect(page.getByText("Solo para dueño o administrador")).toBeVisible();
-    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).not.toContain("Resumen general");
+    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).not.toContain("Todo el grupo");
     vigilante.verificar();
   });
 
