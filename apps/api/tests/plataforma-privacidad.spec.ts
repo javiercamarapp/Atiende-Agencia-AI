@@ -237,6 +237,7 @@ describe("retencion por organizacion", () => {
   it("bordes: minimo, maximo, clase desconocida, tipo y formato", async () => {
     const t = await construir();
     const put = (clase: string, body: unknown) => t.send("PUT", `/v1/privacidad/retencion/${clase}`, t.adminToken, t.admin, body);
+    expect((await put(WA, { dias: 0 })).status).toBe(400);
     expect((await put(WA, { dias: 29 })).status).toBe(400);
     expect((await put(WA, { dias: 30 })).status).toBe(200);
     expect((await put(WA, { dias: 1095 })).status).toBe(200);

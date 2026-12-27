@@ -85,6 +85,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
   const [accionError, setAccionError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [dias, setDias] = useState<Record<string, string>>({});
+  const [erroresDias, setErroresDias] = useState<Record<string, string>>({});
   const [claseBloqueo, setClaseBloqueo] = useState("");
   const [motivoBloqueo, setMotivoBloqueo] = useState("");
   const [titulo, setTitulo] = useState("");
@@ -167,7 +168,12 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
   const vigente = avisos.find((a) => a.vigente);
 
   function guardarPolitica(p: Politica) {
-    const n = Number(dias[p.claseDato] ?? p.diasEfectivos);
+    // Vacio no es 0: se pide un entero dentro del rango de la clase antes de enviar nada.
+    const texto = (dias[p.claseDato] ?? String(p.diasEfectivos)).trim();
+    const n = Number(texto);
+    const valido = /^\d+$/.test(texto) && n >= p.minimoDias && n <= p.maximoDias;
+    setErroresDias({ ...erroresDias, [p.claseDato]: valido ? "" : `Escribe un número entero de ${p.minimoDias} a ${p.maximoDias}.` });
+    if (!valido) return;
     return ejecutar(() => llamarJson(fetch, `${base}/retencion/${p.claseDato}`, token, { method: "PUT", body: { dias: n } }));
   }
 
@@ -273,7 +279,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                 </div>
                 {editable && (
                   <div className="flex flex-wrap items-end gap-2">
-                    <FormField label="Días" id={idCampo}>
+                    <FormField label="Días" id={idCampo} error={erroresDias[p.claseDato] || undefined}>
                       <Input type="number" min={p.minimoDias} max={p.maximoDias} value={dias[p.claseDato] ?? String(p.diasEfectivos)} onChange={(e) => setDias({ ...dias, [p.claseDato]: e.target.value })} className="w-28" />
                     </FormField>
                     <Button type="button" disabled={ocupado} onClick={() => void guardarPolitica(p)}>
