@@ -17,7 +17,7 @@ import { cmp, fechaNegocioValida, sumarDiasFecha } from "./util.ts";
 /** Alias de encabezados INFERIDOS hasta recibir un export real. Cada lista va en orden de prioridad (ya normalizados: sin acentos, minúsculas). */
 export const ALIAS_SR_INFERIDOS = {
   inferidos: true,
-  aviso: "Alias de columnas inferidos hasta recibir un export real de SoftRestaurant: confirme el mapeo antes de importar.",
+  aviso: "Revisa que cada columna corresponda antes de importar.",
   cuentas: {
     folio: ["folio", "cuenta", "ticket", "cheque", "no cuenta", "no de cuenta", "numero de cuenta", "num cuenta", "no ticket", "no de ticket", "numero de ticket", "folio cuenta", "folio ticket", "no cheque", "numero de cheque", "folio cheque"],
     fecha: ["fecha cierre", "fecha de cierre", "fecha", "fecha apertura", "fecha de apertura", "fecha venta", "dia"],

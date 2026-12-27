@@ -5,7 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { MAX_RENGLONES_SR } from "@atiende/domain-restaurantes/cfo";
 import type { AlcanceVista, ImportacionSrVista, TipoLayoutSr, VistaPreviaSr } from "@atiende/domain-restaurantes/cfo";
-import { Button, Callout, Checkbox, DataTable, FormDialog, FormField, Label, Selector, notify, useT } from "@atiende/ui";
+import { Button, Callout, Checkbox, DataTable, FormDialog, FormField, Label, Selector, notify, traductorActivo, useT } from "@atiende/ui";
+import type { Clave } from "@atiende/ui";
 import { restaurantesCfoSr } from "@atiende/ui/i18n/restaurantes/cfoSr";
 import { importarSr, vistaPreviaSr, type ContextoCfo, type CuerpoImportarSr } from "./cfo-client.ts";
 import { MapeoColumnasSr } from "./MapeoColumnasSr.tsx";
@@ -26,7 +27,43 @@ import {
   type ArchivoSrLeido,
   type MapeoSr,
 } from "./sr-importacion-navegador.ts";
-import { entero } from "./formato.ts";
+import { entero, pesosExactos } from "./formato.ts";
+import { diaCorto } from "./piezas-b.tsx";
+
+const tr = traductorActivo(restaurantesCfoSr);
+/** Renglones de la vista previa: nombre de cada columna en palabras (las llaves son las que se guardan). */
+const COLUMNA_MUESTRA: Readonly<Record<string, Clave>> = {
+  folio: "restaurantes.cfoSr.campo.folio",
+  dia_negocio: "restaurantes.cfoSr.col.diaVenta",
+  hora_local: "restaurantes.cfoSr.campo.hora",
+  tipo_servicio: "restaurantes.cfoSr.campo.servicio",
+  forma_pago: "restaurantes.cfoSr.campo.forma_pago",
+  tickets: "restaurantes.cfoSr.campo.tickets",
+  total_centavos: "restaurantes.cfoSr.campo.total",
+  bruta_centavos: "restaurantes.cfoSr.col.bruta",
+  descuento_centavos: "restaurantes.cfoSr.campo.descuento",
+  cancelado_centavos: "restaurantes.cfoSr.campo.cancelado",
+  propina_centavos: "restaurantes.cfoSr.campo.propina",
+  iva_centavos: "restaurantes.cfoSr.campo.impuesto",
+  neta_centavos: "restaurantes.cfoSr.col.neta",
+  cancelado: "restaurantes.cfoSr.campo.cancelada",
+};
+const SERVICIO_MUESTRA: Readonly<Record<string, Clave>> = {
+  comedor: "restaurantes.cfoSr.servicio.comedor",
+  para_llevar: "restaurantes.cfoSr.servicio.para_llevar",
+  domicilio: "restaurantes.cfoSr.servicio.domicilio",
+  rapido: "restaurantes.cfoSr.servicio.rapido",
+  otro: "restaurantes.cfoSr.servicio.otro",
+};
+
+function valorMuestra(columna: string, v: string | number | boolean | null | undefined): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "boolean") return tr(v ? "restaurantes.cfoSr.si" : "restaurantes.cfoSr.no");
+  if (columna.endsWith("_centavos")) return pesosExactos(Number(v));
+  if (columna === "dia_negocio") return diaCorto(String(v));
+  if (columna === "tipo_servicio") return SERVICIO_MUESTRA[String(v)] ? tr(SERVICIO_MUESTRA[String(v)]!) : String(v);
+  return String(v);
+}
 
 // i18n-ignorar: referencia en espanol; en pantalla sale restaurantes.cfoSr.yaCargado
 export const MENSAJE_YA_CARGADO = "Este archivo ya estaba cargado";
@@ -359,7 +396,7 @@ export function ImportarSrDialogo({ abierto, onCerrar, api, sucursales, onTermin
               <strong>{entero(vista.aceptados)}</strong> {t("restaurantes.cfoSr.aceptados", { count: vista.aceptados })} {t("restaurantes.cfoSr.y")} <strong>{entero(vista.rechazados + descartadosLocales)}</strong> {t("restaurantes.cfoSr.rechazados", { count: vista.rechazados + descartadosLocales })}
               {descartadosLocales > 0 ? t("restaurantes.cfoSr.noEnviados", { n: entero(descartadosLocales) }) : ""}
               {vista.omitidos > 0 ? t("restaurantes.cfoSr.omitidos", { n: entero(vista.omitidos) }) : ""}
-              {vista.fechaMin && vista.fechaMax ? t("restaurantes.cfoSr.fechas", { desde: vista.fechaMin, hasta: vista.fechaMax }) : ""}.
+              {vista.fechaMin && vista.fechaMax ? t("restaurantes.cfoSr.fechas", { desde: diaCorto(vista.fechaMin), hasta: diaCorto(vista.fechaMax) }) : ""}.
             </p>
             <p className="m-0 text-xs text-muted-foreground">{vista.avisoAlias}</p>
             {vista.advertencias.length > 0 && (
@@ -394,7 +431,7 @@ export function ImportarSrDialogo({ abierto, onCerrar, api, sucursales, onTermin
                   obtenerId={(f) => JSON.stringify(f)}
                   paginacion={false}
                   vista="tabla"
-                  columnas={Object.keys(vista.muestra[0]!).map((k, i) => ({ id: k, encabezado: k, ...(i === 0 ? { principal: true } : {}), className: "tabular-nums", celda: (f) => (f[k] === null || f[k] === undefined ? "—" : String(f[k])) }))}
+                  columnas={Object.keys(vista.muestra[0]!).map((k, i) => ({ id: k, encabezado: COLUMNA_MUESTRA[k] ? t(COLUMNA_MUESTRA[k]!) : k, ...(i === 0 ? { principal: true } : {}), ...(k.endsWith("_centavos") ? { alinear: "right" as const } : {}), className: "whitespace-nowrap tabular-nums", celda: (f) => valorMuestra(k, f[k]) }))}
                 />
               </div>
             )}

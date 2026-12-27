@@ -100,7 +100,11 @@ describe("<CfoSoftRestaurant /> · (b) importar y (c) cuadre", () => {
     await esperarAcciones();
     const previa = d.querySelector("[data-testid=sr-vista-previa]")!;
     expect(previa.textContent).toMatch(/renglones aceptados y 0 rechazados/);
-    expect(previa.textContent).toContain("Alias de columnas inferidos");
+    expect(previa.textContent).toContain("Revisa que cada columna corresponda antes de importar.");
+    // Para confirmar los montos la persona los ve como pesos y con nombres, no como columnas internas en centavos.
+    expect(previa.textContent).toMatch(/Folio de la cuenta.*Día.*Cancelada/);
+    expect(previa.textContent).toMatch(/\$[\d,]+\.\d{2}/);
+    expect(previa.textContent).not.toMatch(/_centavos|dia_negocio|false/);
     expect(api.peticiones("POST", "/softrestaurant/importar").length).toBe(0); // la vista previa no escribe
     click(botonDe(d, "Importar "));
     await esperarAcciones();
