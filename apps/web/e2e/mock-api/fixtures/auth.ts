@@ -82,5 +82,31 @@ export const rutasAuth: readonly Ruta[] = [
       return sesionDe(datos.persona, datos.escenario, n);
     },
   },
+  // Invitaciones: el token simulado es "<nueva|existente>~<persona>~<escenario>". La cuenta existente solo se acepta con SU sesion, como la API real.
+  {
+    metodo: "POST",
+    patron: "/auth/accept-invite/consultar",
+    publica: true,
+    manejador: (p) => {
+      const [cuenta, personaId] = String(((p.cuerpo ?? {}) as { token?: unknown }).token ?? "").split("~");
+      const persona = personaId ? resolverPersona(personaId) : null;
+      return persona ? { cuenta, correo: `${persona.email[0]}***@example.test`, organizacion: "Negocio de prueba" } : conStatus(400, { code: "staff_invite_token_invalido", message: "La invitación es inválida, ya fue usada/revocada, o expiró. Pide que te reenvíen la invitación." });
+    },
+  },
+  {
+    metodo: "POST",
+    patron: "/auth/accept-invite",
+    publica: true,
+    manejador: (p) => {
+      const [cuenta, personaId, escenario = "anon"] = String(((p.cuerpo ?? {}) as { token?: unknown }).token ?? "").split("~");
+      const persona = personaId ? resolverPersona(personaId) : null;
+      if (!persona) return fallo(400, "Invitacion invalida");
+      if (cuenta === "existente") {
+        if (!p.persona) return conStatus(409, { code: "staff_invite_requiere_sesion", message: "Ese correo ya tiene una cuenta. Inicia sesión con ella y vuelve a abrir la invitación para aceptarla." });
+        if (p.persona.id !== persona.id) return conStatus(403, { code: "staff_invite_otra_cuenta", message: `Esta invitación es para ${persona.email[0]}***@example.test. Cierra tu sesión y entra con esa cuenta para aceptarla.` });
+      }
+      return sesionDe(persona, escenario, 1);
+    },
+  },
   { metodo: "POST", patron: "/auth/logout", publica: true, manejador: () => ({ ok: true }) },
 ];
