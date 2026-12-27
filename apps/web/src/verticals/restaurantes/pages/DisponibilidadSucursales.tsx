@@ -384,7 +384,7 @@ function DialogoCelda({ edicion, onCerrar, onVolver, onGuardar }: { readonly edi
               </Button>
             </div>
             {celda ? null : (
-              <Button type="button" className="h-14" loading={guardando} onClick={() => void ejecutar({ tipo: "guardar", precio: producto.precioBase, disponible: true })}>
+              <Button type="button" className="h-auto min-h-14 whitespace-normal py-2" loading={guardando} onClick={() => void ejecutar({ tipo: "guardar", precio: producto.precioBase, disponible: true })}>
                 {t("restaurantes.disp.empezar", { sucursal: sucursal.nombre })}
               </Button>
             )}
