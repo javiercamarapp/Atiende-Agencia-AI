@@ -34,7 +34,7 @@ import type { BranchOption } from "../dashboard-client.ts";
 import { etiquetaProcedencia, fetchCarteraKpis, fetchCustomers, fetchDistribucionTier, fetchProcedencias } from "../lib/customers-client.ts";
 import type { CarteraKpisWire, CustomerSummary, DistribucionTierWire, CustomerTier, FrecuenciaCliente, OrdenCartera, ProcedenciasWire, SegmentoCliente } from "../lib/customers-client.ts";
 import { ImportarClientesDialog } from "../components/ImportarClientesDialog.tsx";
-import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, tierBadgeClase } from "../lib/status-tones.ts";
+import { CUSTOMER_TIER_COLOR, CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarClientes } from "../lib/exportar-client.ts";
 import { puedeEn } from "../lib/permisos.ts";
@@ -388,7 +388,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         )}
         {distribucion !== null && distribucion !== "error" && (
           <>
-            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} formato={(v) => String(v)} />}
+            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n], color: CUSTOMER_TIER_COLOR[n] }))} nombrarMayor formato={(v) => String(v)} />}
             {distribucion.withoutTier > 0 && <span className="mb-1 mt-2 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
             {distribucion.metric === "sin_datos" && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinDatos")}</span>}
             {distribucion.metric === "frecuencia" && (

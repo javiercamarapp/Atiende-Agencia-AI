@@ -74,6 +74,13 @@ describe("Dona", () => {
     expect(montar(<Dona segmentos={[]} />).querySelector('[data-testid="grafica-sin-datos"]')).not.toBeNull();
     expect(montar(<Dona segmentos={[{ etiqueta: "A", valor: 0 }]} />).querySelector('[data-testid="grafica-sin-datos"]')).not.toBeNull();
   });
+  it("un segmento con color propio lo lleva en el anillo y en la leyenda; el centro dice de quién es el porcentaje", () => {
+    const el = montar(<Dona nombrarMayor segmentos={[{ etiqueta: "Black", valor: 1, color: "var(--ink)" }, { etiqueta: "Blue", valor: 3 }]} />);
+    const arcos = el.querySelectorAll<SVGCircleElement>(".arc");
+    expect([arcos[0]!.style.stroke, arcos[1]!.style.stroke]).toEqual(["var(--ink)", ""]);
+    expect(el.querySelector<HTMLElement>(".leyenda i")!.style.background).toBe("var(--ink)");
+    expect(el.querySelector(".donut-n")!.textContent + " " + el.querySelector(".donut-s")!.textContent).toBe("75% Blue");
+  });
 });
 
 describe("HBars", () => {

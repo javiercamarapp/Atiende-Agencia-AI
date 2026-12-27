@@ -161,18 +161,19 @@ export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto =
 export interface DonaSegmento {
   readonly etiqueta: string;
   readonly valor: number;
+  readonly color?: string;
 }
 
 /** Reparto de un total: anillo con su leyenda al lado. */
-/** `formato` = la cantidad en su unidad; sin el, la leyenda y el globo dicen solo el porcentaje (nunca un numero crudo). */
-export function Dona({ segmentos, formato, sinDatos }: { segmentos: readonly DonaSegmento[]; formato?: (v: number) => string; sinDatos?: string }) {
+/** `formato` = la cantidad en su unidad; sin el, la leyenda y el globo dicen solo el porcentaje (nunca un numero crudo). `nombrarMayor` = dice al centro de quien es el porcentaje. */
+export function Dona({ segmentos, formato, sinDatos, nombrarMayor = false }: { segmentos: readonly DonaSegmento[]; formato?: (v: number) => string; sinDatos?: string; nombrarMayor?: boolean }) {
   const total = segmentos.reduce((s, x) => s + x.valor, 0);
   if (segmentos.length === 0 || total <= 0) return <SinDatos texto={sinDatos} />;
   const mayor = segmentos.reduce((a, b) => (b.valor > a.valor ? b : a));
   const texto = formato ?? ((v: number) => `${Math.round((v / total) * 100)}%`);
   return (
     <div data-testid="dona" className="row dona-fila min-w-0">
-      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} aria={`Gráfica de dona. ${segmentos.map((x) => `${x.etiqueta}: ${texto(x.valor)}`).join("; ")}.`} formato={texto} />
+      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} centroNota={nombrarMayor ? mayor.etiqueta : undefined} aria={`Gráfica de dona. ${segmentos.map((x) => `${x.etiqueta}: ${texto(x.valor)}`).join("; ")}.`} formato={texto} />
       <Leyenda partes={segmentos} formato={texto} />
     </div>
   );

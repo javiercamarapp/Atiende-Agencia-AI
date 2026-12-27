@@ -45,6 +45,14 @@ export const CUSTOMER_TIER_TONES: Readonly<Record<string, StatusTone>> = {
   BLUE: "info",
 };
 
+/** Color de cada nivel en las gráficas: el de su insignia (tinta, gris, ámbar y azul). */
+export const CUSTOMER_TIER_COLOR: Readonly<Record<"BLACK" | "PLATINUM" | "GOLD" | "BLUE", string>> = {
+  BLACK: "var(--ink)",
+  PLATINUM: "var(--muted-c)",
+  GOLD: "var(--warn)",
+  BLUE: "var(--serie-1)",
+};
+
 /** Clase de token (no paleta cruda) que invierte el badge del tier BLACK: fondo de tinta, texto de fondo. */
 export const TIER_BLACK_CLASE = "border-transparent bg-foreground text-background";
 
