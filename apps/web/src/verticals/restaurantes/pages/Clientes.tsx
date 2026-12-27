@@ -68,7 +68,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const [filtrosDisponibles, setFiltrosDisponibles] = useState(true);
   const [cargandoMas, setCargandoMas] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [kpis, setKpis] = useState<CarteraKpisWire | null>(null);
+  const [kpis, setKpis] = useState<CarteraKpisWire | null | undefined>(undefined);
   const [distribucion, setDistribucion] = useState<DistribucionTierWire | null | "error">(null);
   const [importando, setImportando] = useState(false);
   const [masFiltros, setMasFiltros] = useState(false);
@@ -183,6 +183,9 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const fuentes = procedencias && procedencias.disponible ? procedencias.procedencias : [];
   const hayGym = fuentes.some((f) => f.valor === "gym");
   const k = kpis && kpis.disponible ? kpis : null;
+  /** Quien no ve ventas no recibe cifras ni niveles: no hay nada que esperar. */
+  const esperaCifras = veVentas && kpis === undefined;
+  const esperaNiveles = veVentas && distribucion === null;
   /** Distribucion que sirve para filtrar; `null` = cargando, sin permiso, con error o sin pedidos que clasificar. */
   const niveles = distribucion !== null && distribucion !== "error" && distribucion.metric !== "sin_datos" ? distribucion : null;
   const ocultosActivos = [frecuencia, branchId, procedencia, segmento].filter((x) => x !== "").length;
@@ -205,6 +208,14 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         }
       />
 
+      {/* Mientras llegan, guardan su lugar: los filtros y la lista no saltan. */}
+      {esperaCifras && (
+        <div className="kpis" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="kpi h-[102px]" />
+          ))}
+        </div>
+      )}
       {k && (
         <section aria-label={t("restaurantes.clientes.kpis.aria")} className="kpis" data-testid="cartera-kpis">
           <CifraKpi etiqueta={t("restaurantes.clientes.kpis.clientes")} valor={String(k.total ?? 0)} sub={t("restaurantes.clientes.kpis.carteraTotal")} />
@@ -232,7 +243,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       )}
 
       {veVentas && (
-        <section aria-labelledby="clientes-distribucion-titulo" className="space-y-1.5 max-sm:[&_.chips]:flex-nowrap max-sm:[&_.chips]:overflow-x-auto max-sm:[&_.chip]:shrink-0" data-testid="distribucion-tier">
+        <section aria-labelledby="clientes-distribucion-titulo" className={cn("space-y-1.5 max-sm:[&_.chips]:flex-nowrap max-sm:[&_.chips]:overflow-x-auto max-sm:[&_.chip]:shrink-0", esperaNiveles && "min-h-[58px]")} data-testid="distribucion-tier">
           <h2 id="clientes-distribucion-titulo" className="sr-only">
             {t("restaurantes.clientes.distribucion.titulo")}
           </h2>
@@ -278,7 +289,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           </div>
         </div>
         {/* Quien no recibe la distribucion conserva el selector de nivel. */}
-        {!niveles && (
+        {!niveles && !esperaNiveles && (
           <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.todosNiveles")}</option>
             {NIVELES.map((n) => (

@@ -259,7 +259,8 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
       <PageHeader titulo={t("restaurantes.comandas.titulo")} />
 
       {configError && <EstadoError mensaje={configError} onReintentar={refrescar} />}
-      {!config && !configError && <EstadoCargando etiqueta={t("restaurantes.comandas.cargandoEstado")} />}
+      {/* Una línea, lo mismo que ocupará el aviso: la cola no salta al llegar. */}
+      {!config && !configError && <EstadoCargando lineas={1} className="h-5" etiqueta={t("restaurantes.comandas.cargandoEstado")} />}
 
       {config && (
         <section className="stack" aria-label={t("restaurantes.comandas.estadoAria")}>

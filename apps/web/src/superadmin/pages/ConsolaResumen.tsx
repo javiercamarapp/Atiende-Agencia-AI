@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  cn,
   AreaChartSimple,
   AvisoFila,
   BarChartSimple,
@@ -267,7 +268,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       </div>
       <div className="grid g2">
         <ChartCard titulo={t("superadmin.consola.grafica.operaciones")} subtitulo={etiquetaRango} tamano="S">
-          {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoOperaciones")}</p>}
+          {resumen.estado === "cargando" && <p className="min-h-[200px] text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoOperaciones")}</p>}
           {resumen.estado === "error" && <EstadoError compacto mensaje={resumen.mensaje} onReintentar={recargarResumen} />}
           {resumen.estado === "ok" &&
             (resumen.data.operaciones.valor ? (
@@ -283,7 +284,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
             ))}
         </ChartCard>
         <ChartCard titulo={t("superadmin.consola.grafica.costo")} subtitulo={subtituloCosto} tamano="S">
-          {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoCosto")}</p>}
+          {resumen.estado === "cargando" && <p className="min-h-[200px] text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoCosto")}</p>}
           {resumen.estado === "error" && <EstadoError compacto mensaje={resumen.mensaje} onReintentar={recargarResumen} />}
           {resumen.estado === "ok" &&
             (resumen.data.gastoIa.valor?.serie14d.valor ? (
@@ -364,10 +365,10 @@ function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActiv
   const t = useT(superadminComun, superadminConsola);
   const corridas = agentes.estado === "ok" ? agentes.data.ultimaCorrida.valor : null;
   return (
-    <Card className="p-[18px]" role="region" aria-labelledby="resumen-ultima-corrida">
+    <Card className={cn("p-[18px]", agentes.estado === "cargando" && "min-h-[238px]")} role="region" aria-labelledby="resumen-ultima-corrida">
       <div className="flex items-center justify-between gap-3">
         <SectionLabel id="resumen-ultima-corrida">{t("superadmin.consola.corrida.titulo")}</SectionLabel>
-        <Link to="/superadmin/operacion?tab=salud" className="text-xs font-medium text-primary underline-offset-2 hover:underline">
+        <Link to="/superadmin/operacion?tab=salud" className="toque text-xs font-medium text-primary underline-offset-2 hover:underline">
           {t("superadmin.consola.corrida.verDetalle")}
         </Link>
       </div>
