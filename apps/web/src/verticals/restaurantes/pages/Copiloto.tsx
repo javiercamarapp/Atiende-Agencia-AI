@@ -2,8 +2,8 @@
 // `/v1/restaurantes/:propertyId/admin/chat-datos` (sesion con refresh de `restaurantesAuthContext`). El alcance
 // (organizacion, sucursales, rol) lo decide el servidor a partir del token; aqui solo viaja la sucursal activa en la URL.
 import { useMemo } from "react";
-import { Lock } from "lucide-react";
-import { EstadoVacio, PageContainer, useI18n } from "@atiende/ui";
+import { PageContainer, useI18n } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { general } from "@atiende/ui/i18n/general";
 import { apiBaseUrlFromRequestUrl, withAuthRefresh } from "../../../lib/authed-fetch.ts";
 import { textoSinAccesoEn } from "../../../lib/copiloto/config/idioma.ts";
@@ -23,7 +23,7 @@ export function RestaurantesCopilotoPage(props: RestaurantesShellContext) {
   if (puedeEn(props.role, "ventas.ver")) return <CopilotoConAcceso {...props} />;
   return (
     <PageContainer>
-      <EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={textoSinAccesoEn(COPILOTO_RESTAURANTES, idioma)} tituloNivel1 />
+      <SinAcceso titulo={t("general.sinAcceso.titulo")} mensaje={textoSinAccesoEn(COPILOTO_RESTAURANTES, idioma)} nivel={1} />
     </PageContainer>
   );
 }

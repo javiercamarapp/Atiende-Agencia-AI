@@ -1,10 +1,11 @@
 // CFO-07 · piezas compartidas de las pestañas del CFO: chip de confianza, avisos del servicio, estados de carga y aviso de no sustitución.
 import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { LockKeyhole, PlugZap } from "lucide-react";
+import { PlugZap } from "lucide-react";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, Confianza, VistaCfoBase } from "@atiende/domain-restaurantes/cfo";
 import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, Popover, PopoverContent, PopoverTrigger, StatusBadge, useI18n, useT } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import type { StatusTone } from "@atiende/ui";
 import { ETIQUETA_CONFIANZA } from "./formato.ts";
@@ -91,7 +92,7 @@ export function AvisoNoSustitucion({ texto }: { readonly texto?: string }) {
 /** `pantallaCompleta`: sustituye a toda la pagina CFO (sin su encabezado), asi que su titulo es el nivel 1 de la pantalla. */
 export function SinAccesoCfo({ pantallaCompleta = false }: { readonly pantallaCompleta?: boolean }) {
   const t = useT(restaurantesCfo);
-  return <EstadoVacio icon={LockKeyhole} titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} tituloNivel1={pantallaCompleta} />;
+  return <SinAcceso titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} nivel={pantallaCompleta ? 1 : 2} />;
 }
 
 export function NoDisponibleCfo() {

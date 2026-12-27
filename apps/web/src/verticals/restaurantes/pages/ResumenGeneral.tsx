@@ -8,13 +8,13 @@
 // Copiloto de restaurantes, cuyo alcance de datos ya es el de la membresia (todas las sucursales para el dueño), nunca la sucursal activa.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Lock } from "lucide-react";
 import { Button, Card, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, LogoNegocio, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT, conPct } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { BarraConMarca } from "@atiende/ui/plan/BarraConMarca";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
 import { nombreTitular } from "../cfo/formato.ts";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import { CfoNoDisponibleError, CfoSinAccesoError, fetchResumen, type ContextoCfo } from "../cfo/cfo-client.ts";
 import { enlaceDeAccion } from "../cfo/contexto.ts";
 import { ATAJOS_RANGO, atajoActivo, escribirFiltros, hoyLocal, leerFiltros, rangoElegido, type FiltrosCfo } from "../cfo/filtros-url.ts";
@@ -49,7 +49,7 @@ export function ResumenGeneralPage(props: ResumenGeneralPageProps) {
   if (!puedeEn(props.role, "cfo.ver")) {
     return (
       <PageContainer>
-        <EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 />
+        <SinAcceso titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} nivel={1} />
       </PageContainer>
     );
   }
@@ -108,7 +108,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   const textoRango = (r: { readonly desde: string; readonly hasta: string }) => (r.desde === r.hasta ? fecha(r.hasta, "media") : `${fecha(r.desde, r.desde.slice(0, 4) === r.hasta.slice(0, 4) ? "diaMes" : "media")} – ${fecha(r.hasta, "media")}`);
 
   if (carga.fase === "cargando") return <PageContainer><EstadoCargando etiqueta={t("general.cargando")} /></PageContainer>;
-  if (carga.fase === "sin_acceso") return <PageContainer><EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 /></PageContainer>;
+  if (carga.fase === "sin_acceso") return <PageContainer><SinAcceso titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} nivel={1} /></PageContainer>;
   if (carga.fase === "no_disponible") return <PageContainer><EstadoVacio imagen="fachada" titulo={t("general.noDisponible.titulo")} mensaje={t("general.noDisponible.mensaje")} /></PageContainer>;
   if (carga.fase === "error") return <PageContainer><EstadoError titulo={t("general.error.titulo")} mensaje={t("general.error.mensaje")} onReintentar={() => setIntento((n) => n + 1)} /></PageContainer>;
 
