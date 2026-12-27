@@ -42,4 +42,9 @@ describe("capa de arranque en una pantalla que se actualiza sola", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(document.documentElement.dataset.arranque).toBe("suelto");
   });
+  it("el mapa de En vivo cargando no la detiene: las cifras ya se pueden leer", async () => {
+    document.querySelector("main")!.innerHTML = '<figure data-testid="mapa-base"><div aria-busy="true"></div></figure>';
+    await vi.advanceTimersByTimeAsync(ARRANQUE_ESTABLE_MS + 100);
+    expect(document.documentElement.dataset.arranque).toBe("suelto");
+  });
 });
