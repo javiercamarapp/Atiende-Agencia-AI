@@ -19,9 +19,17 @@ const S: Seguimiento = {
 
 describe("llegada", () => {
   it("por la ruta solo con viaje directo y posición reciente", () => {
-    expect(llegadaDe(S, 290, AHORA)).toEqual({ tipo: "minutos", minutos: 5 });
-    expect(llegadaDe({ ...S, viajeDirecto: false }, 290, AHORA)).toEqual({ tipo: "sin_dato" });
-    const vieja = { ...S, repartidor: { nombre: "R", ubicacion: { ...S.repartidor!.ubicacion!, antiguedadS: 400 } } };
+    const exacto = { ...S, destino: { lat: 20.98, lng: -89.61, aproximado: false } };
+    expect(llegadaDe(exacto, 290, AHORA)).toEqual({ tipo: "minutos", minutos: 5 });
+    // Los segundos se cuentan desde el aviso del GPS, no desde que se abre la página.
+    expect(llegadaDe(exacto, 290, AHORA, 60)).toEqual({ tipo: "minutos", minutos: 4 });
+    // Sin conexión un rato: la posición ya no sostiene los minutos y la moto se atenúa.
+    expect(llegadaDe(exacto, 290, AHORA, 130)).toEqual({ tipo: "sin_dato" });
+    expect(geometriaSeguimiento(exacto, { domicilio: "", repartidor: "" }, true).puntos.at(-1)).toMatchObject({ id: "repartidor", desactualizado: true });
+    // El centro de la colonia no es su puerta.
+    expect(llegadaDe(S, 290, AHORA)).toEqual({ tipo: "sin_dato" });
+    expect(llegadaDe({ ...exacto, viajeDirecto: false }, 290, AHORA)).toEqual({ tipo: "sin_dato" });
+    const vieja = { ...exacto, repartidor: { nombre: "R", ubicacion: { ...S.repartidor!.ubicacion!, antiguedadS: 400 } } };
     expect(llegadaDe(vieja, 290, AHORA)).toEqual({ tipo: "sin_dato" });
   });
 

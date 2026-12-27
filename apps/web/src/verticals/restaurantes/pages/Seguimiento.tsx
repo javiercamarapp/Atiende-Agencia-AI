@@ -13,7 +13,7 @@ import { useDocumentTitle } from "../../../shell/use-document-title.ts";
 import { useLecturaViva, useSegundosDesde } from "../components/envivo/useLecturaViva.ts";
 import { useEscritorio } from "../components/operacion/useEscritorio.ts";
 import { textoAntiguedad } from "../lib/en-vivo-presentacion.ts";
-import { fetchSeguimiento, llegadaDe, pasosSeguimiento } from "../lib/seguimiento-client.ts";
+import { POSICION_VIEJA_S, fetchSeguimiento, llegadaDe, pasosSeguimiento } from "../lib/seguimiento-client.ts";
 import type { Seguimiento } from "../lib/seguimiento-client.ts";
 
 const MapaBase = lazy(() => import("@atiende/ui/mapa").then((m) => ({ default: m.MapaBase })));
@@ -21,8 +21,6 @@ const MapaBase = lazy(() => import("@atiende/ui/mapa").then((m) => ({ default: m
 export const SONDEO_SEGUIMIENTO_MS = 15_000;
 /** Ya terminado solo se vuelve a mirar de vez en cuando (el repartidor puede deshacer una entrega marcada por error). */
 const SONDEO_TERMINADO_MS = 120_000;
-/** Después de esto la moto se ve atenuada: es la última posición, no la de ahora. */
-const POSICION_VIEJA_S = 120;
 
 /** El enlace es de una persona: que ningún buscador lo guarde (además de la cabecera del servidor). */
 function useNoIndexar() {
@@ -35,15 +33,15 @@ function useNoIndexar() {
   }, []);
 }
 
-/** Puntos y recorrido (pura). Solo coordenadas que mandó el servidor. */
-export function geometriaSeguimiento(s: Seguimiento, textos: { readonly domicilio: string; readonly repartidor: string }): { readonly puntos: PuntoMapa[]; readonly lineas: LineaMapa[] } {
+/** Puntos y recorrido (pura). Solo coordenadas que mandó el servidor. `vieja` = pasó el tope desde ese aviso, aunque el sondeo lleve rato fallando. */
+export function geometriaSeguimiento(s: Seguimiento, textos: { readonly domicilio: string; readonly repartidor: string }, vieja = (s.repartidor?.ubicacion?.antiguedadS ?? 0) > POSICION_VIEJA_S): { readonly puntos: PuntoMapa[]; readonly lineas: LineaMapa[] } {
   const puntos: PuntoMapa[] = [];
   if (s.sucursal) puntos.push({ id: "restaurante", tipo: "sucursal", lat: s.sucursal.lat, lng: s.sucursal.lng, titulo: s.restaurante });
   if (s.destino) puntos.push({ id: "domicilio", tipo: "cliente", lat: s.destino.lat, lng: s.destino.lng, titulo: textos.domicilio, aproximado: s.destino.aproximado });
   const u = s.repartidor?.ubicacion;
   if (!u) return { puntos, lineas: [] };
   const atMs = Date.parse(u.recordedAt);
-  puntos.push({ id: "repartidor", tipo: "repartidor", lat: u.lat, lng: u.lng, titulo: s.repartidor?.nombre ?? textos.repartidor, desactualizado: u.antiguedadS > POSICION_VIEJA_S, rumbo: u.rumbo, atMs });
+  puntos.push({ id: "repartidor", tipo: "repartidor", lat: u.lat, lng: u.lng, titulo: s.repartidor?.nombre ?? textos.repartidor, desactualizado: vieja, rumbo: u.rumbo, atMs });
   const lineas: LineaMapa[] = s.destino ? [{ id: "entrega", desde: { lat: u.lat, lng: u.lng }, hasta: { lat: s.destino.lat, lng: s.destino.lng }, sigueA: "repartidor", desdeMs: atMs }] : [];
   return { puntos, lineas };
 }
@@ -80,11 +78,12 @@ function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readon
   const t = useT(restaurantesSeguimiento);
   const escritorio = useEscritorio();
   const desdeConsulta = useSegundosDesde(recibidoAt) ?? 0;
-  const { puntos, lineas } = useMemo(() => geometriaSeguimiento(s, { domicilio: t("restaurantes.seguimiento.mapa.domicilio"), repartidor: t("restaurantes.seguimiento.mapa.repartidor") }), [s, t]);
+  const vieja = (s.repartidor?.ubicacion?.antiguedadS ?? 0) + desdeConsulta > POSICION_VIEJA_S;
+  const { puntos, lineas } = useMemo(() => geometriaSeguimiento(s, { domicilio: t("restaurantes.seguimiento.mapa.domicilio"), repartidor: t("restaurantes.seguimiento.mapa.repartidor") }, vieja), [s, t, vieja]);
   const rutas = useRutas(lineas);
   const ruta = rutas.get("entrega");
   const faltan = ruta ? metrosRestantes(ruta).at(-1) : undefined;
-  const llegada = llegadaDe(s, ruta && faltan !== undefined ? segundosParaLlegar(faltan, ruta.porCalle, ruta.velocidadMps) : null, Date.now());
+  const llegada = llegadaDe(s, ruta && faltan !== undefined ? segundosParaLlegar(faltan, ruta.porCalle, ruta.velocidadMps) : null, Date.now(), desdeConsulta);
   const nombre = s.repartidor?.nombre ?? null;
   const u = s.repartidor?.ubicacion ?? null;
 

@@ -77,6 +77,9 @@ export function pasosSeguimiento(paso: PasoSeguimiento): readonly { readonly id:
   return ORDEN.map((id, i) => ({ id, estado: i < actual ? "hecho" : i === actual ? "actual" : "falta" }));
 }
 
+/** Después de esto la posición es la última conocida, no la de ahora: la moto se atenúa y ya no se cuentan minutos. */
+export const POSICION_VIEJA_S = 120;
+
 export type Llegada =
   | { readonly tipo: "minutos"; readonly minutos: number }
   | { readonly tipo: "hora"; readonly iso: string }
@@ -85,11 +88,13 @@ export type Llegada =
 
 /**
  * Llegada que se puede sostener con datos: por la ruta (distancia por calle y velocidad vista) solo si el viaje es directo y la posición es de hace
- * menos de 2 minutos; si no, la hora que dio el restaurante; si no hay ninguna, se dice.
+ * menos de 2 minutos; si no, la hora que dio el restaurante; si no hay ninguna, se dice. Con un destino que es el centro de la colonia no se cuentan
+ * minutos (misma regla que el panel): la ruta no termina en su puerta. `segundosDesdeConsulta` envejece la posición si el sondeo falla.
  */
-export function llegadaDe(s: Pick<Seguimiento, "llegadaEstimadaAt" | "viajeDirecto" | "repartidor" | "demostracion">, segundosPorRuta: number | null, ahoraMs: number): Llegada {
-  const antiguedad = s.repartidor?.ubicacion?.antiguedadS ?? Infinity;
-  if (!s.demostracion && s.viajeDirecto && antiguedad <= 120 && segundosPorRuta !== null) return { tipo: "minutos", minutos: Math.max(1, Math.ceil(segundosPorRuta / 60)) };
+export function llegadaDe(s: Pick<Seguimiento, "llegadaEstimadaAt" | "viajeDirecto" | "repartidor" | "demostracion" | "destino">, segundosPorRuta: number | null, ahoraMs: number, segundosDesdeConsulta = 0): Llegada {
+  const antiguedad = (s.repartidor?.ubicacion?.antiguedadS ?? Infinity) + segundosDesdeConsulta;
+  const conRuta = !s.demostracion && s.viajeDirecto && s.destino?.aproximado === false && antiguedad <= POSICION_VIEJA_S && segundosPorRuta !== null;
+  if (conRuta) return { tipo: "minutos", minutos: Math.max(1, Math.ceil((segundosPorRuta - antiguedad) / 60)) };
   const ms = s.llegadaEstimadaAt ? Date.parse(s.llegadaEstimadaAt) : Number.NaN;
   if (Number.isNaN(ms)) return { tipo: "sin_dato" };
   return { tipo: ms >= ahoraMs ? "hora" : "retraso", iso: s.llegadaEstimadaAt! };
