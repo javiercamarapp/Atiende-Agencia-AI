@@ -134,7 +134,7 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (newPassword === body.currentPassword) throw Errors.validation("La contraseña nueva debe ser distinta de la actual.");
 
     const userId = c.get("userId");
-    const allowed = await rateLimit(`auth:change-password:${requestActor(c.req.raw, userId)}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:login" });
+    const allowed = await rateLimit(`auth:reautenticar:${userId}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:login" });
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
     const staff = await deps.coreRepo.findStaffById(userId);

@@ -6,14 +6,14 @@ import { verifyPassword } from "@atiende/db";
 import type { StaffUserRow } from "@atiende/db";
 import type { AppDeps } from "./deps.ts";
 import { Errors } from "./errors.ts";
-import { requestActor } from "./http-security.ts";
 
+/** Por cuenta y no por IP: quien prueba contraseñas con una sesión abierta no estrena intentos al cambiar de red. */
 const INTENTOS = { max: 10, windowMs: 5 * 60_000 } as const;
 
 /** Exige la contrasena actual. Una cuenta sin contrasena primero crea una por correo («Olvide mi contrasena»): ese correo es su prueba. */
 export async function exigirContrasenaActual(deps: AppDeps, c: Context<CoreAuthHonoEnv>, password: unknown): Promise<StaffUserRow> {
   const userId = c.get("userId");
-  const permitido = await rateLimit(`auth:reautenticar:${requestActor(c.req.raw, userId)}`, INTENTOS.max, INTENTOS.windowMs, { category: "auth:login" });
+  const permitido = await rateLimit(`auth:reautenticar:${userId}`, INTENTOS.max, INTENTOS.windowMs, { category: "auth:login" });
   if (!permitido) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
   const staff = await deps.coreRepo.findStaffById(userId);
   if (!staff) throw Errors.unauthorized();

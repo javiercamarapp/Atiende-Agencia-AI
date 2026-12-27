@@ -129,7 +129,7 @@ export function authCuentaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const userId = c.get("userId");
     const body = await readJsonCapped<{ identityId?: unknown; password?: unknown }>(c.req.raw, 4 * 1024);
     if (typeof body.identityId !== "string" || !UUID_RE.test(body.identityId)) throw Errors.validation("identityId inválido.");
-    const allowed = await rateLimit(`auth:google-desvincular:${requestActor(c.req.raw, userId)}`, PASSWORD_RATE_LIMIT.max, PASSWORD_RATE_LIMIT.windowMs, { category: "auth:login" });
+    const allowed = await rateLimit(`auth:reautenticar:${userId}`, PASSWORD_RATE_LIMIT.max, PASSWORD_RATE_LIMIT.windowMs, { category: "auth:login" });
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
     if (!deps.staffSecurityRepo) throw noDisponible();
     const repo = deps.staffSecurityRepo;
