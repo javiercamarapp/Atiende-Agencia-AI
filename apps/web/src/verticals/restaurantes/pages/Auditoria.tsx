@@ -255,7 +255,7 @@ function Cambio({ item, sucursales }: { readonly item: AuditLogEntry; readonly s
   const { nombre, nota } = quien(item, t);
   const { antes, despues } = textoCambio(item, sucursales);
   const campo = textoCampo(item.campo);
-  const cambio = antes !== null || despues !== null ? t("restaurantes.auditoria.cambio", { antes: antes ?? "—", despues: despues ?? "—" }) : null;
+  const cambio = antes !== null || despues !== null ? `${antes ?? "—"} → ${despues ?? "—"}` : null;
   return (
     <div className="flex gap-3 text-ui">
       <time dateTime={item.creadoEn} className="w-20 shrink-0 tabular-nums text-muted-foreground">
