@@ -17,10 +17,10 @@
 // para el estado de cada invitación, `useConfirm` para la baja y `PageContainer` como
 // contenedor. Todos los gates de rol, fetches y payloads de abajo son los MISMOS.
 import { useEffect, useState } from "react";
-import { notify, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
+import { notify, Avatar, AvatarFallback, Button, Callout, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, Plegado, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
-import { Copy, Smartphone, UserPlus, UserRoundCog } from "lucide-react";
+import { Copy, MoreHorizontal, Smartphone, UserMinus, UserPlus, UserRoundCog } from "lucide-react";
 import {
   createStaffInvite,
   fetchOrgMembers,
@@ -54,6 +54,15 @@ const ESTADO_INVITACION = etiquetasTraducidas<"pending" | "accepted" | "revoked"
 
 const ROLE_OPTIONS: readonly StaffVerticalRole[] = ["admin", "staff", "repartidor", "owner"];
 
+/** Orden del directorio: de quien más puede a quien menos. */
+const GRUPOS = ["owner", "admin", "staff", "repartidor"] as const;
+
+/** «Lucía Xool» -> «LX»; un solo nombre, su primera letra. */
+export function iniciales(nombre: string): string {
+  const partes = nombre.trim().split(/\s+/).filter(Boolean);
+  return `${partes[0]?.[0] ?? ""}${partes.length > 1 ? partes[partes.length - 1]![0] : ""}`.toUpperCase();
+}
+
 const INVITE_STATUS_TONE: Readonly<Record<string, StatusTone>> = {
   pending: "warning",
   accepted: "success",
@@ -67,6 +76,16 @@ const enlaceInvitacion = (inviteToken: string): string => `${window.location.ori
 function statusLabel(status: string): string {
   if (status === "pending" || status === "accepted" || status === "revoked" || status === "expired") return ESTADO_INVITACION[status];
   return status;
+}
+
+interface Persona {
+  readonly id: string;
+  readonly nombre: string;
+  readonly correo: string;
+  readonly rol: StaffVerticalRole;
+  /** `null` = quien mira no administra al equipo (solo ve repartidores). */
+  readonly miembro: OrgMember | null;
+  readonly repartidor: RepartidorMember | null;
 }
 
 export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: RestaurantesShellContext) {
@@ -266,6 +285,94 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     }
   }
 
+  // Cada persona una sola vez: quien reparte trae en su mismo renglón el celular de acceso y su perfil.
+  const deReparto = new Map((repartidores ?? []).map((r) => [r.id, r]));
+  const listas = canManage ? members !== null && repartidores !== null : repartidores !== null;
+  const personas: readonly Persona[] | null = listas
+    ? [
+        ...(members ?? []).map((m) => ({ id: m.id, nombre: m.fullName, correo: m.email, rol: m.verticalRole, miembro: m, repartidor: deReparto.get(m.id) ?? null })),
+        ...(repartidores ?? []).filter((r) => !members?.some((m) => m.id === r.id)).map((r) => ({ id: r.id, nombre: r.fullName, correo: r.email, rol: "repartidor" as const, miembro: null, repartidor: r })),
+      ]
+    : null;
+
+  function filaPersona({ id, nombre, correo, miembro: m, repartidor }: Persona) {
+    const esUnoMismo = correo === staffEmail;
+    return (
+      <div key={id} className="fila">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar className="size-9 shrink-0" aria-hidden="true">
+            <AvatarFallback className="text-xs font-semibold">{iniciales(nombre || correo)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="li-t">{nombre}</p>
+            <p className="mt-0.5 break-all text-xs text-muted-foreground">
+              {correo}
+              {esUnoMismo ? ` · ${t("restaurantes.staff.tu")}` : ""}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {repartidor && telefonos && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setTelefonoDe(repartidor)}>
+              <Smartphone />
+              {telefonos.has(id) ? t("restaurantes.staff.celularValor", { telefono: telefonos.get(id) ?? "" }) : t("restaurantes.staff.celularAcceso")}
+            </Button>
+          )}
+          {repartidor && canManage && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setPerfilDe(repartidor)}>
+              <UserRoundCog />
+              {t("restaurantes.staff.perfil")}
+            </Button>
+          )}
+          {m?.perfilOperativo && (
+            <Selector
+              aria-label={t("restaurantes.staff.perfil.de", { nombre })}
+              value={m.perfilOperativo}
+              disabled={savingRoleId === m.id}
+              onChange={(e) => void handlePerfil(m, e.target.value as PerfilOperativo)}
+              wrapperClassName="w-auto min-w-36"
+            >
+              <option value="encargado">{t("restaurantes.staff.perfil.encargado")}</option>
+              <option value="cajero">{t("restaurantes.staff.perfil.cajero")}</option>
+            </Selector>
+          )}
+          {m && (
+            <Selector
+              aria-label={t("restaurantes.staff.rolDe", { nombre })}
+              value={m.verticalRole}
+              disabled={savingRoleId === m.id}
+              onChange={(e) => void handleRoleChange(m, e.target.value as StaffVerticalRole)}
+              wrapperClassName="w-auto min-w-40"
+            >
+              {ROLE_OPTIONS.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </Selector>
+          )}
+          {/* Nadie se da de baja a sí mismo: en la fila propia no se ofrece (el hueco conserva la alineación). */}
+          {m && esUnoMismo ? <span className="hidden w-7 md:block" aria-hidden="true" /> : null}
+          {m && !esUnoMismo ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon-sm" loading={removingId === m.id} aria-label={t("restaurantes.staff.masDe", { nombre })}>
+                  <MoreHorizontal aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void handleRemove(m)}>
+                  <UserMinus aria-hidden="true" />
+                  {t("restaurantes.staff.darDeBaja")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <PageContainer padding="none">
       <PageHeader
@@ -297,145 +404,66 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
         </Callout>
       )}
 
-      <div className={canManage ? "grid g32 items-start" : "stack"}>
-      {canManage && (
-        <section className="flex flex-col gap-2">
-          <h2 className="sec-t">{t("restaurantes.staff.activo")}</h2>
-          <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.staff.activoAyuda")}</p>
-          {!members && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoStaff")} />}
-          {members && members.length === 0 && <EstadoVacio mensaje={t("restaurantes.staff.sinStaff")} />}
-          {members && members.length > 0 && (
-            <div className="card filas">
-              {members.map((m) => {
-                const esUnoMismo = m.email === staffEmail;
-                return (
-                  <div key={m.id} className="fila">
-                      <div>
-                        <p className="li-t">{m.fullName}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{m.email}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Selector
-                          aria-label={t("restaurantes.staff.rolDe", { nombre: m.fullName })}
-                          value={m.verticalRole}
-                          disabled={savingRoleId === m.id}
-                          onChange={(e) => void handleRoleChange(m, e.target.value as StaffVerticalRole)}
-                          wrapperClassName="w-auto min-w-40"
-                        >
-                          {ROLE_OPTIONS.map((r) => (
-                            <option key={r} value={r}>
-                              {ROLE_LABELS[r]}
-                            </option>
-                          ))}
-                        </Selector>
-                        {m.perfilOperativo && (
-                          <Selector
-                            aria-label={t("restaurantes.staff.perfil.de", { nombre: m.fullName })}
-                            value={m.perfilOperativo}
-                            disabled={savingRoleId === m.id}
-                            onChange={(e) => void handlePerfil(m, e.target.value as PerfilOperativo)}
-                            wrapperClassName="w-auto min-w-36"
-                          >
-                            <option value="encargado">{t("restaurantes.staff.perfil.encargado")}</option>
-                            <option value="cajero">{t("restaurantes.staff.perfil.cajero")}</option>
-                          </Selector>
-                        )}
-                        <Button
-                          type="button"
-                          variant="danger"
-                          size="sm"
-                          onClick={() => void handleRemove(m)}
-                          loading={removingId === m.id}
-                          disabled={esUnoMismo}
-                          title={esUnoMismo ? t("restaurantes.staff.noTiMismo") : undefined}
-                        >
-                          {t("restaurantes.staff.darDeBaja")}
-                        </Button>
-                      </div>
-                    </div>
-                );
-              })}
-            </div>
-          )}
-          {members?.some((m) => m.perfilOperativo) && (
-            <div className="sub text-sm" data-testid="explica-perfiles">
-              <p className="m-0 font-semibold text-foreground">{t("restaurantes.staff.perfil.titulo")}</p>
-              <p className="m-0 mt-1 text-muted-foreground">
-                <b className="text-foreground">{t("restaurantes.staff.perfil.encargado")}:</b> {t("restaurantes.staff.perfil.encargadoPuede")}
-              </p>
-              <p className="m-0 mt-1 text-muted-foreground">
-                <b className="text-foreground">{t("restaurantes.staff.perfil.cajero")}:</b> {t("restaurantes.staff.perfil.cajeroPuede")}
-              </p>
-            </div>
-          )}
-        </section>
-      )}
-      <div className="stack min-w-0">
-      {canManage && (
-        <section className="flex flex-col gap-2">
-          <h2 className="sec-t">{t("restaurantes.staff.pendientes")}</h2>
-          {!invites && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoInvitaciones")} />}
-          {invites && invites.length === 0 && <p className="card m-0 px-[18px] py-3 text-ui text-muted-foreground">{t("restaurantes.staff.sinInvitaciones")}</p>}
-          {invites && invites.length > 0 && (
-            <div className="card filas">
-              {invites.map((inv) => (
-                <div key={inv.id} className="fila">
-                    <div>
-                      <p className="li-t">{inv.email}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                        <StatusBadge tone="neutral" dot={false}>{ROLE_LABELS[inv.verticalRole]}</StatusBadge>
-                        <StatusBadge tone={statusTone(INVITE_STATUS_TONE, inv.status)}>{statusLabel(inv.status)}</StatusBadge>
-                        <span>{t("restaurantes.staff.expira", { fecha: fechaCortaHoraEsMx(inv.expiresAt) })}</span>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => void handleRevoke(inv)}
-                      loading={revokingId === inv.id}
-                    >
-                      {t("restaurantes.staff.revocar")}
-                    </Button>
-                  </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-      <section className="flex flex-col gap-2">
-        <h2 className="sec-t">{t("restaurantes.staff.repartidoresActivos")}</h2>
-        {!repartidores && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoRepartidores")} />}
-        {repartidores && repartidores.length === 0 && <p className="card m-0 px-[18px] py-3 text-ui text-muted-foreground">{t("restaurantes.staff.sinRepartidores")}</p>}
-        {repartidores && repartidores.length > 0 && (
+      {canManage && invites && invites.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="staff-pendientes">
+          <h2 id="staff-pendientes" className="sec-t">{t("restaurantes.staff.pendientes")}</h2>
           <div className="card filas">
-            {repartidores.map((r) => (
-              <div key={r.id} className="fila">
-                  <div>
-                    <p className="li-t">{r.fullName}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{r.email}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {telefonos && (
-                      <Button type="button" variant="outline" size="sm" onClick={() => setTelefonoDe(r)}>
-                        <Smartphone />
-                        {telefonos.has(r.id) ? t("restaurantes.staff.celularValor", { telefono: telefonos.get(r.id) ?? "" }) : t("restaurantes.staff.celularAcceso")}
-                      </Button>
-                    )}
-                    {canManage && (
-                      <Button type="button" variant="outline" size="sm" onClick={() => setPerfilDe(r)}>
-                        <UserRoundCog />
-                        {t("restaurantes.staff.perfil")}
-                      </Button>
-                    )}
+            {invites.map((inv) => (
+              <div key={inv.id} className="fila">
+                <div>
+                  <p className="li-t">{inv.email}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    <span>{ROLE_LABELS[inv.verticalRole]}</span>
+                    <StatusBadge tone={statusTone(INVITE_STATUS_TONE, inv.status)}>{statusLabel(inv.status)}</StatusBadge>
+                    <span>{t("restaurantes.staff.expira", { fecha: fechaCortaHoraEsMx(inv.expiresAt) })}</span>
                   </div>
                 </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => void handleRevoke(inv)} loading={revokingId === inv.id}>
+                  {t("restaurantes.staff.revocar")}
+                </Button>
+              </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-2" aria-labelledby="staff-directorio">
+        <h2 id="staff-directorio" className="sec-t">{t(canManage ? "restaurantes.staff.activo" : "restaurantes.staff.repartidoresActivos")}</h2>
+        {canManage && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.staff.activoAyuda")}</p>}
+        {!personas && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoStaff")} />}
+        {personas && personas.length === 0 && <EstadoVacio imagen="equipo" titulo={t("restaurantes.staff.titulo")} mensaje={t(canManage ? "restaurantes.staff.sinStaff" : "restaurantes.staff.sinRepartidores")} />}
+        {personas && personas.length > 0 && (
+          <div className="card overflow-hidden">
+            {GRUPOS.map((g) => {
+              const suyas = personas.filter((p) => p.rol === g);
+              return suyas.length === 0 ? null : (
+                <section key={g} aria-labelledby={`staff-grupo-${g}`} className="border-t border-border first:border-t-0">
+                  {canManage && (
+                    <h3 id={`staff-grupo-${g}`} className="bg-canvas px-[18px] py-2 text-xs font-semibold text-muted-foreground">
+                      {t(g === "repartidor" ? "restaurantes.staff.repartidoresActivos" : `restaurantes.staff.grupo.${g}`)} · {suyas.length}
+                    </h3>
+                  )}
+                  <div className="filas">{suyas.map(filaPersona)}</div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+        {members?.some((m) => m.perfilOperativo) && (
+          <div className="card px-[18px] py-1" data-testid="explica-perfiles">
+            <Plegado titulo={t("restaurantes.staff.perfil.titulo")}>
+              <div className="pb-2 text-sm text-muted-foreground">
+                <p className="m-0">
+                  <b className="text-foreground">{t("restaurantes.staff.perfil.encargado")}:</b> {t("restaurantes.staff.perfil.encargadoPuede")}
+                </p>
+                <p className="m-0 mt-1">
+                  <b className="text-foreground">{t("restaurantes.staff.perfil.cajero")}:</b> {t("restaurantes.staff.perfil.cajeroPuede")}
+                </p>
+              </div>
+            </Plegado>
           </div>
         )}
       </section>
-      </div>
-      </div>
       <FormDialog
         open={dialogoInvitar}
         onOpenChange={setDialogoInvitar}

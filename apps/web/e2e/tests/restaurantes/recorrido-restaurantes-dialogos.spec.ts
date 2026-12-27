@@ -34,8 +34,13 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
 
   test("Staff > Dar de baja a Ramon Uc: Cancelar y Escape no escriben; confirmar hace un DELETE", async ({ page, mock, vigilante }) => {
     await ir(page, "/staff");
-    const fila = page.locator("xpath=//p[normalize-space()='Ramon Uc']/../..");
-    const baja = fila.getByRole("button", { name: "Dar de baja" });
+    // «Dar de baja» vive en el menú «Más acciones» de la persona.
+    const baja = {
+      click: async () => {
+        await page.getByRole("button", { name: "Más acciones de Ramon Uc" }).click();
+        await page.getByRole("menuitem", { name: "Dar de baja" }).click();
+      },
+    };
     await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, ...SIN_FOCO });
     await baja.click();
     await dialogo(page, /Dar de baja a/).getByRole("button", { name: "Dar de baja" }).click();
