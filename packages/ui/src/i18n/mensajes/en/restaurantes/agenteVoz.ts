@@ -16,6 +16,8 @@ export const restaurantesAgenteVozEn: Traduccion<typeof restaurantesAgenteVoz> =
   "restaurantes.agenteVoz.error.cargarConversaciones": "Couldn't load the conversations.",
   "restaurantes.agenteVoz.error.guardar": "Couldn't save the changes.",
   "restaurantes.agenteVoz.titulo": "Voice agent",
+  "restaurantes.agenteVoz.sinAcceso": "Owner or administrator only",
+  "restaurantes.agenteVoz.soloGestion": "The owner or an administrator sets up the voice agent.",
   "restaurantes.agenteVoz.subtitulo": "How it answers this branch’s calls.",
   "restaurantes.agenteVoz.secciones": "Voice agent sections",
   "restaurantes.agenteVoz.avisoServicio": "The voice service is not active on your account yet. Changes can’t be saved for now.",

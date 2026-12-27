@@ -16,6 +16,8 @@ export const restaurantesAgenteVoz = {
   "restaurantes.agenteVoz.error.cargarConversaciones": "No se pudieron cargar las conversaciones.",
   "restaurantes.agenteVoz.error.guardar": "No se pudieron guardar los cambios.",
   "restaurantes.agenteVoz.titulo": "Agente de voz",
+  "restaurantes.agenteVoz.sinAcceso": "Solo para dueño o administrador",
+  "restaurantes.agenteVoz.soloGestion": "El agente de voz lo configura el dueño o un administrador.",
   "restaurantes.agenteVoz.subtitulo": "Cómo contesta las llamadas de esta sucursal.",
   "restaurantes.agenteVoz.secciones": "Secciones del agente de voz",
   "restaurantes.agenteVoz.avisoServicio": "El servicio de voz todavía no está activo en tu cuenta. Por ahora no se pueden guardar cambios.",

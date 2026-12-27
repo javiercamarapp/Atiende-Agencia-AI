@@ -16,9 +16,6 @@ import { formatoMxn, pesosACentavos } from "../voz/formato-kpi.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const ROLES_CAMPANAS: ReadonlySet<string> = new Set(["owner", "admin"]);
-// Codigos de rol y nombre tecnico de plantilla de Meta: se muestran tal cual en los dos idiomas (no son texto de interfaz).
-const ROL_OWNER = "owner";
-const ROL_ADMIN = "admin";
 const PLANTILLA_EJEMPLO = "reactivacion_promo";
 
 const TONO_ESTADO: Readonly<Record<EstadoCampana, "info" | "success" | "neutral" | "warning">> = { borrador: "info", aprobada: "success", rechazada: "neutral", expirada: "warning" };
@@ -107,7 +104,7 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
 
       {!puedeVer ? (
         <Callout tone="info">
-          {t("restaurantes.campanas.soloRoles.antes")}<strong className="text-foreground">{ROL_OWNER}</strong>/<strong className="text-foreground">{ROL_ADMIN}</strong>{t("restaurantes.campanas.soloRoles.despues")}<strong className="text-foreground">{role}</strong>.
+          {t("restaurantes.campanas.soloDueno")}
         </Callout>
       ) : datos.estado === "cargando" ? (
         <EstadoCargando etiqueta={t("restaurantes.campanas.cargando")} />

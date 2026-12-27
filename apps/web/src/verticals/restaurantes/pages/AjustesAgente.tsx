@@ -51,7 +51,19 @@ function SelectorTemperatura({ nombre, etiqueta, valor, onCambio, deshabilitado 
   );
 }
 
-export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, capacidades }: AjustesAgentePageProps) {
+/** Igual que en Agente de voz: solo dueño o administrador; a los demas no se les piden datos que el servidor rechaza. */
+export function AjustesAgentePage(props: AjustesAgentePageProps) {
+  const t = useT(restaurantesAjustesAgente);
+  if (props.role === "owner" || props.role === "admin") return <AjustesAgenteContenido {...props} />;
+  return (
+    <PageContainer padding="none">
+      <PageHeader titulo={t("restaurantes.ajustesAgente.titulo")} />
+      <EstadoVacio icon={Lock} titulo={t("restaurantes.ajustesAgente.sinAcceso")} mensaje={t("restaurantes.ajustesAgente.soloGestion")} />
+    </PageContainer>
+  );
+}
+
+function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, capacidades }: AjustesAgentePageProps) {
   // Sin agente de voz en la cuenta, los ajustes de llamadas no se muestran (se conservan tal cual al guardar).
   const conVoz = capacidades?.voz !== false;
   const t = useT(restaurantesAjustesAgente);
