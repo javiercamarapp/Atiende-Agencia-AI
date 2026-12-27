@@ -116,7 +116,6 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.lluvia.noDisponible": "Rain: not available on your account yet.",
   "restaurantes.enVivo.horarios.cerrarEdicion": "Finish editing",
   "restaurantes.enVivo.horarios.cruza": "Closes the next day",
-  "restaurantes.enVivo.llega": "Arrives {hora}",
   "restaurantes.enVivo.demorado": "Delayed",
   "restaurantes.enVivo.distancia.calle": "{distancia} by road",
   "restaurantes.enVivo.distancia.recta": "{distancia} in a straight line",

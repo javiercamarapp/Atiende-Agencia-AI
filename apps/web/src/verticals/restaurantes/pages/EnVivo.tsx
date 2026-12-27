@@ -325,7 +325,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
   );
 }
 
-/** «Hace 34 min · Llega 11:08 p.m.»; pasada la hora prometida, «Demorado». */
+/** «Hace 34 min · Prometido 11:08 p.m.», como en la tarjeta del repartidor (la estimada se dice aparte); pasada la hora prometida, «Demorado». */
 function TiempoEnVivo({ pedido: p }: { readonly pedido: PedidoVivo }) {
   const t = useT(restaurantesEnVivo, restaurantesSeguimiento);
   const f = useFormatos();
@@ -340,7 +340,7 @@ function TiempoEnVivo({ pedido: p }: { readonly pedido: PedidoVivo }) {
           {t("restaurantes.enVivo.demorado")}
         </span>
       ) : p.estimatedDeliveryAt ? (
-        <span>· {t("restaurantes.enVivo.llega", { hora: f.hora(p.estimatedDeliveryAt) })}</span>
+        <span>· {t("restaurantes.enVivo.llegada.prometida", { hora: f.hora(p.estimatedDeliveryAt) })}</span>
       ) : null}
     </span>
   );

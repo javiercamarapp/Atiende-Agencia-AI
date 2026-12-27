@@ -116,7 +116,6 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.lluvia.noDisponible": "Lluvia: no disponible aún en tu cuenta.",
   "restaurantes.enVivo.horarios.cerrarEdicion": "Terminar de editar",
   "restaurantes.enVivo.horarios.cruza": "Cierra al día siguiente",
-  "restaurantes.enVivo.llega": "Llega {hora}",
   "restaurantes.enVivo.demorado": "Demorado",
   "restaurantes.enVivo.distancia.calle": "{distancia} por calle",
   "restaurantes.enVivo.distancia.recta": "{distancia} en línea recta",

@@ -538,7 +538,7 @@ export function MapaBase({
       }
       map.setPadding(sinMargen);
       const angosto = (figura.current?.clientWidth ?? 800) < 640;
-      map.fitBounds(c as LngLatBoundsLike, { padding: angosto ? { top: 70, bottom: 60, left: 30, right: 64 } : { top: 84, bottom: 64, left: 60, right: 76 }, maxZoom: 15.5, ...vista });
+      map.fitBounds(c as LngLatBoundsLike, { padding: angosto ? { top: 70, bottom: 60, left: 40, right: 92 } : { top: 84, bottom: 64, left: 60, right: 92 }, maxZoom: 15.5, ...vista });
     },
     [puntos, centro],
   );

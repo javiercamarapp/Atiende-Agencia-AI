@@ -2,7 +2,7 @@
 // tarjeta del mapa, en la lista y en la pantalla de cocina (nunca solo en el mapa). La hora estimada lo dice; la prometida, también.
 import { useEffect, useState } from "react";
 import { AlertTriangle, LocateFixed, Route } from "lucide-react";
-import { Button, useT } from "@atiende/ui";
+import { Button, cn, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { restaurantesSeguimiento } from "@atiende/ui/i18n/restaurantes/seguimiento";
@@ -29,15 +29,19 @@ export function ResumenEntrega({ entrega: e, ahora, conPor = false }: { readonly
   const f = useFormatos();
   const demorado = tarde(e, ahora);
   const distancia = e.metros === null ? null : textoDistancia(e.metros, f.numero);
+  // El punto va delante de cada dato y la caja lo recorta cuando el dato queda al principio de un renglón: nunca se ve un punto suelto.
+  const dato = "relative pl-3 before:absolute before:left-1 before:content-['·']";
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
-      {distancia ? <span className={e.llegada ? "after:ml-1.5 after:content-['·']" : undefined}>{conPor || !e.porCalle ? t(e.porCalle ? "restaurantes.enVivo.distancia.calle" : "restaurantes.enVivo.distancia.recta", { distancia }) : distancia}</span> : null}
-      {e.llegada ? (
-        <span className={demorado ? "inline-flex items-center gap-1 font-semibold text-destructive" : undefined}>
-          {demorado ? <AlertTriangle className="size-3.5" aria-label={t("restaurantes.enVivo.demorado")} /> : null}
-          {t(e.llegada.tipo === "estimada" ? "restaurantes.enVivo.llegada.estimada" : "restaurantes.enVivo.llegada.prometida", { hora: f.hora(e.llegada.atMs) })}
-        </span>
-      ) : null}
+    <span className="inline-block max-w-full overflow-hidden align-bottom tabular-nums">
+      <span className="-ml-3 flex flex-wrap items-center">
+        {distancia ? <span className={dato}>{conPor || !e.porCalle ? t(e.porCalle ? "restaurantes.enVivo.distancia.calle" : "restaurantes.enVivo.distancia.recta", { distancia }) : distancia}</span> : null}
+        {e.llegada ? (
+          <span className={cn(dato, demorado && "inline-flex items-center gap-1 font-semibold text-destructive")}>
+            {demorado ? <AlertTriangle className="size-3.5" aria-label={t("restaurantes.enVivo.demorado")} /> : null}
+            {t(e.llegada.tipo === "estimada" ? "restaurantes.enVivo.llegada.estimada" : "restaurantes.enVivo.llegada.prometida", { hora: f.hora(e.llegada.atMs) })}
+          </span>
+        ) : null}
+      </span>
     </span>
   );
 }
