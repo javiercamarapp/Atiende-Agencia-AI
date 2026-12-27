@@ -40,6 +40,7 @@ import {
   PostgresOrgAdminRepository,
   PostgresPlatformSwitchRepository,
   PostgresStaffSecurityRepository,
+  conSesionPorTramos,
 } from "@atiende/db";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
 import { MetaGraphWhatsAppClient, MetaGraphWhatsAppReader, WhatsAppGraphClientPorNumero, WhatsAppOutboundDispatcher } from "@atiende/whatsapp-gateway";
@@ -153,12 +154,32 @@ export function observabilidadTurnosRestaurantes(whatsappAppSecret: string | nul
   };
 }
 
+/** El mismo gateway, que suelta la conexion de base del turno antes de cada llamada a un modelo. */
+function soltarAntesDelModelo(gateway: NonNullable<AppDeps["llmGateway"]>, soltar: () => Promise<void>): NonNullable<AppDeps["llmGateway"]> {
+  return new Proxy(gateway, {
+    get(objetivo, clave) {
+      const valor: unknown = Reflect.get(objetivo, clave, objetivo);
+      if (typeof valor !== "function") return valor;
+      if (clave !== "complete") return valor.bind(objetivo) as unknown;
+      return async (...args: Parameters<typeof objetivo.complete>) => {
+        await soltar();
+        return objetivo.complete(...args);
+      };
+    },
+  });
+}
+
 function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway: NonNullable<AppDeps["llmGateway"]>, observabilidad?: ObservabilidadTurno): WhatsAppTurnHandler {
   return {
     handleInboundMessage: (args) =>
-      engine.withAppSession({ userId: null }, (db) =>
-        buildRestaurantesTurnHandlerForSession(db, gateway, {}, observabilidad).handleInboundMessage(args),
-      ),
+      // La prueba del panel no escribe pedidos ni clientes: puede soltar la conexion mientras el modelo piensa. Un turno real conserva UNA transaccion.
+      args.modo === "preview"
+        ? conSesionPorTramos(engine, { userId: null }, ({ db, soltar }) =>
+            buildRestaurantesTurnHandlerForSession(db, soltarAntesDelModelo(gateway, soltar), {}, observabilidad).handleInboundMessage(args),
+          )
+        : engine.withAppSession({ userId: null }, (db) =>
+            buildRestaurantesTurnHandlerForSession(db, gateway, {}, observabilidad).handleInboundMessage(args),
+          ),
   };
 }
 
@@ -186,7 +207,9 @@ export function buildProductionDeps(): AppDeps {
     );
   }
 
-  const engine = openManagedPostgres({ connectionString: databaseUrl });
+  // Con el certificado de la autoridad del proveedor la conexion verifica al servidor; sin la variable, se cifra sin autenticarlo (como siempre).
+  const sslCa = process.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n").trim() || undefined;
+  const engine = openManagedPostgres({ connectionString: databaseUrl, ...(sslCa ? { sslCa } : {}) });
 
   // Gateway LLM real — `undefined` si NINGÚN proveedor (Anthropic/OpenAI/
   // OpenRouter) tiene API key configurada, ver ./llm-gateway.ts. Se construye UNA

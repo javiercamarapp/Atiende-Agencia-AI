@@ -20,6 +20,7 @@ import { Hono } from "hono";
 import { GatewayBudgetExceededError, KillSwitchEngagedError, MonthlyBudgetExceededError, RoleDailyTurnLimitExceededError } from "@atiende/agent-core";
 import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
+import { motorPorTramos, soltarSesion } from "@atiende/db";
 import { rateLimit } from "@atiende/core-ratelimit";
 import {
   borradorDesdeCsv,
@@ -80,7 +81,7 @@ function decodificarBase64(v: unknown): Uint8Array {
 export function restaurantesAdminMenuImportarRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
   const base = "/v1/restaurantes/:propertyId/admin/menu/importar";
-  app.use(`${base}/*`, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  app.use(`${base}/*`, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
 
   app.post(`${base}/extraer`, async (c) => {
     assertAccion(c, "catalogo.precio");
@@ -108,6 +109,8 @@ export function restaurantesAdminMenuImportarRoutes(deps: AppDeps): Hono<CoreAut
 
     const nombre = typeof body.archivo.nombre === "string" && body.archivo.nombre.trim() ? body.archivo.nombre.trim().slice(0, 120) : `menu.${tipo === "jpeg" ? "jpg" : tipo}`;
     let borrador: BorradorMenu;
+    // Los permisos ya se verificaron: la lectura del modelo (hasta 25 s) no retiene una conexion de las que comparten todas las cuentas.
+    await soltarSesion(c.get("db"));
     try {
       const r = await gateway.complete({
         tenantId: organizationId,
