@@ -788,10 +788,10 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               onCancelar={(o) => void handleChangeStatus(o, "cancelado")}
             />
           ) : (
-            <div className="grid g21 items-start">
+            <div className={listaVisible.length === 0 ? "grid" : "grid g21 items-start"}>
               <Tarjeta variante="flush" etiqueta={t(VISTAS.find((v) => v.id === vista)!.clave)}>
                 {listaVisible.length === 0 ? (
-                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : "restaurantes.pedidos.vacio.ayuda")} />
+                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : vista === "enviadas" ? "restaurantes.pedidos.vacio.ayudaEnCamino" : filtro === "todos" || filtro === "pending" ? "restaurantes.pedidos.vacio.ayuda" : "restaurantes.pedidos.vacio.ayudaFiltro")} />
                 ) : (
                   <div>
                     {listaVisible.map((o) => (
@@ -835,7 +835,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                   </div>
                 )}
               </Tarjeta>
-              <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />
+              {seleccionado && <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />}
             </div>
           )}
         </>
