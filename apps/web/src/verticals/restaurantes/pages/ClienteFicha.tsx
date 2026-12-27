@@ -265,6 +265,15 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
   const t = useT(restaurantesClienteFicha);
   const { confirmar, dialogo } = useConfirm();
   const { customer, reliability } = ficha;
+  // Tras «Borrar sus datos», la ficha recargada vuelve a montar el formulario: si conservara lo escrito, un «Guardar» desharia el borrado.
+  const [borrarAlRecargar, setBorrarAlRecargar] = useState(false);
+  const [borrados, setBorrados] = useState(0);
+  useEffect(() => {
+    if (!borrarAlRecargar) return;
+    setBorrarAlRecargar(false);
+    setBorrados((n) => n + 1);
+    // Solo cuando llega otra ficha; el borrado por si mismo aun tiene los datos viejos.
+  }, [ficha]);
   const reincidente = reliability.umbral > 0 && reliability.noRecogidos90d + reliability.pedidosFalsos >= reliability.umbral;
 
   return (
@@ -328,7 +337,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
           </p>
         </Seccion>
       )}
-      <PerfilForm ficha={ficha} ejecutar={ejecutar} api={api} />
+      <PerfilForm key={borrados} ficha={ficha} ejecutar={ejecutar} api={api} />
       <Domicilios domicilios={ficha.addresses} ejecutar={ejecutar} api={api} confirmar={confirmar} />
       <Gustos gustos={ficha.preferences} ejecutar={ejecutar} api={api} confirmar={confirmar} />
       <Pedidos pedidos={ficha.orders} ejecutar={ejecutar} api={api} />
@@ -354,7 +363,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
       </Seccion>
 
       <Politica puedeAdministrar={puedeAdministrar} api={api} />
-      {puedeAdministrar && <Arco api={api} ejecutar={ejecutar} confirmar={confirmar} />}
+      {puedeAdministrar && <Arco api={api} ejecutar={ejecutar} confirmar={confirmar} onBorrado={() => setBorrarAlRecargar(true)} />}
       </div>
       {dialogo}
     </>
@@ -808,7 +817,7 @@ function Politica({ puedeAdministrar, api }: { readonly puedeAdministrar: boolea
   );
 }
 
-function Arco({ api, ejecutar, confirmar }: { readonly api: Api; readonly ejecutar: Ejecutar; readonly confirmar: Confirmar }) {
+function Arco({ api, ejecutar, confirmar, onBorrado }: { readonly api: Api; readonly ejecutar: Ejecutar; readonly confirmar: Confirmar; readonly onBorrado: () => void }) {
   const ocupado = useContext(OcupadoContext);
   const t = useT(restaurantesClienteFicha);
   const exportar = () =>
@@ -830,7 +839,7 @@ function Arco({ api, ejecutar, confirmar }: { readonly api: Api; readonly ejecut
       tono: "danger",
       confirmar: t("restaurantes.clienteFicha.borrarConfirmar"),
     });
-    if (ok) await ejecutar(() => borrarMemoriaCliente(fetch, api.apiBaseUrl, api.token, api.propertyId, api.customerId), t("restaurantes.clienteFicha.memoriaBorrada"));
+    if (ok && (await ejecutar(() => borrarMemoriaCliente(fetch, api.apiBaseUrl, api.token, api.propertyId, api.customerId), t("restaurantes.clienteFicha.memoriaBorrada")))) onBorrado();
   };
 
   return (
