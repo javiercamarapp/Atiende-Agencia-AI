@@ -1,10 +1,10 @@
-// CFO-08 · pestaña Clientes: base y su evolución, activa / dormida / perdida, nuevos / recurrentes / frecuentes, cohortes 30/60/90 con mapa de calor por celda,
-// churn y recuperados, recompra, concentración, horario preferido por segmento y la nota «el total no es la suma». Sin nombres, teléfonos ni direcciones:
+// CFO-08 · pestaña Clientes: matriz de regreso 30/60/90 al frente, base activa / dormida / perdida, quién pidió, cuánto vale y cada cuánto vuelve, y
+// plegados el ticket y el horario por tipo de cliente. Lleva la nota «el total no es la suma». Sin nombres, teléfonos ni direcciones:
 // el drill-down lleva a pedidos con alias. Cifras `null` = «—».
 import { useMemo, useState } from "react";
-import { Repeat2, Settings2, UserPlus, Users } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import type { ClientesColumna, ClientesVista, CohorteApi } from "@atiende/domain-restaurantes/cfo";
-import { Button, ChartCard, DataTable, Dona, EstadoVacio, Heatmap, Selector, PageContainer, StatCard, TablaDatosGrafica, cn, etiquetasTraducidas, useT } from "@atiende/ui";
+import { Button, CeldaConBarra, ChartCard, DataTable, EstadoVacio, Heatmap, CifraKpi, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, etiquetasTraducidas, useT } from "@atiende/ui";
 import { restaurantesCfoClientes } from "@atiende/ui/i18n/restaurantes/cfoClientes";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { AjustesCfoDialogo } from "./AjustesCfoDialogo.tsx";
@@ -12,7 +12,7 @@ import { fetchClientes } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, pesos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
-import { BarrasCfo, BotonPedidos, DIAS_CORTOS, claveCarga, diaCorto, mesCorto, rellenoCelda } from "./piezas-b.tsx";
+import { BarrasCfo, BotonPedidos, DIAS_CORTOS, RenglonesCfo, TablaODosLineas, claveCarga, diaCorto, mesCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 type Segmento = "nuevo" | "recurrente" | "frecuente";
@@ -39,76 +39,96 @@ function cohortesDelAlcance(d: ClientesVista): CohorteApi[] {
   return d.porSucursal.length === 1 ? d.cohortes.filter((c) => c.propertyId === d.porSucursal[0]!.propertyId) : [];
 }
 
-function Resumen({ total, leyenda, onAjustes }: { readonly total: ClientesColumna; readonly leyenda: string; readonly onAjustes: () => void }) {
+/** Quién pidió en el periodo, con la definición de «frecuente» y su ajuste a la mano. */
+function QuienPidio({ d, total, leyenda, onAjustes }: { readonly d: ClientesVista; readonly total: ClientesColumna; readonly leyenda: string; readonly onAjustes: () => void }) {
   const t = useT(restaurantesCfoClientes);
   const r = total.resumen;
   const base = r.clientesConPedido;
   const nota = (n: number) => (pct(n, base) === null ? t("restaurantes.cfoClientes.sinClientesConPedido") : t("restaurantes.cfoClientes.pctClientesConPedido", { pct: porcentaje(pct(n, base)) }));
+  const semanas = altasSemanales(d);
+  const fila = (id: string, etiqueta: string, n: number, sub: string) => ({ id, etiqueta, valor: n, texto: entero(n), sub });
   return (
-    <div className="space-y-2" data-testid="clientes-resumen">
-      <div className="kpis">
-        <StatCard icon={Users} label={t("restaurantes.cfoClientes.conPedidoPeriodo")} value={entero(base)} nota={t("restaurantes.cfoClientes.unicosConjunto")} />
-        <StatCard icon={UserPlus} label={ETIQUETA_SEGMENTO.nuevo} value={entero(r.nuevos)} nota={nota(r.nuevos)} />
-        <StatCard icon={Repeat2} label={ETIQUETA_SEGMENTO.recurrente} value={entero(r.recurrentes)} nota={nota(r.recurrentes)} />
-        <StatCard icon={Users} label={ETIQUETA_SEGMENTO.frecuente} value={entero(total.segmentos.frecuentes)} nota={total.segmentos.frecuentesPct.valor === null ? t("restaurantes.cfoClientes.sinClasificados") : t("restaurantes.cfoClientes.pctBase", { pct: textoCifra(total.segmentos.frecuentesPct, "pct") })} />
+    <ChartCard titulo={t("restaurantes.cfoClientes.quienPidio")} tamano="S">
+      <div data-testid="clientes-resumen">
+        <RenglonesCfo
+          aria={t("restaurantes.cfoClientes.quienPidio")}
+          filas={[
+            fila("todos", t("restaurantes.cfoClientes.conPedidoPeriodo"), base, t("restaurantes.cfoClientes.unicosConjunto")),
+            fila("nuevos", ETIQUETA_SEGMENTO.nuevo, r.nuevos, nota(r.nuevos)),
+            fila("recurrentes", ETIQUETA_SEGMENTO.recurrente, r.recurrentes, nota(r.recurrentes)),
+            fila("frecuentes", ETIQUETA_SEGMENTO.frecuente, total.segmentos.frecuentes, total.segmentos.frecuentesPct.valor === null ? t("restaurantes.cfoClientes.sinClasificados") : t("restaurantes.cfoClientes.pctBase", { pct: textoCifra(total.segmentos.frecuentesPct, "pct") })),
+            // Una sola semana no es una gráfica: es un renglón más.
+            ...(semanas?.length === 1 ? [fila("semana", t("restaurantes.cfoClientes.altasSemana", { semana: diaCorto(semanas[0]!.semana) }), semanas[0]!.altas, t("restaurantes.cfoClientes.altasSub"))] : []),
+          ]}
+        />
       </div>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-testid="clientes-leyenda-frecuente">
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-testid="clientes-leyenda-frecuente">
         <span>{leyenda}</span>
         <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={onAjustes}>
           <Settings2 className="size-3.5" aria-hidden="true" />
           {t("restaurantes.cfoClientes.editarAjustes")}
         </Button>
       </p>
-    </div>
+    </ChartCard>
   );
 }
 
 function Altas({ d }: { readonly d: ClientesVista }) {
   const t = useT(restaurantesCfoClientes);
   const filas = altasSemanales(d);
+  if (filas?.length === 1) return null;
   return (
-    <ChartCard titulo={t("restaurantes.cfoClientes.altas")} subtitulo={t("restaurantes.cfoClientes.altasSub")} tamano="M">
+    <ChartCard titulo={t("restaurantes.cfoClientes.altas")} subtitulo={t("restaurantes.cfoClientes.altasSub")} tamano="S">
       {filas === null ? (
         <p role="status" className="py-6 text-center text-xs text-faint">
           {t("restaurantes.cfoClientes.altasVarias")}
         </p>
       ) : (
-        <BarrasCfo datos={filas.map((a) => ({ etiqueta: diaCorto(a.semana), valor: a.altas }))} formato={entero} sinDatos={t("restaurantes.cfoClientes.sinAltas")} />
+        <BarrasCfo datos={filas.map((a) => ({ etiqueta: diaCorto(a.semana), valor: a.altas }))} hi={filas.reduce((m, a, i) => (a.altas > filas[m]!.altas ? i : m), 0)} formato={entero} sinDatos={t("restaurantes.cfoClientes.sinAltas")} />
       )}
       {filas !== null && <TablaDatosGrafica titulo={t("restaurantes.cfoClientes.altas")} encabezados={[t("restaurantes.cfoClientes.col.semanaDel"), t("restaurantes.cfoClientes.col.clientesNuevos")]} filas={filas.map((a) => [diaCorto(a.semana), entero(a.altas)])} />}
     </ChartCard>
   );
 }
 
+/** Activos, dormidos y perdidos en una tira: suman la base completa. */
 function Base({ total }: { readonly total: ClientesColumna }) {
   const t = useT(restaurantesCfoClientes);
   const s = total.segmentos;
   const suma = s.activos + s.dormidos + s.perdidos;
   const filas = [
-    { etiqueta: t("restaurantes.cfoClientes.activos"), n: s.activos },
-    { etiqueta: t("restaurantes.cfoClientes.dormidos"), n: s.dormidos },
-    { etiqueta: t("restaurantes.cfoClientes.perdidos"), n: s.perdidos },
+    { id: "activos", etiqueta: t("restaurantes.cfoClientes.activos"), n: s.activos },
+    { id: "dormidos", etiqueta: t("restaurantes.cfoClientes.dormidos"), n: s.dormidos },
+    { id: "perdidos", etiqueta: t("restaurantes.cfoClientes.perdidos"), n: s.perdidos },
   ];
   return (
-    <ChartCard titulo={t("restaurantes.cfoClientes.base")} subtitulo={t("restaurantes.cfoClientes.baseSub", { n: entero(suma) })} tamano="M">
-      <Dona segmentos={filas.map((f) => ({ etiqueta: `${f.etiqueta} · ${entero(f.n)}`, valor: f.n }))} sinDatos={t("restaurantes.cfoClientes.sinBase")} />
-      <TablaDatosGrafica titulo={t("restaurantes.cfoClientes.base")} encabezados={[t("restaurantes.cfoClientes.col.segmento"), t("restaurantes.cfoClientes.col.clientes"), t("restaurantes.cfoClientes.col.pctBase")]} filas={filas.map((f) => [f.etiqueta, entero(f.n), porcentaje(pct(f.n, suma))])} />
-    </ChartCard>
+    <section aria-label={t("restaurantes.cfoClientes.base")}>
+      <div className="kpis k3" data-testid="clientes-base">
+        {filas.map((f) => (
+          <CifraKpi key={f.id} etiqueta={f.etiqueta} valor={entero(f.n)} sub={suma > 0 ? t("restaurantes.cfoClientes.deLaBase", { pct: porcentaje(pct(f.n, suma)), n: entero(suma) }) : t("restaurantes.cfoClientes.sinBase")} />
+        ))}
+      </div>
+    </section>
   );
 }
 
 type VentanaRecompra = "recompra30" | "recompra60" | "recompra90";
 
-/** Celda del mapa de calor de cohortes: un bloque con relleno de un solo tono según el % de recompra; «—» si la ventana aún no se cumple. */
+/** Celda de recompra: el número en tinta y su barra de 4 px; en gris si la ventana aún no se cumple. */
 function CeldaCohorte({ c, ventana }: { readonly c: CohorteApi; readonly ventana: VentanaRecompra }) {
   const t = useT(restaurantesCfoClientes);
   const v = c[ventana];
   const valor = v.pct.valor;
-  const { clase, fuerte } = rellenoCelda(valor, 100);
   return (
-    <div className={cn("rounded-md px-2 py-1 text-right tabular-nums", clase, fuerte ? "text-primary-foreground" : "text-foreground")} data-testid="cohorte-celda" data-valor={valor ?? ""}>
-      {valor === null ? SIN_DATO : porcentaje(valor)}
-      <span className="block text-xs">{valor === null ? t("restaurantes.cfoClientes.aunNoObservable") : t("restaurantes.cfoClientes.deObservables", { con: entero(v.con), observables: entero(v.observables) })}</span>
+    <div className="text-right tabular-nums" data-testid="cohorte-celda" data-valor={valor ?? ""}>
+      {valor === null ? (
+        <span className="whitespace-normal text-xs text-muted-foreground">{t("restaurantes.cfoClientes.aunNoObservable")}</span>
+      ) : (
+        <>
+          <CeldaConBarra valor={valor} max={100} texto={porcentaje(valor)} />
+          <span className="block text-xs text-muted-foreground">{t("restaurantes.cfoClientes.deObservables", { con: entero(v.con), observables: entero(v.observables) })}</span>
+        </>
+      )}
     </div>
   );
 }
@@ -123,11 +143,26 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
     const obs = cumplidos.reduce((s, c) => s + c[ventana].observables, 0);
     return { con, obs, pct: pct(con, obs) };
   };
+  const p30 = acum("recompra30");
   const ventana = (id: VentanaRecompra, encabezado: string) => ({ id, encabezado, alinear: "right" as const, celda: (c: CohorteApi) => <CeldaCohorte c={c} ventana={id} /> });
   return (
     <ChartCard titulo={t("restaurantes.cfoClientes.cohortes")} subtitulo={t("restaurantes.cfoClientes.cohortesSub")} tamano="M">
+      {p30.pct !== null && (
+        <p className="mb-3 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="recompra-titular">
+          {t("restaurantes.cfoClientes.deCada100", { n: Math.round(p30.pct) })}
+        </p>
+      )}
       <div data-testid="cohortes-tabla">
-        <DataTable<CohorteApi>
+        <TablaODosLineas
+          aria={t("restaurantes.cfoClientes.cohortesTabla")}
+          filas={cs.map((c) => ({
+            id: c.mesCohorte,
+            etiqueta: mesCorto(c.mesCohorte),
+            sub: [t("restaurantes.cfoClientes.nClientes", { n: entero(c.clientes) }), ...([["recompra60", "restaurantes.cfoClientes.a60"], ["recompra90", "restaurantes.cfoClientes.a90"]] as const).map(([v, k]) => `${t(k)}: ${c[v].pct.valor === null ? t("restaurantes.cfoClientes.aunNoObservable").toLowerCase() : porcentaje(c[v].pct.valor)}`)].join(" · "),
+            valor: c.recompra30.pct.valor,
+            texto: c.recompra30.pct.valor === null ? SIN_DATO : `${t("restaurantes.cfoClientes.a30")}: ${porcentaje(c.recompra30.pct.valor)}`,
+          }))}
+          tabla={<DataTable<CohorteApi>
           etiqueta={t("restaurantes.cfoClientes.cohortesTabla")}
           filas={cs}
           obtenerId={(c) => c.mesCohorte}
@@ -141,6 +176,7 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
             ventana("recompra60", t("restaurantes.cfoClientes.a60")),
             ventana("recompra90", t("restaurantes.cfoClientes.a90")),
           ]}
+        />}
         />
       </div>
       {cs.length > 0 && (
@@ -152,44 +188,27 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
   );
 }
 
-function ChurnYRecuperados({ total }: { readonly total: ClientesColumna }) {
-  const t = useT(restaurantesCfoClientes);
-  return (
-    <div className="kpis" data-testid="clientes-churn">
-      <StatCard
-        icon={Users}
-        label={t("restaurantes.cfoClientes.churn")}
-        value={textoCifra(total.churn, "pct")}
-        nota={t("restaurantes.cfoClientes.churnNota")}
-        {...(total.churn.valor === null ? { sinDato: t("restaurantes.cfoClientes.churnSinDato") } : {})}
-      />
-      <StatCard icon={Repeat2} label={t("restaurantes.cfoClientes.recuperados")} value={entero(total.winBack.recuperados)} nota={t("restaurantes.cfoClientes.recuperadosNota")} />
-      <StatCard icon={Repeat2} label={t("restaurantes.cfoClientes.recuperadosCampana")} value={entero(total.winBack.recuperadosPorCampana)} nota={t("restaurantes.cfoClientes.recuperadosCampanaNota")} />
-      <StatCard icon={Users} label={t("restaurantes.cfoClientes.diasEntre")} value={total.diasEntrePedidosMediana.valor === null ? SIN_DATO : t("restaurantes.cfoClientes.nDias", { n: entero(total.diasEntrePedidosMediana.valor) })} nota={t("restaurantes.cfoClientes.diasEntreNota")} />
-    </div>
-  );
-}
-
-function Valor({ total }: { readonly total: ClientesColumna }) {
+function CuantoVale({ total }: { readonly total: ClientesColumna }) {
   const t = useT(restaurantesCfoClientes);
   const r = total.resumen;
+  const w = total.winBack;
+  const diasEntre = total.diasEntrePedidosMediana.valor;
   return (
-    <div className="kpis k3" data-testid="clientes-valor">
-      <StatCard
-        icon={Users}
-        label={t("restaurantes.cfoClientes.valorVida")}
-        value={textoCifra(total.valorDeVida, "centavos")}
-        nota={t("restaurantes.cfoClientes.valorVidaNota")}
-        {...(total.valorDeVida.valor === null ? { sinDato: t("restaurantes.cfoClientes.valorVidaSinDato") } : {})}
-      />
-      <StatCard icon={Repeat2} label={t("restaurantes.cfoClientes.pedidosCliente")} value={r.pedidosPorCliente12mPromedio === null ? SIN_DATO : String(r.pedidosPorCliente12mPromedio)} nota={t("restaurantes.cfoClientes.pedidosClienteNota")} />
-      <StatCard
-        icon={Users}
-        label={t("restaurantes.cfoClientes.concentracion")}
-        value={textoCifra(total.concentracion, "pct")}
-        nota={total.concentracion.valor === null ? t("restaurantes.cfoClientes.concentracionSinVentas") : t("restaurantes.cfoClientes.concentracionNota", { pct: porcentaje(total.concentracion.valor) })}
-      />
-    </div>
+    <ChartCard titulo={t("restaurantes.cfoClientes.cuantoVale")} tamano="S">
+      <div data-testid="clientes-valor">
+        <RenglonesCfo
+          aria={t("restaurantes.cfoClientes.cuantoVale")}
+          filas={[
+            { id: "dias", etiqueta: t("restaurantes.cfoClientes.diasEntre"), sub: t("restaurantes.cfoClientes.diasEntreNota"), valor: diasEntre, texto: diasEntre === null ? SIN_DATO : t("restaurantes.cfoClientes.nDias", { n: entero(diasEntre) }) },
+            { id: "valor", etiqueta: t("restaurantes.cfoClientes.valorVida"), sub: t(total.valorDeVida.valor === null ? "restaurantes.cfoClientes.valorVidaSinDato" : "restaurantes.cfoClientes.valorVidaNota"), valor: total.valorDeVida.valor, texto: textoCifra(total.valorDeVida, "centavos") },
+            { id: "pedidos", etiqueta: t("restaurantes.cfoClientes.pedidosCliente"), sub: t("restaurantes.cfoClientes.pedidosClienteNota"), valor: r.pedidosPorCliente12mPromedio, texto: r.pedidosPorCliente12mPromedio === null ? SIN_DATO : String(r.pedidosPorCliente12mPromedio) },
+            { id: "concentracion", etiqueta: t("restaurantes.cfoClientes.concentracion"), sub: total.concentracion.valor === null ? t("restaurantes.cfoClientes.concentracionSinVentas") : t("restaurantes.cfoClientes.concentracionNota", { pct: porcentaje(total.concentracion.valor) }), valor: total.concentracion.valor, texto: textoCifra(total.concentracion, "pct") },
+            { id: "churn", etiqueta: t("restaurantes.cfoClientes.churn"), sub: t(total.churn.valor === null ? "restaurantes.cfoClientes.churnSinDato" : "restaurantes.cfoClientes.churnNota"), valor: total.churn.valor, texto: textoCifra(total.churn, "pct") },
+            { id: "recuperados", etiqueta: t("restaurantes.cfoClientes.recuperados"), sub: t("restaurantes.cfoClientes.recuperadosDeCampana", { n: entero(w.recuperadosPorCampana) }), valor: w.recuperados, texto: entero(w.recuperados) },
+          ]}
+        />
+      </div>
+    </ChartCard>
   );
 }
 
@@ -206,8 +225,8 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
   const celdas: CeldaHeatmapUi[] = d.segmentoHora.filter((x) => x.segmento === elegido).map((x) => ({ fila: x.dow - 1, columna: x.hora, valor: x.pedidos }));
   const totalPedidos = porSegmento.reduce((a, x) => a + x.pedidos, 0);
   return (
-    <>
-      <ChartCard titulo={t("restaurantes.cfoClientes.ticketSegmento")} subtitulo={t("restaurantes.cfoClientes.ticketSegmentoSub")} tamano="M">
+    <Tarjeta variante="flush" etiqueta={t("restaurantes.cfoClientes.ticketSegmento")}>
+      <Plegado titulo={t("restaurantes.cfoClientes.ticketSegmento")}>
         <DataTable<(typeof porSegmento)[number]>
           etiqueta={t("restaurantes.cfoClientes.ticketSegmentoTabla")}
           filas={porSegmento}
@@ -222,12 +241,10 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
             { id: "ticket", encabezado: t("restaurantes.cfoClientes.col.ticket"), alinear: "right", className: "tabular-nums", celda: (f) => pesos(f.ticket) },
           ]}
         />
-      </ChartCard>
-      <ChartCard
-        titulo={t("restaurantes.cfoClientes.horario")}
-        subtitulo={t("restaurantes.cfoClientes.horarioSub")}
-        tamano="M"
-        accion={
+      </Plegado>
+      <Plegado titulo={t("restaurantes.cfoClientes.horario")}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">{t("restaurantes.cfoClientes.horarioSub")}</p>
           <div className="w-36 shrink-0">
             <Selector size="sm" aria-label={t("restaurantes.cfoClientes.segmento")} value={elegido} onChange={(e) => setElegido(e.target.value as Segmento)} data-testid="segmento-horario">
               {segmentos.map((s) => (
@@ -237,16 +254,15 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
               ))}
             </Selector>
           </div>
-        }
-      >
+        </div>
         <Heatmap celdas={celdas} formato={entero} metrica="pedidos" sinDatos={t("restaurantes.cfoClientes.sinPedidosSegmento")} />
         <TablaDatosGrafica
           titulo={t("restaurantes.cfoClientes.pedidosDe", { segmento: ETIQUETA_SEGMENTO[elegido].toLowerCase() })}
           encabezados={[t("restaurantes.cfoClientes.col.dia"), t("restaurantes.cfoClientes.col.hora"), t("restaurantes.cfoClientes.col.pedidos")]}
           filas={[...celdas].filter((c) => c.valor !== null).sort((a, b) => a.fila - b.fila || a.columna - b.columna).map((c) => [DIAS_CORTOS[c.fila] ?? String(c.fila + 1), t("restaurantes.cfoClientes.hora", { hora: c.columna }), entero(c.valor)])}
         />
-      </ChartCard>
-    </>
+      </Plegado>
+    </Tarjeta>
   );
 }
 
@@ -292,10 +308,18 @@ function Contenido({ d, props, onAjustes }: { readonly d: ClientesVista; readonl
         {t("restaurantes.cfoClientes.avisoMostrador")}
       </p>
       {total === null ? (
-        <EstadoVacio icon={Users} titulo={t("restaurantes.cfoClientes.sinDatos")} mensaje={t("restaurantes.cfoClientes.sinDatosMensaje")} />
+        <EstadoVacio imagen="clientes" titulo={t("restaurantes.cfoClientes.sinDatos")} mensaje={t("restaurantes.cfoClientes.sinDatosMensaje")} />
       ) : (
         <>
-          <Resumen total={total} leyenda={leyenda} onAjustes={onAjustes} />
+          <Cohortes d={d} />
+          <Base total={total} />
+          <Rejilla cols="g2">
+            <Pila>
+              <QuienPidio d={d} total={total} leyenda={leyenda} onAjustes={onAjustes} />
+              <Altas d={d} />
+            </Pila>
+            <CuantoVale total={total} />
+          </Rejilla>
           {varias && (
             <p className="text-xs text-muted-foreground" data-testid="clientes-multisucursal">
               {d.multiSucursal.clientes === null
@@ -307,13 +331,6 @@ function Contenido({ d, props, onAjustes }: { readonly d: ClientesVista; readonl
                   })}
             </p>
           )}
-          <div className="grid gap-2.5 lg:grid-cols-2">
-            <Altas d={d} />
-            <Base total={total} />
-          </div>
-          <Cohortes d={d} />
-          <ChurnYRecuperados total={total} />
-          <Valor total={total} />
           <PorSegmento d={d} />
           <div className="flex flex-wrap items-center gap-2" data-testid="clientes-drill">
             <BotonPedidos etiqueta={t("restaurantes.cfoClientes.verPedidosAlias")} onClick={() => props.abrirPedidos({})} />

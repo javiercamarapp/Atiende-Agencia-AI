@@ -14,6 +14,7 @@ import { normalizePhone, canonicalizeMexicanPhone } from "./phone.ts";
 import { ADDRESS_MASK_MARKER, ADDRESS_OMITTED_MARKER, sanitizeInlineText, sanitizeNotes } from "./text-sanitize.ts";
 import { formatUbicacionEntregaNota } from "./whatsapp/location.ts";
 import { cerrarCicloDelCliente } from "./cliente-360/memoria.ts";
+import { DEMO_PHONE_PREFIX_WIDGET } from "./demo/types.ts";
 import { fijarDestinoDelPedido } from "./mapas/destino.ts";
 import { piezasPorOrdenDe } from "./unidades-pm.ts";
 import { buildComplementNotes, buildDoubleSalsaLine, buildOrderQuoteFromProducts, DEFAULT_COMPLEMENTS, etiquetaOrdenConPiezas, isTortillaChoice, MAX_PIEZAS_POR_RENGLON, mensajeCantidadInvalida } from "./order-quote.ts";
@@ -28,7 +29,7 @@ import type { RestaurantesRepository } from "./repository.ts";
 import type { Branch, CanalPedido, CreateOrderInput, DoubleSalsa, Order, OrderQuote, PersistedOrderItem, Promotion, ProductoEncontrado, PropinaPolitica, RequestedOrderItemInput } from "./types.ts";
 import { buscarSucursalParaClientes } from "./solo-venta-local.ts";
 import { NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR } from "./pago-transferencia.ts";
-import { cotizarEnvio, montoEnvio, notaEnvio, type EnvioCotizado } from "./envio-pedido.ts";
+import { cotizarEnvio, montoEnvio, notaEnvio, type EnvioCotizado, type UbicacionDeEnvio } from "./envio-pedido.ts";
 
 /** Relleno exacto (tras normalizar) o remisiones a algo que el servidor no tiene como direccion («la de siempre», «ya te la di»): el agente debe volver a pedirla. */
 const DIRECCION_DE_RELLENO = /^(?:no\s*se|nose|n\/?a|na|ninguna?|nada|sin\s+(?:direccion|dato|datos)|desconocid[oa]|pendiente|despues|luego|ahorita|aqui|alla|x+|\?+|la\s+(?:de\s+siempre|misma|de\s+antes|que\s+(?:ya\s+)?(?:tienes|sabes|te\s+di))|ya\s+(?:la\s+sabes|te\s+la\s+(?:di|dije|mande|pase)|la\s+tienes)|donde\s+siempre|la\s+conoces)$/;
@@ -373,6 +374,11 @@ export function validateCreateOrderPayload(raw: CreateOrderInput): ValidatedCrea
     throw new OrderValidationError("La dirección guardada solo es una referencia parcial: pide al cliente la dirección completa (o consúltala con buscar_cliente) y vuelve a intentar.");
   }
 
+  // El rango 0009 es de la demo publica y los reportes lo descartan: un pedido real capturado con el quedaria fuera del cierre.
+  if (raw.source !== "whatsapp" && (voicePhone ?? normalizePhone(raw.customerPhone)).startsWith(DEMO_PHONE_PREFIX_WIDGET)) {
+    throw new OrderValidationError("Ese teléfono no existe: revise los 10 dígitos del cliente.");
+  }
+
   return {
     ...raw,
     branchSlug: raw.branchSlug?.trim() || undefined,
@@ -620,7 +626,7 @@ export async function prepareCreateOrder(
 
   // Migracion 115: costo de envio por distancia (solo sucursales con tarifa y pedidos a domicilio; ver envio-pedido.ts). Se suma DESPUES de la
   // promocion y de la propina: el pedido minimo, el descuento y la propina siguen sobre la comida. Sin tarifa `envio` es null y nada cambia.
-  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion, ...(payload.source === "whatsapp" && !payload.programadoPara ? { telefono: payload.customerPhone } : {}) });
+  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion, direccion: payload.customerAddress ?? "", ubicacionDelEquipo: payload.source === "admin", ...(payload.source === "whatsapp" && !payload.programadoPara ? { telefono: payload.customerPhone } : {}) });
   const totalAPagar = envio?.estado === "cobrado" ? redondearACentavos(total + montoEnvio(envio)) : total;
 
   return {
@@ -665,6 +671,16 @@ export async function tryIncrementPromotionUses(repo: RestaurantesRepository, or
   }
 }
 
+/** `false` = el tope ya se alcanzo. Un error de la base (funcion sin migrar, timeout) no bloquea el pedido: se registra y sigue, como el conteo de siempre. */
+async function apartarUsoDePromocion(repo: RestaurantesRepository, organizationId: string, promotionId: string): Promise<boolean> {
+  try {
+    return await repo.runWithRowSavepoint(() => repo.incrementPromotionUses(organizationId, promotionId));
+  } catch (err) {
+    console.error("promotions: no se pudo apartar el uso:", descripcionSeguraDeError(err));
+    return true;
+  }
+}
+
 /**
  * Crea el pedido de verdad: memoria de cliente (upsertCustomer, ver customers.ts) +
  * inserción idempotente de dos niveles (idempotencyKey explícito + dedupeFingerprint
@@ -696,8 +712,10 @@ export async function createOrder(
   // R-11: contra una base sin la migracion 034 el pedido programado se rechaza (503) en vez de crearse inmediato.
   if (payload.programadoPara) await assertProgramacionDisponible(repo);
 
-  const customer = await repo.upsertCustomer(payload.organizationId, payload.customerPhone, payload.customerName);
-  if (payload.customerAddress) await repo.addCustomerAddressIfNew(customer.id, payload.customerAddress, payload.organizationId);
+  // Con un teléfono solo dictado que YA es de un cliente, el pedido queda sin ligar: ni su nombre, domicilios, gustos ni historial cambian por él.
+  const ajeno = payload.telefonoSinVerificar === true && (await repo.findCustomerByPhone(payload.organizationId, payload.customerPhone)) !== null;
+  const customer = ajeno ? null : await repo.upsertCustomer(payload.organizationId, payload.customerPhone, payload.customerName);
+  if (customer && payload.customerAddress) await repo.addCustomerAddressIfNew(customer.id, payload.customerAddress, payload.organizationId);
 
   const itemsOrdenados = [...orderItems].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   const sinLineaDeTaqueria = payload.sinComplementosDeTaqueria === true && !payload.basicComplements && !itemsOrdenados.some((item) => item.tortilla) && tortillasDeKilo.length === 0;
@@ -728,6 +746,7 @@ export async function createOrder(
   // Migracion 108: el pedido con transferencia lo dice tambien en la nota (la base sin la 108 lo guarda sin forma de pago y esta linea es lo unico que queda).
   if (payload.paymentMethod === "transferencia") canalLines.push(`${NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR}.`);
   if (payload.indicacionesAcceso && (payload.canal ?? "domicilio") === "domicilio") canalLines.push(`Indicaciones de acceso: ${payload.indicacionesAcceso}.`);
+  if (payload.telefonoSinVerificar) canalLines.push("Teléfono de la llamada sin verificar.");
   if (payload.telefonoAlterno) canalLines.push(`Teléfono alterno: ${payload.telefonoAlterno}.`);
   // Destino de entrega (pin de WhatsApp o link de Maps) para el repartidor; solo a domicilio (recoger no lo usa).
   if (payload.ubicacionEntrega && (payload.canal ?? "domicilio") === "domicilio") canalLines.push(formatUbicacionEntregaNota(payload.ubicacionEntrega));
@@ -781,6 +800,12 @@ export async function createOrder(
       : null;
   const idempotencyKey = payload.idempotencyKey ? sha256Hex(`${payload.organizationId}:${payload.idempotencyKey}`) : huellaDeMensaje ? sha256Hex(`${payload.organizationId}:wa-mensaje:${huellaDeMensaje}`) : null;
 
+  // Una promocion con tope de usos se APARTA antes de guardar el pedido: el UPDATE atomico decide quien se queda con el ultimo uso cuando dos pedidos llegan a
+  // la vez. Si despues algo falla, la transaccion (o el SAVEPOINT de la herramienta) revierte tambien el uso.
+  if (appliedPromotion && appliedPromotion.maxUses !== null && !(await apartarUsoDePromocion(repo, payload.organizationId, appliedPromotion.id))) {
+    throw new OrderValidationError(`La promoción "${appliedPromotion.name}" ya no tiene usos disponibles. Vuelva a cotizar sin ella.`);
+  }
+
   // create_order_idempotent (ver migrations/003) nunca lanza en el camino feliz de un
   // reintento: si ya existe un pedido con la misma idempotencyKey o el mismo
   // dedupeFingerprint reciente en pending, lo DEVUELVE en vez de insertar uno nuevo
@@ -791,7 +816,7 @@ export async function createOrder(
     {
       organizationId: payload.organizationId,
       propertyId: branch.propertyId,
-      customerId: customer.id,
+      customerId: customer?.id ?? null,
       customerName: payload.customerName,
       customerPhone: payload.customerPhone,
       customerAddress: payload.customerAddress ?? null,
@@ -822,7 +847,7 @@ export async function createOrder(
   // dedupeFingerprint) nunca duplica la notificación.
   // Migracion 115: desglose del envio en el pedido (cargo, distancia y lluvia). Best-effort con SAVEPOINT: el total y la nota ya lo llevan.
   if (envio?.estado === "cobrado" && repo.registrarEnvioPedido) {
-    await repo.registrarEnvioPedido(payload.organizationId, order.id, { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia });
+    await repo.registrarEnvioPedido(payload.organizationId, order.id, { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia, ...(envio.compartidoConPedido ? { compartidoConPedido: envio.compartidoConPedido } : {}) });
   }
 
   // Migracion 196: con cuanto paga y como llegar, en columnas del pedido (mensaje a repartidores y pantalla del repartidor). Las notas ya lo llevan.
@@ -861,10 +886,17 @@ export async function createOrder(
   // sin una tabla de uso por pedido, fuera de alcance de esta fase). Best-effort:
   // nunca revierte un pedido real ya creado por esto.
   // Nota: un pedido RETENIDO (`por_aprobar`) tambien consume el uso de la promocion: si la sucursal lo rechaza despues, el uso queda consumido (no se devuelve).
-  if (appliedPromotion) {
+  if (appliedPromotion && appliedPromotion.maxUses === null) {
     await tryIncrementPromotionUses(repo, payload.organizationId, appliedPromotion.id);
   }
   return retenido ? { ...order, status: "por_aprobar" } : order;
+}
+
+/** Agregado a un pedido a domicilio: rechaza lo marcado «no se vende a domicilio» con el mismo criterio que `buildOrderQuoteFromProducts`. */
+export async function assertSeEnvianADomicilio(repo: RestaurantesRepository, propertyId: string, items: readonly RequestedOrderItemInput[]): Promise<void> {
+  const { items: resueltos, products } = await resolveBranchOrderItems(repo, propertyId, items);
+  const noVa = products.find((p) => p.noDomicilio === true && resueltos.some((i) => i.productId === p.id));
+  if (noVa) throw new OrderValidationError(`${noVa.name} no se vende a domicilio: no se puede agregar a un pedido que va a domicilio.`);
 }
 
 /**
@@ -899,7 +931,7 @@ export async function quoteOrder(
     readonly canal?: CanalPedido;
     readonly colonia?: string;
     /** Pin compartido por el cliente y canal de origen (CR12, `pin-reparto.ts`); solo los pone el servidor. */
-    readonly ubicacion?: { readonly lat: number; readonly lng: number };
+    readonly ubicacion?: UbicacionDeEnvio;
     readonly source?: "web" | "voice" | "whatsapp" | "admin";
     readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia";
     /** Doble porcion de salsas (extra cobrado, ver `buildDoubleSalsaLine`). */
@@ -978,7 +1010,7 @@ export async function quoteOrder(
   const descuento = auto.applied?.discount ?? 0;
   const nombreDeProducto = (id: string) => resolved.products.find((p) => p.id === id)?.name ?? null;
   // Migracion 115: envio por distancia (mismo calculo que `prepareCreateOrder`). Sin tarifa o para recoger es null y la cotizacion no cambia.
-  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion, ...(args.customerPhone && !programadoPara ? { telefono: args.customerPhone } : {}) });
+  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion, ubicacionDelEquipo: args.source === "admin", ...(args.customerPhone && !programadoPara ? { telefono: args.customerPhone } : {}) });
   const totalComida = auto.applied ? auto.applied.total : quote.total;
   return {
     ...quote,

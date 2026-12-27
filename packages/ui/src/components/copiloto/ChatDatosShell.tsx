@@ -17,6 +17,8 @@ import type { ChatDatosShellProps, CopilotoDirecta } from "./tipos";
 import { useCopiloto } from "./useCopiloto";
 
 const DURACION_PANEL_MS = 480;
+/** El uso del día solo importa cuando se acerca al tope. */
+const USO_VISIBLE_PCT = 70;
 
 function movimientoReducido(): boolean {
   try {
@@ -43,6 +45,7 @@ export function ChatDatosShell({
   onConversacionCambia,
   zonaHoraria,
   preguntaInicial,
+  preguntaSugerida,
   ahora = () => new Date(),
 }: ChatDatosShellProps) {
   const copiloto = useCopiloto({
@@ -54,7 +57,7 @@ export function ChatDatosShell({
   const { mensajes, enviando, fase, pasos, conversacionId, abriendo, errorAbrir } = copiloto;
 
   const { t } = useIdiomaCopiloto();
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useState(conversacionInicial ? "" : (preguntaSugerida ?? ""));
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [categoriasVisibles, setCategoriasVisibles] = useState(false);
@@ -281,7 +284,7 @@ export function ChatDatosShell({
           </>
         ) : null}
 
-        {uso ? (
+        {uso && uso.pct >= USO_VISIBLE_PCT ? (
           <div data-cop="uso" className="mt-4 w-full max-w-xs text-xs text-muted-foreground">
             <div className="flex justify-between mb-1">
               <span>{uso.etiqueta}</span>

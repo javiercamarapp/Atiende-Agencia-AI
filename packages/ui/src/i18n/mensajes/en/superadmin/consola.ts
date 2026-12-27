@@ -80,4 +80,9 @@ export const superadminConsolaEn: Traduccion<typeof superadminConsola> = {
   "superadmin.consola.grafica.sinDatosDias": "No data for these days",
   "superadmin.consola.corrida.ok": "OK",
   "superadmin.consola.cuentas.col.costoIa": "AI cost (30 days)",
+  "superadmin.consola.kpi.mrrFuente": "from each account's plan",
+  "superadmin.consola.masCifras": "More platform figures",
+  "superadmin.consola.kpi.cuentas": "Accounts",
+  "superadmin.consola.falla.varias": "{n} tasks failed",
+  "superadmin.consola.falla.ver": "View tasks",
 };

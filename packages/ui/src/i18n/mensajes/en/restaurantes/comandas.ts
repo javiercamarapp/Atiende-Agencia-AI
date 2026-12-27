@@ -30,7 +30,6 @@ export const restaurantesComandasEn: Traduccion<typeof restaurantesComandas> = {
   "restaurantes.comandas.titulo": "POS tickets",
   "restaurantes.comandas.cargandoEstado": "Loading SoftRestaurant status…",
   "restaurantes.comandas.estadoAria": "SoftRestaurant status",
-  "restaurantes.comandas.noConectado.titulo": "SoftRestaurant isn't connected yet",
   "restaurantes.comandas.noConectado.texto": "Orders don't reach the POS on their own: enter each ticket and mark it as entered here. Automatic sending turns on once the SoftRestaurant distributor grants access.",
   "restaurantes.comandas.sinMigracion.titulo": "Queue not available yet",
   "restaurantes.comandas.sinMigracion.texto": "Not active on your account yet; Atiende turns it on.",
@@ -78,4 +77,9 @@ export const restaurantesComandasEn: Traduccion<typeof restaurantesComandas> = {
   "restaurantes.comandas.vacioAyuda": "When one is waiting to be entered, it shows up here.",
   "restaurantes.comandas.forma.transferencia": "Bank transfer",
   "restaurantes.comandas.forma.sinDato": "Payment method not recorded",
+  "restaurantes.comandas.noConectado.linea": "Manual entry: SoftRestaurant is not connected yet.",
+  "restaurantes.comandas.pasoDe": "Over {min} min",
+  "restaurantes.comandas.ajustes": "Settings",
+  "restaurantes.comandas.quitarFiltros": "Clear filters",
+  "restaurantes.comandas.vacioTodo": "Nothing to enter",
 };

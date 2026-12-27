@@ -28,6 +28,7 @@
 // nunca sesión de sistema, no hay ningún caller de sistema real para esta
 // configuración hoy.
 import { Hono } from "hono";
+import { motorPorTramos } from "@atiende/db";
 import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
@@ -54,6 +55,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { assertNumeroEsDeLaCuenta } from "./whatsapp-embedded-signup.ts";
 
 interface UpsertWhatsappConfigBody {
   readonly phoneNumberId?: unknown;
@@ -157,7 +159,8 @@ export function restaurantesAdminConfigRoutes(deps: AppDeps): Hono<CoreAuthHonoE
   // `findBranchZonaHoraria`/`upsertBranchZonaHoraria`.
   const zonaHorariaPath = "/v1/restaurantes/:propertyId/admin/config/zona-horaria";
 
-  app.use(whatsappPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  // Por tramos: comprobar que el numero es de la cuenta puede preguntarle a Meta.
+  app.use(whatsappPath, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
   app.use(zonasPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use(zonaItemPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   // Perfil del agente de WhatsApp (migracion 029): por organizacion o por sucursal.
@@ -186,6 +189,7 @@ export function restaurantesAdminConfigRoutes(deps: AppDeps): Hono<CoreAuthHonoE
       throw Errors.validation("phoneNumberId inválido -- se esperaban solo dígitos (5 a 32).");
     }
 
+    await assertNumeroEsDeLaCuenta(deps, deps.restaurantesRepo(c.get("db")), organizationId, raw.phoneNumberId);
     const anterior = await deps.restaurantesRepo(c.get("db")).getWhatsappChannelConfig(organizationId);
 
     let actualizado;

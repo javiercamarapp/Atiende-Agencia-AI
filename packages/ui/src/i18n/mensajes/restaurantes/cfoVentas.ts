@@ -72,5 +72,9 @@ export const restaurantesCfoVentas = {
   "restaurantes.cfoVentas.sumanTodas": "Las gráficas suman todas las sucursales elegidas; el desglose está en las tablas.",
   "restaurantes.cfoVentas.actual": "Este periodo",
   "restaurantes.cfoVentas.comparado": "Periodo de comparación",
-  "restaurantes.cfoVentas.verPedidosGrupo": "Ver pedidos:",
+  "restaurantes.cfoVentas.parteDeVentas": "{pct} de las ventas",
+  "restaurantes.cfoVentas.nPedidos": "{n} pedidos",
+  "restaurantes.cfoVentas.pico": "Lo más fuerte: {dia} a las {hora} h, {monto}.",
+  "restaurantes.cfoVentas.noCobrado": "Cancelaciones y propinas",
+  "restaurantes.cfoVentas.noCobradoSub": "Fuera de las ventas netas",
 } as const satisfies ModuloEs;

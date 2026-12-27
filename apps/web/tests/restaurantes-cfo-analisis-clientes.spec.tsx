@@ -51,7 +51,9 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
     const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
-    expect(titulos).toEqual(["Resumen", "Tipos de cliente", "Peso de tus mejores clientes", "Clientes por recuperar", "Cada cuánto vuelven", "Productos que se piden juntos", "Tortilla que piden"]);
+    expect(titulos).toEqual(["Clientes por recuperar", "Peso de tus mejores clientes", "Resumen", "Tipos de cliente", "Cada cuánto vuelven"]);
+    // Lo secundario va plegado, con su nombre.
+    expect(b.qa("[data-testid=plegado] > h3 > button").map((x) => `${x.textContent}|${x.getAttribute("aria-expanded")}`)).toEqual(["Productos que se piden juntos|false", "Tortilla que piden|false"]);
     const defs = b.qa("button[data-testid=definicion]");
     expect(defs).toHaveLength(7);
     for (const d of defs) {
@@ -64,7 +66,7 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
     expect(document.body.querySelector("[data-testid=definicion-texto]")).toBeNull();
-    click(b.qa("button[data-testid=definicion]")[1]!);
+    click(b.q("[data-testid=bloque-segmentos] button[data-testid=definicion]")!);
     await b.esperar(() => document.body.querySelector("[data-testid=definicion-texto]") !== null, "definición abierta");
     const texto = document.body.querySelector("[data-testid=definicion-texto]")!.textContent ?? "";
     expect(texto).toContain("Periodo: 21 sep a 27 sep (7 días)");
@@ -100,7 +102,7 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
     expect(b.q("[data-testid=pareto-texto]")!.textContent).toBe("El 30 % de tus clientes reúne el 50 % de la venta y el 50 % reúne el 80 %.");
-    expect(b.q("[data-testid=bloque-concentracion] [data-testid=bar-chart]")).not.toBeNull();
+    expect(b.q("[data-testid=curva-pareto] svg[role=img]")!.getAttribute("aria-label")).toContain("30 % de los clientes");
     expect(b.q("[data-testid=bloque-concentracion] details[data-testid=tabla-datos-grafica]")).not.toBeNull();
   });
 
@@ -114,7 +116,7 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     expect(filas[1]!.textContent).toContain("Pidió no recibir");
     expect(filas[2]!.textContent).toContain("Sin registro");
     expect(filas[2]!.textContent).toContain("Sin ritmo todavía");
-    expect(b.q("[data-testid=reactivacion-resumen]")!.textContent).toContain("4 clientes");
+    expect(b.q("[data-testid=reactivacion-resumen]")!.textContent).toContain("4 clientes, $2,140 en juego; 2 aceptan mensajes");
     expect(b.q("[data-testid=reactivacion-resumen]")!.textContent).toContain("2 sí, 1 no, 1 sin registro");
     expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("no se envían mensajes");
     expect(b.q("[data-testid=reactivacion-nota] a")!.getAttribute("href")).toBe("/restaurantes/demo/campanas");
@@ -219,7 +221,7 @@ describe("<CfoAnalisisClientes /> estados", () => {
     });
     expect(r.container.querySelector("[data-testid=analisis-cargando]")).not.toBeNull();
     const bloques = [...r.container.querySelectorAll("[data-testid^=bloque-]")];
-    expect(bloques.map((x) => x.getAttribute("data-testid"))).toEqual(["bloque-resumen", "bloque-segmentos", "bloque-concentracion", "bloque-reactivacion", "bloque-intervalo", "bloque-afinidad", "bloque-tortilla"]);
+    expect(bloques.map((x) => x.getAttribute("data-testid"))).toEqual(["bloque-reactivacion", "bloque-concentracion", "bloque-resumen", "bloque-segmentos", "bloque-intervalo", "bloque-afinidad", "bloque-tortilla"]);
     for (const x of bloques) {
       expect(x.getAttribute("data-estado")).toBe("cargando");
       expect(x.querySelector("[role=status]")).not.toBeNull();

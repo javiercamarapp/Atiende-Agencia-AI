@@ -1,20 +1,21 @@
 // La cascada v2 dentro de la escalera de la plataforma: orden de los escalones, configuracion congelada y cableado con credenciales. WebSocket y LLM FALSOS.
 import { describe, expect, it } from "vitest";
-import { ESCALERA_VOZ, eventosCostoLlamada, VOZ_PLATAFORMA, costoEstimadoMicroUsd, crearEscalonesPlataforma, crearEscaleraPlataforma, precioPorMinutoMicroUsd } from "../../src/index.ts";
+import { ESCALERA_VOZ, ESCALONES_CON_COSTO, eventosCostoLlamada, VOZ_PLATAFORMA, costoEstimadoMicroUsd, crearEscalonesPlataforma, crearEscaleraPlataforma, precioPorMinutoMicroUsd } from "../../src/index.ts";
 import type { AperturaLlamada } from "../../src/index.ts";
 import { fabricaSockets, llmFalso, manejadoresFalsos, escribe } from "./dobles.ts";
 
 const APERTURA: AperturaLlamada = { instruccion: "Agente.", voiceId: "aura-2-olivia-es", herramientas: [], vocabulario: ["cochinita"] };
 
 describe("escalera de plataforma con cascada v2", () => {
-  it("el orden por omision es Gemini Live -> cascada v2 -> cascada OpenRouter (el respaldo de siempre queda de ultimo)", () => {
-    expect(ESCALERA_VOZ).toEqual(["gemini-3.8-live", "cascada-v2", "cascada-openrouter"]);
-    expect(crearEscalonesPlataforma({ geminiApiKey: null, openrouterApiKey: null, llm: null }).map((e) => e.id)).toEqual(["gemini-3.8-live", "cascada-v2", "cascada-openrouter"]);
+  it("el orden por omision es Gemini Live -> cascada v2; la cascada v1 se retiro y solo queda para leer costos ya registrados", () => {
+    expect(ESCALERA_VOZ).toEqual(["gemini-3.8-live", "cascada-v2"]);
+    expect(ESCALONES_CON_COSTO).toEqual(["gemini-3.8-live", "cascada-v2", "cascada-openrouter"]);
+    expect(crearEscalonesPlataforma({ geminiApiKey: null, openrouterApiKey: null }).map((e) => e.id)).toEqual(["gemini-3.8-live", "cascada-v2"]);
   });
 
   it("con DEEPGRAM_API_KEY y el LLM en streaming abre la cascada v2: STT es-419 y TTS con la voz de la sucursal, ambos con la llave en la cabecera", async () => {
     const f = fabricaSockets();
-    const escalera = crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: "k", deepgramApiKey: "dg-llave", cascadaV2Habilitada: true, llm: llmFalso([]), llmV2: llmFalso([escribe(["Hola."])]), crearSocketDeepgram: f.crear });
+    const escalera = crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: "k", deepgramApiKey: "dg-llave", cascadaV2Habilitada: true, llmV2: llmFalso([escribe(["Hola."])]), crearSocketDeepgram: f.crear });
     await escalera.abrirSesion(APERTURA, manejadoresFalsos().h);
     expect(escalera.escalonActual()).toBe("cascada-v2");
     expect(escalera.fallidos()).toEqual(["gemini-3.8-live"]);
@@ -25,7 +26,7 @@ describe("escalera de plataforma con cascada v2", () => {
     for (const s of f.sockets) expect(s.headers).toEqual({ Authorization: "Token dg-llave" });
   });
 
-  it("sin DEEPGRAM_API_KEY, o sin el LLM en streaming, el escalon se salta y atiende la cascada de respaldo", async () => {
+  it("sin DEEPGRAM_API_KEY, o sin el LLM en streaming, no atiende ningun escalon: nada sale hacia un proveedor sin retencion cero (la llamada pasa a una persona o buzon)", async () => {
     for (const deps of [
       { deepgramApiKey: null, cascadaV2Habilitada: true, llmV2: llmFalso([]) },
       { deepgramApiKey: "dg-llave", cascadaV2Habilitada: true, llmV2: null },
@@ -34,9 +35,12 @@ describe("escalera de plataforma con cascada v2", () => {
       { deepgramApiKey: "dg-llave", cascadaV2Habilitada: false, llmV2: llmFalso([]) },
     ]) {
       const f = fabricaSockets();
-      const escalera = crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: "k", llm: llmFalso([]), crearSocketDeepgram: f.crear, ...deps });
-      await escalera.abrirSesion(APERTURA, manejadoresFalsos().h);
-      expect(escalera.escalonActual()).toBe("cascada-openrouter");
+      let peticiones = 0;
+      const fetchFn = (async () => ((peticiones += 1), new Response("{}"))) as typeof fetch;
+      const escalera = crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: "k", crearSocketDeepgram: f.crear, fetchFn, ...deps });
+      await expect(escalera.abrirSesion(APERTURA, manejadoresFalsos().h)).rejects.toThrow();
+      expect(escalera.escalonActual()).toBeNull();
+      expect(peticiones).toBe(0);
       expect(escalera.fallidos()).toEqual(["gemini-3.8-live", "cascada-v2"]);
       expect(f.sockets).toEqual([]); // nunca se intento abrir un socket sin llave
     }

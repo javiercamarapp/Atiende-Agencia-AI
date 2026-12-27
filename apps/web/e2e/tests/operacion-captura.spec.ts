@@ -49,8 +49,10 @@ test.describe("operacion encargado: nuevo pedido", () => {
 
     await expect(page.getByRole("link", { name: "Ver en Pedidos" })).toBeVisible();
     await page.goto(page.url().replace(/\/operacion\/nuevo.*$/, "/operacion"));
-    await page.getByTestId("pestana-preparacion").click();
-    await expect(page.getByText("Ana R.")).toBeVisible();
+    const pestana = page.getByTestId("pestana-preparacion"); // en escritorio las etapas son columnas, sin pestañas
+    await expect(page.getByTestId("columna-preparacion").or(pestana)).toBeVisible();
+    if (await pestana.isVisible()) await pestana.click();
+    await expect(page.getByText("Ana R.").first()).toBeVisible();
     vigilante.verificar();
   });
 

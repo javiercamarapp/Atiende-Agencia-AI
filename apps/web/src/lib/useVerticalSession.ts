@@ -159,7 +159,8 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
     // Logout limpio: la llamada real a /auth/logout es best-effort (red caida, token ya vencido): si falla, la
     // sesion local se limpia igual y se redirige al login; el error no se propaga (nadie lo atiende en un onClick).
     try {
-      await adapter.logout(fetch, apiBaseUrl, session.refreshToken);
+      // La guardada: el refresh token cambia en cada renovación y el del estado puede ser uno ya gastado.
+      await adapter.logout(fetch, apiBaseUrl, (adapter.readSession(window.localStorage) ?? session).refreshToken);
     } catch {
       // ignorado a proposito, ver arriba
     } finally {

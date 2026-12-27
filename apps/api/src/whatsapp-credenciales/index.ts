@@ -21,16 +21,17 @@ export type {
 } from "./resolutor.ts";
 export {
   asignarNumero,
+  asignarNumeroDeCuenta,
   esCredencialesMetaNoMigrada,
   leerCredencialesParaSistema,
   listarParaSuperadmin,
+  registrarAccionPlantillas,
   registrarCredencial,
   revocarCredencial,
   rotarCredencial,
 } from "./repositorio.ts";
 export type { CredencialMetaResumen, LecturaSuperadmin, NumeroMetaResumen, ResultadoEscritura } from "./repositorio.ts";
 
-import type { MetaPlantilla } from "@atiende/whatsapp-gateway";
 import type { CifradorCredencialesMeta } from "./cifrado.ts";
 import type { ResolutorCredencialesMeta } from "./resolutor.ts";
 
@@ -38,6 +39,4 @@ import type { ResolutorCredencialesMeta } from "./resolutor.ts";
 export interface WhatsAppMetaDeps {
   readonly cifrador: CifradorCredencialesMeta;
   readonly resolutor: ResolutorCredencialesMeta;
-  /** Lee las plantillas de una WABA (solo GET). Ausente = la consola no muestra el estado en Meta. */
-  readonly leerPlantillas?: (accessToken: string, wabaId: string) => Promise<readonly MetaPlantilla[]>;
 }

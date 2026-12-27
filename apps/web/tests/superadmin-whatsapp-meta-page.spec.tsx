@@ -158,6 +158,30 @@ describe("SuperAdminWhatsappMetaPage", () => {
   });
 });
 
+describe("numero de toda la cuenta", () => {
+  it("sin la llave de credenciales se ven los numeros y se asigna uno a la cuenta", async () => {
+    let enviado: unknown = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT" && url.endsWith("/numeros")) {
+          enviado = JSON.parse(String(init.body));
+          return json({ asignado: true });
+        }
+        return json({ ...DATOS, disponible: false, motivo: "sin_llave", credenciales: [] });
+      }),
+    );
+    const r = montar();
+    await esperar();
+    const botones = [...r.container.querySelectorAll("button")].filter((b) => b.textContent?.includes("Asignar"));
+    click(botones.at(-1)!);
+    changeValue(document.body.querySelector("#wa-meta-phone-number-id") as HTMLInputElement, "5550003");
+    await submitForm(document.body.querySelector("#form-whatsapp-meta") as HTMLFormElement);
+    await esperar();
+    expect(enviado).toEqual({ phoneNumberId: "5550003", credencialId: null, propertyId: null, numeroDeCuenta: true });
+  });
+});
+
 describe("mensajes que Meta debe aprobar", () => {
   const PLANTILLA = {
     nombre: "pedido_en_camino", categoria: "UTILITY", titulo: "Su pedido va en camino", cuando: "Cuando sale el repartidor.", vistaPrevia: "Su pedido con folio 1234 ya salió.",
@@ -175,8 +199,8 @@ describe("mensajes que Meta debe aprobar", () => {
     const r = montar();
     await esperar();
     const texto = r.container.textContent ?? "";
-    expect(texto).toContain("no tiene una app de Meta propia");
-    expect(texto).toContain("Administrador de WhatsApp");
+    expect(texto).toContain("todavía no conecta un número de WhatsApp");
+    expect(texto).not.toContain("Mandar a revisión");
     expect(texto).toContain("Sin dato");
     expect(texto).toContain("Sin activar");
     click(boton("Copiar JSON", r.container));
@@ -199,6 +223,29 @@ describe("mensajes que Meta debe aprobar", () => {
     const r2 = montar();
     await esperar();
     expect(r2.container.textContent).toContain("Meta rechazó las claves");
+  });
+
+  it("rechazada: explica el motivo en claro; mandar a revision pide confirmacion, hace el POST y vuelve a leer", async () => {
+    const rutas: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      rutas.push(`${init?.method ?? "GET"} ${url.split("/whatsapp-meta")[1]}`);
+      if (url.endsWith("/plantillas/enviar")) return json({ cuentas: [{ lectura: "ok", enviadas: 3, noAceptadas: 0, pendientes: 0 }] });
+      if (url.endsWith("/plantillas")) return json({ estado: "leida", cuentas: [{ lectura: "ok" }], plantillas: [{ ...PLANTILLA, enMeta: [{ wabaId: "1", estado: "REJECTED", motivo: "INVALID_FORMAT" }] }] });
+      return json(DATOS);
+    }));
+    const r = montar();
+    await esperar();
+    expect(r.container.textContent).toContain("Rechazada");
+    expect(r.container.textContent).toContain("el formato o las variables no son válidos");
+    click(boton("Mandar a revisión las que faltan", r.container));
+    await esperar();
+    expect(rutas.some((x) => x.startsWith("POST"))).toBe(false);
+    expect(document.body.textContent).toContain("No se envía nada a clientes");
+    const confirmar = [...document.body.querySelectorAll("[role=alertdialog] button, [role=dialog] button")].find((b) => b.textContent?.includes("Mandar a revisión"));
+    click(confirmar!);
+    await esperar();
+    expect(rutas.filter((x) => x.startsWith("POST"))).toEqual(["POST /plantillas/enviar"]);
+    expect(rutas.filter((x) => x === "GET /plantillas")).toHaveLength(2);
   });
 
   it("si la lectura falla, ofrece reintentar sin tumbar la pagina", async () => {

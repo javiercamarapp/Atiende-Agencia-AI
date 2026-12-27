@@ -1,6 +1,7 @@
 // Repositorio en memoria del autopiloto para pruebas unitarias y la API simulada de e2e. Reproduce los contratos de la base (idempotencia por
 // pedido, compare-and-set de estados, "doble clic = un efecto", zona horaria de la sucursal); la SEMANTICA REAL de SQL (RLS, bloqueos,
 // concurrencia) la prueba scripts/verify-restaurantes-autopiloto contra Postgres. No es produccion.
+import { mismoTelefono } from "../phone.ts";
 import { randomUUID } from "node:crypto";
 import { diaDeNegocio, type HorarioSucursal } from "../horarios.ts";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
@@ -320,8 +321,7 @@ export class InMemoryAutopilotoRepository implements AutopilotoRepository {
       const mins = h.porApp ? HANDOFF_REGRESO_APP_MINUTOS_OMISION : (this.configs.get(h.propertyId) ?? AUTOPILOTO_CONFIG_POR_OMISION).handoffRegresoMinutos;
       const ultima = Math.max(h.tomadaAt.getTime(), h.ultimaHumanaAt?.getTime() ?? 0);
       if (ultima > ahora.getTime() - mins * 60_000) continue;
-      const tel = h.telefono.replace(/\D/g, "").slice(-10);
-      const conPorAprobar = this.solicitudes.some((s) => s.estado === "pendiente" && s.tipo === "pedido_grande" && s.orderId && this.pedidos.get(s.orderId)?.telefono.replace(/\D/g, "").slice(-10) === tel);
+      const conPorAprobar = this.solicitudes.some((s) => s.estado === "pendiente" && s.tipo === "pedido_grande" && s.orderId && mismoTelefono(this.pedidos.get(s.orderId)?.telefono ?? "", h.telefono));
       if (conPorAprobar) continue;
       h.estado = "devuelta";
       const avisado = !h.porApp && h.ultimoClienteAt !== null && h.ultimoClienteAt.getTime() > ahora.getTime() - 24 * 3_600_000;

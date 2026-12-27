@@ -26,6 +26,24 @@ export function esCancelacionDelLlamador(signal: AbortSignal | undefined): boole
   return signal?.aborted === true && (signal.reason as { name?: unknown } | null | undefined)?.name === 'LlmCallCancelledError';
 }
 
+/** La llamada termino sin una respuesta legible del proveedor (tiempo, aborto o cuerpo cortado): pudo generar tokens que nadie alcanzo a ver. */
+export function quedoSinRespuesta(err: unknown, signal: AbortSignal | undefined): boolean {
+  if (signal?.aborted === true) return true;
+  const e = err as { name?: unknown; pudoCobrarse?: unknown } | null | undefined;
+  return e?.pudoCobrarse === true || e?.name === 'TimeoutError' || e?.name === 'AbortError';
+}
+
+/** El fallo es de ESTA peticion y no del modelo: el proveedor rechazo su contenido (400, 413, 422) o se acabo el tiempo leyendo el archivo o audio que trae. */
+export function esFallaDeEstaPeticion(err: unknown, request: { readonly signal?: AbortSignal; readonly messages: readonly { readonly role: string }[] }): boolean {
+  const status = (err as { status?: unknown } | null | undefined)?.status;
+  if (status === 400 || status === 413 || status === 422) return true;
+  const conAdjunto = request.messages.some((m) => {
+    const u = m as { audio?: unknown; archivos?: { length: number } };
+    return u.audio !== undefined || (u.archivos?.length ?? 0) > 0;
+  });
+  return conAdjunto && quedoSinRespuesta(err, request.signal);
+}
+
 /** El circuit breaker de este proveedor está OPEN: no se intenta la llamada,
  *  se salta directo al siguiente proveedor de la escalera (o se rechaza si
  *  no hay más). Puerto de `CircuitOpenError` en

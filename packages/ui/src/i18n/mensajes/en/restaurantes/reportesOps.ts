@@ -2,10 +2,6 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesReportesOps } from "../../restaurantes/reportesOps.ts";
 
 export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOps> = {
-  "restaurantes.reportesOps.ind.grafica.meta": "Target",
-  "restaurantes.reportesOps.ind.grafica.anterior": "Before",
-  "restaurantes.reportesOps.ind.grafica.actual": "Now",
-  "restaurantes.reportesOps.ind.grafica": "Are you doing better than before?",
   "restaurantes.reportesOps.ind.titulo": "Operations indicators",
   "restaurantes.reportesOps.ind.descripcion": "Cancellations, complaints and delays against the previous period and your targets.",
   "restaurantes.reportesOps.ind.periodo": "Period",
@@ -104,4 +100,12 @@ export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOp
   "restaurantes.reportesOps.disp.errorGuardar": "The change could not be saved",
   "restaurantes.reportesOps.noDisponible": "Not available yet",
   "restaurantes.reportesOps.reintentar": "Retry",
+  "restaurantes.reportesOps.ind.contraMeta": "Against your target and the previous period",
+  "restaurantes.reportesOps.ind.otros": "Kitchen and catalog",
+  "restaurantes.reportesOps.ind.sinDatoCorto": "No data",
+  "restaurantes.reportesOps.ind.antes": "Before: {valor}",
+  "restaurantes.reportesOps.metas.poner": "Set target",
+  "restaurantes.reportesOps.metas.ponerDe": "Set target: {indicador}",
+  "restaurantes.reportesOps.sol.ninguna": "No requests yet",
+  "restaurantes.reportesOps.sol.ningunaMensaje": "Imports, closes and exports for your account are listed here.",
 };

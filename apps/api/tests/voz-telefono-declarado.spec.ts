@@ -18,7 +18,7 @@ async function setup() {
     jsonRequestInit({ branch_slug: "fco-montejo", customer_name: "Tercera Persona", customer_phone: AJENO, customer_address: "Calle Secreta 123", canal: "domicilio", payment_method: "efectivo", items: [{ product_id: ctx.products.cocaCola, requested_quantity: 1 }], source: "voice" }, { "x-atiende-tool-secret": "test-voice-tool-secret" }),
   );
   const mint = async (callId: string, declarado: boolean) => {
-    const res = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: callId, caller_phone: AJENO, branch_slug: "fco-montejo", ...(declarado ? { telefono_declarado: true } : {}) }, LEGACY));
+    const res = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: callId, caller_phone: AJENO, branch_slug: "fco-montejo", ...(declarado ? { telefono_declarado: true } : { telefono_verificado: true }) }, LEGACY));
     expect(res.status).toBe(200);
     return ((await res.json()) as { call_token: string }).call_token;
   };
@@ -27,7 +27,7 @@ async function setup() {
 }
 
 describe("telefono declarado por el cliente: sin PII de terceros", () => {
-  it("control: con el telefono de la telefonia, buscar_cliente e historial_pedidos SI devuelven los datos del numero", async () => {
+  it("control: con el telefono certificado por la red, buscar_cliente e historial_pedidos SI devuelven los datos del numero", async () => {
     const s = await setup();
     const token = await s.mint("call-normal", false);
     const lookup = (await (await s.post("customers/lookup", {}, token)).json()) as { isNew: boolean; name?: string };

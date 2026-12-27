@@ -109,6 +109,29 @@ cambia el acceso de quien ya es miembro y revoca las invitaciones al dar de baja
 las invitaciones cuyo creador perdió su rango por cualquier otra vía o antes de desplegar ese código. El enlace viaja solo en el correo: sin
 `RESEND_API_KEY` la invitación se guarda y la pantalla avisa que el correo no pudo salir.
 
+**Sesiones, topes y alcance por sucursal (migraciones 0120, 0121, 0122 y 205).** Cualquier orden respecto al código es seguro; entre ellas, la 205 va después de la 0121.
+La API ya aplica las reglas sin ellas. La 0120 gasta cada refresh token en un solo paso y corta los enlaces pendientes; la 0121 y la 205 repiten el alcance por sucursal
+junto al dato, completan el borrado de un cliente y hacen que la purga respete los bloqueos legales; la 0122 comparte los topes de entrada entre instancias cuando no
+hay Redis (sin ella cada instancia cuenta por su cuenta). Verificación: `scripts/verify-sesiones-y-alcance`. Tras desplegar, vincular Google y activar la verificación en
+dos pasos piden la contraseña actual, y quien tenga una pestaña abierta con la versión anterior solo tiene que recargarla para esas dos acciones.
+
+**Registro, acceso del repartidor, contratos, demo y tope de pruebas (migraciones 0123 a 0126).** Cualquier orden entre ellas; con la 0124, **código primero** (con el
+código anterior, acortar un contrato respondería 409). Sin la 0123 el reto del registro lo exige la API y los códigos del repartidor se comportan como antes; sin la 0124
+acortar un contrato responde 503 y lo demás sigue igual; sin la 0125 la demo calcula el teléfono de la sesión y aceptar un agregado avisa en pantalla de la diferencia por
+cobrar, pero el pago sigue como verificado; sin la 0126 rige el tope general. **Antes de aplicar la 0126**, revisa qué cuentas reales siguen en estado `trial` con fecha
+de fin: su tope baja a 10 USD al mes salvo que tengan contrato vigente o un tope propio en `core.llm_org_budget`. Verificación: `scripts/verify-acceso-y-plataforma`.
+
+**Barridos con reparto justo (migración 215).** Cualquier orden es seguro: mismas firmas y columnas. Reparte entre organizaciones el tope de los barridos de avisos, tomas y
+propuestas, conserva los últimos 2,000 mensajes por conversación y corta la calle de la colonia que va al grupo de repartidores. Verificación: `scripts/verify-barridos-reparto-justo`.
+
+**Secreto de voz ligado a quien lo generó (migración 216).** Cualquier orden es seguro: mismas firmas. Al dar de baja, degradar o quitar la sucursal a quien generó el
+secreto de voz, ese secreto deja de servir sin ventana de gracia y se avisa a owner/admin; al aplicarla revoca los que ya estén en ese caso. Se restablece generando otro
+(`POST …/voz/secreto`) y poniéndolo en el host del worker. Verificación: `scripts/verify-secreto-voz-autor`.
+
+**Turno de WhatsApp por tramos (migración 217).** Cualquier orden es seguro; de preferencia, la migración primero. Sin ella el código comprueba el arrendamiento de la conversación por
+tiempo transcurrido en vez de preguntarle a la base. Con el código nuevo ninguna conexión queda tomada mientras el modelo, Meta, el correo o Google contestan, y el barredor de turnos
+huérfanos cubre a todas las organizaciones: necesita la 192. Durante el despliegue pueden convivir funciones viejas y nuevas: comparten el mismo arrendamiento.
+
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.

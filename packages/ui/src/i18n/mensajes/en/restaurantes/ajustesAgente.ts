@@ -73,7 +73,6 @@ export const restaurantesAjustesAgenteEn: Traduccion<typeof restaurantesAjustesA
   "restaurantes.ajustesAgente.humanizar.apagada": "off",
   "restaurantes.ajustesAgente.vistaPreviaSonido": "The background and typing sounds can’t be heard in the preview.",
   "restaurantes.ajustesAgente.guardar": "Save settings",
-  "restaurantes.ajustesAgente.sinGuardar": "You have unsaved changes.",
   "restaurantes.ajustesAgente.guardados": "Settings saved",
   "restaurantes.ajustesAgente.clonacion.titulo": "Copy your own voice",
   "restaurantes.ajustesAgente.clonacion.motivo": "Only catalog voices are available today: a person’s voice can’t be copied yet.",
@@ -107,4 +106,7 @@ export const restaurantesAjustesAgenteEn: Traduccion<typeof restaurantesAjustesA
   "restaurantes.ajustesAgente.saludo.guardar": "Save voice and greeting",
   "restaurantes.ajustesAgente.saludo.elegirVoz": "Choose a voice to save.",
   "restaurantes.ajustesAgente.saludo.guardados": "Voice and greeting saved.",
+  "restaurantes.ajustesAgente.descartar": "Discard",
+  "restaurantes.ajustesAgente.saludo.noSeCargo": "Couldn't load",
+  "restaurantes.ajustesAgente.saludo.sinVoz": "No voice chosen",
 };

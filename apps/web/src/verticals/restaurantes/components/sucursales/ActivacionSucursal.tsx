@@ -54,6 +54,8 @@ export function ActivacionSucursal({ apiBaseUrl, token, orgSlug, propertyId, suc
   const [activando, setActivando] = useState(false);
   const { confirmar, dialogo } = useConfirm();
   const faltan = sucursal.pasos.filter((p) => !p.hecho).length;
+  // El único botón lleno es el del paso que sigue; cuando ya no falta nada, el de activar.
+  const siguiente = sucursal.pasos.find((p) => !p.hecho)?.id;
   const minima: SucursalMinima = { propertyId: sucursal.propertyId, nombre: sucursal.nombre };
 
   if (!sucursal.seActivaDesdeElPanel) return <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.alta.falta.pausa")}</p>;
@@ -75,12 +77,12 @@ export function ActivacionSucursal({ apiBaseUrl, token, orgSlug, propertyId, suc
   }
 
   const boton = (id: PasoAsistente, hecho: boolean, nombre: string) => {
-    const comunes = { size: "sm", variant: hecho ? "ghost" : "outline", className: "max-md:h-11" } as const;
+    const comunes = { size: "sm", variant: hecho ? "ghost" : id === siguiente ? "default" : "outline", className: "max-md:h-11" } as const;
     const aria = t(hecho ? "restaurantes.alta.falta.cambiarAria" : "restaurantes.alta.falta.completarAria", { paso: nombre, sucursal: sucursal.nombre });
     const texto = t(hecho ? "restaurantes.alta.falta.cambiar" : "restaurantes.alta.falta.completar");
     return (
       <span className="flex shrink-0 items-center gap-2">
-        {hecho && <StatusBadge tone="success">{t("restaurantes.alta.falta.hecho")}</StatusBadge>}
+        {hecho && <StatusBadge tone="neutral" dot={false}>{t("restaurantes.alta.falta.hecho")}</StatusBadge>}
         {/* El menú ya hecho, o sin otra sucursal de dónde copiarlo, se resuelve en Productos: directo. */}
         {id === "menu" && (hecho || origenes.length === 0) ? (
           <Button asChild {...comunes}>
@@ -99,7 +101,10 @@ export function ActivacionSucursal({ apiBaseUrl, token, orgSlug, propertyId, suc
 
   return (
     <div data-activacion={sucursal.propertyId}>
-      <p className="sec-t">{t(faltan > 0 ? "restaurantes.alta.falta.titulo" : "restaurantes.alta.falta.listo")}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="sec-t">{t(faltan > 0 ? "restaurantes.alta.falta.titulo" : "restaurantes.alta.falta.listo")}</p>
+        <p className="m-0 text-ui font-semibold text-muted-foreground">{t("restaurantes.alta.falta.avance", { hechos: sucursal.pasos.length - faltan, total: sucursal.pasos.length })}</p>
+      </div>
       <Lista etiqueta={t("restaurantes.alta.falta.titulo")}>
         {sucursal.pasos.map((p) => (
           <FilaLista key={p.id} icono={p.hecho ? Check : ICONO[p.id]} titulo={t(`restaurantes.alta.falta.${p.id}`)} sub={t(`restaurantes.alta.falta.${p.id}Nota`)} fin={boton(p.id, p.hecho, t(`restaurantes.alta.falta.${p.id}`))} />
@@ -119,7 +124,7 @@ export function ActivacionSucursal({ apiBaseUrl, token, orgSlug, propertyId, suc
         )}
       </Lista>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button type="button" className="max-md:h-11 max-md:w-full" disabled={faltan > 0} loading={activando} onClick={() => void activar()} aria-describedby={faltan > 0 ? `faltan-${sucursal.propertyId}` : undefined}>
+        <Button type="button" variant={faltan > 0 ? "outline" : "default"} className="max-md:h-11 max-md:w-full" disabled={faltan > 0} loading={activando} onClick={() => void activar()} aria-describedby={faltan > 0 ? `faltan-${sucursal.propertyId}` : undefined}>
           {t("restaurantes.alta.activar")}
         </Button>
         {faltan > 0 && (

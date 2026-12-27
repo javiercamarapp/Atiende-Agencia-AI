@@ -466,7 +466,7 @@ export function App() {
         {/* Regreso de Stripe Checkout (success_url / cancel_url de apps/api/src/routes/billing.ts): antes caian en NotFound. */}
         <Route path="/billing/success" element={<BillingExitoPage />} />
         <Route path="/billing/cancel" element={<BillingCanceladoPage />} />
-        <Route path="/seleccionar-organizacion" element={<SeleccionarOrganizacionPage />} />
+        <Route path="/seleccionar-organizacion" element={<SeleccionarOrganizacionPage apiBaseUrl={API_BASE_URL} />} />
         <Route path="/" element={<Navigate to="/restaurantes/login" replace />} />
         {/* Cualquier URL sin ruta propia: 404 real en vez de pantalla en blanco. */}
         <Route path="*" element={<NotFoundPage />} />

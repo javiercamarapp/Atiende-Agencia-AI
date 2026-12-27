@@ -38,6 +38,7 @@ const EST = {
 interface Opts {
   disponible?: boolean;
   versiones?: unknown[];
+  solicitudes?: unknown[];
   estimacion?: unknown;
   onWrite?: (method: string, url: string, body: unknown) => void;
   fallaEscritura?: boolean;
@@ -57,7 +58,7 @@ function stub(opts: Opts = {}) {
     if (url.includes("/superadmin/contratos")) {
       if (opts.disponible === false) return json({ disponible: false, mensaje: "Falta aplicar la migración 0037_superadmin_contrato_cliente.", versiones: [] });
       if (url.includes("organizationId=o2")) return json({ disponible: true, versiones: [] });
-      return json({ disponible: true, versiones: opts.versiones ?? [V2, V1] });
+      return json({ disponible: true, versiones: opts.versiones ?? [V2, V1], ...(opts.solicitudes ? { solicitudes: opts.solicitudes } : {}) });
     }
     throw new Error(`fetch inesperado: ${url}`);
   });
@@ -127,7 +128,8 @@ describe("SuperAdminContratosPage -- lectura", () => {
     changeValue(rendered.container.querySelector("select") as HTMLSelectElement, "o2");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Sin contrato en este mes");
+    expect(rendered.container.querySelector('[data-testid="imagen-pase"]')).not.toBeNull();
+    expect(rendered.container.querySelector('[data-testid="contrato-vigente"]')).toBeNull();
     expect(t).toContain("todavía no tiene contrato");
   });
 
@@ -207,5 +209,54 @@ describe("SuperAdminContratosPage -- alta y enmienda", () => {
     await esperar();
     expect(writes[0]).toMatchObject({ method: "POST", url: "https://api.test/superadmin/contratos/c1/enmiendas", body: { vigenteDesde: "2026-11-10", baseCentavos: 850_050, descuentoBp: 1_000, descuentoFijoCentavos: 5_000 } });
     expect(writes[0]?.body).not.toHaveProperty("organizationId");
+  });
+});
+
+describe("SuperAdminContratosPage -- solicitud para acortar un contrato", () => {
+  const S = { id: "s1", contractId: "c1", vigenteHasta: "2026-12-31", motivo: "El cliente pidió terminar antes su contrato.", creadoPorCorreo: "ana@atiende.ai", creadoEnMs: Date.now() - 60_000, disponibleEnMs: Date.now() + 3_600_000, venceEnMs: Date.now() + 86_400_000, requiereSegundaPersona: true, esSolicitante: true, pideContrasena: true };
+
+  it("quien la pidió ve que espera a otro superadmin y solo puede cancelarla", async () => {
+    const writes: string[] = [];
+    stub({ solicitudes: [S], onWrite: (_m, url) => writes.push(url) });
+    rendered = render();
+    await esperar();
+    expect(rendered.container.textContent).toContain("La aprueba otro superadmin");
+    expect(boton("Aprobar y acortar")).toBeUndefined();
+    click(boton("Cancelar solicitud")!);
+    await esperar();
+    expect(writes).toEqual(["https://api.test/superadmin/contratos/solicitudes/s1/cancelar"]);
+  });
+
+  it("si es el único, durante la espera no hay botón de aprobar; después pide su contraseña", async () => {
+    stub({ solicitudes: [{ ...S, requiereSegundaPersona: false }] });
+    rendered = render();
+    await esperar();
+    expect(rendered.container.textContent).toContain("Eres el único superadmin");
+    expect(boton("Aprobar y acortar")).toBeUndefined();
+    rendered.unmount();
+
+    const writes: Array<{ url: string; body: unknown }> = [];
+    stub({ solicitudes: [{ ...S, requiereSegundaPersona: false, disponibleEnMs: Date.now() - 1 }], onWrite: (_m, url, body) => writes.push({ url, body }) });
+    rendered = render();
+    await esperar();
+    click(boton("Aprobar y acortar")!);
+    await esperar();
+    changeValue(campo("Tu contraseña"), "mi-clave");
+    await submitForm(dialogForm());
+    await esperar();
+    expect(writes).toEqual([{ url: "https://api.test/superadmin/contratos/solicitudes/s1/aprobar", body: { password: "mi-clave" } }]);
+  });
+
+  it("otro superadmin la aprueba sin que se le pida contraseña", async () => {
+    const writes: unknown[] = [];
+    stub({ solicitudes: [{ ...S, esSolicitante: false, pideContrasena: false }], onWrite: (_m, _url, body) => writes.push(body) });
+    rendered = render();
+    await esperar();
+    click(boton("Aprobar y acortar")!);
+    await esperar();
+    expect(document.body.querySelector('input[type="password"]')).toBeNull();
+    await submitForm(dialogForm());
+    await esperar();
+    expect(writes).toEqual([{}]);
   });
 });

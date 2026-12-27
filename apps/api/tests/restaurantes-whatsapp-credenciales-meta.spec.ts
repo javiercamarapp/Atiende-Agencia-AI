@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { PuertoNotasDeVoz, WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 import { buildApp } from "../src/app.ts";
 import { aadCredencialMeta, crearCifradorCredencialesMeta, crearResolutorCredencialesMeta, hashVerifyToken, type FilaCredencialSistema } from "../src/whatsapp-credenciales/index.ts";
+import { crearGuardTelefono } from "../src/supresion/index.ts";
 import { buildTestDeps, TEST_ENV } from "./fixtures.ts";
 
 const cifrador = crearCifradorCredencialesMeta(randomBytes(32), 1);
@@ -19,19 +20,19 @@ function postFirmado(body: unknown, secreto: string | null): RequestInit {
   return { method: "POST", body: raw, headers };
 }
 
-const texto = (pn: string, id: string) => ({ entry: [{ changes: [{ value: { metadata: { phone_number_id: pn }, messages: [{ id, from: "5219991234567", type: "text", text: { body: "Hola, quiero pedir" } }] } }] }] });
+const texto = (pn: string, id: string, cuerpo = "Hola, quiero pedir") => ({ entry: [{ changes: [{ value: { metadata: { phone_number_id: pn }, messages: [{ id, from: "5219991234567", type: "text", text: { body: cuerpo } }] } }] }] });
 const audio = (pn: string, id: string) => ({ entry: [{ changes: [{ value: { metadata: { phone_number_id: pn }, messages: [{ id, from: "5219991234567", type: "audio", audio: { id: "media-1", voice: true } }] } }] }] });
 
-async function setup() {
+async function setup(duena?: string) {
   const base = await buildTestDeps();
   base.restaurantesRepo.seedWhatsAppBranchChannel(base.organizationId, base.propertyId, "5550001");
   const fila: FilaCredencialSistema = {
     id: "cred-pm",
-    organization_id: base.organizationId,
+    organization_id: duena ?? base.organizationId,
     app_id: "100001",
     waba_id: "200001",
-    app_secret_cifrado: cifrador.cifrar(PM_SECRETO, aadCredencialMeta("cred-pm", base.organizationId, "app_secret")),
-    access_token_cifrado: cifrador.cifrar("token-pm", aadCredencialMeta("cred-pm", base.organizationId, "access_token")),
+    app_secret_cifrado: cifrador.cifrar(PM_SECRETO, aadCredencialMeta("cred-pm", duena ?? base.organizationId, "app_secret")),
+    access_token_cifrado: cifrador.cifrar("token-pm", aadCredencialMeta("cred-pm", duena ?? base.organizationId, "access_token")),
     verify_token_hash: hashVerifyToken(PM_VERIFY),
     phone_number_ids: ["5550001"],
   };
@@ -64,7 +65,7 @@ async function setup() {
       return puerto("pm");
     },
   });
-  return { app, vistos, descargas, tokensDePuerto };
+  return { app, vistos, descargas, tokensDePuerto, base };
 }
 
 describe("POST /v1/restaurantes/whatsapp/webhook — app propia de la organizacion", () => {
@@ -78,6 +79,13 @@ describe("POST /v1/restaurantes/whatsapp/webhook — app propia de la organizaci
   it("la app de PM no puede hablar por un numero que no es suyo (se acusa sin procesar)", async () => {
     const { app, vistos } = await setup();
     const res = await app.request("/v1/restaurantes/whatsapp/webhook", postFirmado(texto("1234567890", "wamid.pm2"), PM_SECRETO));
+    expect(res.status).toBe(200);
+    expect(vistos).toEqual([]);
+  });
+
+  it("si el numero esta capturado en OTRA organizacion, lo que firma la app propia no entra a ella", async () => {
+    const { app, vistos } = await setup("00000000-0000-4000-8000-0000000000aa");
+    const res = await app.request("/v1/restaurantes/whatsapp/webhook", postFirmado(texto("5550001", "wamid.pm9"), PM_SECRETO));
     expect(res.status).toBe(200);
     expect(vistos).toEqual([]);
   });
@@ -109,6 +117,29 @@ describe("POST /v1/restaurantes/whatsapp/webhook — app propia de la organizaci
     expect(res.status).toBe(200);
     expect(tokensDePuerto).toEqual(["token-pm"]);
     expect(descargas).not.toContain("plataforma");
+  });
+});
+
+describe("BAJA y ALTA según la app que las firma", () => {
+  const TEL = "+5219991234567";
+  const OTRA = "00000000-0000-4000-8000-0000000000bb";
+
+  it("por la app propia solo cambian las de esa organización; las de la plataforma valen para todas y nadie más las quita", async () => {
+    const { app, base } = await setup();
+    const suprimido = (org: string) => base.deps.engine.withAppSession({ userId: null }, (db) => crearGuardTelefono(db)(TEL, org));
+    const mandar = async (cuerpo: unknown, secreto: string) => expect((await app.request("/v1/restaurantes/whatsapp/webhook", postFirmado(cuerpo, secreto))).status).toBe(200);
+
+    await mandar(texto("5550001", "wamid.b1", "BAJA"), PM_SECRETO);
+    expect([await suprimido(base.organizationId), await suprimido(OTRA)]).toEqual([true, false]);
+    await mandar(texto("5550001", "wamid.b2", "ALTA"), PM_SECRETO);
+    expect([await suprimido(base.organizationId), await suprimido(OTRA)]).toEqual([false, false]);
+
+    await mandar(texto("1234567890", "wamid.b3", "BAJA"), TEST_ENV.whatsappAppSecret);
+    expect([await suprimido(base.organizationId), await suprimido(OTRA)]).toEqual([true, true]);
+    await mandar(texto("5550001", "wamid.b4", "ALTA"), PM_SECRETO);
+    expect([await suprimido(base.organizationId), await suprimido(OTRA)], "la app propia no quita una baja de la plataforma").toEqual([true, true]);
+    await mandar(texto("1234567890", "wamid.b5", "ALTA"), TEST_ENV.whatsappAppSecret);
+    expect([await suprimido(base.organizationId), await suprimido(OTRA)]).toEqual([false, false]);
   });
 });
 

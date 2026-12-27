@@ -105,6 +105,24 @@ describe("SuperAdminAuthzAuditoriaPage", () => {
     expect(Array.from(rendered.container.querySelectorAll("button")).some((b) => b.textContent?.includes("Cargar más"))).toBe(false);
   });
 
+  it("junta solo los intentos seguidos de la misma dirección, motivo y día, con su cuenta y el detalle de cada uno", async () => {
+    const hoy = new Date(2026, 8, 30, 12, 0).getTime();
+    const ayer = new Date(2026, 8, 29, 12, 0).getTime();
+    const e = (id: string, extra: Record<string, unknown>) => entry({ id, reason: "rate_limited", actorIp: "203.0.113.24", occurredAtMs: hoy, route: `/superadmin/${id}`, ...extra });
+    fetchMock = vi.fn(async () => jsonResponse({ available: true, entries: [e("a", {}), e("b", {}), e("c", { actorIp: "198.51.100.7" }), e("d", {}), e("f", { occurredAtMs: ayer })], hasMore: false }));
+    vi.stubGlobal("fetch", fetchMock);
+    rendered = renderPage();
+    await esperarCarga();
+    const dias = rendered.container.querySelectorAll('[data-testid="lista-por-dia"] > section');
+    expect(dias).toHaveLength(2);
+    expect(dias[0]!.querySelectorAll("section > ul > li")).toHaveLength(3); // a+b juntos, c de otra direccion, d suelto
+    const detalle = rendered.container.querySelectorAll("details");
+    expect(detalle).toHaveLength(1);
+    expect(detalle[0]!.textContent).toContain("2 intentos seguidos");
+    expect(detalle[0]!.textContent).toContain("/superadmin/a");
+    expect(detalle[0]!.textContent).toContain("/superadmin/b");
+  });
+
   it("motivo sin traducción conocida se muestra tal cual (nunca 'undefined')", async () => {
     fetchMock = vi.fn(async () => jsonResponse({ available: true, entries: [entry({ reason: "rate_limited" })], hasMore: false }));
     vi.stubGlobal("fetch", fetchMock);

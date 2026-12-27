@@ -20,6 +20,7 @@ test.describe("restaurantes R2 botones: Comandas al POS @recorrido", () => {
 
   test("Umbral de captura manual: un valor fuera de rango no se manda; uno valido hace UN PUT", async ({ page, mock, vigilante }) => {
     await ir(page, "/comandas-pos");
+    await main(page).getByRole("button", { name: /^Ajustes/ }).click();
     const campo = main(page).getByLabel(`Minutos de espera en ${PROP.nombre}`);
     await expect(campo).toBeVisible();
     await mock.limpiarRegistro();

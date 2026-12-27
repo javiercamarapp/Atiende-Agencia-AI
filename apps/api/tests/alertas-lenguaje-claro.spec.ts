@@ -13,7 +13,7 @@ const alerta = (titulo: string, detalle = "detalle técnico", contexto?: Record<
 describe("alertas en lenguaje claro", () => {
   it("los nombres coinciden uno a uno con los de la consola (nombres-plataforma.ts)", () => {
     const fuente = readFileSync(path.join(REPO, "apps/web/src/superadmin/lib/nombres-plataforma.ts"), "utf8");
-    const consola = Object.fromEntries([...fuente.matchAll(/"(\/internal\/[^"]+)": "(superadmin\.operacion\.tarea\.[^"]+)"/g)].map((m) => [m[1], (superadminOperacion as Record<string, string>)[m[2]!]]));
+    const consola = Object.fromEntries([...fuente.matchAll(/"(\/internal\/[^"]+)": "(superadmin\.operacion\.tarea\.[^"]+)"/g)].map((m) => [m[1], (superadminOperacion as unknown as Record<string, string>)[m[2]!]]));
     expect(Object.keys(consola).length).toBeGreaterThan(10);
     expect(Object.fromEntries(Object.entries(TAREAS).map(([k, v]) => [k, v.nombre]))).toEqual(consola);
   });

@@ -20,6 +20,7 @@ test.describe("restaurantes comandas al POS", () => {
     await insignia.click();
     await expect(page).toHaveURL(new RegExp(`${BASE}/comandas-pos$`));
     await expect(page.getByTestId("pos-no-conectado")).toContainText("SoftRestaurant aún no está conectado");
+    await page.getByRole("button", { name: /^Ajustes/ }).click();
     await expect(page.locator("#pos-modo")).toBeDisabled();
     const tarjeta = page.getByTestId("comanda-cmd-3001");
     await expect(tarjeta).toContainText("Marisol Pech");
@@ -44,7 +45,7 @@ test.describe("restaurantes comandas al POS", () => {
     await expect.poll(async () => (await mock.buscar({ metodo: "POST", ruta: "/comandas/cmd-3001/capturada" })).length).toBe(1);
     const [post] = await mock.buscar({ metodo: "POST", ruta: "/comandas/cmd-3001/capturada" });
     expect(post?.cuerpo).toMatchObject({ nota: "T1-004512" });
-    await expect(page.getByText("No hay comandas en este filtro.")).toBeVisible();
+    await expect(page.getByText("Nada por capturar")).toBeVisible();
 
     // 5) "Resueltas" muestra la comanda capturada; en Pedidos la insignia cambia a "En POS".
     await page.getByRole("tab", { name: "Resueltas" }).click();

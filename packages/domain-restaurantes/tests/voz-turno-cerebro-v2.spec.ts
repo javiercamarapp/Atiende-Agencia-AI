@@ -85,11 +85,38 @@ describe("texto para voz (puro)", () => {
   });
 
   it("validarEntradaVoz: canoniza el telefono (+52) y aviso_dado solo cuenta en la apertura", () => {
-    expect(validarEntradaVoz({ call_id: "CA-1234567", telefono: "+52 999 123 4567", seq: 0, texto: "", aviso_dado: true })).toEqual({ callId: "CA-1234567", telefono: "9991234567", texto: "", seq: 0, avisoDado: true });
+    expect(validarEntradaVoz({ call_id: "CA-1234567", telefono: "+52 999 123 4567", seq: 0, texto: "", aviso_dado: true })).toEqual({ callId: "CA-1234567", telefono: "9991234567", texto: "", seq: 0, avisoDado: true, telefonoDictado: true });
     expect(validarEntradaVoz({ call_id: "CA-1234567", telefono: "9991234567", seq: 3, texto: "hola", aviso_dado: true }).avisoDado).toBe(false);
     expect(() => validarEntradaVoz({ call_id: "CA-1234567", telefono: "9991234567", seq: -1, texto: "" })).toThrow(VozTurnoInvalidoError);
     expect(() => validarEntradaVoz({ call_id: "CA 1234567", telefono: "9991234567", seq: 1, texto: "" })).toThrow(VozTurnoInvalidoError);
     expect(() => validarEntradaVoz({ call_id: "CA-1234567", telefono: "9991234567", seq: 1, texto: "x", aviso_dado: "si" })).toThrow(VozTurnoInvalidoError);
+  });
+
+  it("validarEntradaVoz: el telefono cuenta como dictado salvo que lo diera la linea Y la red lo certificara", () => {
+    const base = { call_id: "CA-1234567", telefono: "9991234567", seq: 1, texto: "hola" };
+    expect(validarEntradaVoz(base).telefonoDictado).toBe(true);
+    expect(validarEntradaVoz({ ...base, telefono_de_linea: false }).telefonoDictado).toBe(true);
+    expect(validarEntradaVoz({ ...base, telefono_de_linea: true }).telefonoDictado).toBe(true);
+    expect(validarEntradaVoz({ ...base, telefono_verificado: true }).telefonoDictado).toBe(true);
+    expect(validarEntradaVoz({ ...base, telefono_de_linea: true, telefono_verificado: true }).telefonoDictado).toBe(false);
+    expect(() => validarEntradaVoz({ ...base, telefono_verificado: 1 })).toThrow(VozTurnoInvalidoError);
+    expect(() => validarEntradaVoz({ ...base, telefono_de_linea: "si" })).toThrow(VozTurnoInvalidoError);
+  });
+
+  it("validarEntradaVoz: una tarjeta o su codigo dichos en voz alta no llegan al hilo ni al modelo", () => {
+    const pan = ["4242", "4242", "4242", "4242"].join(" ");
+    const { texto } = validarEntradaVoz({ call_id: "CA-1234567", telefono: "9991234567", seq: 1, texto: `pago con ${pan} cvv 123` });
+    expect(texto).toContain("pago con");
+    expect(texto).not.toMatch(/4242|123/);
+  });
+
+  it("repoDeVoz con numero dictado: nada de lo guardado bajo ese numero se lee", async () => {
+    const base = { getCustomerMemory: async () => ({ name: "x" }), findLatestOrderByPhone: async () => ({ id: "o" }), findCompensationCode: async () => "COD", findBranch: async () => "sucursal" } as unknown as RestaurantesRepository;
+    const dictado = repoDeVoz(base, { telefono: "9991234567", callId: "CA-1", telefonoDictado: true });
+    expect([await dictado.getCustomerMemory("o", "t"), await dictado.findLatestOrderByPhone("o", "t", ""), await dictado.findCompensationCode("o", "t")]).toEqual([null, null, null]);
+    expect(await dictado.findBranch("o", { slug: "s" })).toBe("sucursal");
+    const deLinea = repoDeVoz(base, { telefono: "9991234567", callId: "CA-1" });
+    expect(await deLinea.findCompensationCode("o", "t")).toBe("COD");
   });
 
   it("modelo de voz: Luna por omision, Flash-Lite con «rapido», Haiku con «respaldo»", () => {

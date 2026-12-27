@@ -54,4 +54,5 @@ export const superadminGestion = {
   "superadmin.gestion.placeholderNombre": "Taquería El Faro",
   "superadmin.gestion.placeholderSlug": "taqueria-el-faro",
   "superadmin.gestion.slug": "Identificador en la dirección web",
+  "superadmin.gestion.mas": "Más acciones: {nombre}",
 } as const satisfies ModuloEs;

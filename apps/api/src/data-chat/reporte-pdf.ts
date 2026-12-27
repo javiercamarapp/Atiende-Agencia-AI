@@ -1,30 +1,30 @@
 // Render PDF del reporte del Copiloto con pdf-lib (ya dependencia de apps/api): sin servicios externos, sin
 // navegador, sin imagenes. Hoja A4 vertical, Helvetica estandar (WinAnsi: acentos y n del espanol si; cualquier otro
 // caracter se sustituye por "?" en vez de lanzar). Las graficas son VECTORIALES y deterministas (barras, lineas y dona
-// dibujadas con rectangulos, lineas y rutas SVG): salen de las tablas, nunca del modelo. Cada pagina lleva marca de agua
-// con el nombre de la organizacion y un pie con fecha, periodo, alcance y "cifras reales".
+// dibujadas con rectangulos, lineas y rutas SVG): salen de las tablas, nunca del modelo. Cada pagina lleva en su
+// encabezado el nombre de la organizacion y un pie con fecha, periodo, alcance y "cifras reales".
 //
 // Determinista: fecha de creacion/modificacion = `generadoEn` (inyectada), no el reloj del proceso.
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
 import { formatCell } from "@atiende/agent-core/data-chat";
+import { ALTO_BARRA_H, ALTO_ENCABEZADO, AZUL_MARCA, dibujarBarrasH, dibujarEncabezado, diaCorto, fechaHoraLegible, FONDO_TABLA, GRIS_TEXTO, LETRA_GRAFICA, LINEA, TINTA } from "../pdf/encabezado.ts";
 import type { MotivoSinNarrativa, ReporteContenido, ReporteGrafica, ReporteTabla } from "@atiende/agent-core/data-chat";
 
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 const MARGIN = 40;
 const CONTENT_W = PAGE_W - MARGIN * 2;
-const FOOTER_H = 34;
+const FOOTER_H = 32;
 /** Tope duro: un reporte nunca produce PDFs gigantes (4 tablas x 50 filas caben de sobra). */
 export const REPORTE_PDF_MAX_PAGINAS = 40;
 
-const TEXT = rgb(0.1, 0.11, 0.14);
-const MUTED = rgb(0.4, 0.43, 0.48);
-const RULE = rgb(0.84, 0.86, 0.9);
-const HEADER_BG = rgb(0.92, 0.95, 1);
-const BLUE = rgb(0.145, 0.388, 0.922);
+const TEXT = TINTA;
+const MUTED = GRIS_TEXTO;
+const RULE = LINEA;
+const HEADER_BG = FONDO_TABLA;
+const BLUE = AZUL_MARCA;
 const NOTE_BG = rgb(0.96, 0.97, 0.99);
-const SERIES = [rgb(0.145, 0.388, 0.922), rgb(0.06, 0.64, 0.5), rgb(0.96, 0.62, 0.04), rgb(0.86, 0.21, 0.27), rgb(0.55, 0.36, 0.96), rgb(0.4, 0.45, 0.52)];
 
 const MOTIVOS: Record<MotivoSinNarrativa, string> = {
   sin_ia: "la asistencia con IA no está activada para tu cuenta",
@@ -35,11 +35,11 @@ const MOTIVOS: Record<MotivoSinNarrativa, string> = {
   guardia: "la verificación de cifras no pudo respaldar el texto redactado",
 };
 
-const TIPO_ETIQUETA: Record<string, string> = { kpi: "KPI", tendencia: "Tendencia", anomalia: "Anomalía", riesgo: "Riesgo", recomendacion: "Recomendación" };
+const TIPO_ETIQUETA: Record<string, string> = { kpi: "Cifra", tendencia: "Tendencia", anomalia: "Anomalía", riesgo: "Riesgo", recomendacion: "Recomendación" };
 
 export interface ReportePdfInput {
   readonly contenido: ReporteContenido;
-  /** Nombre de la organizacion (marca de agua y portada). */
+  /** Nombre de la organizacion: va en el encabezado de todas las hojas. */
   readonly organizacion: string;
   readonly vertical: string;
   readonly generadoEn: Date;
@@ -60,19 +60,10 @@ export function alcanceDelReporte(tablas: readonly ReporteTabla[]): string {
   return a.length > 0 ? a.join("; ") : "Tu alcance actual";
 }
 
-function fechaLegible(d: Date, zona: string): string {
-  const opts = { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false } as const;
-  try {
-    return `${new Intl.DateTimeFormat("es-MX", { ...opts, timeZone: zona }).format(d)} (${zona})`;
-  } catch {
-    return `${new Intl.DateTimeFormat("es-MX", { ...opts, timeZone: "UTC" }).format(d)} (UTC)`;
-  }
-}
-
 function compacto(kind: string, v: number): string {
   const abs = Math.abs(v);
   const n = abs >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : abs >= 10_000 ? `${(v / 1_000).toFixed(0)}k` : abs >= 1_000 ? `${(v / 1_000).toFixed(1)}k` : Number.isInteger(v) ? String(v) : abs >= 100 ? v.toFixed(0) : v.toFixed(1);
-  return kind === "mxn" ? `$${n}` : kind === "percent" ? `${n}%` : n;
+  return kind === "mxn" ? (n.startsWith("-") ? `-$${n.slice(1)}` : `$${n}`) : kind === "percent" ? `${n}%` : n;
 }
 
 class Pdf {
@@ -84,6 +75,8 @@ class Pdf {
     readonly doc: PDFDocument,
     readonly regular: PDFFont,
     readonly negrita: PDFFont,
+    private readonly organizacion: string,
+    private readonly documento: string,
   ) {
     this.permitidos = new Set(regular.getCharacterSet());
     this.nuevaPagina();
@@ -93,7 +86,8 @@ class Pdf {
     if (this.paginas.length >= REPORTE_PDF_MAX_PAGINAS) throw new Error("reporte_pdf_demasiadas_paginas");
     this.page = this.doc.addPage([PAGE_W, PAGE_H]);
     this.paginas.push(this.page);
-    this.y = PAGE_H - MARGIN;
+    dibujarEncabezado(this.page, { margen: MARGIN, organizacion: this.organizacion, documento: this.documento, regular: this.regular, negrita: this.negrita, limpiar: (t) => this.limpiar(t) });
+    this.y = PAGE_H - MARGIN - ALTO_ENCABEZADO;
   }
 
   limpiar(texto: string): string {
@@ -204,7 +198,7 @@ function dibujarEjes(p: Pdf, x0: number, yBase: number, w: number, h: number, mi
     const yy = yOf(v);
     p.page.drawLine({ start: { x: x0, y: yy }, end: { x: x0 + w, y: yy }, thickness: 0.4, color: RULE });
     const label = p.limpiar(compacto(ky, v));
-    p.page.drawText(label, { x: x0 - 4 - p.ancho(label, p.regular, 7), y: yy - 2.5, size: 7, font: p.regular, color: MUTED });
+    p.page.drawText(label, { x: x0 - 4 - p.ancho(label, p.regular, LETRA_GRAFICA), y: yy - 2.5, size: LETRA_GRAFICA, font: p.regular, color: MUTED });
   }
   return yOf;
 }
@@ -212,9 +206,9 @@ function dibujarEjes(p: Pdf, x0: number, yBase: number, w: number, h: number, mi
 function etiquetasX(p: Pdf, etiquetas: string[], xs: number[], yBase: number, paso: number): void {
   etiquetas.forEach((e, i) => {
     if (i % paso !== 0) return;
-    let l = p.limpiar(e);
-    while (l.length > 1 && p.ancho(l, p.regular, 6.5) > 52) l = l.slice(0, -1);
-    p.page.drawText(l, { x: xs[i]! - p.ancho(l, p.regular, 6.5) / 2, y: yBase - 11, size: 6.5, font: p.regular, color: MUTED });
+    let l = p.limpiar(diaCorto(e));
+    while (l.length > 1 && p.ancho(l, p.regular, LETRA_GRAFICA) > 58) l = l.slice(0, -1);
+    p.page.drawText(l, { x: xs[i]! - p.ancho(l, p.regular, LETRA_GRAFICA) / 2, y: yBase - 12, size: LETRA_GRAFICA, font: p.regular, color: MUTED });
   });
 }
 
@@ -240,7 +234,7 @@ function graficaBarrasLineas(p: Pdf, t: ReporteTabla, g: ReporteGrafica): void {
       p.page.drawRectangle({ x: xs[i]! - bw / 2, y: Math.min(yOf(v), yOf(0)), width: bw, height: alto, color: BLUE });
       if (n <= 8) {
         const lab = p.limpiar(compacto(ky, v));
-        p.page.drawText(lab, { x: xs[i]! - p.ancho(lab, p.regular, 6.5) / 2, y: (v >= 0 ? yOf(v) : yOf(0)) + 2, size: 6.5, font: p.regular, color: TEXT });
+        p.page.drawText(lab, { x: xs[i]! - p.ancho(lab, p.regular, LETRA_GRAFICA) / 2, y: (v >= 0 ? yOf(v) : yOf(0)) + 2, size: LETRA_GRAFICA, font: p.regular, color: TEXT });
       }
     });
   } else {
@@ -250,56 +244,38 @@ function graficaBarrasLineas(p: Pdf, t: ReporteTabla, g: ReporteGrafica): void {
   etiquetasX(p, etiquetas, xs, yBase, paso);
 }
 
-function graficaDona(p: Pdf, t: ReporteTabla, g: ReporteGrafica): void {
+const positivosDe = (t: ReporteTabla, g: ReporteGrafica) => {
   const { etiquetas, valores, ky } = datosGrafica(t, g);
-  const positivos = valores.map((v) => Math.max(0, v));
-  const total = positivos.reduce((a, b) => a + b, 0);
+  return valores.flatMap((v, i) => (v > 0 ? [{ etiqueta: etiquetas[i] ?? "", valor: v, ky }] : []));
+};
+const altoBarras = (t: ReporteTabla, g: ReporteGrafica): number => Math.max(1, positivosDe(t, g).length) * ALTO_BARRA_H;
+
+/** «donut» en los datos: partes de un total. Se dibuja en barras, con la participacion escrita (calculada por codigo). */
+function graficaPartes(p: Pdf, t: ReporteTabla, g: ReporteGrafica): void {
+  const partes = positivosDe(t, g);
+  const total = partes.reduce((a, b) => a + b.valor, 0);
   if (total <= 0) return;
-  const R = 62;
-  const r = 34;
-  const cx = MARGIN + R + 20;
-  const cy = p.y - CHART_H / 2 - 4;
-  let fase = 0;
-  positivos.forEach((v, i) => {
-    if (v <= 0) return;
-    const sweep = (v / total) * Math.PI * 2;
-    const color = SERIES[i % SERIES.length]!;
-    if (sweep >= Math.PI * 2 - 1e-6) {
-      p.page.drawCircle({ x: cx, y: cy, size: R, color });
-    } else {
-      const f0 = fase;
-      const f1 = fase + sweep;
-      const pt = (rad: number, f: number): string => `${(rad * Math.sin(f)).toFixed(3)} ${(-rad * Math.cos(f)).toFixed(3)}`;
-      const large = sweep > Math.PI ? 1 : 0;
-      const path = `M ${pt(R, f0)} A ${R} ${R} 0 ${large} 1 ${pt(R, f1)} L ${pt(r, f1)} A ${r} ${r} 0 ${large} 0 ${pt(r, f0)} Z`;
-      p.page.drawSvgPath(path, { x: cx, y: cy, color });
-    }
-    fase += sweep;
-  });
-  p.page.drawCircle({ x: cx, y: cy, size: r, color: rgb(1, 1, 1) });
-  // Leyenda: color, etiqueta, valor y participacion (calculada por codigo).
-  let ly = cy + R - 6;
-  positivos.forEach((v, i) => {
-    if (v <= 0) return;
-    p.page.drawRectangle({ x: MARGIN + 180, y: ly - 1, width: 8, height: 8, color: SERIES[i % SERIES.length]! });
-    let l = p.limpiar(etiquetas[i] ?? "");
-    while (l.length > 1 && p.ancho(l, p.regular, 8) > 170) l = l.slice(0, -1);
-    p.page.drawText(l, { x: MARGIN + 194, y: ly, size: 8, font: p.regular, color: TEXT });
-    const val = p.limpiar(`${compacto(ky, valores[i]!)} (${((v / total) * 100).toFixed(1)}%)`);
-    p.page.drawText(val, { x: MARGIN + 380, y: ly, size: 8, font: p.negrita, color: TEXT });
-    ly -= 16;
+  dibujarBarrasH(p.page, {
+    x: MARGIN,
+    y: p.y,
+    ancho: CONTENT_W,
+    barras: partes.map((x) => ({ etiqueta: diaCorto(x.etiqueta), valor: x.valor, texto: `${compacto(x.ky, x.valor)} (${((x.valor / total) * 100).toFixed(1)}%)` })),
+    regular: p.regular,
+    negrita: p.negrita,
+    limpiar: (x) => p.limpiar(x),
   });
 }
 
 function dibujarGrafica(p: Pdf, contenido: ReporteContenido, g: ReporteGrafica): void {
   const t = contenido.tablas.find((x) => x.tool === g.tool);
   if (!t) return;
-  p.espacio(CHART_H + 34);
+  const alto = g.kind === "donut" ? altoBarras(t, g) : CHART_H;
+  p.espacio(alto + 34);
   p.texto(g.titulo, { size: 9.5, font: p.negrita, gap: 2 });
-  p.texto(`${columna(t, g.y).label} por ${columna(t, g.x).label.toLowerCase()} · ${t.periodLabel ?? t.source}`, { size: 7.5, color: MUTED, gap: 4 });
-  if (g.kind === "donut") graficaDona(p, t, g);
+  p.texto(`${columna(t, g.y).label} por ${columna(t, g.x).label.toLowerCase()} · ${t.periodLabel ?? t.source}`, { size: 8, color: MUTED, gap: 4 });
+  if (g.kind === "donut") graficaPartes(p, t, g);
   else graficaBarrasLineas(p, t, g);
-  p.y -= CHART_H + 8;
+  p.y -= alto + 20;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -367,11 +343,11 @@ export async function renderReportePdf(input: ReportePdfInput): Promise<Uint8Arr
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
-  const p = new Pdf(doc, regular, negrita);
+  const p = new Pdf(doc, regular, negrita, organizacion, "Reporte de Pregúntale");
 
   const periodo = periodoDelReporte(contenido.tablas);
   const alcance = alcanceDelReporte(contenido.tablas);
-  const cuando = fechaLegible(generadoEn, zonaHoraria);
+  const cuando = fechaHoraLegible(generadoEn, zonaHoraria);
   const pie1 = `Generado el ${cuando} · Cifras reales de tu sistema`;
   const pie2 = `Periodo: ${periodo} · Alcance: ${alcance}`;
 
@@ -384,7 +360,6 @@ export async function renderReportePdf(input: ReportePdfInput): Promise<Uint8Arr
   doc.setModificationDate(generadoEn);
 
   // ---- portada compacta ----
-  p.texto(organizacion, { size: 9, color: MUTED, gap: 2 });
   p.texto(contenido.titulo, { size: 18, font: negrita, gap: 4 });
   p.texto(`Generado el ${cuando}`, { size: 8.5, color: MUTED });
   p.texto(`Periodo: ${periodo}`, { size: 8.5, color: MUTED });
@@ -426,35 +401,21 @@ export async function renderReportePdf(input: ReportePdfInput): Promise<Uint8Arr
     for (const o of contenido.omitidas) p.texto(`${o.title}: ${o.motivo}`, { size: 9, gap: 2 });
   }
 
-  // ---- marca de agua y pie en TODAS las paginas ----
+  // ---- pie en TODAS las paginas (la organizacion ya va en el encabezado de cada una) ----
   const total = p.paginas.length;
-  const marca = p.limpiar(organizacion).slice(0, 40);
   p.paginas.forEach((page, i) => {
-    const size = 46;
-    const w = negrita.widthOfTextAtSize(marca, size);
-    // Centrada y a 45 grados: el origen del texto rotado se desplaza para que el centro quede en el centro de la hoja.
-    const ang = Math.PI / 4;
-    page.drawText(marca, {
-      x: PAGE_W / 2 - (w / 2) * Math.cos(ang),
-      y: PAGE_H / 2 - (w / 2) * Math.sin(ang),
-      size,
-      font: negrita,
-      color: rgb(0.5, 0.55, 0.65),
-      opacity: 0.09,
-      rotate: degrees(45),
-    });
     page.drawLine({ start: { x: MARGIN, y: MARGIN + 22 }, end: { x: PAGE_W - MARGIN, y: MARGIN + 22 }, thickness: 0.5, color: RULE });
     // Dos lineas fijas: la fecha y "cifras reales" arriba; periodo y alcance abajo (recortado con "..." si no cabe).
     [pie1, pie2].forEach((texto, n) => {
       let l = p.limpiar(texto);
-      if (regular.widthOfTextAtSize(l, 6.5) > CONTENT_W - 60) {
-        while (l.length > 1 && regular.widthOfTextAtSize(`${l}...`, 6.5) > CONTENT_W - 60) l = l.slice(0, -1);
+      if (regular.widthOfTextAtSize(l, 7.5) > CONTENT_W - 64) {
+        while (l.length > 1 && regular.widthOfTextAtSize(`${l}...`, 7.5) > CONTENT_W - 64) l = l.slice(0, -1);
         l = `${l}...`;
       }
-      page.drawText(l, { x: MARGIN, y: MARGIN + 13 - n * 8, size: 6.5, font: regular, color: MUTED });
+      page.drawText(l, { x: MARGIN, y: MARGIN + 11 - n * 10, size: 7.5, font: regular, color: MUTED });
     });
     const num = `Página ${i + 1} de ${total}`;
-    page.drawText(num, { x: PAGE_W - MARGIN - regular.widthOfTextAtSize(num, 7), y: MARGIN + 13, size: 7, font: regular, color: MUTED });
+    page.drawText(num, { x: PAGE_W - MARGIN - regular.widthOfTextAtSize(num, 7.5), y: MARGIN + 11, size: 7.5, font: regular, color: MUTED });
   });
 
   // Sin object streams: los metadatos (titulo, periodo, alcance) quedan legibles en el archivo.

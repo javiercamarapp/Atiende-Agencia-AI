@@ -107,4 +107,8 @@ export const restaurantesCaptura = {
   "restaurantes.captura.consentimiento.no": "No",
   "restaurantes.captura.consentimiento.falta": "Falta la respuesta del cliente para poder guardar.",
   "restaurantes.captura.consentimiento.sinWhatsapp": "No se enviará WhatsApp. Avísale al cliente por llamada cuando el pedido salga.",
+  "restaurantes.captura.comanda": "Comanda",
+  "restaurantes.captura.comandaVacia": "Lo que agregues al pedido sale aquí.",
+  "restaurantes.captura.totalPendiente": "El total sale en cuanto estén el teléfono, el nombre, la entrega y los productos.",
+  "restaurantes.captura.faltan": { one: "Falta {n}", other: "Faltan {n}" },
 } as const satisfies ModuloEs;

@@ -57,6 +57,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // Contrato por cliente (SA-43): cambiar las condiciones comerciales de una organizacion.
   { method: "POST", pattern: /^\/superadmin\/contratos$/, label: "dar de alta el contrato de una organizacion" },
   { method: "POST", pattern: /^\/superadmin\/contratos\/[^/]+\/enmiendas$/, label: "enmendar el contrato de una organizacion" },
+  { method: "POST", pattern: /^\/superadmin\/contratos\/solicitudes\/[^/]+\/(?:aprobar|cancelar)$/, label: "resolver la solicitud de acortar un contrato" },
   // Exportar datos financieros.
   { method: "GET", pattern: /^\/superadmin\/pyl\/export\.csv$/, label: "exportar el P&L en CSV" },
   // Lista de supresion de plataforma (SA-L-46): agregar un contacto como "no contactar".
@@ -67,6 +68,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "PUT", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/credenciales\/[^/]+$/, label: "rotar las credenciales de Meta de una organizacion" },
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/credenciales\/[^/]+\/revocar$/, label: "revocar las credenciales de Meta de una organizacion" },
   { method: "PUT", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/numeros$/, label: "asignar un numero de WhatsApp a una sucursal y una app de Meta" },
+  { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/plantillas\/(?:enviar|actualizar)$/, label: "mandar plantillas de WhatsApp a revision de Meta o actualizar su estado" },
 ];
 
 export function isSensitiveRoute(method: string, path: string): boolean {
@@ -76,6 +78,14 @@ export function isSensitiveRoute(method: string, path: string): boolean {
 
 export function stepUpRequiredError(message = "Para continuar, confirma que eres tú con el código de tu app de autenticación y vuelve a intentarlo."): ApiError {
   return new ApiError(403, "stepup_required", message);
+}
+
+/** La persona tiene su segundo factor activo: el middleware ya le exige una verificacion reciente en las acciones sensibles. */
+export async function tieneFactorActivo(deps: AppDeps, userId: string): Promise<boolean> {
+  const mfaRepo = deps.mfaRepo;
+  if (!mfaRepo) return false;
+  const { factor } = await deps.engine.withAppSession({ userId: null }, (db) => mfaRepo(db).getFactor(userId));
+  return factor?.status === "active";
 }
 
 /**

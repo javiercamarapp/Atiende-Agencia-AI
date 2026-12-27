@@ -89,7 +89,8 @@ async function montar(el: ReactElement): Promise<HTMLElement> {
 
 async function htmlDe(el: ReactElement): Promise<string> {
   const c = await montar(el);
-  const html = c.innerHTML;
+  // Los ids de React/Radix (useId: «:r6:») dependen del orden de montaje, no del idioma.
+  const html = c.innerHTML.replace(/:r[0-9a-z]+:/g, ":id:");
   rendered?.unmount();
   rendered = undefined;
   return html;
@@ -99,7 +100,7 @@ const CLAVE_CRUDA = /\brestaurantes\.[a-z]+\.[A-Za-z0-9.]+/;
 const PANTALLAS: ReadonlyArray<{ readonly nombre: string; readonly el: () => ReactElement; readonly es: readonly string[]; readonly en: readonly string[]; readonly datos: readonly string[] }> = [
   { nombre: "Productos", el: () => <ProductosPage {...CTX} />, es: ["Nueva categoría", "Catálogo", "Agotado hoy"], en: ["New category", "Catalog", "Sold out today", "Price"], datos: ["Sol", "Taco", "Cervezas"] },
   { nombre: "Sucursales", el: () => <SucursalesPage {...CTX} />, es: ["Plan y uso", "Falta en el mapa", "Horario, envío y reglas"], en: ["Plan and usage", "Missing on the map", "Hours, delivery and rules", "Active"], datos: ["Sucursal Centro", "Av. Reforma 123"] },
-  { nombre: "Promociones", el: () => <PromocionesPage {...CTX} />, es: ["Tus promociones", "Cambiar fechas", "Desactivar"], en: ["Your promotions", "Change dates", "Deactivate", "10% off", "used 37/100"], datos: ["BIENVENIDA10", "Bienvenida 10%"] },
+  { nombre: "Promociones", el: () => <PromocionesPage {...CTX} />, es: ["Vigentes", "Cambiar fechas", "Desactivar", "37 de 100 usos"], en: ["Running", "Change dates", "Deactivate", "10% off", "37 of 100 uses"], datos: ["BIENVENIDA10", "Bienvenida 10%"] },
 ];
 
 describe("catalogo, sucursales y marketing ES/EN", () => {

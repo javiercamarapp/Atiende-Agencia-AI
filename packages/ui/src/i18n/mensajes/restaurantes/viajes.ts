@@ -57,4 +57,10 @@ export const restaurantesViajes = {
   "restaurantes.viajes.elChoferMayus": "El chofer",
   "restaurantes.viajes.fueraSi": "Sí, despachar",
   "restaurantes.viajes.fueraOtro": "Elegir otro chofer",
+  "restaurantes.viajes.lleva": "Lleva {n}",
+  "restaurantes.viajes.libre": "Libre",
+  "restaurantes.viajes.sugeridoCorto": "Sugerido",
+  "restaurantes.viajes.fueraDeTurno": "Fuera de turno",
+  "restaurantes.viajes.avance": "{min} de {tope} min en camino",
+  "restaurantes.viajes.llamaAlChofer": "Más de {min} min en camino. Llama al chofer.",
 } as const satisfies ModuloEs;

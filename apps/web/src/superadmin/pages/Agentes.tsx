@@ -15,7 +15,6 @@ import {
   CardHeader,
   CardTitle,
   ConfirmDialog,
-  DataTable,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -36,6 +35,7 @@ import {
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { superadminAgentes } from "@atiende/ui/i18n/superadmin/agentes";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { nombreIa } from "../lib/nombres-ia.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 import { AGENTE_ESTADO_TONES, CORRIDA_ESTADO_TONES } from "../lib/status-tones.ts";
@@ -105,6 +105,7 @@ function etiqueta(grupo: "estado" | "corrida" | "origen", valor: string): string
   return clave in superadminAgentes ? tr(clave as Clave) : valor;
 }
 const MOTIVO_MINIMO = 20;
+const ORDEN_CORRIDA: Readonly<Record<EstadoCorrida, number>> = { fallo: 0, parcial: 1, ok: 2 };
 
 async function llamar<T>(apiBaseUrl: string, token: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetchConStepUp(apiBaseUrl, token, `${apiBaseUrl.replace(/\/$/, "")}${path}`, {
@@ -193,6 +194,21 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
   const nombreDe = (id: string): string => panel?.agentes.find((a) => a.id === id)?.nombre ?? nombreIa(id);
   const gris = (texto: string) => <span className="text-muted-foreground">{texto}</span>;
 
+  const palanca = (a: AgentePanel) => {
+      const sw = a.interruptor;
+      if (sw === null) return gris(t("superadmin.agentes.noDisponible"));
+      const accion = t(sw.bloqueado ? "superadmin.agentes.reactivar" : "superadmin.agentes.detener");
+      return (
+        <span className="inline-flex items-center justify-end gap-2">
+          {sw.bloqueado && <StatusBadge tone="danger">{t("superadmin.agentes.detenido")}</StatusBadge>}
+          <Button type="button" size="sm" variant={sw.bloqueado ? "default" : "outline"} className="gap-1.5" aria-label={`${accion} ${a.nombre}`} onClick={() => setCambio({ agente: a, bloquear: !sw.bloqueado })}>
+            <Power className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+            {accion}
+          </Button>
+        </span>
+      );
+  };
+
   const columnas: readonly DataTableColumna<AgentePanel>[] = [
     { id: "agente", encabezado: t("superadmin.agentes.col.agente"), principal: true, valorOrden: (a) => a.nombre, celda: (a) => <div className="min-w-[9rem]"><span className="block font-medium text-foreground" title={a.id}>{a.nombre}</span><span className="hidden text-xs text-muted-foreground md:max-xl:block">{[a.disparador, a.modelo].filter(Boolean).join(" · ")}</span></div> },
     { id: "estado", encabezado: t("superadmin.agentes.col.estado"), valorOrden: (a) => a.estado, celda: (a) => <StatusBadge tone={statusTone(AGENTE_ESTADO_TONES, a.estado)}>{etiqueta("estado", a.estado)}</StatusBadge> },
@@ -231,7 +247,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
         a.exito30d.porcentaje === null ? (
           gris(t("superadmin.agentes.sinCorridas"))
         ) : (
-          <span title={t("superadmin.agentes.exitoDe", { ok: a.exito30d.ok, total: a.exito30d.corridas })}>{a.exito30d.porcentaje.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })} %</span>
+          <span title={`${a.exito30d.porcentaje.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })} %`}>{t("superadmin.agentes.exitoBase", { ok: a.exito30d.ok, total: a.exito30d.corridas })}</span>
         ),
     },
     { id: "costo", encabezado: t("superadmin.agentes.col.costo30"), alinear: "right", valorOrden: (a) => a.costo30dUsd, celda: (a) => usd(a.costo30dUsd) },
@@ -241,26 +257,14 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
       encabezado: t("superadmin.agentes.col.interruptor"),
       className: "col-fija-der",
       alinear: "right",
-      celda: (a) => {
-        const sw = a.interruptor;
-        if (sw === null) return gris(t("superadmin.agentes.noDisponible"));
-        const accion = t(sw.bloqueado ? "superadmin.agentes.reactivar" : "superadmin.agentes.detener");
-        return (
-          <span className="inline-flex items-center justify-end gap-2">
-            {sw.bloqueado && <StatusBadge tone="danger">{t("superadmin.agentes.detenido")}</StatusBadge>}
-            <Button type="button" size="sm" variant={sw.bloqueado ? "default" : "danger"} className="gap-1.5" aria-label={`${accion} ${a.nombre}`} onClick={() => setCambio({ agente: a, bloquear: !sw.bloqueado })}>
-              <Power className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {accion}
-            </Button>
-          </span>
-        );
-      },
+      celda: palanca,
     },
   ];
 
   const pasos = (c: Corrida): string | null => (c.tareasHechas === null && c.tareasTotal === null ? null : t("superadmin.agentes.pasos", { a: c.tareasHechas ?? "?", b: c.tareasTotal ?? "?" }));
   // «Tareas» y «Costo» solo salen si alguna ejecucion los trae: una columna entera sin dato no dice nada.
-  const filasCorridas = corridas?.corridas ?? [];
+  // Lo que fallo va primero, luego lo parcial; dentro de cada grupo, el orden del servidor.
+  const filasCorridas = [...(corridas?.corridas ?? [])].sort((a, b) => ORDEN_CORRIDA[a.estado] - ORDEN_CORRIDA[b.estado]);
   const hayPasos = filasCorridas.some((c) => pasos(c) !== null);
   const hayCosto = filasCorridas.some((c) => c.costoUsd !== null);
   const columnasCorridas: readonly DataTableColumna<Corrida>[] = [
@@ -298,7 +302,13 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
               <CardTitle>{t("superadmin.agentes.agentes")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <DataTable<AgentePanel>
+              <TablaConsola<AgentePanel>
+                telefono={(a) => ({
+                  titulo: a.nombre,
+                  marca: a.estado === "vivo" ? null : <StatusBadge tone={statusTone(AGENTE_ESTADO_TONES, a.estado)}>{etiqueta("estado", a.estado)}</StatusBadge>,
+                  sub: [a.exito30d.porcentaje === null ? t("superadmin.agentes.sinCorridas") : `${t("superadmin.agentes.col.exito")}: ${t("superadmin.agentes.exitoBase", { ok: a.exito30d.ok, total: a.exito30d.corridas })}`, usd(a.costo30dUsd), a.disparador].join(" · "),
+                  fin: palanca(a),
+                })}
                 etiqueta={t("superadmin.agentes.tabla")}
                 columnas={columnas}
                 filas={panel.agentes}
@@ -350,10 +360,16 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
                   {corridas.razon ?? t("superadmin.agentes.sinBase.razon")}
                 </Callout>
               ) : (
-                <DataTable<Corrida>
+                <TablaConsola<Corrida>
+                  telefono={(c) => ({
+                    titulo: nombreDe(c.agente),
+                    marca: c.estado === "ok" ? null : <StatusBadge tone={statusTone(CORRIDA_ESTADO_TONES, c.estado)}>{etiqueta("corrida", c.estado)}</StatusBadge>,
+                    sub: `${fecha(c.iniciadoEn)} · ${etiqueta("origen", c.disparo)}`,
+                    fin: duracion(c.duracionMs),
+                  })}
                   etiqueta={t("superadmin.agentes.corridas")}
                   columnas={columnasCorridas}
-                  filas={corridas.corridas}
+                  filas={filasCorridas}
                   obtenerId={(c) => c.id}
                   onFilaClick={setTraza}
                   paginacion={filasCorridas.length > 10 ? { tamano: 10 } : false}

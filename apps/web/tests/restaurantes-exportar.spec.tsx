@@ -152,6 +152,8 @@ describe("pantallas: el boton exporta con los filtros VIGENTES", () => {
     await settle();
     const estado = document.getElementById("restaurantes-historial-estado") as HTMLElement;
     elegirValor(estado, "entregado");
+    elegirValor(rendered.container.querySelector<HTMLElement>('[aria-label="Periodo"]')!, "custom"); // «Elegir fechas» abre Desde y Hasta
+    await settle();
     changeValue(document.getElementById("restaurantes-historial-desde") as HTMLInputElement, "2026-10-01");
     await settle();
     abrirMenu();

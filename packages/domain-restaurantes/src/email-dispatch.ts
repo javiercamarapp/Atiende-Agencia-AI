@@ -127,7 +127,7 @@ function emptySummary(): EmailDispatchSummary {
  * intentos) o 'dead' (agotó los 5 intentos — un humano debe revisarlo). Un job
  * con datos raros nunca tumba el lote completo de los demás.
  */
-export async function dispatchPendingEmailJobs(repo: RestaurantesRepository, config: ResendConfig, opts: { readonly fetchImpl?: typeof fetch; readonly batchSize?: number; readonly suppression?: EmailSuppressionGuard } = {}): Promise<EmailDispatchSummary> {
+export async function dispatchPendingEmailJobs(repo: RestaurantesRepository, config: ResendConfig, opts: { readonly fetchImpl?: typeof fetch; readonly batchSize?: number; readonly suppression?: EmailSuppressionGuard; /** Corre justo antes de llamar a Resend: ahi se suelta la conexion de base (sesion por tramos). El correo ya quedo reclamado. */ readonly antesDeEnviar?: () => Promise<void> } = {}): Promise<EmailDispatchSummary> {
   // Fix a2b (CRÍTICO) -- ver comentario de cabecera: sin proveedor configurado
   // NUNCA se reclama el lote (cross-tenant, cuenta intento), pase lo que pase
   // con `batchSize`/`fetchImpl`.
@@ -162,6 +162,7 @@ export async function dispatchPendingEmailJobs(repo: RestaurantesRepository, con
           continue;
         }
       }
+      await opts.antesDeEnviar?.();
       await sendEmailOutboxJob(fetchImpl, job, config);
       await repo.completeEmailOutboxJob(job.id, "sent", null);
       summary.sent += 1;

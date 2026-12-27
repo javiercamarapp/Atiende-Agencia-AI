@@ -12,12 +12,14 @@
 // disponible sin precio configurado") -- este archivo NUNCA calcula ni
 // inventa un número, solo formatea lo que la API ya resolvió.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, Building2, ChevronLeft, ChevronRight, Copy, CreditCard, RefreshCw, TrendingUp } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, etiquetasTraducidas, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { ChevronLeft, ChevronRight, Copy, RefreshCw } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, etiquetasTraducidas, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { CifraConsola } from "../components/CifraConsola.tsx";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
 import { BILLING_ESTADO_TONES } from "../lib/status-tones.ts";
@@ -100,7 +102,7 @@ const NOMBRE_MOTIVO_BITACORA: Readonly<Record<string, string>> = etiquetasTraduc
 );
 
 function badgeResultadoBitacora(result: ResultadoBitacora) {
-  const tone = result === "procesado" ? "success" : result === "rechazado" || result === "error" ? "danger" : "neutral";
+  const tone = result === "rechazado" || result === "error" ? "danger" : "neutral";
   return <StatusBadge tone={tone}>{NOMBRE_RESULTADO_BITACORA[result]}</StatusBadge>;
 }
 
@@ -350,12 +352,20 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
 
   const organizacionesFiltradas = useMemo(() => {
     if (!organizaciones) return null;
-    return filtro === "todos" ? organizaciones : organizaciones.filter((o) => o.billingStatus === filtro);
+    const visibles = filtro === "todos" ? organizaciones : organizaciones.filter((o) => o.billingStatus === filtro);
+    // Quien debe va primero; lo demas conserva el orden del servidor.
+    return [...visibles].sort((a, b) => Number(b.billingStatus === "pago_pendiente") - Number(a.billingStatus === "pago_pendiente"));
   }, [organizaciones, filtro]);
 
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!resumen || !organizacionesFiltradas || !eventos) return <EstadoCargando etiqueta={t("superadmin.comercial.fact.cargando")} />;
 
+  // El unico boton lleno de la lista es el de quien debe: ahi el enlace es lo que toca.
+  const enlace = (o: OrganizacionFacturacion) => (
+    <Button variant={o.billingStatus === "pago_pendiente" ? "default" : "outline"} size="sm" onClick={() => setDetalle(o)}>
+      {t("superadmin.costos.fact.enlace")}
+    </Button>
+  );
   const colsCuentas: readonly DataTableColumna<OrganizacionFacturacion>[] = [
     { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.name}</span> },
     { id: "estado", encabezado: t("superadmin.costos.fact.col.estado"), celda: (o) => badgeEstado(o.billingStatus) },
@@ -380,11 +390,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
       encabezado: "",
       etiqueta: "",
       alinear: "right",
-      celda: (o) => (
-        <Button variant="outline" size="sm" onClick={() => setDetalle(o)}>
-          {t("superadmin.costos.fact.enlace")}
-        </Button>
-      ),
+      celda: enlace,
     },
   ];
   const colsBitacora: readonly DataTableColumna<FilaBitacora>[] = [
@@ -417,11 +423,11 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label={t("superadmin.costos.fact.kpi.cuentas")} value={String(resumen.totalOrganizaciones)} icon={Building2} />
-        <StatCard label={t("superadmin.costos.fact.kpi.mrr")} value={mxn(resumen.mrrMxn)} nota={t("superadmin.costos.fact.kpi.mrrNota")} sinDato={resumen.mrrMxn === null ? t("superadmin.costos.fact.kpi.mrrSinDato") : undefined} icon={TrendingUp} />
-        <StatCard label={t("superadmin.costos.fact.kpi.morosos")} value={String(resumen.morosos)} icon={AlertTriangle} />
-        <StatCard label={t("superadmin.costos.fact.kpi.stripe")} value={String(resumen.webhooks.totalProcesados)} nota={resumen.webhooks.ultimoProcesadoAt ? t("superadmin.costos.fact.kpi.stripeNota", { fecha: fechaHora(resumen.webhooks.ultimoProcesadoAt) }) : undefined} icon={CreditCard} />
+      <div className="kpis">
+        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.morosos")} valor={String(resumen.morosos)} />
+        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.mrr")} valor={resumen.mrrMxn === null ? null : mxn(resumen.mrrMxn)} nota={t("superadmin.costos.fact.kpi.mrrNota")} sinDato={t("superadmin.costos.fact.kpi.mrrSinDato")} />
+        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.cuentas")} valor={String(resumen.totalOrganizaciones)} />
+        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.stripe")} valor={String(resumen.webhooks.totalProcesados)} nota={resumen.webhooks.ultimoProcesadoAt ? t("superadmin.costos.fact.kpi.stripeNota", { fecha: fechaHora(resumen.webhooks.ultimoProcesadoAt) }) : undefined} />
       </div>
 
       {sinPrecio > 0 && <p className="text-xs text-muted-foreground">{sinPrecio === 1 ? t("superadmin.costos.fact.sinPrecioUna") : t("superadmin.costos.fact.sinPrecio", { n: sinPrecio })}</p>}
@@ -438,122 +444,123 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
           </NativeSelect>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.costos.fact.cuentas")} columnas={colsCuentas} filas={organizacionesFiltradas} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizacionesFiltradas, 15)} vacio={{ mensaje: t("superadmin.comercial.fact.filtroVacio") }} />
+          <TablaConsola
+            telefono={(o) => ({
+              titulo: o.name,
+              marca: o.billingStatus === "activa" ? null : badgeEstado(o.billingStatus),
+              sub: [mxn(o.mrrMxn), `${o.seats} / ${o.staffCount} ${t("superadmin.costos.fact.enlaceAsientos").toLowerCase()}`, o.currentPeriodEnd ? t("superadmin.costos.fact.renuevaUna", { fecha: fecha(o.currentPeriodEnd) }) : null].filter(Boolean).join(" · "),
+              fin: enlace(o),
+            })}
+            etiqueta={t("superadmin.costos.fact.cuentas")} columnas={colsCuentas} filas={organizacionesFiltradas} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizacionesFiltradas, 15)} vacio={{ mensaje: t("superadmin.comercial.fact.filtroVacio") }} />
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("superadmin.costos.fact.renovaciones")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {resumen.proximasRenovaciones.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("superadmin.costos.fact.renovacionesVacio")}</p>
-          ) : (
-            <ul className="lista">
-              {resumen.proximasRenovaciones.map((o) => (
-                <li key={o.organizationId} className="li">
-                  <span className="sp li-t">{o.name}</span>
-                  <span className="text-sm text-muted-foreground">{fecha(o.currentPeriodEnd)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
 
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-72">
-            <CardTitle>{t("superadmin.costos.fact.log")}</CardTitle>
-            <CardDescription>{t("superadmin.costos.fact.logNota")}</CardDescription>
-          </div>
-          {bitacora?.disponible !== false && (
-            <div className="flex flex-wrap gap-2">
-              <NativeSelect
-                size="sm"
-                wrapperClassName="w-auto"
-                value={filtroResultado}
-                onChange={(e) => {
-                  setFiltroResultado(e.target.value as ResultadoBitacora | "todos");
-                  setBitacoraOffset(0);
-                }}
-                aria-label={t("superadmin.costos.fact.filtroResultado")}
-              >
-                <option value="todos">{t("superadmin.costos.fact.todosResultados")}</option>
-                {(Object.keys(NOMBRE_RESULTADO_BITACORA) as ResultadoBitacora[]).map((r) => (
-                  <option key={r} value={r}>
-                    {NOMBRE_RESULTADO_BITACORA[r]}
-                  </option>
-                ))}
-              </NativeSelect>
-              <NativeSelect
-                size="sm"
-                wrapperClassName="w-auto"
-                value={filtroOrganizationId}
-                onChange={(e) => {
-                  setFiltroOrganizationId(e.target.value);
-                  setBitacoraOffset(0);
-                }}
-                aria-label={t("superadmin.costos.fact.filtroCuenta")}
-              >
-                <option value="">{t("superadmin.costos.fact.todasCuentas")}</option>
-                {(organizaciones ?? []).map((o) => (
-                  <option key={o.organizationId} value={o.organizationId}>
-                    {o.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-          )}
-        </CardHeader>
-        <CardContent>
-          {/* Con datos ya cargados, un error nuevo se dice ARRIBA de ellos: callarlo dejaría a la vista una página vieja sin filtrar. */}
-          {bitacoraError && bitacora && (
-            <p role="alert" className="mb-3 text-sm text-destructive">
-              {bitacoraError}
-            </p>
-          )}
-          {bitacoraError && !bitacora ? (
-            <EstadoError compacto mensaje={bitacoraError} onReintentar={() => void cargarBitacora()} />
-          ) : bitacoraCargando && !bitacora ? (
-            <EstadoCargando etiqueta={t("superadmin.comercial.fact.cargandoMov")} />
-          ) : !bitacora ? null : !bitacora.disponible ? (
-            <>
-              <p className="text-sm text-muted-foreground">{t(eventos.eventos.length === 0 ? "superadmin.costos.fact.logSinEventos" : "superadmin.costos.fact.logNoDisponible")}</p>
+        <CardContent className="py-1.5">
+          <Plegado titulo={t("superadmin.costos.fact.renovaciones")} cuenta={resumen.proximasRenovaciones.length}>
+            {resumen.proximasRenovaciones.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("superadmin.costos.fact.renovacionesVacio")}</p>
+            ) : (
               <ul className="lista">
-                {eventos.eventos.map((e) => (
-                  <li key={e.eventId} className="li">
-                    <span className="sp break-all text-xs text-muted-foreground">{e.eventId}</span>
-                    <span className="text-sm text-muted-foreground">{fechaHora(e.processedAt)}</span>
+                {resumen.proximasRenovaciones.map((o) => (
+                  <li key={o.organizationId} className="li">
+                    <span className="sp li-t">{o.name}</span>
+                    <span className="text-sm text-muted-foreground">{fecha(o.currentPeriodEnd)}</span>
                   </li>
                 ))}
               </ul>
-            </>
-          ) : bitacora.rows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t(filtroResultado === "todos" && !filtroOrganizationId ? "superadmin.costos.fact.logSinEventos" : "superadmin.costos.fact.logVacio")}</p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <DataTable etiqueta={t("superadmin.costos.fact.log")} columnas={colsBitacora} filas={bitacora.rows} obtenerId={(f) => f.id} paginacion={false} />
-              {bitacora.total > BITACORA_LIMIT && (
-                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                  <span>
-                    {t("superadmin.comercial.rango", { desde: bitacoraOffset + 1, hasta: Math.min(bitacoraOffset + BITACORA_LIMIT, bitacora.total), total: bitacora.total })}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset === 0 || bitacoraCargando} onClick={() => setBitacoraOffset(Math.max(0, bitacoraOffset - BITACORA_LIMIT))}>
-                      <ChevronLeft strokeWidth={1.75} />
-                      {t("superadmin.comercial.anterior")}
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset + BITACORA_LIMIT >= bitacora.total || bitacoraCargando} onClick={() => setBitacoraOffset(bitacoraOffset + BITACORA_LIMIT)}>
-                      {t("superadmin.comercial.siguiente")}
-                      <ChevronRight strokeWidth={1.75} />
-                    </Button>
-                  </div>
+            )}
+          </Plegado>
+          <Plegado titulo={t("superadmin.costos.fact.log")} cuenta={bitacora?.disponible ? bitacora.total : undefined} abierto={bitacoraError !== null}>
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+              <p className="min-w-0 flex-1 basis-72 text-ui text-muted-foreground">{t("superadmin.costos.fact.logNota")}</p>
+              {bitacora?.disponible !== false && (
+                <div className="flex flex-wrap gap-2">
+                  <NativeSelect
+                    size="sm"
+                    wrapperClassName="w-auto"
+                    value={filtroResultado}
+                    onChange={(e) => {
+                      setFiltroResultado(e.target.value as ResultadoBitacora | "todos");
+                      setBitacoraOffset(0);
+                    }}
+                    aria-label={t("superadmin.costos.fact.filtroResultado")}
+                  >
+                    <option value="todos">{t("superadmin.costos.fact.todosResultados")}</option>
+                    {(Object.keys(NOMBRE_RESULTADO_BITACORA) as ResultadoBitacora[]).map((r) => (
+                      <option key={r} value={r}>
+                        {NOMBRE_RESULTADO_BITACORA[r]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    size="sm"
+                    wrapperClassName="w-auto"
+                    value={filtroOrganizationId}
+                    onChange={(e) => {
+                      setFiltroOrganizationId(e.target.value);
+                      setBitacoraOffset(0);
+                    }}
+                    aria-label={t("superadmin.costos.fact.filtroCuenta")}
+                  >
+                    <option value="">{t("superadmin.costos.fact.todasCuentas")}</option>
+                    {(organizaciones ?? []).map((o) => (
+                      <option key={o.organizationId} value={o.organizationId}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
                 </div>
               )}
             </div>
-          )}
+            {/* Con datos ya cargados, un error nuevo se dice ARRIBA de ellos: callarlo dejaría a la vista una página vieja sin filtrar. */}
+            {bitacoraError && bitacora && (
+              <p role="alert" className="mb-3 text-sm text-destructive">
+                {bitacoraError}
+              </p>
+            )}
+            {bitacoraError && !bitacora ? (
+              <EstadoError compacto mensaje={bitacoraError} onReintentar={() => void cargarBitacora()} />
+            ) : bitacoraCargando && !bitacora ? (
+              <EstadoCargando etiqueta={t("superadmin.comercial.fact.cargandoMov")} />
+            ) : !bitacora ? null : !bitacora.disponible ? (
+              <>
+                <p className="text-sm text-muted-foreground">{t(eventos.eventos.length === 0 ? "superadmin.costos.fact.logSinEventos" : "superadmin.costos.fact.logNoDisponible")}</p>
+                <ul className="lista">
+                  {eventos.eventos.map((e) => (
+                    <li key={e.eventId} className="li">
+                      <span className="sp break-all text-xs text-muted-foreground">{e.eventId}</span>
+                      <span className="text-sm text-muted-foreground">{fechaHora(e.processedAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : bitacora.rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t(filtroResultado === "todos" && !filtroOrganizationId ? "superadmin.costos.fact.logSinEventos" : "superadmin.costos.fact.logVacio")}</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <TablaConsola telefono={(f) => ({ titulo: f.eventType ? (NOMBRE_EVENTO[f.eventType] ?? f.eventType) : "—", marca: badgeResultadoBitacora(f.result), sub: [f.organizationName ?? t("superadmin.costos.fact.sinResolver"), NOMBRE_MOTIVO_BITACORA[f.reason] ?? f.reason, fechaHora(f.createdAt), f.providerEventId].filter(Boolean).join(" · ") })} etiqueta={t("superadmin.costos.fact.log")} columnas={colsBitacora} filas={bitacora.rows} obtenerId={(f) => f.id} paginacion={false} />
+                {bitacora.total > BITACORA_LIMIT && (
+                  <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                    <span>
+                      {t("superadmin.comercial.rango", { desde: bitacoraOffset + 1, hasta: Math.min(bitacoraOffset + BITACORA_LIMIT, bitacora.total), total: bitacora.total })}
+                    </span>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset === 0 || bitacoraCargando} onClick={() => setBitacoraOffset(Math.max(0, bitacoraOffset - BITACORA_LIMIT))}>
+                        <ChevronLeft strokeWidth={1.75} />
+                        {t("superadmin.comercial.anterior")}
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset + BITACORA_LIMIT >= bitacora.total || bitacoraCargando} onClick={() => setBitacoraOffset(bitacoraOffset + BITACORA_LIMIT)}>
+                        {t("superadmin.comercial.siguiente")}
+                        <ChevronRight strokeWidth={1.75} />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </Plegado>
         </CardContent>
       </Card>
 

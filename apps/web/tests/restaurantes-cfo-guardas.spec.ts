@@ -26,14 +26,14 @@ describe("apartado CFO · guardas", () => {
     expect(sinComentarios(readFileSync(UI, "utf8"))).not.toMatch(/toLocale|\bIntl\./);
   });
 
-  it("ningún <button> sin acción: todos tienen onClick, type=submit o abren un Popover", () => {
+  it("ningún <button> sin acción: todos tienen onClick, type=submit o abren un Popover o una hoja", () => {
     for (const f of archivos.filter((x) => x.endsWith(".tsx"))) {
       const codigo = sinComentarios(readFileSync(join(CFO, f), "utf8"));
       for (const m of codigo.matchAll(/<(button|Button)\b([^>]*)>/g)) {
         const attrs = m[2] ?? "";
         const i = m.index ?? 0;
-        // El disparador de un Popover (PopoverTrigger asChild) abre su contenido: es el handler.
-        const cableado = /onClick=|type="submit"|asChild|onChange=/.test(attrs) || codigo.slice(Math.max(0, i - 120), i).includes("PopoverTrigger");
+        // El disparador de un Popover o de una hoja (`*Trigger asChild`) abre su contenido: es el handler.
+        const cableado = /onClick=|type="submit"|asChild|onChange=/.test(attrs) || /(Popover|Sheet)Trigger/.test(codigo.slice(Math.max(0, i - 120), i));
         expect(cableado, `${f}: botón sin acción → ${m[0].slice(0, 80)}`).toBe(true);
       }
     }

@@ -32,7 +32,7 @@ import { deriveVerticalFromRole, NoopUsageRecorder, usdToMicroUsd, type UsageRec
 import { applyResidencyGate, DEFAULT_RESIDENCY_POLICY, type ResidencyPolicy } from './residency.js';
 import { isRetryableProviderError } from './retryable.js';
 import { lookupModelPrice } from './prices.js';
-import { AllProvidersFailedError, esCancelacionDelLlamador, GatewayError } from './errors.js';
+import { AllProvidersFailedError, esCancelacionDelLlamador, esFallaDeEstaPeticion, GatewayError, quedoSinRespuesta } from './errors.js';
 import { KillSwitchEngagedError, type GatewayKillSwitch } from './kill-switch.js';
 import type { LlmCompletionRequest, LlmCompletionResult, LlmCostEstimator, LlmLane, LlmProvider } from './types.js';
 
@@ -347,10 +347,12 @@ export class LlmGateway {
         // reservado en un error donde no hubo uso real.
         // Excepcion (hedging): una pata que el llamador CANCELO a proposito ya habia salido al proveedor y pudo generar tokens sin que lleguemos a verlos; se liquida
         // al estimado (gasto conservador) en vez de liberarla a $0, para que el hedge cuente contra el tope y no sea gasto invisible.
+        // Lo mismo una que se corto por TIEMPO (del llamador o del proveedor): la peticion ya habia salido y el proveedor la cobra aunque nadie lea la respuesta.
         const canceladaPorLlamador = esCancelacionDelLlamador(opts.request.signal);
-        await settleBudget(this.budgetStore, budget, reservation, canceladaPorLlamador ? estimate : 0);
+        const pudoCobrarse = canceladaPorLlamador || quedoSinRespuesta(err, opts.request.signal);
+        await settleBudget(this.budgetStore, budget, reservation, pudoCobrarse ? estimate : 0);
         if (this.orgMonthlyBudgetStore && monthlyReservationId) {
-          await this.orgMonthlyBudgetStore.settle(opts.tenantId, monthlyReservationId, canceladaPorLlamador ? estimateMicroUsd : 0).catch(() => {});
+          await this.orgMonthlyBudgetStore.settle(opts.tenantId, monthlyReservationId, pudoCobrarse ? estimateMicroUsd : 0).catch(() => {});
         }
         const message = err instanceof Error ? err.message : String(err);
         attempts.push({ providerId: provider.id, error: message });
@@ -367,7 +369,9 @@ export class LlmGateway {
             // best-effort: el aviso nunca cambia el resultado de la escalera.
           }
         }
-        if (!sinSaldo && !esCancelacionDelLlamador(opts.request.signal)) await this.breaker.reportFailure(provider.id, message);
+        // Ni un rechazo por el CONTENIDO de esta peticion (o un archivo adjunto que no se termino de leer): el circuito es de todas las cuentas y un archivo malo
+        // de una no saca al modelo para las demas.
+        if (!sinSaldo && !canceladaPorLlamador && !esFallaDeEstaPeticion(err, opts.request)) await this.breaker.reportFailure(provider.id, message);
 
         if (streamedText) {
           // Ya se emitio texto de este escalon: no se reintenta con otro modelo (duplicaria la salida).

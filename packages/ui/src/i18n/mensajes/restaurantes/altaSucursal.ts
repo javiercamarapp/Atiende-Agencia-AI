@@ -93,4 +93,5 @@ export const restaurantesAltaSucursal = {
   "restaurantes.alta.inicio.texto": "Completa estos pasos para que «{sucursal}» empiece a recibir pedidos.",
   "restaurantes.alta.primera.titulo": "Crea tu primera sucursal",
   "restaurantes.alta.primera.texto": "Con ella podrás cargar tu menú, tu horario y empezar a recibir pedidos.",
+  "restaurantes.alta.falta.avance": "{hechos} de {total} listos",
 } as const satisfies ModuloEs;

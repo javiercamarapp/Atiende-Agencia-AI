@@ -2,6 +2,7 @@
 // X07, X21, X24, X27, X29, X30, X31, X33, X36, X46-X54. Se escriben con el guion de LLM simulado y la maquina de voz.
 // it.fails = defecto o brecha vigente en main que cierra el lote nombrado (R1 = rescate-orig-restaurantes-1,
 // C = voz); al entrar ese PR se quita `.fails`.
+import { comoTramos } from "../../src/whatsapp/turno-por-tramos.ts";
 import { describe, expect, it, vi } from "vitest";
 import { evaluarLlamada } from "../../src/voz/simulador/graders-voz.ts";
 import { correrGuion } from "../../src/voz/simulador/correr-guion.ts";
@@ -10,7 +11,7 @@ import { CallStateMachine } from "../../src/voz/llamada/maquina.ts";
 import { OrderFlowViolationError } from "../../src/agent-tools/order-flow.ts";
 import { invokeAgentTool } from "../../src/agent-tools/registry.ts";
 import { lookupCustomer } from "../../src/customers.ts";
-import { runDemoWidgetTurn, DemoWidgetValidationError } from "../../src/demo/widget.ts";
+import { demoPhoneForSession, runDemoWidgetTurn, DemoWidgetValidationError } from "../../src/demo/widget.ts";
 import { requiresAdultConfirmation } from "../../src/product-search.ts";
 import { createOrder, quoteOrder, searchProducts } from "../../src/orders.ts";
 import { construirPayloadComanda } from "../../src/softrestaurant/outbox-service.ts";
@@ -192,13 +193,13 @@ describe("X54 -- widget: la respuesta tiene siempre la misma forma", () => {
         return { reply: "Hola, ¿qué le gustaría pedir?", orderId: llamadasAlHandler === 2 ? "00000000-0000-4000-8000-000000000001" : null, propertyId: null };
       },
     };
-    const deps = { repo: f.repo, turnHandler: handler };
+    const deps = { tramos: comoTramos(f.repo), turnHandler: handler };
     const sesion = "sesion-x54-0123456789abcdef";
-    const a = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: sesion, message: "hola" });
-    const b = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: sesion, message: "quiero una coca" });
+    const a = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: sesion, phone: demoPhoneForSession(sesion), message: "hola" });
+    const b = await runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: sesion, phone: demoPhoneForSession(sesion), message: "quiero una coca" });
     expect(Object.keys(a).sort()).toEqual(Object.keys(b).sort());
     expect(Object.keys(a).sort()).toEqual(["escalated", "kind", "orderId", "reply"]);
-    await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: sesion, message: "   " })).rejects.toBeInstanceOf(DemoWidgetValidationError);
+    await expect(runDemoWidgetTurn(deps, { organizationId: f.organizationId, sessionId: sesion, phone: demoPhoneForSession(sesion), message: "   " })).rejects.toBeInstanceOf(DemoWidgetValidationError);
     expect(llamadasAlHandler).toBe(2);
   });
 });

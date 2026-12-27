@@ -102,16 +102,16 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
             ) : null}
 
             <ul className="filas">
-              {estado.datos.documentos.map((d) => (
+              {[...estado.datos.documentos].sort((a, b) => Number(b.vacio) - Number(a.vacio)).map((d) => (
                 <li key={d.tipo} data-documento={d.tipo} className="py-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-medium text-foreground">{d.titulo}</p>
                     {d.vacio ? (
-                      <StatusBadge tone="neutral" dot={false}>{t("restaurantes.conocimiento.auto.sinDatos")}</StatusBadge>
+                      <StatusBadge tone="warning">{t("restaurantes.conocimiento.auto.sinDatos")}</StatusBadge>
                     ) : d.enPrompt ? (
-                      <StatusBadge tone="success" dot={false}>{t("restaurantes.conocimiento.auto.enPrompt")}</StatusBadge>
+                      <StatusBadge tone="neutral" dot={false}>{t("restaurantes.conocimiento.auto.enPrompt")}</StatusBadge>
                     ) : (
-                      <StatusBadge tone="warning" dot={false}>{t("restaurantes.conocimiento.auto.enVivo")}</StatusBadge>
+                      <StatusBadge tone="neutral" dot={false}>{t("restaurantes.conocimiento.auto.enVivo")}</StatusBadge>
                     )}
                   </div>
                   {d.vacio ? (

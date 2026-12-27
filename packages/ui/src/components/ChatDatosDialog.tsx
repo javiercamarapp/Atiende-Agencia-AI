@@ -123,7 +123,7 @@ function GraficaSimple({ bloque }: { bloque: ChatDatosBloque }) {
   return (
     <div role="img" aria-label={resumen} className="flex flex-col gap-1">
       {points.slice(0, 12).map((p, i) => (
-        <div key={`${p.label}-${i}`} className="flex items-center gap-2 text-[11px]" aria-hidden="true">
+        <div key={`${p.label}-${i}`} className="flex items-center gap-2 text-xs" aria-hidden="true">
           <span className="w-24 shrink-0 truncate text-muted-foreground">{p.label}</span>
           <span className="h-2.5 rounded-sm bg-primary/80" style={{ width: `${max > 0 ? Math.max((p.value / max) * 100, 2) : 0}%` }} />
         </div>
@@ -142,7 +142,7 @@ function BloqueTabla({ bloque }: { bloque: ChatDatosBloque }) {
           <TableHeader>
             <TableRow>
               {bloque.columns.map((c) => (
-                <TableHead key={c.key} className={cn("h-8 px-2 text-[11px]", c.kind !== "text" && "text-right")}>
+                <TableHead key={c.key} className={cn("h-8 px-2 text-xs", c.kind !== "text" && "text-right")}>
                   {c.label}
                 </TableHead>
               ))}
@@ -161,7 +161,7 @@ function BloqueTabla({ bloque }: { bloque: ChatDatosBloque }) {
           </TableBody>
         </Table>
       </div>
-      {bloque.truncated ? <p className="text-[11px] text-muted-foreground">Se muestran las primeras filas; hay más datos que no caben aquí.</p> : null}
+      {bloque.truncated ? <p className="text-xs text-muted-foreground">Se muestran las primeras filas; hay más datos que no caben aquí.</p> : null}
     </section>
   );
 }
@@ -169,7 +169,7 @@ function BloqueTabla({ bloque }: { bloque: ChatDatosBloque }) {
 function Fuentes({ fuentes }: { fuentes: readonly ChatDatosFuente[] }) {
   if (fuentes.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-0.5 border-t border-border pt-2 text-[11px] text-muted-foreground" aria-label="Fuente de los datos">
+    <ul className="flex flex-col gap-0.5 border-t border-border pt-2 text-xs text-muted-foreground" aria-label="Fuente de los datos">
       {fuentes.map((f, i) => (
         <li key={i}>
           <span className="font-medium">Fuente:</span> {f.source}

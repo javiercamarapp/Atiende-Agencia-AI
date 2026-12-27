@@ -144,4 +144,10 @@ export const restaurantesAgenteVozEn: Traduccion<typeof restaurantesAgenteVoz> =
   "restaurantes.agenteVoz.tono.Sadachbia": "Lively",
   "restaurantes.agenteVoz.tono.Sadaltager": "Knowledgeable",
   "restaurantes.agenteVoz.tono.Sulafat": "Warm",
+  "restaurantes.agenteVoz.lista": "Ready to answer",
+  "restaurantes.agenteVoz.listaApagada": "Set up, but turned off",
+  "restaurantes.agenteVoz.encender": "Turn it on",
+  "restaurantes.agenteVoz.paso.voz.accion": "Choose voice",
+  "restaurantes.agenteVoz.paso.comportamiento.accion": "Set behavior",
+  "restaurantes.agenteVoz.paso.mensaje.accion": "Write greeting",
 };

@@ -1,6 +1,6 @@
 // CFO-06 · «Reporte del CFO» en PDF (A4 vertical) con pdf-lib, ya dependencia de apps/api: sin servicios externos, sin navegador, sin imágenes.
-// Portada con el aviso de no sustitución, resumen ejecutivo (la narrativa DETERMINISTA de CFO-04, con las cifras citadas), «Lo más importante»,
-// tarjetas KPI, gráficas vectoriales (tendencia, barras por sucursal, dona de mix de canal y cascada bruta -> neta), estado de resultados,
+// La primera hoja contesta: ventas, tres cifras, resumen (la narrativa DETERMINISTA de CFO-04, sin sus marcas internas) y los tres hallazgos
+// principales. Después, los demás hallazgos, tarjetas KPI, gráficas vectoriales (tendencia, sucursales, canales y cascada), estado de resultados,
 // comparativo de sucursales, detalle por sucursal (hasta 7; con más va solo en el Excel) y notas y supuestos.
 //
 // Se escribió aparte de `data-chat/reporte-pdf.ts` a propósito: ese render está atado a `ReporteContenido` (tablas, narrativa del modelo, marca de agua)
@@ -13,14 +13,15 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
 import { AVISO_CFO, formatoEntero, formatoMinutos, formatoPct, formatoPesos } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, ColumnaPyl, KpiTarjeta, LineaId } from "@atiende/domain-restaurantes/cfo";
-import { cabeceraDe } from "./cfo-exportar-xlsx.ts";
+import { ALTO_BARRA_H, ALTO_ENCABEZADO, AZUL_MARCA, AZUL_SUAVE, dibujarBarrasH, dibujarEncabezado, diaCorto, fechaHoraLegible, FONDO_TABLA, GRIS_TEXTO, LETRA_GRAFICA, LINEA, rangoLegible, TINTA } from "../../../pdf/encabezado.ts";
+import { cabeceraDe, narrativaSinMarcas } from "./cfo-exportar-xlsx.ts";
 import type { AlcanceExportacion, VistasCfo } from "./cfo-exportar-xlsx.ts";
 
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 const MARGIN = 40;
 const CONTENT_W = PAGE_W - MARGIN * 2;
-const FOOTER_H = 34;
+const FOOTER_H = 32;
 /** Tope duro de páginas. */
 export const CFO_PDF_MAX_PAGINAS = 40;
 /** Con más sucursales que esto, el detalle por sucursal va solo en el Excel. */
@@ -33,17 +34,15 @@ export class CfoPdfDemasiadasPaginas extends Error {
   }
 }
 
-const TEXT = rgb(0.1, 0.11, 0.14);
-const MUTED = rgb(0.4, 0.43, 0.48);
-const RULE = rgb(0.84, 0.86, 0.9);
-const HEADER_BG = rgb(0.92, 0.95, 1);
-const BLUE = rgb(0.145, 0.388, 0.922);
+const TEXT = TINTA;
+const MUTED = GRIS_TEXTO;
+const RULE = LINEA;
+const HEADER_BG = FONDO_TABLA;
+const BLUE = AZUL_MARCA;
 const NOTE_BG = rgb(0.96, 0.97, 0.99);
 const CARD_BG = rgb(0.97, 0.975, 0.99);
-const VERDE = rgb(0.06, 0.64, 0.5);
-const AMBAR = rgb(0.96, 0.62, 0.04);
-const ROJO = rgb(0.86, 0.21, 0.27);
-const SERIES = [BLUE, VERDE, AMBAR, ROJO, rgb(0.55, 0.36, 0.96), rgb(0.4, 0.45, 0.52)];
+const AMBAR = rgb(0.706, 0.325, 0.035);
+const ROJO = rgb(0.725, 0.11, 0.11);
 
 const AVISO_NO_SUSTITUCION =
   "Este reporte organiza los datos operativos de su restaurante para que tome decisiones: no sustituye a su contabilidad ni a sus estados financieros dictaminados, ni da asesoría fiscal o financiera.";
@@ -66,11 +65,13 @@ const ETIQUETA_LINEA: Readonly<Record<LineaId, string>> = {
   ebitda: "Ganancia de operación",
 };
 const ORDEN_LINEAS = Object.keys(ETIQUETA_LINEA) as LineaId[];
-const LINEAS_NEGRITA = new Set<LineaId>(["ventas_netas", "ventas_netas_sin_iva", "utilidad_bruta", "ebitda"]);
+/** Los canales y orígenes se guardan con su clave; en el reporte van como se dicen. Una clave nueva sale tal cual. */
+const PALABRAS: Readonly<Record<string, string>> = { domicilio: "Domicilio", recoger: "Recoger", voice: "Voz", whatsapp: "WhatsApp", web: "Web", admin: "Panel", llamada: "Llamada", mostrador: "Mostrador", whatsapp_manual: "WhatsApp manual", importado: "Importado" };
+const enPalabras = (clave: string): string => PALABRAS[clave] ?? clave;
 
-function fechaUtc(d: Date): string {
-  return `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-}
+/** Las tres cifras que acompañan a las ventas en la primera hoja, en orden de preferencia. */
+const KPIS_PORTADA = ["pedidos", "ticket", "cancelacion_pct"] as const;
+const LINEAS_NEGRITA = new Set<LineaId>(["ventas_netas", "ventas_netas_sin_iva", "utilidad_bruta", "ebitda"]);
 
 /** Marca de confianza para cifras que no son medidas: * estimado, ° capturado. */
 function marca(c: Cifra): string {
@@ -99,7 +100,7 @@ function compactoPesos(centavos: number): string {
   const v = centavos / 100;
   const abs = Math.abs(v);
   const n = abs >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : abs >= 10_000 ? `${(v / 1_000).toFixed(0)}k` : abs >= 1_000 ? `${(v / 1_000).toFixed(1)}k` : abs >= 100 ? v.toFixed(0) : v.toFixed(1);
-  return `$${n}`;
+  return n.startsWith("-") ? `-$${n.slice(1)}` : `$${n}`;
 }
 
 class Pdf {
@@ -111,6 +112,7 @@ class Pdf {
     readonly doc: PDFDocument,
     readonly regular: PDFFont,
     readonly negrita: PDFFont,
+    private readonly organizacion: string,
   ) {
     this.permitidos = new Set(regular.getCharacterSet());
     this.nuevaPagina();
@@ -120,7 +122,8 @@ class Pdf {
     if (this.paginas.length >= CFO_PDF_MAX_PAGINAS) throw new CfoPdfDemasiadasPaginas();
     this.page = this.doc.addPage([PAGE_W, PAGE_H]);
     this.paginas.push(this.page);
-    this.y = PAGE_H - MARGIN;
+    dibujarEncabezado(this.page, { margen: MARGIN, organizacion: this.organizacion, documento: "Reporte de estadísticas", regular: this.regular, negrita: this.negrita, limpiar: (t) => this.limpiar(t) });
+    this.y = PAGE_H - MARGIN - ALTO_ENCABEZADO;
   }
 
   limpiar(texto: string): string {
@@ -278,7 +281,7 @@ function ejes(p: Pdf, x0: number, yBase: number, w: number, h: number, min: numb
     const yy = yOf(v);
     p.page.drawLine({ start: { x: x0, y: yy }, end: { x: x0 + w, y: yy }, thickness: 0.4, color: RULE });
     const label = p.limpiar(compactoPesos(v));
-    p.page.drawText(label, { x: x0 - 4 - p.ancho(label, p.regular, 7), y: yy - 2.5, size: 7, font: p.regular, color: MUTED });
+    p.page.drawText(label, { x: x0 - 4 - p.ancho(label, p.regular, LETRA_GRAFICA), y: yy - 2.5, size: LETRA_GRAFICA, font: p.regular, color: MUTED });
   }
   return yOf;
 }
@@ -286,15 +289,15 @@ function ejes(p: Pdf, x0: number, yBase: number, w: number, h: number, min: numb
 function etiquetasX(p: Pdf, etiquetas: readonly string[], xs: readonly number[], yBase: number, paso: number, anchoMax = 52): void {
   etiquetas.forEach((e, i) => {
     if (i % paso !== 0) return;
-    const l = p.recortar(e, anchoMax, p.regular, 6.5);
-    p.page.drawText(l, { x: xs[i]! - p.ancho(l, p.regular, 6.5) / 2, y: yBase - 11, size: 6.5, font: p.regular, color: MUTED });
+    const l = p.recortar(e, anchoMax, p.regular, LETRA_GRAFICA);
+    p.page.drawText(l, { x: xs[i]! - p.ancho(l, p.regular, LETRA_GRAFICA) / 2, y: yBase - 12, size: LETRA_GRAFICA, font: p.regular, color: MUTED });
   });
 }
 
-function tituloGrafica(p: Pdf, titulo: string, sub: string): void {
-  p.espacio(CHART_H + 40);
+function tituloGrafica(p: Pdf, titulo: string, sub: string, alto = CHART_H): void {
+  p.espacio(alto + 40);
   p.texto(titulo, { size: 9.5, font: p.negrita, gap: 1 });
-  p.texto(sub, { size: 7.5, color: MUTED, gap: 4 });
+  p.texto(sub, { size: 8, color: MUTED, gap: 4 });
 }
 
 function graficaTendencia(p: Pdf, puntos: ReadonlyArray<{ clave: string; netaCentavos: number }>): void {
@@ -319,81 +322,34 @@ function graficaTendencia(p: Pdf, puntos: ReadonlyArray<{ clave: string; netaCen
   const xs = sel.map((_, i) => (n === 1 ? x0 + w / 2 : x0 + (w * i) / (n - 1)));
   for (let i = 1; i < n; i += 1) p.page.drawLine({ start: { x: xs[i - 1]!, y: yOf(valores[i - 1]!) }, end: { x: xs[i]!, y: yOf(valores[i]!) }, thickness: 1.6, color: BLUE });
   if (n <= 31) valores.forEach((v, i) => p.page.drawCircle({ x: xs[i]!, y: yOf(v), size: 2, color: BLUE }));
-  etiquetasX(p, sel.map((s) => s.clave.slice(5)), xs, yBase, Math.max(1, Math.ceil(n / 8)));
-  p.y -= CHART_H + 8;
+  etiquetasX(p, sel.map((s) => diaCorto(s.clave)), xs, yBase, Math.max(1, Math.ceil(n / 8)));
+  p.y -= CHART_H + 18;
 }
 
-function graficaBarras(p: Pdf, titulo: string, sub: string, items: ReadonlyArray<{ etiqueta: string; centavos: number }>): void {
-  tituloGrafica(p, titulo, sub);
-  if (items.length === 0) {
-    p.texto("Sin datos para graficar.", { size: 8.5, color: MUTED, gap: 6 });
+/** Barras horizontales de mayor a menor (sucursales, canales): la etiqueta y la cifra completas caben fuera de la barra. */
+function graficaBarrasH(p: Pdf, titulo: string, sub: string, items: ReadonlyArray<{ etiqueta: string; centavos: number }>, conParte: boolean): void {
+  const alto = Math.max(1, items.length) * ALTO_BARRA_H;
+  tituloGrafica(p, titulo, sub, alto);
+  const total = items.reduce((a, b) => a + Math.max(0, b.centavos), 0);
+  if (items.length === 0 || total <= 0) {
+    p.texto("Sin ventas en el periodo.", { size: 8.5, color: MUTED, gap: 6 });
     return;
   }
-  const left = 44;
-  const x0 = MARGIN + left;
-  const w = CONTENT_W - left - 8;
-  const yBase = p.y - CHART_H + 8;
-  const h = CHART_H - 28;
-  const valores = items.map((i) => i.centavos);
-  const min = Math.min(0, ...valores);
-  const max = Math.max(0, ...valores) || 1;
-  const yOf = ejes(p, x0, yBase, w, h, min, max);
-  const n = items.length;
-  const slot = w / n;
-  const xs = items.map((_, i) => x0 + slot * (i + 0.5));
-  const bw = Math.min(40, slot * 0.62);
-  valores.forEach((v, i) => {
-    p.page.drawRectangle({ x: xs[i]! - bw / 2, y: Math.min(yOf(v), yOf(0)), width: bw, height: Math.max(Math.abs(yOf(v) - yOf(0)), 0.5), color: BLUE });
-    const lab = p.limpiar(compactoPesos(v));
-    p.page.drawText(lab, { x: xs[i]! - p.ancho(lab, p.regular, 6.5) / 2, y: (v >= 0 ? yOf(v) : yOf(0)) + 2, size: 6.5, font: p.regular, color: TEXT });
+  dibujarBarrasH(p.page, {
+    x: MARGIN,
+    y: p.y,
+    ancho: CONTENT_W,
+    barras: items.map((i) => ({ etiqueta: i.etiqueta, valor: i.centavos, texto: `${formatoPesos(i.centavos)}${conParte ? ` (${((Math.max(0, i.centavos) / total) * 100).toFixed(1)}%)` : ""}` })),
+    regular: p.regular,
+    negrita: p.negrita,
+    limpiar: (t) => p.limpiar(t),
   });
-  etiquetasX(p, items.map((i) => i.etiqueta), xs, yBase, 1, Math.max(24, slot - 2));
-  p.y -= CHART_H + 8;
-}
-
-function graficaDona(p: Pdf, titulo: string, sub: string, items: ReadonlyArray<{ etiqueta: string; centavos: number }>): void {
-  tituloGrafica(p, titulo, sub);
-  const positivos = items.map((i) => Math.max(0, i.centavos));
-  const total = positivos.reduce((a, b) => a + b, 0);
-  if (total <= 0) {
-    p.texto("Sin ventas por canal en el periodo.", { size: 8.5, color: MUTED, gap: 6 });
-    return;
-  }
-  const R = 58;
-  const r = 32;
-  const cx = MARGIN + R + 20;
-  const cy = p.y - CHART_H / 2 - 2;
-  let fase = 0;
-  positivos.forEach((v, i) => {
-    if (v <= 0) return;
-    const sweep = (v / total) * Math.PI * 2;
-    const color = SERIES[i % SERIES.length]!;
-    if (sweep >= Math.PI * 2 - 1e-6) p.page.drawCircle({ x: cx, y: cy, size: R, color });
-    else {
-      const f0 = fase;
-      const f1 = fase + sweep;
-      const pt = (rad: number, f: number): string => `${(rad * Math.sin(f)).toFixed(3)} ${(-rad * Math.cos(f)).toFixed(3)}`;
-      const large = sweep > Math.PI ? 1 : 0;
-      p.page.drawSvgPath(`M ${pt(R, f0)} A ${R} ${R} 0 ${large} 1 ${pt(R, f1)} L ${pt(r, f1)} A ${r} ${r} 0 ${large} 0 ${pt(r, f0)} Z`, { x: cx, y: cy, color });
-    }
-    fase += sweep;
-  });
-  p.page.drawCircle({ x: cx, y: cy, size: r, color: rgb(1, 1, 1) });
-  let ly = cy + R - 6;
-  positivos.forEach((v, i) => {
-    if (v <= 0) return;
-    p.page.drawRectangle({ x: MARGIN + 180, y: ly - 1, width: 8, height: 8, color: SERIES[i % SERIES.length]! });
-    p.page.drawText(p.recortar(items[i]!.etiqueta, 170, p.regular, 8), { x: MARGIN + 194, y: ly, size: 8, font: p.regular, color: TEXT });
-    const val = p.limpiar(`${compactoPesos(items[i]!.centavos)} (${((v / total) * 100).toFixed(1)}%)`);
-    p.page.drawText(val, { x: MARGIN + 380, y: ly, size: 8, font: p.negrita, color: TEXT });
-    ly -= 16;
-  });
-  p.y -= CHART_H + 8;
+  p.y -= alto + 14;
 }
 
 /** Cascada: cada paso es un total (barra desde 0) o un descuento (barra flotante que baja). */
 function graficaCascada(p: Pdf, pasos: ReadonlyArray<{ etiqueta: string; centavos: number | null; tipo: "total" | "resta" }>): void {
-  tituloGrafica(p, "Cascada: ventas brutas a netas sin IVA", "Pesos; las barras que bajan son descuentos, compensaciones o IVA estimado");
+  tituloGrafica(p, "Cascada: ventas brutas a netas sin IVA", "Pesos; las barras claras que flotan son lo que se resta: descuentos, compensaciones e IVA estimado");
   const validos = pasos.filter((s) => s.centavos !== null);
   if (validos.length === 0) {
     p.texto("Sin datos de ventas en el periodo.", { size: 8.5, color: MUTED, gap: 6 });
@@ -410,27 +366,28 @@ function graficaCascada(p: Pdf, pasos: ReadonlyArray<{ etiqueta: string; centavo
   const slot = w / n;
   const bw = Math.min(46, slot * 0.62);
   let nivel = 0;
+  const ultimoTotal = pasos.reduce((u, x, i) => (x.tipo === "total" && x.centavos !== null ? i : u), -1);
   pasos.forEach((s, i) => {
     const cx = x0 + slot * (i + 0.5);
     if (s.centavos === null) {
       p.page.drawText("—", { x: cx - 3, y: yOf(0) + 2, size: 8, font: p.regular, color: MUTED });
     } else if (s.tipo === "total") {
       nivel = s.centavos;
-      p.page.drawRectangle({ x: cx - bw / 2, y: yOf(0), width: bw, height: Math.max(yOf(s.centavos) - yOf(0), 0.5), color: BLUE });
+      p.page.drawRectangle({ x: cx - bw / 2, y: yOf(0), width: bw, height: Math.max(yOf(s.centavos) - yOf(0), 0.5), color: i === ultimoTotal ? BLUE : AZUL_SUAVE });
       const lab = p.limpiar(compactoPesos(s.centavos));
-      p.page.drawText(lab, { x: cx - p.ancho(lab, p.regular, 6.5) / 2, y: yOf(s.centavos) + 2, size: 6.5, font: p.regular, color: TEXT });
+      p.page.drawText(lab, { x: cx - p.ancho(lab, p.regular, LETRA_GRAFICA) / 2, y: yOf(s.centavos) + 2, size: LETRA_GRAFICA, font: p.regular, color: TEXT });
     } else {
       const baja = Math.min(s.centavos, nivel);
       const nuevo = nivel - baja;
-      p.page.drawRectangle({ x: cx - bw / 2, y: yOf(nuevo), width: bw, height: Math.max(yOf(nivel) - yOf(nuevo), 0.5), color: ROJO });
-      const lab = p.limpiar(`menos ${compactoPesos(s.centavos)}`);
-      p.page.drawText(lab, { x: cx - p.ancho(lab, p.regular, 6.5) / 2, y: yOf(nivel) + 2, size: 6.5, font: p.regular, color: TEXT });
+      p.page.drawRectangle({ x: cx - bw / 2, y: yOf(nuevo), width: bw, height: Math.max(yOf(nivel) - yOf(nuevo), 0.5), color: AZUL_SUAVE, opacity: 0.55 });
+      const lab = p.limpiar(`-${compactoPesos(s.centavos)}`);
+      p.page.drawText(lab, { x: cx - p.ancho(lab, p.regular, LETRA_GRAFICA) / 2, y: yOf(nivel) + 2, size: LETRA_GRAFICA, font: p.regular, color: TEXT });
       nivel = nuevo;
     }
-    const l = p.recortar(s.etiqueta, slot - 2, p.regular, 6.5);
-    p.page.drawText(l, { x: cx - p.ancho(l, p.regular, 6.5) / 2, y: yBase - 11, size: 6.5, font: p.regular, color: MUTED });
+    const l = p.recortar(s.etiqueta, slot - 2, p.regular, LETRA_GRAFICA);
+    p.page.drawText(l, { x: cx - p.ancho(l, p.regular, LETRA_GRAFICA) / 2, y: yBase - 12, size: LETRA_GRAFICA, font: p.regular, color: MUTED });
   });
-  p.y -= CHART_H + 8;
+  p.y -= CHART_H + 18;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -438,8 +395,11 @@ function graficaCascada(p: Pdf, pasos: ReadonlyArray<{ etiqueta: string; centavo
 // ---------------------------------------------------------------------------------------------------------------------------
 
 function semaforoColor(s: KpiTarjeta["semaforo"]): ReturnType<typeof rgb> {
-  return s === "verde" ? VERDE : s === "ambar" ? AMBAR : s === "rojo" ? ROJO : RULE;
+  return s === "ambar" ? AMBAR : s === "rojo" ? ROJO : RULE;
 }
+
+/** Solo lo que pide atención se dice, y con palabra: el color nunca va solo. */
+const PALABRA_SEMAFORO: Readonly<Partial<Record<KpiTarjeta["semaforo"], string>>> = { ambar: "Atención", rojo: "Crítico" };
 
 function tarjetasKpi(p: Pdf, kpis: readonly KpiTarjeta[]): void {
   const cols = 3;
@@ -452,9 +412,12 @@ function tarjetasKpi(p: Pdf, kpis: readonly KpiTarjeta[]): void {
       const x = MARGIN + j * (w + gap);
       p.page.drawRectangle({ x, y: p.y - h, width: w, height: h, color: CARD_BG, borderColor: RULE, borderWidth: 0.5 });
       p.page.drawRectangle({ x, y: p.y - h, width: 3, height: h, color: semaforoColor(k.semaforo) });
-      p.page.drawText(p.recortar(k.etiqueta, w - 18, p.regular, 7.5), { x: x + 10, y: p.y - 13, size: 7.5, font: p.regular, color: MUTED });
+      p.page.drawText(p.recortar(k.etiqueta, w - 18, p.regular, 8), { x: x + 10, y: p.y - 14, size: 8, font: p.regular, color: MUTED });
       p.page.drawText(p.recortar(valorKpi(k), w - 18, p.negrita, 14), { x: x + 10, y: p.y - 30, size: 14, font: p.negrita, color: TEXT });
-      p.page.drawText(p.recortar(variacionKpi(k), w - 18, p.regular, 7), { x: x + 10, y: p.y - 43, size: 7, font: p.regular, color: MUTED });
+      const palabra = PALABRA_SEMAFORO[k.semaforo];
+      const libre = palabra ? p.ancho(palabra, p.negrita, 8) + 6 : 0;
+      p.page.drawText(p.recortar(variacionKpi(k), w - 18 - libre, p.regular, 8), { x: x + 10, y: p.y - 44, size: 8, font: p.regular, color: MUTED });
+      if (palabra) p.page.drawText(p.limpiar(palabra), { x: x + w - 8 - p.ancho(palabra, p.negrita, 8), y: p.y - 44, size: 8, font: p.negrita, color: semaforoColor(k.semaforo) });
     });
     p.y -= h + gap;
   }
@@ -473,8 +436,8 @@ function filasEstadoResultados(cols: readonly ColumnaPyl[]): FilaTabla[] {
 function seccionEstadoResultados(p: Pdf, vistas: VistasCfo): void {
   const er = vistas.estadoResultados;
   if (!er) return;
-  p.titulo("Estado de resultados operativo");
-  p.texto(`Periodo ${er.estadoResultados.rango.desde} a ${er.estadoResultados.rango.hasta}. Montos en pesos MXN. * estimado, ° capturado, — sin dato (nunca es cero).`, { size: 7.5, color: MUTED, gap: 4 });
+  p.titulo("Estado de resultados operativo", true);
+  p.texto(`Periodo del ${rangoLegible(er.estadoResultados.rango.desde, er.estadoResultados.rango.hasta)}. Montos en pesos MXN. * estimado, ° capturado, — sin dato (nunca es cero).`, { size: 7.5, color: MUTED, gap: 4 });
   const todas = er.estadoResultados.acumulado.columnas;
   const total = todas.find((c) => c.clave === "total");
   const sucursales = todas.filter((c) => c.clave === "sucursal");
@@ -574,7 +537,7 @@ function seccionNotas(p: Pdf, vistas: VistasCfo): void {
   if (cab) {
     p.y -= 4;
     p.texto("Fuentes y confianza de los datos", { size: 10, font: p.negrita, gap: 2 });
-    for (const f of cab.fuentes) punto(`${f.nombre}: ${f.confianza}; cobertura ${f.cobertura.desde ?? "—"} a ${f.cobertura.hasta ?? "—"}${f.disponible ? "" : "; NO disponible en esta base"}.`);
+    for (const f of cab.fuentes) punto(`${f.nombre}: ${f.confianza}; cobertura ${f.cobertura.desde && f.cobertura.hasta ? rangoLegible(f.cobertura.desde, f.cobertura.hasta) : "—"}${f.disponible ? "" : "; NO disponible en esta base"}.`);
     const avisos = [...new Set(Object.values(vistas).flatMap((x) => (x ? (x as { avisos: readonly string[] }).avisos : [])))];
     if (avisos.length > 0) {
       p.y -= 4;
@@ -588,12 +551,44 @@ function seccionNotas(p: Pdf, vistas: VistasCfo): void {
 // Documento
 // ---------------------------------------------------------------------------------------------------------------------------
 
+/** La cifra que se vino a buscar, en grande, y tres que la explican. Solo salen las que la vista trae. */
+function portadaCifras(p: Pdf, kpis: readonly KpiTarjeta[]): void {
+  const ventas = kpis[0];
+  if (!ventas) return;
+  const otras = [...new Set([...KPIS_PORTADA.flatMap((id) => kpis.filter((k) => k.id === id)), ...kpis.slice(1)])].filter((k) => k !== ventas).slice(0, 3);
+  const alto = 74;
+  p.espacio(alto + 10);
+  p.page.drawRectangle({ x: MARGIN, y: p.y - alto, width: CONTENT_W, height: alto, color: FONDO_TABLA });
+  const anchoVentas = CONTENT_W * 0.37;
+  p.page.drawText(p.recortar(ventas.etiqueta, anchoVentas - 24, p.regular, 9), { x: MARGIN + 14, y: p.y - 19, size: 9, font: p.regular, color: MUTED });
+  p.page.drawText(p.recortar(valorKpi(ventas), anchoVentas - 20, p.negrita, 23), { x: MARGIN + 14, y: p.y - 44, size: 23, font: p.negrita, color: AZUL_MARCA });
+  p.page.drawText(p.recortar(variacionKpi(ventas), anchoVentas - 24, p.regular, 8.5), { x: MARGIN + 14, y: p.y - 61, size: 8.5, font: p.regular, color: MUTED });
+  const w = (CONTENT_W - anchoVentas) / 3;
+  otras.forEach((k, i) => {
+    const x = MARGIN + anchoVentas + i * w;
+    p.page.drawLine({ start: { x, y: p.y - 14 }, end: { x, y: p.y - alto + 12 }, thickness: 0.6, color: AZUL_SUAVE });
+    p.page.drawText(p.recortar(k.etiqueta, w - 16, p.regular, 8.5), { x: x + 10, y: p.y - 19, size: 8.5, font: p.regular, color: MUTED });
+    p.page.drawText(p.recortar(valorKpi(k), w - 16, p.negrita, 15), { x: x + 10, y: p.y - 42, size: 15, font: p.negrita, color: TEXT });
+    p.page.drawText(p.recortar(variacionKpi(k), w - 16, p.regular, 8), { x: x + 10, y: p.y - 61, size: 8, font: p.regular, color: MUTED });
+  });
+  p.y -= alto + 10;
+}
+
+function listaHallazgos(p: Pdf, hallazgos: NonNullable<VistasCfo["resumen"]>["hallazgos"], desde: number): void {
+  hallazgos.forEach((h, i) => {
+    p.espacio(48);
+    p.texto(`${desde + i}. ${h.titulo}: ${h.cifraTexto}`, { size: 9.5, font: p.negrita, gap: 1 });
+    p.texto(`${h.comparacion} ${h.porQueImporta}`, { size: 8.5, gap: 1 });
+    p.texto(`Qué hacer: ${h.accion.texto}${h.impactoCentavos === null ? "" : ` · En juego: ${formatoPesos(h.impactoCentavos)}`} · Urgencia ${h.urgencia}`, { size: 8, color: MUTED, gap: 5 });
+  });
+}
+
 /** Construye el PDF del CFO. Lanza `CfoPdfDemasiadasPaginas` si el contenido pasaría de 40 páginas. */
 export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: AlcanceExportacion, generadoEn: Date): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
-  const p = new Pdf(doc, regular, negrita);
+  const p = new Pdf(doc, regular, negrita, alcance.organizacion);
   const cab = cabeceraDe(vistas);
 
   doc.setTitle(p.limpiar(`Reporte de estadísticas ${alcance.desde} a ${alcance.hasta}`));
@@ -604,30 +599,29 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
   doc.setCreationDate(generadoEn);
   doc.setModificationDate(generadoEn);
 
-  // ---- portada ----
-  p.y -= 90;
-  p.texto(alcance.organizacion, { size: 11, color: MUTED, gap: 6 });
-  p.texto("Reporte de estadísticas", { size: 28, font: negrita, gap: 8 });
-  p.texto(`Periodo: ${alcance.desde} a ${alcance.hasta}`, { size: 12, gap: 2 });
-  p.texto(`Alcance: ${alcance.alcance.etiqueta}`, { size: 12, gap: 2 });
-  if (cab && cab.sucursales.length > 0) p.texto(`Sucursales: ${cab.sucursales.map((s) => s.nombre).join(", ")}`, { size: 9.5, color: MUTED, gap: 2 });
-  p.texto(`Generado: ${fechaUtc(generadoEn)}`, { size: 9.5, color: MUTED, gap: 24 });
-  p.nota(AVISO_NO_SUSTITUCION);
-  p.nota(cab?.avisoLegal ?? AVISO_CFO);
-  p.texto("Leyenda: * cifra estimada (supuesto o prorrateo) · ° cifra capturada por el dueño · — sin dato (nunca se muestra como cero).", { size: 8, color: MUTED });
-
-  // ---- resumen ejecutivo ----
-  if (vistas.resumen) {
-    const r = vistas.resumen;
-    p.titulo("Resumen ejecutivo", true);
-    p.texto(r.narrativa.texto || "No hay datos suficientes en el periodo para narrar un resumen.", { size: 10, gap: 6 });
+  // ---- primera hoja: la respuesta ----
+  const periodo = rangoLegible(alcance.desde, alcance.hasta);
+  p.y -= 4;
+  p.texto(`Estadísticas del ${periodo}`, { size: 17, font: negrita, gap: 3 });
+  p.texto([alcance.alcance.etiqueta, cab && cab.sucursales.length > 0 ? cab.sucursales.map((s) => s.nombre).join(", ") : null].filter(Boolean).join(": "), { size: 9, color: MUTED, gap: 10 });
+  const r = vistas.resumen;
+  if (r) {
+    portadaCifras(p, r.kpis.total.kpis);
+    p.titulo("Resumen ejecutivo");
+    p.texto(narrativaSinMarcas(r.narrativa) || "No hay datos suficientes en el periodo para narrar un resumen.", { size: 10, gap: 6 });
     p.titulo("Lo más importante");
     if (r.hallazgos.length === 0) p.texto("Sin hallazgos prioritarios en el periodo.", { size: 9, color: MUTED });
-    r.hallazgos.slice(0, 10).forEach((h, i) => {
-      p.texto(`${i + 1}. ${h.titulo}: ${h.cifraTexto}`, { size: 9.5, font: negrita, gap: 1 });
-      p.texto(`${h.comparacion} ${h.porQueImporta}`, { size: 8.5, gap: 1 });
-      p.texto(`Qué hacer: ${h.accion.texto}${h.impactoCentavos === null ? "" : ` · En juego: ${formatoPesos(h.impactoCentavos)}`} · Urgencia ${h.urgencia}`, { size: 8, color: MUTED, gap: 5 });
-    });
+    listaHallazgos(p, r.hallazgos.slice(0, 3), 1);
+    p.y -= 4;
+  }
+  p.nota(AVISO_NO_SUSTITUCION);
+  p.texto(`${cab?.avisoLegal ?? AVISO_CFO} * cifra estimada (supuesto o prorrateo) · ° cifra capturada por el dueño · — sin dato (nunca se muestra como cero).`, { size: 8, color: MUTED });
+
+  if (r) {
+    if (r.hallazgos.length > 3) {
+      p.titulo("Más hallazgos", true);
+      listaHallazgos(p, r.hallazgos.slice(3, 10), 4);
+    } else p.nuevaPagina();
     p.titulo("Indicadores");
     tarjetasKpi(p, r.kpis.total.kpis);
   }
@@ -637,8 +631,8 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
     const v = vistas.ventas;
     p.titulo("Ventas");
     graficaTendencia(p, v.ventas.total.serie);
-    graficaBarras(p, "Ventas netas por sucursal", "Pesos, periodo completo", v.ventas.porSucursal.map((s) => ({ etiqueta: s.nombre, centavos: s.sumas.netaCentavos })));
-    graficaDona(p, "Mix de canal", "Participación en ventas netas por canal y origen", v.porCanal.map((c) => ({ etiqueta: `${c.canal} · ${c.source}`, centavos: c.netaCentavos })));
+    graficaBarrasH(p, "Ventas netas por sucursal", "Pesos, periodo completo", v.ventas.porSucursal.map((s) => ({ etiqueta: s.nombre, centavos: s.sumas.netaCentavos })), false);
+    graficaBarrasH(p, "Mix de canal", "Ventas netas por canal y origen, con su participación", v.porCanal.map((c) => ({ etiqueta: `${enPalabras(c.canal)} · ${enPalabras(c.source)}`, centavos: c.netaCentavos })), true);
     const c = v.ventas.total.cascada;
     graficaCascada(p, [
       { etiqueta: "Bruta", centavos: c.brutaCentavos.valor, tipo: "total" },
@@ -657,14 +651,14 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
 
   // ---- pie en TODAS las hojas ----
   const total = p.paginas.length;
-  const pie1 = `Generado ${fechaUtc(generadoEn)} · Alcance: ${alcance.alcance.etiqueta} · Periodo ${alcance.desde} a ${alcance.hasta}`;
-  const pie2 = "Cifras de la base; estimadas y capturadas rotuladas.";
+  const pie1 = `Generado el ${fechaHoraLegible(generadoEn, alcance.zonaHoraria)} · Alcance: ${alcance.alcance.etiqueta}`;
+  const pie2 = `Periodo: ${periodo} · Cifras de la base; estimadas y capturadas rotuladas.`;
   p.paginas.forEach((page, i) => {
     page.drawLine({ start: { x: MARGIN, y: MARGIN + 22 }, end: { x: PAGE_W - MARGIN, y: MARGIN + 22 }, thickness: 0.5, color: RULE });
-    page.drawText(p.recortar(pie1, CONTENT_W - 80, regular, 6.5), { x: MARGIN, y: MARGIN + 13, size: 6.5, font: regular, color: MUTED });
-    page.drawText(p.limpiar(pie2), { x: MARGIN, y: MARGIN + 5, size: 6.5, font: regular, color: MUTED });
+    page.drawText(p.recortar(pie1, CONTENT_W - 80, regular, 7.5), { x: MARGIN, y: MARGIN + 11, size: 7.5, font: regular, color: MUTED });
+    page.drawText(p.limpiar(pie2), { x: MARGIN, y: MARGIN + 1, size: 7.5, font: regular, color: MUTED });
     const num = `Página ${i + 1} de ${total}`;
-    page.drawText(num, { x: PAGE_W - MARGIN - regular.widthOfTextAtSize(num, 7), y: MARGIN + 13, size: 7, font: regular, color: MUTED });
+    page.drawText(num, { x: PAGE_W - MARGIN - regular.widthOfTextAtSize(num, 7.5), y: MARGIN + 11, size: 7.5, font: regular, color: MUTED });
   });
 
   return doc.save({ useObjectStreams: false });

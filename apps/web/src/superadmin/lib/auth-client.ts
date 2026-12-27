@@ -47,14 +47,28 @@ export const MARGEN_RENOVACION_MS = 60_000;
 /** POST /auth/refresh con el refresh token de la sesion. Devuelve la sesion nueva (conserva nombre y correo si la
  *  respuesta no los trae) o `null` si ya no se puede renovar: el llamador limpia la sesion y manda a iniciar sesion.
  *  Nunca lanza. */
-export async function renovarSesionSuperadmin(fetchImpl: typeof fetch, apiBaseUrl: string, sesion: LoginSession): Promise<LoginSession | null> {
+export async function renovarSesionSuperadmin(fetchImpl: typeof fetch, apiBaseUrl: string, sesion: LoginSession, releer: () => LoginSession | null = () => null): Promise<LoginSession | null> {
+  /** La sesión que otra pestaña ya renovó: el refresh token sirve una sola vez y las dos vencen en el mismo instante. */
+  const deOtraPestana = (): LoginSession | null => {
+    const guardada = releer();
+    return guardada && guardada.refreshToken !== sesion.refreshToken ? guardada : null;
+  };
+  const previa = deOtraPestana();
+  if (previa) return previa;
   try {
     const res = await fetchImpl(`${apiBaseUrl.replace(/\/$/, "")}/auth/refresh`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ refreshToken: sesion.refreshToken }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      for (let i = 0; i < 4; i++) {
+        const guardada = deOtraPestana();
+        if (guardada || res.status !== 429 || i === 3) return guardada;
+        await new Promise((listo) => setTimeout(listo, 250));
+      }
+      return null;
+    }
     const cuerpo = (await res.json().catch(() => null)) as Partial<LoginSession> | null;
     if (!cuerpo || typeof cuerpo.token !== "string" || !cuerpo.token || typeof cuerpo.refreshToken !== "string" || !cuerpo.refreshToken) return null;
     return {

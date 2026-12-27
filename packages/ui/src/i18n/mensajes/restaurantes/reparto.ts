@@ -39,9 +39,6 @@ export const restaurantesReparto = {
   "restaurantes.reparto.metricas.titulo": "Tiempos de reparto, últimos {dias} días",
   "restaurantes.reparto.metricas.asignacion": "Promedio en asignar repartidor",
   "restaurantes.reparto.metricas.salida": "Promedio en salir",
-  "restaurantes.reparto.metricas.columnaAsignacion": "Se asignó en",
-  "restaurantes.reparto.metricas.columnaSalida": "Salió en",
-  "restaurantes.reparto.metricas.pedido": "Pedido",
   "restaurantes.reparto.metricas.min": "{n} min",
   "restaurantes.reparto.metricas.sinDato": "Sin dato",
   "restaurantes.reparto.metricas.vacio": "Aún no hay pedidos con repartidor externo en este periodo.",
@@ -72,4 +69,8 @@ export const restaurantesReparto = {
   "restaurantes.reparto.externos.error": "No se pudo cargar la lista de repartidores.",
   "restaurantes.reparto.config.vacioMin": "Vacío: sin límite",
   "restaurantes.reparto.config.vacioIntentos": "Vacío: 2",
+  "restaurantes.reparto.metricas.lentos": "Pedidos que más tardaron en asignarse y salir",
+  "restaurantes.reparto.metricas.sinFolio": "Sin folio",
+  "restaurantes.reparto.metricas.verTodos": "Ver todos ({n})",
+  "restaurantes.reparto.metricas.verMenos": "Ver solo los más lentos",
 } as const satisfies ModuloEs;

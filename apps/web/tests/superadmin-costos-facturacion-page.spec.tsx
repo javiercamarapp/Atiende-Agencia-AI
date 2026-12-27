@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // Consumo y costos: /superadmin/costos-facturacion = seis pestanas que montan las paginas existentes (sin duplicar su logica y sin h1
-// propio), la pestana activa en la URL (?tab=), dos KpiTiles que salen del resumen de la consola y las rutas viejas que redirigen.
+// propio), la pestana activa en la URL (?tab=), en Consumo dos cifras que salen del resumen de la consola y las rutas viejas que redirigen.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,7 +71,7 @@ async function montar(ruta: string): Promise<RenderedComponent> {
 }
 
 const url = (r: RenderedComponent) => r.container.querySelector('[data-testid="url"]')!.textContent;
-const valores = (r: RenderedComponent) => [...r.container.querySelectorAll('[data-testid="kpi-tile-valor"]')].map((e) => e.textContent);
+const valores = (r: RenderedComponent) => [...r.container.querySelectorAll('[data-testid="stat-card"] .kpi-v')].map((e) => e.textContent);
 
 describe("SuperAdminCostosFacturacionPage", () => {
   it("monta SOLO la pestana de la URL y la pagina hija va incrustada (sin h1 propio); el unico h1 es el de la pagina", async () => {
@@ -100,7 +100,7 @@ describe("SuperAdminCostosFacturacionPage", () => {
     expect(rendered.container.querySelector('[data-testid="hija-consumo"]')).toBeNull();
   });
 
-  it("KpiTiles: gasto historico y costo por operacion = gasto / operaciones, ambos del resumen", async () => {
+  it("Consumo: gasto historico y costo por operacion = gasto / operaciones, ambos del resumen", async () => {
     stubResumen(resumen());
     rendered = await montar("/superadmin/costos-facturacion");
     // 40 / 10,000 = 0.0040
@@ -120,12 +120,18 @@ describe("SuperAdminCostosFacturacionPage", () => {
     expect(rendered.container.textContent).toContain("Sin dato de gasto.");
   });
 
-  it("si el resumen falla, los KpiTiles muestran el error y las pestanas siguen funcionando", async () => {
+  it("si el resumen falla, las dos cifras muestran el error y las pestanas siguen funcionando", async () => {
     stubResumen({ message: "boom" }, false);
     rendered = await montar("/superadmin/costos-facturacion");
     expect(valores(rendered)).toEqual(["—", "—"]);
     expect(rendered.container.textContent).toContain("No se pudo cargar");
     expect(rendered.container.querySelector('[data-testid="hija-consumo"]')).not.toBeNull();
+  });
+
+  it("las dos cifras de IA solo salen en Consumo: Facturacion y las demas abren con lo suyo", async () => {
+    stubResumen(resumen());
+    rendered = await montar("/superadmin/costos-facturacion?tab=facturacion");
+    expect(valores(rendered)).toEqual([]);
   });
 
   it("costoPorOperacion con cero operaciones es null con motivo; pestanaValida cae a consumo", () => {

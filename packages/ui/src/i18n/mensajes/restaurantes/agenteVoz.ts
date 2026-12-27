@@ -144,4 +144,10 @@ export const restaurantesAgenteVoz = {
   "restaurantes.agenteVoz.tono.Sadachbia": "Vivaz",
   "restaurantes.agenteVoz.tono.Sadaltager": "Experto",
   "restaurantes.agenteVoz.tono.Sulafat": "Cálido",
+  "restaurantes.agenteVoz.lista": "Lista para contestar",
+  "restaurantes.agenteVoz.listaApagada": "Configurada, pero apagada",
+  "restaurantes.agenteVoz.encender": "Encenderla",
+  "restaurantes.agenteVoz.paso.voz.accion": "Elegir voz",
+  "restaurantes.agenteVoz.paso.comportamiento.accion": "Definir comportamiento",
+  "restaurantes.agenteVoz.paso.mensaje.accion": "Escribir saludo",
 } as const satisfies ModuloEs;

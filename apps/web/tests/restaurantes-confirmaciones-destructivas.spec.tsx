@@ -98,8 +98,10 @@ describe("Staff (restaurantes) — baja con ConfirmDialog", () => {
       </MemoryRouter>,
     );
     await esperar();
-    const boton = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Dar de baja")!;
-    click(boton);
+    // La baja vive en el menú de la persona.
+    keydown(rendered.container.querySelector("button[aria-label^='Más acciones de']")!, "Enter");
+    await esperar();
+    click([...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")].find((b) => b.textContent?.trim() === "Dar de baja")!);
     await esperar();
   }
 

@@ -222,8 +222,18 @@ function renovar<S extends AuthedSession>(fetchImpl: typeof fetch, apiBaseUrl: s
   const enCurso = renovando.get(llave) as Promise<ResultadoRefresh<S>> | undefined;
   if (enCurso) return enCurso;
   const nueva = tryRefresh<S>(fetchImpl, apiBaseUrl, previa.refreshToken, ruta)
-    .then((r) => {
-      if (r.tipo === "ok") ctx.store.persist(r.sesion);
+    .then(async (r) => {
+      if (r.tipo === "ok") {
+        ctx.store.persist(r.sesion);
+        return r;
+      }
+      // Otra pestaña renovó con el mismo refresh token (sirve una sola vez): se usa la sesión que ella guardó, dándole un momento para guardarla.
+      for (let i = 0; i < 4; i++) {
+        const guardada = ctx.store.read();
+        if (guardada && guardada.refreshToken !== previa.refreshToken) return { tipo: "ok", sesion: guardada } as const;
+        if (r.tipo === "vencida" || i === 3) break;
+        await new Promise((listo) => setTimeout(listo, 250));
+      }
       return r;
     })
     .finally(() => renovando.delete(llave));

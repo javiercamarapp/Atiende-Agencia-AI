@@ -17,7 +17,7 @@ export const ETIQUETA_MOTIVO_PROBLEMA: Readonly<Record<MotivoProblemaChofer, str
   restaurantesChofer,
 );
 
-export const TONO_SEMAFORO: Readonly<Record<Semaforo, StatusTone>> = { verde: "success", amarillo: "warning", rojo: "danger" };
+export const TONO_SEMAFORO: Readonly<Record<Semaforo, StatusTone>> = { verde: "neutral", amarillo: "warning", rojo: "danger" };
 
 /** Cambio que debe llevar el chofer; `null` si no paga con billete o el billete no cubre el total (no se inventa un cambio negativo). */
 export function cambioDe(total: number, pagaCon: number | null): number | null {

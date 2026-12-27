@@ -8,7 +8,9 @@
 //
 // Reglas que esta ruta cuida (el resto vive en la base): sin bandera o sin plantilla aprobada -> 503 "no disponible aun" identico para
 // todos y NO se envia nada; el mensaje sale solo como plantilla (`solo_plantilla`), nunca como texto libre; el telefono y la IP solo
-// existen como HMAC en la auditoria/limites y nunca en los logs.
+// existen como HMAC en la auditoria/limites y nunca en los logs. El codigo y sus intentos pertenecen al navegador que lo pidio (galleta HttpOnly
+// firmada, login-telefono/dispositivo.ts): los errores de un tercero no gastan el codigo ni pausan el numero de otra persona, y si los topes para
+// navegadores nuevos se agotan, el encargado quita la pausa desde Equipo (migracion 0123).
 import { Hono } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import type { TenantDbSession } from "@atiende/core-tenancy";
@@ -20,6 +22,7 @@ import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import type { AppDeps } from "../deps.ts";
 import { CODIGO_MAX_INTENTOS, CODIGO_TTL_SEGUNDOS, derivarLlave, generarCodigo, generarSal, hashCodigo, iguales, normalizarCodigoIngresado, pseudonimo } from "../login-telefono/codigo.ts";
+import { asegurarDispositivo, dispositivoDe } from "../login-telefono/dispositivo.ts";
 import { normalizarTelefonoMx } from "../login-telefono/telefono.ts";
 import { dispatchWhatsAppVertical } from "./internal/whatsapp-dispatch.ts";
 import { sesionOReto } from "./auth.ts";
@@ -37,6 +40,8 @@ const BODY_MAX_BYTES = 1024;
 const CUERPO_FIJO_SIN_CODIGO = "Código de acceso de atiende";
 /** Piso de tiempo de una solicitud EXITOSA: la misma duracion exista o no la cuenta (el envio a Meta solo ocurre si existe). */
 export const PISO_RESPUESTA_MS = 1500;
+/** Piso de tiempo de un codigo rechazado. */
+const PISO_RECHAZO_MS = 600;
 /** Tope de espera al despacho post-commit; si Meta tarda mas, el envio sigue en el cron y la respuesta no se retrasa. */
 const TOPE_DESPACHO_MS = 1200;
 const SAL_SENUELO = "0".repeat(32);
@@ -94,6 +99,8 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const telHash = pseudonimo(llave, "tel", telefono);
     const ip = ipDe(c.req.raw);
     const ipHash = pseudonimo(llave, "ip", ip);
+    // Antes de cualquier rechazo y para cualquier numero: la galleta no dice nada de la cuenta.
+    const dispositivoHash = asegurarDispositivo(c, llave, deps.env.appBaseUrl.startsWith("https:"));
 
     // Primera barrera barata (en memoria/Redis), antes de tocar la base: por IP+telefono y solo por IP.
     const permitido = await rateLimit(`auth:login-tel:${requestActor(c.req.raw, telHash)}`, RATE_SOLICITAR.max, RATE_SOLICITAR.windowMs, { category: "auth:login" });
@@ -101,7 +108,7 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
     const resultado = await conRepo(async (repo, db) => {
       if (!(await repo.plantillaDisponible())) return "plantilla" as const;
-      const limite = await repo.puedeSolicitar({ telefonoHash: telHash, ipHash, maxTelefono: MAX_SOLICITUDES_TELEFONO, maxIp: MAX_SOLICITUDES_IP, ventanaSegundos: VENTANA_SEGUNDOS, bloqueoSegundos: BLOQUEO_SEGUNDOS });
+      const limite = await repo.puedeSolicitar({ telefonoE164: telefono, telefonoHash: telHash, ipHash, dispositivoHash, maxTelefono: MAX_SOLICITUDES_TELEFONO, maxIp: MAX_SOLICITUDES_IP, ventanaSegundos: VENTANA_SEGUNDOS, bloqueoSegundos: BLOQUEO_SEGUNDOS });
       // 'bloqueado' se trata como exito: un bloqueo solo existe para telefonos con cuenta, nunca debe distinguirse desde fuera.
       if (limite === "limitado") return "limitado" as const;
       if (limite === "bloqueado") return "ok" as const;
@@ -112,7 +119,7 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       const hash = hashCodigo(llave, sal, codigo);
       const cuenta = await repo.resolver(telefono);
       if (!cuenta) {
-        await repo.registrarEvento({ tipo: "cuenta_no_elegible", telefonoHash: telHash, ipHash });
+        await repo.registrarEvento({ tipo: "cuenta_no_elegible", telefonoHash: telHash, ipHash, dispositivoHash });
         return "ok" as const;
       }
       const plantilla = await repo.plantilla(cuenta.organizationId);
@@ -120,12 +127,12 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       const phoneNumberId = plantilla ? await restaurantes.resolveActiveWhatsAppPhoneNumberId(cuenta.organizationId, cuenta.propertyIds?.[0] ?? null) : null;
       if (!plantilla || !phoneNumberId) {
         // Sin plantilla aprobada para ESTA organizacion o sin numero remitente: no se envia nada (jamas texto libre) y se deja rastro.
-        await repo.registrarEvento({ tipo: "plantilla_no_disponible", telefonoHash: telHash, ipHash, userId: cuenta.userId, organizationId: cuenta.organizationId });
+        await repo.registrarEvento({ tipo: "plantilla_no_disponible", telefonoHash: telHash, ipHash, dispositivoHash, userId: cuenta.userId, organizationId: cuenta.organizationId });
         return "ok" as const;
       }
-      const codigoId = await repo.emitir({ userId: cuenta.userId, organizationId: cuenta.organizationId, codeHash: hash, codeSalt: sal, ttlSegundos: CODIGO_TTL_SEGUNDOS });
+      const codigoId = await repo.emitir({ userId: cuenta.userId, organizationId: cuenta.organizationId, codeHash: hash, codeSalt: sal, ttlSegundos: CODIGO_TTL_SEGUNDOS, dispositivoHash });
       if (!codigoId) {
-        await repo.registrarEvento({ tipo: "cuenta_no_elegible", telefonoHash: telHash, ipHash, userId: cuenta.userId, organizationId: cuenta.organizationId });
+        await repo.registrarEvento({ tipo: "cuenta_no_elegible", telefonoHash: telHash, ipHash, dispositivoHash, userId: cuenta.userId, organizationId: cuenta.organizationId });
         return "ok" as const;
       }
       await restaurantes.enqueueMessagingOutbox(cuenta.organizationId, "whatsapp", "auth.codigo_acceso", `auth-codigo:${codigoId}`, {
@@ -137,7 +144,7 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
         transaccional: true,
         critico: true,
       });
-      await repo.registrarEvento({ tipo: "codigo_encolado", telefonoHash: telHash, ipHash, userId: cuenta.userId, organizationId: cuenta.organizationId });
+      await repo.registrarEvento({ tipo: "codigo_encolado", telefonoHash: telHash, ipHash, dispositivoHash, userId: cuenta.userId, organizationId: cuenta.organizationId });
       // El envio NO se dispara aqui dentro (solo la cuenta existente llegaria hasta Meta y el tiempo la delataria): sale del despacho
       // post-commit de `cerrarSolicitud`, que corre igual para cualquier telefono; el cron de WhatsApp es la red de seguridad.
       return "ok" as const;
@@ -145,13 +152,14 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
     // Los errores se lanzan DESPUES de confirmar la transaccion: los contadores/auditoria deben persistir.
     if (resultado === "no_disponible" || resultado === "plantilla") throw Errors.serviceUnavailable(MENSAJE_NO_DISPONIBLE);
-    if (resultado === "limitado") throw Errors.tooManyRequests("Pediste demasiados códigos. Espera unos minutos e inténtalo de nuevo.");
+    if (resultado === "limitado") throw Errors.tooManyRequests("Se pidieron demasiados códigos para este celular. Espera unos minutos o pide a tu encargado que quite la pausa en Equipo.");
     await cerrarSolicitud(inicio);
     logEvent(c, "info", "login_telefono_solicitud", { telHash: telHash.slice(0, 12) });
     return c.json({ ok: true, expiraEnSegundos: CODIGO_TTL_SEGUNDOS }, 200);
   });
 
   app.post("/auth/login-telefono/verificar", async (c) => {
+    const inicio = Date.now();
     if (!(await habilitado(deps))) throw Errors.serviceUnavailable(MENSAJE_NO_DISPONIBLE);
     const raw = await readJsonCapped<{ telefono?: unknown; codigo?: unknown }>(c.req.raw, BODY_MAX_BYTES).catch(() => ({}) as { telefono?: unknown; codigo?: unknown });
     const telefono = normalizarTelefonoMx(raw.telefono);
@@ -160,39 +168,43 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (!codigo) throw Errors.validation("Escribe el código de 6 dígitos.");
     const telHash = pseudonimo(llave, "tel", telefono);
     const ipHash = pseudonimo(llave, "ip", ipDe(c.req.raw));
+    const dispositivoHash = dispositivoDe(c, llave);
 
     const permitido = await rateLimit(`auth:login-tel-v:${requestActor(c.req.raw, telHash)}`, RATE_VERIFICAR.max, RATE_VERIFICAR.windowMs, { category: "auth:login" });
     if (!permitido) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
-    // Bloqueo con retroceso por llave IP+telefono, igual que /auth/login; depende solo de la llave, nunca de si la cuenta existe.
+    // Bloqueo con retroceso por navegador+telefono (sin galleta, por IP+telefono): dos personas en la misma red no se bloquean entre si. Depende solo de la
+    // llave, nunca de si la cuenta existe.
     const lockout = getDefaultLoginLockout();
-    const lockKey = requestActor(c.req.raw, telHash);
+    const lockKey = dispositivoHash ? `login-tel:${dispositivoHash}:${telHash}` : requestActor(c.req.raw, telHash);
     const estado = await lockout.status(lockKey);
     if (estado.locked) throw Errors.loginLocked(estado.retryAfterMs);
 
     const staff = await conRepo(async (repo) => {
-      const reservado = await repo.reservarIntento(telefono);
+      const reservado = await repo.reservarIntento(telefono, dispositivoHash);
       // Sin cuenta/codigo se compara contra un senuelo para igualar el costo; el resultado se descarta.
       const esperado = reservado ? reservado.codeHash : HASH_SENUELO;
       const sal = reservado ? reservado.codeSalt : SAL_SENUELO;
       const coincide = iguales(hashCodigo(llave, sal, codigo), esperado) && reservado !== null;
       if (!reservado) {
-        await repo.registrarEvento({ tipo: "verificacion_fallo", telefonoHash: telHash, ipHash });
+        await repo.registrarEvento({ tipo: "verificacion_fallo", telefonoHash: telHash, ipHash, dispositivoHash });
         return null;
       }
       if (!coincide) {
         const agotado = await repo.registrarFallo(reservado.codigoId);
-        await repo.registrarEvento({ tipo: agotado ? "codigo_agotado" : "verificacion_fallo", telefonoHash: telHash, ipHash, userId: reservado.userId, organizationId: reservado.organizationId });
+        await repo.registrarEvento({ tipo: agotado ? "codigo_agotado" : "verificacion_fallo", telefonoHash: telHash, ipHash, dispositivoHash, userId: reservado.userId, organizationId: reservado.organizationId });
         if (agotado && reservado.intentos >= CODIGO_MAX_INTENTOS) logEvent(c, "warn", "login_telefono_codigo_agotado", { telHash: telHash.slice(0, 12) });
         return null;
       }
       const fila = await repo.consumir(reservado.codigoId);
-      await repo.registrarEvento({ tipo: fila ? "verificacion_ok" : "verificacion_fallo", telefonoHash: telHash, ipHash, userId: reservado.userId, organizationId: reservado.organizationId });
+      await repo.registrarEvento({ tipo: fila ? "verificacion_ok" : "verificacion_fallo", telefonoHash: telHash, ipHash, dispositivoHash, userId: reservado.userId, organizationId: reservado.organizationId });
       return fila;
     });
 
     if (staff === "no_disponible") throw Errors.serviceUnavailable(MENSAJE_NO_DISPONIBLE);
     if (!staff) {
       await lockout.recordFailure(lockKey);
+      // Con un código vivo se hacen más consultas que sin él: el rechazo tarda lo mismo en los dos casos.
+      await dormir(Math.max(0, inicio + Math.min(piso, PISO_RECHAZO_MS) - Date.now()));
       throw Errors.unauthorized(MENSAJE_CODIGO_MALO);
     }
     await lockout.recordSuccess(lockKey);

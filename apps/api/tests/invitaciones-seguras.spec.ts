@@ -109,6 +109,16 @@ describe("invitación para una cuenta que ya existe", () => {
     expect(await t.membresia(persona.id)).toBeUndefined();
   });
 
+  it("con un token de acceso anterior a cerrar todas las sesiones: 401, sin membresía ni sesión nueva", async () => {
+    const t = await setup();
+    const persona = t.staff.otroOrgOwner;
+    const { token } = await t.sembrar({ email: persona.email, rol: "staff", por: t.staff.owner.id });
+    await new Promise((r) => setTimeout(r, 1_100)); // el JWT cuenta en segundos
+    await t.core.revokeAllRefreshTokens(persona.id);
+    expect((await t.aceptar({ token }, persona.token)).status).toBe(401);
+    expect(await t.membresia(persona.id)).toBeUndefined();
+  });
+
   it("con SU sesión: se agrega la membresía y la sesión nueva trae las dos organizaciones", async () => {
     const t = await setup();
     const persona = t.staff.otroOrgOwner;

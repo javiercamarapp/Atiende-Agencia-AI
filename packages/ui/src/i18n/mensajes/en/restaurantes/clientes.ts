@@ -24,7 +24,6 @@ export const restaurantesClientesEn: Traduccion<typeof restaurantesClientes> = {
   "restaurantes.clientes.distribucion.sinNivel": "No tier yet: {n}",
   "restaurantes.clientes.distribucion.sinDatos": "There are no orders to classify yet.",
   "restaurantes.clientes.distribucion.porFrecuencia": "The level comes from how often each customer orders.",
-  "restaurantes.clientes.distribucion.noCambia": "Counts everyone, regardless of the filters.",
   "restaurantes.clientes.kpisNoDisponible": "The summary is not available yet",
   "restaurantes.clientes.requiereMigracion": "It will be enabled with your account's next update.",
   "restaurantes.clientes.filtrosAria": "Customer filters",
@@ -125,4 +124,8 @@ export const restaurantesClientesEn: Traduccion<typeof restaurantesClientes> = {
   "restaurantes.clientes.proc.contactos_telefono": "Phone contacts",
   "restaurantes.clientes.proc.whatsapp": "WhatsApp {nombre}",
   "restaurantes.clientes.proc.contactos": "{nombre} contacts",
+  "restaurantes.clientes.masFiltros": "More filters",
+  "restaurantes.clientes.quitarFiltros": "Clear filters",
+  "restaurantes.clientes.sinCartera": "No customers yet",
+  "restaurantes.clientes.distribucion.todaLaCartera": "Tiers count your whole customer base.",
 };

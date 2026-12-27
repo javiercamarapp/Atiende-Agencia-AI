@@ -6,7 +6,10 @@
 //   3) dar acceso al usuario de sistema de la PLATAFORMA sobre el WABA (`/{waba}/assigned_users`, tarea MANAGE): asi la plataforma
 //      envia con su token de siempre (`WHATSAPP_ACCESS_TOKEN`) y NO guarda tokens de clientes;
 //   4) suscribir la app a los webhooks del WABA (`/{waba}/subscribed_apps`);
-//   5) registrar el numero en la Cloud API con un PIN de verificacion en dos pasos (`/{phone}/register`).
+//   5) registrar el numero en la Cloud API con un PIN de verificacion en dos pasos (`/{phone}/register`). Se OMITE con un numero que se sigue usando en la app
+//      WhatsApp Business del celular («coexistencia»): ya esta registrado y Meta pide saltar este paso
+//      (.../embedded-signup/onboarding-business-app-users, consultado el 26-dic-2026).
+// En coexistencia no se pide la sincronizacion de contactos ni de historial (`/{phone}/smb_app_data`): la plataforma no usa esos datos.
 // El token del negocio vive SOLO en memoria durante esta llamada: nunca se devuelve, se guarda ni se registra. Todo mensaje de error
 // pasa por `redactarSecretos` (token exacto, `Bearer`, `access_token=`, `client_secret=`, cadenas `EA...`).
 import { redactarSecretos } from "./meta-graph-reader.ts";
@@ -40,6 +43,8 @@ export interface NumeroWaba {
   readonly id: string;
   readonly displayPhoneNumber: string | null;
   readonly verifiedName: string | null;
+  /** El numero se usa en la app WhatsApp Business del celular. */
+  readonly enAppDelCelular: boolean;
 }
 
 export interface ConexionEmbeddedSignup {
@@ -47,6 +52,8 @@ export interface ConexionEmbeddedSignup {
   readonly wabaId: string;
   readonly displayPhoneNumber: string | null;
   readonly verifiedName: string | null;
+  /** Coexistencia: el numero sigue en la app del celular y NO se registro con PIN. */
+  readonly coexistencia: boolean;
 }
 
 const ID_RE = /^\d{5,32}$/;
@@ -94,11 +101,22 @@ export class MetaEmbeddedSignupClient {
   }
 
   async numerosDelWaba(tokenNegocio: string, wabaId: string): Promise<NumeroWaba[]> {
-    const url = `${this.base}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name`;
-    const r = await this.pedir<{ data?: Array<{ id?: unknown; display_phone_number?: unknown; verified_name?: unknown }> }>("numeros", url, { method: "GET", headers: { Authorization: `Bearer ${tokenNegocio}` } }, tokenNegocio);
+    const leer = (campos: string) =>
+      this.pedir<{ data?: Array<{ id?: unknown; display_phone_number?: unknown; verified_name?: unknown; is_on_biz_app?: unknown }> }>("numeros", `${this.base}/${wabaId}/phone_numbers?fields=${campos}`, { method: "GET", headers: { Authorization: `Bearer ${tokenNegocio}` } }, tokenNegocio);
+    const base = "id,display_phone_number,verified_name";
+    // Meta documenta `is_on_biz_app` sobre el numero; si esta lista no lo admite (codigo 100) se lee sin el.
+    const r = await leer(`${base},is_on_biz_app`).catch((err: unknown) => {
+      if (err instanceof EmbeddedSignupError && err.graphCode === 100) return leer(base);
+      throw err;
+    });
     return (r?.data ?? [])
       .filter((n) => typeof n.id === "string")
-      .map((n) => ({ id: n.id as string, displayPhoneNumber: typeof n.display_phone_number === "string" ? n.display_phone_number : null, verifiedName: typeof n.verified_name === "string" ? n.verified_name : null }));
+      .map((n) => ({
+        id: n.id as string,
+        displayPhoneNumber: typeof n.display_phone_number === "string" ? n.display_phone_number : null,
+        verifiedName: typeof n.verified_name === "string" ? n.verified_name : null,
+        enAppDelCelular: n.is_on_biz_app === true,
+      }));
   }
 
   async asignarUsuarioDeSistema(tokenNegocio: string, wabaId: string, systemUserId: string): Promise<void> {
@@ -121,15 +139,21 @@ export class MetaEmbeddedSignupClient {
     );
   }
 
-  /** Corre los 5 pasos en orden. Lanza EmbeddedSignupError con el paso que fallo (mensaje ya redactado). */
-  async conectar(input: { readonly code: string; readonly wabaId: string; readonly phoneNumberId: string; readonly systemUserId: string; readonly pin: string }): Promise<ConexionEmbeddedSignup> {
-    if (!ID_RE.test(input.wabaId) || !ID_RE.test(input.phoneNumberId)) throw new EmbeddedSignupError("numeros", "waba_id o phone_number_id con formato invalido.");
+  /** Corre los pasos en orden. `phoneNumberId` null = Meta no dijo cual (pasa en coexistencia): se toma el unico que corresponde. Lanza EmbeddedSignupError
+   *  con el paso que fallo (mensaje ya redactado). */
+  async conectar(input: { readonly code: string; readonly wabaId: string; readonly phoneNumberId: string | null; readonly appDelCelular?: boolean; readonly systemUserId: string; readonly pin: string }): Promise<ConexionEmbeddedSignup> {
+    if (!ID_RE.test(input.wabaId) || (input.phoneNumberId !== null && !ID_RE.test(input.phoneNumberId))) throw new EmbeddedSignupError("numeros", "waba_id o phone_number_id con formato invalido.");
     const token = await this.canjearCodigo(input.code);
-    const numero = (await this.numerosDelWaba(token, input.wabaId)).find((n) => n.id === input.phoneNumberId);
+    const numeros = await this.numerosDelWaba(token, input.wabaId);
+    let candidatos = numeros.filter((n) => input.phoneNumberId === null || n.id === input.phoneNumberId);
+    if (input.phoneNumberId === null && candidatos.length > 1 && input.appDelCelular) candidatos = candidatos.filter((n) => n.enAppDelCelular);
+    const numero = candidatos[0];
     if (!numero) throw new EmbeddedSignupError("numeros", "El numero elegido no pertenece a la cuenta de WhatsApp Business autorizada.");
+    if (candidatos.length > 1) throw new EmbeddedSignupError("numeros", "La cuenta tiene varios numeros y Meta no dijo cual se eligio.");
+    const coexistencia = numero.enAppDelCelular || input.appDelCelular === true;
     await this.asignarUsuarioDeSistema(token, input.wabaId, input.systemUserId);
     await this.suscribirApp(token, input.wabaId);
-    await this.registrarNumero(token, input.phoneNumberId, input.pin);
-    return { phoneNumberId: input.phoneNumberId, wabaId: input.wabaId, displayPhoneNumber: numero.displayPhoneNumber, verifiedName: numero.verifiedName };
+    if (!coexistencia) await this.registrarNumero(token, numero.id, input.pin);
+    return { phoneNumberId: numero.id, wabaId: input.wabaId, displayPhoneNumber: numero.displayPhoneNumber, verifiedName: numero.verifiedName, coexistencia };
   }
 }

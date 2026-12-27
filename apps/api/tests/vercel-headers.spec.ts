@@ -53,7 +53,8 @@ describe("vercel.json headers", () => {
     expect(todas.get("x-frame-options")).toBe("DENY");
     expect(todas.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(todas.get("permissions-policy")).toContain("camera=()");
-    expect(todas.get("cross-origin-opener-policy")).toBe("same-origin");
+    // La ventana de Meta que conecta WhatsApp necesita avisar al panel que terminó.
+    expect(todas.get("cross-origin-opener-policy")).toBe("same-origin-allow-popups");
   });
 
   it("la CSP de la SPA es Report-Only: NO existe Content-Security-Policy enforcing (no rompe login ni panel)", () => {

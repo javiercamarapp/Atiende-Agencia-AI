@@ -8,7 +8,7 @@ import type { ContratosRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { SENSITIVE_ROUTES, isSensitiveRoute } from "../src/superadmin-seguridad/step-up.ts";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 afterEach(() => vi.useRealTimers());
 
@@ -65,7 +65,7 @@ async function setup(opciones: { repo?: ContratosRepository | null; zona?: InMem
       return sa;
     },
     async activarMfa(sa: { token: string }) {
-      const enr = await app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)));
+      const enr = await app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(sa.token)));
       const { secreto } = (await enr.json()) as { secreto: string };
       const ver = await app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(secreto, Date.now()) }, bearer(sa.token)));
       return ((await ver.json()) as { stepUpToken: string }).stepUpToken;
@@ -280,6 +280,72 @@ describe("contratos -- facturacion estimada del mes", () => {
   });
 });
 
+describe("contratos -- acortar la vigencia necesita a otra persona (0124)", () => {
+  const FIN = { vigenteHasta: "2026-10-31", motivo: "El cliente pidió terminar antes su contrato." };
+  const resolver = (ctx: Ctx, token: string, id: string, accion: string, body: unknown = {}) => send(ctx, "POST", `/superadmin/contratos/solicitudes/${id}/${accion}`, body, token);
+  const versiones = async (ctx: Ctx, sa: { id: string }) => (await ctx.contratos.listVersions(sa.id, ctx.org)).versions;
+  async function conSolicitud(ctx: Ctx, sa: { id: string; token: string }) {
+    const { contractId } = (await (await alta(ctx, sa.token)).json()) as { contractId: string };
+    const res = await enmendar(ctx, sa.token, contractId, FIN);
+    expect(res.status).toBe(202);
+    const { solicitudId } = (await res.json()) as { solicitudId: string };
+    expect(await versiones(ctx, sa)).toHaveLength(1);
+    return { contractId, solicitudId };
+  }
+
+  it("con dos superadmins: quien la pide no la aprueba; el otro sí y solo entonces cambia el contrato", async () => {
+    const ctx = await setup();
+    const a = await ctx.superadmin();
+    const b = await ctx.superadmin();
+    const { solicitudId } = await conSolicitud(ctx, a);
+    const lista = (await (await get(ctx, `/superadmin/contratos?organizationId=${ctx.org}`, a.token)).json()) as { solicitudes: unknown[] };
+    expect(lista.solicitudes).toEqual([expect.objectContaining({ id: solicitudId, vigenteHasta: "2026-10-31", requiereSegundaPersona: true, esSolicitante: true })]);
+    expect((await resolver(ctx, a.token, solicitudId, "aprobar", { password: CLAVE_SUPERADMIN })).status).toBe(403);
+    expect(await versiones(ctx, a)).toHaveLength(1);
+    expect((await resolver(ctx, b.token, solicitudId, "aprobar")).status).toBe(200);
+    expect((await versiones(ctx, a))[0]).toMatchObject({ version: 2, vigenteHasta: "2026-10-31", creadoPor: a.id });
+    expect((await resolver(ctx, b.token, solicitudId, "aprobar")).status).toBe(409);
+  });
+
+  it("con uno solo: pide su contraseña, espera 24 horas y entonces se aplica", async () => {
+    let ahora = T0;
+    const ctx = await setup();
+    const sa = await ctx.superadmin();
+    vi.spyOn(ctx.contratos as unknown as { now(): number }, "now").mockImplementation(() => ahora);
+    const { solicitudId } = await conSolicitud(ctx, sa);
+    expect((await resolver(ctx, sa.token, solicitudId, "aprobar")).status).toBe(400);
+    expect((await resolver(ctx, sa.token, solicitudId, "aprobar", { password: "otra-clave-que-no-es" })).status).toBeGreaterThanOrEqual(400);
+    expect((await resolver(ctx, sa.token, solicitudId, "aprobar", { password: CLAVE_SUPERADMIN })).status).toBe(409);
+    expect(await versiones(ctx, sa)).toHaveLength(1);
+    ahora = T0 + 24 * 3_600_000;
+    expect((await resolver(ctx, sa.token, solicitudId, "aprobar")).status).toBe(400);
+    expect((await resolver(ctx, sa.token, solicitudId, "aprobar", { password: CLAVE_SUPERADMIN })).status).toBe(200);
+    expect((await versiones(ctx, sa))[0]).toMatchObject({ version: 2, vigenteHasta: "2026-10-31" });
+  });
+
+  it("cancelada no cambia nada; un fin ya pasado, un staff o el rol finanzas: rechazados", async () => {
+    const ctx = await setup();
+    const sa = await ctx.superadmin();
+    const { contractId, solicitudId } = await conSolicitud(ctx, sa);
+    const st = await ctx.s.staff();
+    const fin = await ctx.finanzas();
+    for (const t of [st.token, fin.token]) expect((await resolver(ctx, t, solicitudId, "aprobar")).status).toBe(403);
+    expect((await resolver(ctx, sa.token, solicitudId, "cancelar")).status).toBe(200);
+    expect(await versiones(ctx, sa)).toHaveLength(1);
+    expect((await enmendar(ctx, sa.token, contractId, { ...FIN, vigenteHasta: "2026-10-18" })).status).toBe(400);
+  });
+
+  it("alargar o cambiar condiciones sigue siendo inmediato; sin la 0124 acortar responde 503 y no cambia nada", async () => {
+    const ctx = await setup();
+    const sa = await ctx.superadmin();
+    const { contractId } = (await (await alta(ctx, sa.token, { vigenteHasta: "2026-12-31" })).json()) as { contractId: string };
+    vi.spyOn(ctx.contratos, "requestContractEnd").mockResolvedValue({ availability: "not_migrated", requestId: null } as never);
+    expect((await enmendar(ctx, sa.token, contractId, FIN)).status).toBe(503);
+    expect((await enmendar(ctx, sa.token, contractId, { vigenteHasta: "2027-12-31" })).status).toBe(201);
+    expect((await versiones(ctx, sa))[0]).toMatchObject({ version: 2, vigenteHasta: "2027-12-31" });
+  });
+});
+
 describe("contratos -- step-up en las escrituras", () => {
   it("con factor ACTIVO: alta y enmienda exigen x-stepup-token; las lecturas no", async () => {
     const ctx = await setup();
@@ -304,7 +370,9 @@ describe("contratos -- step-up en las escrituras", () => {
   });
 
   it("las rutas de escritura estan en SENSITIVE_ROUTES y las de lectura no", () => {
-    expect(SENSITIVE_ROUTES.filter((r) => r.pattern.source.includes("contratos")).length).toBe(2);
+    expect(SENSITIVE_ROUTES.filter((r) => r.pattern.source.includes("contratos")).length).toBe(3);
+    expect(isSensitiveRoute("POST", "/superadmin/contratos/solicitudes/abc/aprobar")).toBe(true);
+    expect(isSensitiveRoute("POST", "/superadmin/contratos/solicitudes/abc/cancelar")).toBe(true);
     expect(isSensitiveRoute("POST", "/superadmin/contratos")).toBe(true);
     expect(isSensitiveRoute("POST", "/superadmin/contratos/abc/enmiendas")).toBe(true);
     expect(isSensitiveRoute("GET", "/superadmin/contratos")).toBe(false);
@@ -318,6 +386,9 @@ describe("contratos -- base sin migrar y sin repositorio", () => {
     createContract: async () => ({ availability: "not_migrated", contractId: null }),
     amendContract: async () => ({ availability: "not_migrated", version: null }),
     getBillingInputs: async () => ({ availability: "not_migrated", inputs: null }),
+    requestContractEnd: async () => ({ availability: "not_migrated", requestId: null }),
+    resolveContractEnd: async () => ({ availability: "not_migrated", estado: null, version: null }),
+    listContractEndRequests: async () => ({ availability: "not_migrated", solicitudes: [] }),
   };
 
   for (const [nombre, repo] of [["migracion 0037 sin aplicar", noMigrado], ["sin repositorio", null]] as const) {

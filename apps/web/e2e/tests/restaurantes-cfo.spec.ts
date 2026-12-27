@@ -41,7 +41,9 @@ test.describe("restaurantes CFO @humo", () => {
     await expect(tarjetas.first().getByTestId("semaforo")).toContainText("Urgencia");
     await expect(page.getByTestId("hallazgo-impacto").first()).toContainText(/en juego/i);
 
-    await expect(page.getByTestId("cfo-avisos")).toContainText("SINTÉTICO");
+    await page.getByTestId("cfo-avisos").click();
+    await expect(page.getByTestId("cfo-avisos-lista")).toContainText("SINTÉTICO");
+    await page.keyboard.press("Escape");
     // Resumen narrado: la cifra se resalta y la marca interna [ref] no se ve.
     const narrativa = page.getByTestId("cfo-narrativa");
     await expect(narrativa.locator("strong").first()).toBeVisible();
@@ -179,11 +181,14 @@ test.describe("restaurantes CFO @humo", () => {
   test("la exportación (CFO-06) aún no existe en la API simulada: el botón responde con aviso y se oculta, sin romper la pantalla", async ({ page, iniciarSesion }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/ventas?${RANGO}`);
+    // En el teléfono, comparar, vista y exportar viven dentro de «Filtros».
+    if (esMovil(page)) await page.getByTestId("filtros-mas").click();
     const excel = page.getByRole("button", { name: "Exportar Excel" });
     await expect(excel).toBeVisible();
     await excel.click();
     await expect(page.getByText("La exportación todavía no está disponible")).toBeVisible();
     await expect(page.getByRole("button", { name: "Exportar Excel" })).toHaveCount(0);
+    if (esMovil(page)) await page.keyboard.press("Escape");
     await expect(page.getByTestId("cfo-ventas")).toBeVisible();
   });
 

@@ -57,7 +57,6 @@ export const superadminAgentesEn: Traduccion<typeof superadminAgentes> = {
   "superadmin.agentes.sinCorridas": "No runs",
   "superadmin.agentes.sinTope": "No cap",
   "superadmin.agentes.noDisponible": "Not available yet",
-  "superadmin.agentes.exitoDe": "{ok} of {total} runs",
   "superadmin.agentes.detenido": "Stopped",
   "superadmin.agentes.detener": "Stop",
   "superadmin.agentes.reactivar": "Resume",
@@ -151,4 +150,5 @@ export const superadminAgentesEn: Traduccion<typeof superadminAgentes> = {
   "superadmin.agentes.mo.respaldo": "Backup: {modelos}",
   "superadmin.agentes.mo.sinUso": "Not used in 30 days.",
   "superadmin.agentes.mo.nota": "This screen only shows the models; they're changed in the server configuration.",
+  "superadmin.agentes.exitoBase": "{ok} of {total}",
 };

@@ -1,7 +1,7 @@
 // Panel del operador por HTTP con dobles en memoria: quien entra a cada ruta, que responde contra una base sin actualizar y los rechazos que ve la persona.
 // El recorrido completo con RLS y funciones reales esta en restaurantes-operacion-panel-pg-real.spec.ts.
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryOperacionPanelRepository } from "@atiende/domain-restaurantes";
 import type { Order } from "@atiende/domain-restaurantes";
 import { RUTAS_OPERACION } from "@atiende/domain-restaurantes/operacion";
@@ -129,5 +129,37 @@ describe("repartidor", () => {
     expect((await pedir("hoyChofer", ctx.staff.repartidor.token)).body).toEqual({ entregasHoy: 1, enCamino: 0, efectivoPorEntregar: 150 });
     panel.sembrar(o.id, { entregadoEn: new Date(Date.now() - 61_000).toISOString() });
     expect(await pedir("deshacerEntrega", ctx.staff.repartidor.token, { orderId: o.id })).toMatchObject({ status: 409, body: { code: "fuera_de_ventana" } });
+  });
+});
+
+describe("topes y baja del cliente", () => {
+  it("las cotizaciones seguidas de una persona tienen tope y otra persona no lo paga", async () => {
+    const cuerpo = { propertyId: ctx.propertyIdA, canalCaptura: "llamada", canal: "recoger", items: [{ productId: TACO, cantidad: 1 }], cliente: { telefono: "+529995550123", nombre: "Ana" } };
+    expect((await pedir("cotizarPedido", ctx.staff.owner.token, { cuerpo })).status).toBe(200);
+    const { actorHash } = await import("@atiende/domain-restaurantes");
+    const huella = actorHash(ctx.staff.owner.id);
+    for (let i = 0; i < 300; i += 1) await ctx.restaurantesRepo.consumeRateLimit("operacion-cotizar-persona", huella, 300, 600);
+    expect((await pedir("cotizarPedido", ctx.staff.owner.token, { cuerpo })).status).toBe(429);
+    expect((await pedir("cotizarPedido", ctx.staff.staffSucursalA.token, { cuerpo })).status).toBe(200);
+  });
+
+  it("un pedido real no se captura con un telefono del rango de la demo, que los cierres excluyen", async () => {
+    const creados = vi.spyOn(ctx.restaurantesRepo, "createOrderIdempotent");
+    const r = await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ cliente: { telefono: "+520009123456", nombre: "Ana" } }), llave: randomUUID() });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain("Ese teléfono no existe");
+    expect(creados).not.toHaveBeenCalled();
+  });
+
+  it("a quien pidio BAJA no se le anota permiso de avisos aunque el personal lo marque; repetir la captura no la contradice", async () => {
+    const { registrarSupresion } = await import("../src/supresion/index.ts");
+    await ctx.deps.engine.withAppSession({ userId: null }, (db) => registrarSupresion(db, { tipo: "telefono", valor: "+529995550123", motivo: "baja", origen: "prueba" }));
+    const llave = randomUUID();
+    const r = await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura(), llave });
+    expect(r.status).toBe(201);
+    expect(r.body.aviso).toMatchObject({ estado: "omitido", motivo: "baja_whatsapp" });
+    expect((await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura(), llave })).status).toBe(200);
+    const otro = await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ cliente: { telefono: "+529995550124", nombre: "Beto" } }), llave: randomUUID() });
+    expect(otro.body.aviso.motivo).not.toBe("baja_whatsapp");
   });
 });

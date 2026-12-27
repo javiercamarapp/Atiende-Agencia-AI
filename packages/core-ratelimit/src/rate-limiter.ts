@@ -21,6 +21,7 @@
 import { InMemoryWindowStore } from './memory-window.ts';
 import { attemptRedisIncrement } from './redis-backend.ts';
 import { resolvePolicy } from './endpoint-policy.ts';
+import { almacenPara } from './almacen-compartido.ts';
 
 export interface RateLimiterOptions {
   /** Default: `process.env.UPSTASH_REDIS_REST_URL`. */
@@ -51,7 +52,7 @@ export interface RateLimitCallOptions {
 
 export interface RateLimitOutcome {
   allowed: boolean;
-  backend: 'redis' | 'memory';
+  backend: 'redis' | 'shared' | 'memory';
   /** true si Redis estaba configurado pero ESTA llamada no pudo usarlo
    *  (degradó a memoria, o negó por fail-closed). */
   degraded: boolean;
@@ -115,7 +116,13 @@ export class DistributedRateLimiter {
       return { allowed: this.memory.check(key, limit, windowMs), backend: 'memory', degraded: true };
     }
 
-    return { allowed: this.memory.check(key, limit, windowMs), backend: 'memory', degraded: false };
+    // Sin Redis: la memoria de esta instancia, y en las categorias de entrada ademas el almacen compartido (si el servidor registro uno). La memoria va
+    // primero: lo que esta instancia ya nego no cuesta una consulta.
+    const local = this.memory.check(key, limit, windowMs);
+    const compartido = local ? almacenPara(opts.category) : null;
+    const conteo = compartido ? await compartido.contar(`rl:${key}`, windowMs, { sumar: true, renovar: false }) : null;
+    if (conteo) return { allowed: conteo.n <= limit, backend: 'shared', degraded: false };
+    return { allowed: local, backend: 'memory', degraded: false };
   }
 
   /** Solo para pruebas: limpia el backend en memoria de esta instancia. */

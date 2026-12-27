@@ -134,6 +134,19 @@ describe("POST .../solicitudes/:id/resolver", () => {
     expect(t.ctx.restaurantesRepo.getOutbox().filter((o) => o.eventType === "order.no_confirmado")).toHaveLength(1);
   });
 
+  it("el cajero no rechaza una solicitud aunque no venga en la lista que se lee primero", async () => {
+    const t = await construir();
+    const r = await t.retenido();
+    await t.app.request(`/v1/restaurantes/${t.ctx.propertyIdA}/admin/staff/miembros/${t.ctx.staff.staffSucursalA.id}/perfil-operativo`, authedJson(t.ctx.staff.owner.token, { perfil: "cajero" }, "PUT"));
+    const url = `${t.base()}/solicitudes/${r.solicitudId}/resolver`;
+    const rechazar = (quien: { token: string }) => t.app.request(url, authedJson(quien.token, { decision: "rechazar", motivo: "sin_producto" }));
+    expect((await rechazar(t.ctx.staff.staffSucursalA)).status).toBe(403);
+    const listar = t.auto.listarSolicitudes.bind(t.auto);
+    t.auto.listarSolicitudes = async (...a) => ({ ...(await listar(...a)), valor: [] });
+    expect((await rechazar(t.ctx.staff.staffSucursalA)).status).toBe(403);
+    expect((await rechazar(t.ctx.staff.owner)).status).toBe(200);
+  });
+
   it("validaciones: decision desconocida, id invalido, indices invalidos -> 400", async () => {
     const t = await construir();
     const r = await t.retenido();

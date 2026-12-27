@@ -133,13 +133,13 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
     >
       <header className="h-12 shrink-0 border-b border-border flex items-center justify-between px-4">
         <div className="flex items-center gap-3 min-w-0">
-          <button type="button" onClick={onCerrar} className="text-[13px] text-muted-foreground hover:text-foreground transition-colors shrink-0">
+          <button type="button" onClick={onCerrar} className="toque text-[13px] text-muted-foreground hover:text-foreground transition-colors shrink-0">
             ‹ Atrás
           </button>
           <span className="text-border shrink-0">|</span>
           <div className="min-w-0">
             <p className="text-[13px] font-medium text-foreground truncate">{nombreAgente}</p>
-            <p className="text-[10.5px] text-muted-foreground truncate">{nombreSucursal}</p>
+            <p className="text-xs text-muted-foreground truncate">{nombreSucursal}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -182,7 +182,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
                     <Mic className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
                   </div>
                   <p className="text-[13px] font-medium text-foreground mb-1">{activa ? "Llamada iniciada" : "Aún no hay una llamada activa"}</p>
-                  <p className="text-[11.5px] text-muted-foreground max-w-[220px] leading-snug">
+                  <p className="text-xs text-muted-foreground max-w-[220px] leading-snug">
                     {activa ? "Esperando el primer mensaje…" : "Toca el orbe o el botón de abajo para iniciar una llamada de prueba."}
                   </p>
                 </div>
@@ -193,7 +193,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
           {estado.error ? (
             <div role="alert" className="mx-4 mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
               {estado.error.mensaje}
-              {estado.error.recuperable ? <span className="block text-[11px] opacity-80 mt-0.5">Puedes volver a intentarlo.</span> : null}
+              {estado.error.recuperable ? <span className="block text-xs opacity-80 mt-0.5">Puedes volver a intentarlo.</span> : null}
             </div>
           ) : null}
           {bloqueada ? (
@@ -220,7 +220,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
               type="button"
               onClick={alternar}
               disabled={conectando || bloqueada}
-              className={`flex-1 flex items-center justify-center gap-2 h-10 rounded-full text-[13px] font-medium transition-colors disabled:opacity-50 ${
+              className={`toque flex-1 flex items-center justify-center gap-2 h-10 rounded-full text-[13px] font-medium transition-colors disabled:opacity-50 ${
                 activa ? "bg-destructive text-destructive-foreground hover:opacity-90" : "bg-primary text-primary-foreground hover:opacity-90"
               }`}
             >

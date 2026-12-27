@@ -34,7 +34,7 @@ const texto = () => rendered!.container.textContent ?? "";
 const listo = () => esperarHasta(() => q("[data-testid=kpis]") !== null || q("table") !== null, "resumen pintado");
 
 describe("<CfoResumen /> · con datos", () => {
-  it("«Lo más importante»: tarjetas con título, cifra, comparación, por qué importa, acción e impacto; la primera destacada con Odometro", async () => {
+  it("«Lo más importante»: renglones con título y dinero en juego; el primero abierto con cifra, comparación, por qué importa y acción; los demás se abren", async () => {
     await pintar(crearApiCfo());
     await listo();
     const tarjetas = qa("[data-testid=hallazgo]");
@@ -45,7 +45,13 @@ describe("<CfoResumen /> · con datos", () => {
     expect(primera.textContent).toContain("En juego");
     expect(primera.textContent).toContain("Por qué importa");
     expect(primera.querySelector("[data-testid=hallazgo-impacto]")!.textContent).toMatch(/En juego\$/);
-    expect(tarjetas[1]!.textContent).toContain("Impacto: $");
+    expect(tarjetas[1]!.querySelector("[data-testid=hallazgo-impacto]")!.textContent).toMatch(/En juego\$/);
+    const boton = (t: Element) => t.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    expect(boton(primera).getAttribute("aria-expanded")).toBe("true");
+    expect(boton(tarjetas[1]!).getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById(boton(tarjetas[1]!).getAttribute("aria-controls")!)!.hidden).toBe(true);
+    click(boton(tarjetas[1]!));
+    expect(document.getElementById(boton(tarjetas[1]!).getAttribute("aria-controls")!)!.hidden).toBe(false);
     expect(primera.querySelector("[data-testid=hallazgo-cifra]")!.textContent!.length).toBeGreaterThan(0);
     // Semáforo con texto (nunca solo color).
     expect(primera.querySelector("[data-testid=semaforo]")!.textContent).toMatch(/Urgencia (alta|media|baja)/);
@@ -69,8 +75,15 @@ describe("<CfoResumen /> · con datos", () => {
     await listo();
     const kpis = qa("[data-testid=kpi-cfo]");
     expect(kpis.map((k) => k.getAttribute("data-kpi"))).toEqual([
-      "ventas_netas", "pedidos", "ticket", "mix_domicilio", "descuento_pct", "cancelacion_pct", "costo_pedido_agente", "margen_contribucion", "clientes_activos", "frecuentes_pct", "tasa_cierre_agente", "entrega_p90",
+      // Cuatro a la vista (ventas en la única tarjeta oscura) y ocho en «Más indicadores».
+      "ventas_netas", "pedidos", "ticket", "cancelacion_pct", "mix_domicilio", "descuento_pct", "costo_pedido_agente", "margen_contribucion", "clientes_activos", "frecuentes_pct", "tasa_cierre_agente", "entrega_p90",
     ]);
+    expect(qa(".kpi.dark").map((k) => k.getAttribute("data-kpi"))).toEqual(["ventas_netas"]);
+    const mas = q("[data-testid=plegado]")!;
+    expect(mas.querySelectorAll("[data-testid=kpi-cfo]")).toHaveLength(8);
+    expect(mas.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    // Lo que está en orden no se colorea.
+    expect(qa("[data-testid=semaforo][data-estado=verde]")).toHaveLength(0);
     for (const k of kpis) {
       const sem = k.querySelector("[data-testid=semaforo]");
       if (sem) expect(sem.textContent!.length, k.getAttribute("data-kpi")!).toBeGreaterThan(0);
@@ -92,10 +105,13 @@ describe("<CfoResumen /> · con datos", () => {
     expect(n.querySelector("strong[data-ref=ventas_netas]")!.textContent).toMatch(/^\$[\d,]+\.\d{2}$/);
   });
 
-  it("los avisos del servicio van en un Callout arriba (SINTÉTICO, SoftRestaurant, Meta no medido, costos por capturar)", async () => {
+  it("los avisos del servicio abren desde «N avisos de los datos» (SINTÉTICO, SoftRestaurant, Meta no medido, costos por capturar)", async () => {
     await pintar(crearApiCfo());
     await listo();
-    const avisos = q("[data-testid=cfo-avisos]")!;
+    expect(q("[data-testid=cfo-avisos]")!.textContent).toMatch(/^\d+ avisos de los datos$/);
+    click(q("[data-testid=cfo-avisos]")!);
+    await esperarHasta(() => document.body.querySelector("[data-testid=cfo-avisos-lista]") !== null, "avisos abiertos");
+    const avisos = document.body.querySelector("[data-testid=cfo-avisos-lista]")!;
     expect(avisos.textContent).toContain("SINTÉTICO");
     expect(avisos.textContent).toContain("Sin datos de mostrador de SoftRestaurant");
     expect(avisos.textContent).toContain("Costo de Meta no medido");
@@ -131,8 +147,9 @@ describe("<CfoResumen /> · cifras sin dato", () => {
     await pintar(crearApiCfo({ "GET /resumen": { status: 200, cuerpo: vista } }));
     await listo();
     expect(q("[data-testid=cfo-titular] strong")!.textContent).toBe("—");
-    expect(q("[data-testid=cfo-avisos]")!.textContent).toContain("Datos incompletos");
-    expect(q("[data-testid=cfo-avisos]")!.textContent).toContain("clientes y operación");
+    // Un aviso que deja cifras en «—» no se esconde detrás de un botón.
+    expect(q("[data-testid=cfo-incompleto]")!.textContent).toContain("Datos incompletos");
+    expect(q("[data-testid=cfo-incompleto]")!.textContent).toContain("clientes y operación");
   });
 
   it("sin hallazgos: estado vacío honesto (no inventa tarjetas)", async () => {

@@ -1,14 +1,15 @@
 // Puertos de produccion del turno de voz (routes/verticals/restaurantes/voz-turno.ts). Cada `enTransaccion` abre su propia sesion de sistema
-// (`userId: null`): la marca «en proceso» se confirma antes del modelo y el turno del agente + su respuesta se confirman juntos.
+// (`userId: null`): la marca «en proceso» se confirma antes del modelo; el turno del agente corre por tramos, sin conexion mientras el modelo piensa.
 // Compatibilidad con la base sin migrar: el secreto y la bandera se leen en SAVEPOINT (42P01/42703/42883 -> «no disponible», 503 con fin).
 import { nuevoRepoRestaurantes } from "./repo-restaurantes.ts";
 import type { LlmGateway } from "@atiende/agent-core";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
-import { runWithSavepointFallback } from "@atiende/db";
+import { conSesionPorTramos, runWithSavepointFallback } from "@atiende/db";
 import { consumeRateLimit, leerCerebroV2, resolveAgentConfig, FALLBACK_CONFIG } from "@atiende/domain-restaurantes";
-import { agenteDeVoz, esBaseSinMigrarVoz, gatewayDeVoz, modeloDeVoz, PostgresHilosVozRepository, repoDeVoz } from "@atiende/domain-restaurantes/voz-turno";
+import type { AgenteVoz } from "@atiende/domain-restaurantes/voz-turno";
+import { VozTurnoConflictoError, agenteDeVoz, esBaseSinMigrarVoz, gatewayDeVoz, modeloDeVoz, PostgresHilosVozRepository, repoDeVoz } from "@atiende/domain-restaurantes/voz-turno";
 import type { ResultadoAuthVozTurno, VozTurnoPuertos } from "../routes/verticals/restaurantes/voz-turno.ts";
-import type { buildRestaurantesTurnHandlerForSession } from "./deps.ts";
+import type { buildRestaurantesTurnHandlerForSession, soltarAntesDelModelo } from "./deps.ts";
 
 /** Presupuesto del turno de voz con modelo: el worker espera 35 s y reintenta; el turno debe terminar antes (y la marca caduca a los 60 s). */
 export const VOZ_TURNO_PRESUPUESTO_MS = 20_000;
@@ -25,11 +26,12 @@ async function resolverSecreto(db: TenantDbSession, secretHash: string): Promise
   });
 }
 
-/** `construirHandler` = `buildRestaurantesTurnHandlerForSession` de ./deps.ts (inyectado para no crear un ciclo de imports). */
+/** `construirHandler` y `soltarAntes` = `buildRestaurantesTurnHandlerForSession` y `soltarAntesDelModelo` de ./deps.ts (inyectados para no crear un ciclo de imports). */
 export function buildVozTurnoPuertos(
   engine: TenancyEngine,
   gateway: LlmGateway,
   construirHandler: typeof buildRestaurantesTurnHandlerForSession,
+  soltarAntes: typeof soltarAntesDelModelo,
   env: NodeJS.ProcessEnv = process.env,
 ): VozTurnoPuertos {
   const modelo = modeloDeVoz(env.VOZ_TURNO_MODELO);
@@ -45,8 +47,9 @@ export function buildVozTurnoPuertos(
         return { estado: "ok", ...r, cerebroV2: await leerCerebroV2(db, r.organizationId) };
       }),
 
-    enTransaccion: (llamada, fn) =>
-      engine.withAppSession({ userId: null }, (db) => {
+    enTransaccion: (llamada, fn) => {
+      let sigueVigente: Parameters<AgenteVoz>[0]["sigueVigente"] | null = null;
+      return conSesionPorTramos(engine, { userId: null }, ({ db, soltar }) => {
         const base = nuevoRepoRestaurantes(db);
         return fn({
           hilos: new PostgresHilosVozRepository(db),
@@ -56,8 +59,9 @@ export function buildVozTurnoPuertos(
             return { zonaHoraria: config.timezone, nombreNegocio: config.businessName === FALLBACK_CONFIG.businessName ? null : config.businessName };
           },
           agente: async (args) => {
-            const repo = repoDeVoz(base, { telefono: args.telefono, callId: args.callId });
-            const handler = construirHandler(db, gatewayDeVoz(gateway), {}, undefined, {
+            sigueVigente = args.sigueVigente;
+            const repo = repoDeVoz(base, { telefono: args.telefono, callId: args.callId, telefonoDictado: args.telefonoDictado });
+            const handler = construirHandler(db, gatewayDeVoz(soltarAntes(gateway, soltar)), {}, undefined, {
               repo,
               opciones: {
                 // Modelo de voz (Luna por omision; VOZ_TURNO_MODELO=rapido -> Gemini 3.5 Flash-Lite) y temperatura de siempre (0).
@@ -70,6 +74,11 @@ export function buildVozTurnoPuertos(
             return agenteDeVoz(handler, repo, llamada)(args);
           },
         });
-      }),
+      }, {
+        alReabrir: async (db) => {
+          if (sigueVigente && !(await sigueVigente(new PostgresHilosVozRepository(db)))) throw new VozTurnoConflictoError("otra petición de la misma llamada se adelantó");
+        },
+      });
+    },
   };
 }

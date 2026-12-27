@@ -37,6 +37,10 @@ use_conn() {
     assigns="$(printf '%s' "$url" | cli conn-env)" || exit 1
     eval "$assigns"
   elif [ -z "${PGHOST:-}" ]; then die "define $var (URL de conexión) o las variables PGHOST/PGDATABASE estándar"
+  else
+    local tls
+    tls="$(cli tls-env)" || exit 1
+    eval "$tls"
   fi
 }
 

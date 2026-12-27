@@ -57,4 +57,10 @@ export const restaurantesViajesEn: Traduccion<typeof restaurantesViajes> = {
   "restaurantes.viajes.elChoferMayus": "The driver",
   "restaurantes.viajes.fueraSi": "Yes, dispatch",
   "restaurantes.viajes.fueraOtro": "Choose another driver",
+  "restaurantes.viajes.lleva": "Carrying {n}",
+  "restaurantes.viajes.libre": "Free",
+  "restaurantes.viajes.sugeridoCorto": "Suggested",
+  "restaurantes.viajes.fueraDeTurno": "Off shift",
+  "restaurantes.viajes.avance": "{min} of {tope} min on the way",
+  "restaurantes.viajes.llamaAlChofer": "Over {min} min on the way. Call the driver.",
 };

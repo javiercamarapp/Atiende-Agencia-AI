@@ -22,9 +22,12 @@ import { hashPassword, StaffSecurityUnavailableError, verifyPassword } from "@at
 import type { StaffSecurityRepository } from "@atiende/db";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
+import { cuentaDelToken, generarTokenDeCuenta, tokenAnteriorAlCorte } from "../corte-sesiones.ts";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
+import { destinatarioConCupo, limitarCorreosPorIp } from "../topes-correo-acceso.ts";
+import { trasResponder } from "../tras-responder.ts";
 import { issueSession } from "./auth.ts";
 import type { AppDeps } from "../deps.ts";
 
@@ -57,6 +60,8 @@ async function orNoDisponible<T>(fn: () => Promise<T>): Promise<T> {
     throw err;
   }
 }
+
+const enlaceDeReestablecerInvalido = () => Errors.validation("El enlace es inválido, ya se usó o expiró. Pide uno nuevo desde «Olvidé mi contraseña».");
 
 function parseVertical(v: unknown): Vertical {
   if (typeof v !== "string" || !(VERTICALS as readonly string[]).includes(v)) throw Errors.validation("vertical inválida o ausente.");
@@ -129,7 +134,7 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (newPassword === body.currentPassword) throw Errors.validation("La contraseña nueva debe ser distinta de la actual.");
 
     const userId = c.get("userId");
-    const allowed = await rateLimit(`auth:change-password:${requestActor(c.req.raw, userId)}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:login" });
+    const allowed = await rateLimit(`auth:reautenticar:${userId}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:login" });
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
     const staff = await deps.coreRepo.findStaffById(userId);
@@ -149,10 +154,16 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const allowed = await rateLimit(`auth:password-reset:${requestActor(c.req.raw, email)}`, SOLICITAR_RATE_LIMIT.max, SOLICITAR_RATE_LIMIT.windowMs, { category: "auth:password-reset" });
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
-    const staff = await deps.coreRepo.findStaffByEmail(email);
-    if (staff && deps.staffSecurityRepo) {
+    await limitarCorreosPorIp(c);
+
+    // Buscar la cuenta, escribir el enlace y mandar el correo ocurre fuera de la respuesta: su duración diría si la cuenta existe.
+    await trasResponder(async () => {
+      const staff = await deps.coreRepo.findStaffByEmail(email);
+      if (!staff || !deps.staffSecurityRepo) return;
+      // Tope por destinatario ANTES de crear el enlace: uno nuevo deja sin efecto al anterior, que es el que la persona tiene en su correo.
+      if (!(await destinatarioConCupo("restablecer", email))) return logEvent(c, "warn", "password_reset_tope_destinatario");
       try {
-        const { tokenPlain, tokenHash } = generateInviteToken();
+        const { tokenPlain, tokenHash } = generarTokenDeCuenta(staff);
         await deps.staffSecurityRepo.createPasswordResetToken({ staffId: staff.id, tokenHash, expiresAt: new Date(Date.now() + RESET_TTL_MS).toISOString() });
         const url = enlace(deps, vertical, "restablecer-contrasena", tokenPlain);
         const correo = correoRestablecerContrasena({
@@ -167,7 +178,7 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
         // Migración pendiente o fallo transitorio: igual el 200 genérico (nunca se revela cuál fue).
         logEvent(c, err instanceof StaffSecurityUnavailableError ? "warn" : "error", "password_reset_no_emitido", { message: err instanceof Error ? err.message : String(err) });
       }
-    }
+    }, deps.enSegundoPlano);
     return c.json({ ok: true }, 200);
   });
 
@@ -183,9 +194,15 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       (await rateLimit(`auth:password-reset-confirm:${requestActor(c.req.raw, body.token)}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:token-issue" }));
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
+    // Un enlace pedido antes de cambiar la contraseña (o de cerrar todas las sesiones) ya no vale: pisaría la contraseña nueva.
+    const cuentaId = cuentaDelToken(body.token);
+    if (cuentaId !== null) {
+      const cuenta = await deps.coreRepo.findStaffById(cuentaId);
+      if (!cuenta || tokenAnteriorAlCorte(body.token, cuenta)) throw enlaceDeReestablecerInvalido();
+    }
     const passwordHash = await hashPassword(newPassword);
     const staffId = await orNoDisponible(() => repo.consumePasswordResetToken(hashInviteToken(body.token as string), passwordHash));
-    if (!staffId) throw Errors.validation("El enlace es inválido, ya se usó o expiró. Pide uno nuevo desde «Olvidé mi contraseña».");
+    if (!staffId) throw enlaceDeReestablecerInvalido();
     await avisarCambioDeCuenta(deps, c, { cambio: "contrasena", userId: staffId });
     return c.json({ ok: true }, 200);
   });
@@ -226,8 +243,9 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const porCorreo = porIp && (await rateLimit(`auth:email-verification-publico-correo:${email}`, REENVIO_PUBLICO_RATE_LIMIT.porCorreo, REENVIO_PUBLICO_RATE_LIMIT.windowMs, { category: "auth:password-reset" }));
     if (!porIp || !porCorreo) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
-    const staff = await deps.coreRepo.findStaffByEmail(email);
-    if (staff && !staff.emailVerifiedAt && deps.staffSecurityRepo) {
+    await trasResponder(async () => {
+      const staff = await deps.coreRepo.findStaffByEmail(email);
+      if (!staff || staff.emailVerifiedAt || !deps.staffSecurityRepo) return;
       try {
         const { tokenPlain, tokenHash } = generateInviteToken();
         await deps.staffSecurityRepo.createEmailVerificationToken({ staffId: staff.id, tokenHash, expiresAt: new Date(Date.now() + VERIFICACION_CORREO_TTL_MS).toISOString() });
@@ -235,7 +253,7 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       } catch (err) {
         logEvent(c, err instanceof StaffSecurityUnavailableError ? "warn" : "error", "email_verification_publico_no_emitido", { message: err instanceof Error ? err.message : String(err) });
       }
-    }
+    }, deps.enSegundoPlano);
     return c.json({ ok: true }, 200);
   });
 

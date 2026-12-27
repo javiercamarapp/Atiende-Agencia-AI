@@ -12,6 +12,12 @@ export const superadminSeguridadEn: Traduccion<typeof superadminSeguridad> = {
   "superadmin.seguridad.bloqueada": "Locked until {fecha}",
   "superadmin.seguridad.activar": "Set up verification",
   "superadmin.seguridad.reiniciar": "Start over",
+  "superadmin.seguridad.passTitulo": "Confirm it's you",
+  "superadmin.seguridad.passNota": "Enter your current password to set up verification.",
+  "superadmin.seguridad.pass": "Your password",
+  "superadmin.seguridad.passCancelar": "Cancel",
+  "superadmin.seguridad.passContinuar": "Continue",
+  "superadmin.seguridad.passFalta": "Enter your password.",
   "superadmin.seguridad.pasos": "Add the account to your authenticator app (Google Authenticator, 1Password, Authy) with this key and enter the first code. The key is only shown now.",
   "superadmin.seguridad.clave": "Key",
   "superadmin.seguridad.abrirApp": "Open in my authenticator app",
@@ -131,4 +137,5 @@ export const superadminSeguridadEn: Traduccion<typeof superadminSeguridad> = {
   "superadmin.seguridad.sup.origen.superadmin": "This console",
   "superadmin.seguridad.sup.origen.resend": "Email service",
   "superadmin.seguridad.sup.dialogoNota": "They will stop getting promotions and notices from every account.",
+  "superadmin.seguridad.deneg.intentos": "{n} attempts in a row",
 };

@@ -22,7 +22,7 @@ test.describe("restaurantes CFO B @humo", () => {
   test("las cinco pestañas pintan su sección con datos SINTÉTICOS, sin scroll horizontal y sin errores de consola", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     const secciones: ReadonlyArray<readonly [string, string, string]> = [
-      ["clientes", "cfo-clientes", "Clientes nuevos por semana"],
+      ["clientes", "cfo-clientes", "¿Cuántos vuelven a pedir?"],
       ["platillos", "cfo-platillos", "Qué platillos te convienen"],
       ["patrones", "cfo-patrones", "Colonias"],
       ["operacion", "cfo-operacion", "Costo del agente"],
@@ -61,10 +61,10 @@ test.describe("restaurantes CFO B @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/patrones?${RANGO}`);
     await expect(page.getByTestId("colonias-privacidad")).toContainText("(otras)");
-    await expect(page.getByTestId("ranking-fila").filter({ hasText: "(otras)" }).first()).toBeVisible();
+    await expect(page.getByTestId("colonias-otras")).toBeVisible();
     await page.goto(`${BASE}/operacion?${RANGO}`);
     await expect(page.getByTestId("costo-agente")).toContainText("Sin cobros de Meta registrados");
-    await expect(page.locator("tr[data-tipo=conjunto]")).toContainText("Todas");
+    await expect(page.getByTestId("fila-eje").filter({ hasText: "Todas" })).toContainText("58 min");
     vigilante.verificar();
   });
 

@@ -5,12 +5,13 @@
 // sesión/manejo de errores/modal que BreakGlass.tsx (el mismo modelo de
 // seguridad que esta pantalla copia).
 import { useEffect, useState, type FormEvent } from "react";
-import { History, LogIn, LogOut, ShieldAlert } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, Textarea, localeActivo, traductorActivo, useT } from "@atiende/ui";
+import { LogIn, LogOut } from "lucide-react";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, Textarea, localeActivo, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminEntradas } from "@atiende/ui/i18n/superadmin/entradas";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { anunciarEntradaCuenta } from "../lib/entrada-cuenta.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -158,6 +159,13 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, cuentas = [], i
   const activas = sesiones.filter((s) => s.activa);
 
   const nombreCuenta = (id: string) => cuentas.find((c) => c.id === id)?.nombre ?? id;
+  const terminar = (s: ImpersonacionSesion) => (
+    <Button variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => void terminarSesion(s)} disabled={terminando === s.id}>
+      <LogOut className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+      {terminando === s.id ? t("superadmin.entradas.terminando") : t("superadmin.entradas.terminar")}
+    </Button>
+  );
+  const cerradas = sesiones.filter((s) => !s.activa);
   const columnasSesion: readonly DataTableColumna<ImpersonacionSesion>[] = [
     { id: "cuenta", encabezado: t("superadmin.comun.col.organizacion"), principal: true, valorOrden: (s) => nombreCuenta(s.organizationId), celda: (s) => <span className="font-medium text-foreground">{nombreCuenta(s.organizationId)}</span> },
     { id: "quien", encabezado: t("superadmin.entradas.col.quien"), valorOrden: (s) => s.actorEmail, celda: (s) => <span className="break-all text-muted-foreground">{s.actorEmail ?? "—"}</span> },
@@ -166,22 +174,12 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, cuentas = [], i
     {
       id: "estado",
       encabezado: t("superadmin.comun.col.estado"),
-      celda: (s) => (
-        <span className="inline-flex flex-wrap items-center justify-end gap-2">
-          {s.activa ? <StatusBadge tone="warning">{t("superadmin.entradas.restantes", { min: minutosRestantes(s.remainingMs) })}</StatusBadge> : <StatusBadge tone="neutral">{t("superadmin.entradas.cerrada")}</StatusBadge>}
-          {s.activa && (
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void terminarSesion(s)} disabled={terminando === s.id}>
-              <LogOut className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {terminando === s.id ? t("superadmin.entradas.terminando") : t("superadmin.entradas.terminar")}
-            </Button>
-          )}
-        </span>
-      ),
+      celda: () => <StatusBadge tone="neutral">{t("superadmin.entradas.cerrada")}</StatusBadge>,
     },
   ];
   const columnasBitacora: readonly DataTableColumna<BitacoraEntry>[] = [
     { id: "cuenta", encabezado: t("superadmin.comun.col.organizacion"), principal: true, celda: (e) => <span className="font-medium text-foreground">{nombreCuenta(e.organizationId)}</span> },
-    { id: "movimiento", encabezado: t("superadmin.entradas.col.movimiento"), celda: (e) => <StatusBadge tone={e.eventType === "start" ? "info" : "neutral"}>{t(e.eventType === "start" ? "superadmin.entradas.evento.inicio" : "superadmin.entradas.evento.fin")}</StatusBadge> },
+    { id: "movimiento", encabezado: t("superadmin.entradas.col.movimiento"), celda: (e) => <StatusBadge tone="neutral">{t(e.eventType === "start" ? "superadmin.entradas.evento.inicio" : "superadmin.entradas.evento.fin")}</StatusBadge> },
     { id: "quien", encabezado: t("superadmin.entradas.col.quien"), celda: (e) => <span className="break-all text-muted-foreground">{e.actorEmail ?? "—"}</span> },
     { id: "motivo", encabezado: t("superadmin.comun.col.motivo"), celda: (e) => <span className="text-muted-foreground">{e.reason ?? "—"}</span> },
     { id: "cuando", encabezado: t("superadmin.entradas.col.cuando"), valorOrden: (e) => e.occurredAtMs, celda: (e) => <span className="whitespace-nowrap text-muted-foreground">{fechaHoraEsMx(e.occurredAtMs)}</span> },
@@ -213,27 +211,62 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, cuentas = [], i
         </p>
       )}
 
-      <div className="kpis k3">
-        <StatCard label={t("superadmin.entradas.kpi.activas")} value={String(activas.length)} icon={LogIn} />
-        <StatCard label={t("superadmin.entradas.kpi.total")} value={String(sesiones.length)} icon={History} />
-        <StatCard label={t("superadmin.entradas.kpi.eventos")} value={String(bitacora.length)} icon={ShieldAlert} />
-      </div>
+      {/* Una entrada abierta es lo que pide una mano: va primero, con cuánto le queda y cómo cerrarla. */}
+      {activas.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("superadmin.entradas.abierta")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="lista" aria-label={t("superadmin.entradas.abierta")}>
+              {activas.map((s) => (
+                <li key={s.id} className="li flex-wrap">
+                  <div className="sp basis-56">
+                    <p className="li-t flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {nombreCuenta(s.organizationId)}
+                      <StatusBadge tone="warning">{t("superadmin.entradas.restantes", { min: minutosRestantes(s.remainingMs) })}</StatusBadge>
+                    </p>
+                    <p className="li-s break-words">{[s.actorEmail, s.reason].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  {terminar(s)}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
           <CardTitle>{t("superadmin.entradas.sesiones")}</CardTitle>
+          <CardDescription>{t("superadmin.entradas.cuenta", { activas: activas.length, total: sesiones.length, eventos: bitacora.length })}</CardDescription>
         </CardHeader>
         <CardContent>
-          <DataTable etiqueta={t("superadmin.entradas.sesiones")} columnas={columnasSesion} filas={sesiones} obtenerId={(s) => s.id} paginacion={sesiones.length > 10 ? { tamano: 10 } : false} vacio={{ mensaje: t("superadmin.entradas.sesiones.vacio") }} />
+          <TablaConsola
+            telefono={(s) => ({ titulo: nombreCuenta(s.organizationId), sub: `${fechaHoraEsMx(s.startedAtMs)} · ${s.actorEmail ?? "—"} · ${s.reason}` })}
+            etiqueta={t("superadmin.entradas.sesiones")}
+            columnas={columnasSesion}
+            filas={cerradas}
+            obtenerId={(s) => s.id}
+            paginacion={cerradas.length > 10 ? { tamano: 10 } : false}
+            vacio={{ mensaje: t(activas.length > 0 ? "superadmin.entradas.sesiones.sinCerradas" : "superadmin.entradas.sesiones.vacio") }}
+          />
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>{t("superadmin.entradas.registro")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable etiqueta={t("superadmin.entradas.registro")} columnas={columnasBitacora} filas={bitacora} obtenerId={(e) => e.id} paginacion={bitacora.length > 10 ? { tamano: 10 } : false} vacio={{ mensaje: t("superadmin.entradas.registro.vacio") }} />
+        <CardContent className="py-1.5">
+          <Plegado titulo={t("superadmin.entradas.registro")} cuenta={bitacora.length}>
+            <TablaConsola
+              telefono={(e) => ({ titulo: nombreCuenta(e.organizationId), marca: <StatusBadge tone="neutral">{t(e.eventType === "start" ? "superadmin.entradas.evento.inicio" : "superadmin.entradas.evento.fin")}</StatusBadge>, sub: [fechaHoraEsMx(e.occurredAtMs), e.actorEmail, e.reason].filter(Boolean).join(" · "), fin: `#${e.seq}` })}
+              etiqueta={t("superadmin.entradas.registro")}
+              columnas={columnasBitacora}
+              filas={bitacora}
+              obtenerId={(e) => e.id}
+              paginacion={bitacora.length > 10 ? { tamano: 10 } : false}
+              vacio={{ mensaje: t("superadmin.entradas.registro.vacio") }}
+            />
+          </Plegado>
         </CardContent>
       </Card>
 

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EstadoCargando, EstadoError, EstadoVacio, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import type { EntregaChofer, HoyChoferSalida, ProblemaEntrada } from "@atiende/domain-restaurantes/operacion";
-import { PackageOpen, RefreshCw, WifiOff } from "lucide-react";
+import { RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@atiende/ui";
 import { SessionExpiredError, RepartidorClientError, deshacerEntregaChofer, entregarPedidoChofer, esErrorDeRed, esFuncionNoDisponible, fetchEntregasChofer, nuevaLlaveIdempotencia, fetchHoyChofer, pedirTelefonoCliente, reportarProblemaChofer, updateAssignedOrderStatus } from "../../lib/repartidor-client.ts";
 import { almacenDelNavegador, claveCola, encolarEntrega, leerPendientes, purgarColas, quitarPendiente } from "../../lib/cola-entrega-offline.ts";
@@ -15,6 +15,7 @@ import { enlaceTelefono, registrarCerrados, visiblesEnPantalla } from "../../lib
 import { etiquetaActualizado } from "../../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../../lib/use-sondeo-pedidos.ts";
 import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "./AvisoPedidoNuevo.tsx";
+import { FilaEntrega, useEntregaAbierta } from "./FilaEntrega.tsx";
 import { ConfirmarEntrega } from "./ConfirmarEntrega.tsx";
 import { ReportarProblema } from "./ReportarProblema.tsx";
 import { TarjetaEntrega } from "./TarjetaEntrega.tsx";
@@ -224,6 +225,7 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
     try {
       await deshacerEntregaChofer(http, apiBaseUrl, token, propertyId, e.id, nuevaLlaveIdempotencia());
       olvidarCerrada(e.id);
+      abrirEntrega(e.id); // vuelve abierta: es la que tiene en la mano
       setServidor((previo) => (previo.some((x) => x.id === e.id) ? previo.map((x) => (x.id === e.id ? { ...e, estado: "en_camino", puedeDeshacerHasta: null } : x)) : [...previo, { ...e, estado: "en_camino", puedeDeshacerHasta: null }]));
       notify.success(t("restaurantes.chofer.deshecha", { numero: String(e.numero) }));
       refrescarRef.current();
@@ -242,8 +244,9 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   async function llamar(e: EntregaChofer) {
     marcarEnCurso(e.id, "llamar");
     try {
-      const { telefono } = await pedirTelefonoCliente(http, apiBaseUrl, token, propertyId, e.id, nuevaLlaveIdempotencia());
+      const { telefono, telefonoAlterno } = await pedirTelefonoCliente(http, apiBaseUrl, token, propertyId, e.id, nuevaLlaveIdempotencia());
       const enlace = enlaceTelefono(telefono);
+      if (telefonoAlterno) notify.info(t("restaurantes.chofer.telefonoAlterno", { telefono: telefonoAlterno }));
       if (enlace) abrirTelefono(enlace);
       else notify.error(t("restaurantes.chofer.numeroInvalido"));
     } catch (err) {
@@ -254,6 +257,8 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   }
 
   const activas = lista.filter((e) => e.estado === "en_camino").length;
+  const porCerrar = lista.filter((e) => e.estado === "en_camino" || e.estado === "por_salir");
+  const [abiertaId, abrirEntrega] = useEntregaAbierta(porCerrar.map((e) => e.id));
   const aviso = useAvisoPedidos(carga.fase === "listo" ? servidor.filter((e) => e.estado !== "entregado" && e.estado !== "problema").map((e) => e.id) : null);
   const sinConexion = carga.fase === "listo" && sondeo.fallosSeguidos > 0;
 
@@ -288,10 +293,23 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
       {carga.fase === "cargando" && <EstadoCargando etiqueta={t("restaurantes.chofer.cargandoEntregas")} />}
       {carga.fase === "error" && <EstadoError mensaje={carga.mensaje} onReintentar={() => sondeo.refrescar()} />}
       {carga.fase === "listo" && lista.length === 0 && (
-        <EstadoVacio icon={PackageOpen} titulo={t("restaurantes.chofer.vacioTitulo")} mensaje={t("restaurantes.chofer.vacioTexto")} />
+        <EstadoVacio imagen="moto" titulo={t("restaurantes.chofer.vacioTitulo")} mensaje={t("restaurantes.chofer.vacioTexto")} />
       )}
 
-      {lista.map((e) => (
+      {/* Lo recién cerrado (con su «Deshacer») y un pedido con problema nunca se pliegan. */}
+      {lista.map((e) => e.id !== abiertaId && (e.estado === "en_camino" || e.estado === "por_salir") ? (
+        <FilaEntrega
+          key={e.id}
+          numero={String(e.numero)}
+          lugar={e.direccion.colonia || e.direccion.texto}
+          total={e.total}
+          forma={e.pago.forma}
+          porConfirmar={e.pago.forma === "transferencia" && e.pago.transferencia !== "verificado"}
+          estado={e.estado === "por_salir" ? t("restaurantes.chofer.tarjeta.porSalir") : undefined}
+          nuevo={aviso.nuevos.has(e.id)}
+          onAbrir={() => abrirEntrega(e.id)}
+        />
+      ) : (
         <TarjetaEntrega
           key={e.id}
           entrega={e}

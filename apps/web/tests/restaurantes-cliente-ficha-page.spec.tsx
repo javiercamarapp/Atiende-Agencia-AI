@@ -6,6 +6,7 @@ import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { esEnlaceDeMapa } from "../src/verticals/restaurantes/lib/enlace-mapa.ts";
 import { ClienteFichaPage } from "../src/verticals/restaurantes/pages/ClienteFicha.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
@@ -23,8 +24,8 @@ function json(body: unknown, status = 200): Response {
 const FICHA = {
   customer: { id: "c1", name: "Ana Torres", phone: "9991112222", orderCount: 3, lastOrderAt: "2026-10-01T18:00:00.000Z", createdAt: "2026-01-01T00:00:00.000Z", fechaNacimientoDia: null, fechaNacimientoMes: null, staffNotes: null },
   addresses: [
-    { id: "a1", address: "Calle 1 #2, Col. Centro", label: "casa", isDefault: true, accessNotes: "portón verde", mapsUrl: "https://maps.example.com/x", colonia: "Centro", branchSlug: "centro", lastUsedAt: "2026-10-01T18:00:00.000Z", timesUsed: 3 },
-    { id: "a2", address: "Av. Dos 20", label: "oficina", isDefault: false, accessNotes: null, mapsUrl: null, colonia: null, branchSlug: null, lastUsedAt: null, timesUsed: 1 },
+    { id: "a1", address: "Calle 1 #2, Col. Centro", label: "casa", isDefault: true, accessNotes: "portón verde", mapsUrl: "https://maps.app.goo.gl/x", colonia: "Centro", branchSlug: "centro", lastUsedAt: "2026-10-01T18:00:00.000Z", timesUsed: 3 },
+    { id: "a2", address: "Av. Dos 20", label: "oficina", isDefault: false, accessNotes: null, mapsUrl: "https://maps.example.com/y", colonia: null, branchSlug: null, lastUsedAt: null, timesUsed: 1 },
   ],
   preferences: [{ id: "g1", kind: "tortilla", value: "harina", source: "pedido", timesSeen: 3, firstSeenAt: "2026-01-01T00:00:00.000Z", lastSeenAt: "2026-10-01T18:00:00.000Z", status: "activa" }],
   reliability: { noRecogidos90d: 2, pedidosFalsos: 0, umbral: 2, ventanaDias: 90 },
@@ -62,6 +63,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("esEnlaceDeMapa", () => {
+  it("solo sitios de mapas por https", () => {
+    for (const bueno of ["https://maps.app.goo.gl/x", "https://www.google.com/maps/place/a", "https://waze.com/ul?ll=1,2", "https://maps.apple.com/?q=1,2"]) expect(esEnlaceDeMapa(bueno), bueno).toBe(true);
+    for (const malo of ["https://maps.google.com.ejemplo.net/x", "https://www.google.com/url?q=x", "http://maps.app.goo.gl/x", "https://a@waze.com/x", "javascript:alert(1)", "x"]) expect(esEnlaceDeMapa(malo), malo).toBe(false);
+  });
+});
+
 describe("ClienteFichaPage (restaurantes)", () => {
   it("muestra datos, domicilios con etiqueta y referencias, gustos, pedidos, conversaciones y la reincidencia", async () => {
     fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/policy") ? json({ policy: { umbralNoRecogidos: 2, ventanaDias: 90 } }) : json({ ficha: FICHA })));
@@ -81,8 +89,29 @@ describe("ClienteFichaPage (restaurantes)", () => {
     expect(rendered!.container.querySelector('[data-testid="no-recogidos"]')?.textContent).toBe("2");
     // Con 2 no recogidos y umbral 2: el aviso de que el siguiente pedido lo confirma la sucursal.
     expect(t).toContain("El siguiente pedido lo confirma la sucursal");
-    const mapa = rendered!.container.querySelector('a[href="https://maps.example.com/x"]');
+    const mapa = rendered!.container.querySelector('a[href="https://maps.app.goo.gl/x"]');
     expect(mapa?.getAttribute("rel")).toContain("noopener");
+    // Una direccion guardada que no es de mapas se lee, pero no se abre con un clic.
+    expect(t).toContain("https://maps.example.com/y");
+    expect(rendered!.container.querySelector('a[href*="example.com"]')).toBeNull();
+  });
+
+  it("linea de ritmo: un punto por pedido, hueco el cancelado; con un solo pedido no se dibuja; editar y la regla general van plegados", async () => {
+    const orden = (id: string, createdAt: string, status: string) => ({ ...FICHA.orders[0]!, id, createdAt, status });
+    const conRitmo = { ...FICHA, orders: [orden("o3", "2026-10-15T18:00:00.000Z", "entregado"), orden("o2", "2026-10-08T18:00:00.000Z", "cancelado"), FICHA.orders[0]!] };
+    fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/policy") ? json({ policy: { umbralNoRecogidos: 2, ventanaDias: 90 } }) : json({ ficha: conRitmo })));
+    montar(OWNER);
+    await esperar();
+    const marcas = () => [...rendered!.container.querySelectorAll("[data-testid=cliente-ritmo] [data-testid=eje-marca]")].map((m) => m.getAttribute("data-tipo"));
+    expect(marcas()).toEqual(["punto", "hueco", "punto"]);
+    for (const x of ["Editar datos y notas", "Clientes que no recogen"]) expect(botones().find((b) => b.textContent === x)!.getAttribute("aria-expanded"), x).toBe("false");
+    // Rojo solo dentro de la confirmacion.
+    expect(boton("Borrar sus datos")!.className).not.toContain("danger");
+    rendered!.unmount();
+    fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/policy") ? json({ policy: { umbralNoRecogidos: 2, ventanaDias: 90 } }) : json({ ficha: FICHA })));
+    montar(OWNER);
+    await esperar();
+    expect(marcas()).toEqual([]);
   });
 
   it("marcar como falso llama al endpoint real del pedido y recarga la ficha", async () => {

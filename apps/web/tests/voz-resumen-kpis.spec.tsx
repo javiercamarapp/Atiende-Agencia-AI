@@ -70,7 +70,7 @@ describe("ResumenKpisVoz", () => {
     await montar({ canales: () => res(200, CANALES({ orders: 2, completed: 2, cancelled: 0 }, 4)), voz: () => res(503) });
     const t = texto();
     expect(t).toContain("Todavía no medimos las llamadas en tu cuenta");
-    expect(t).toContain("Todavía no lo medimos.");
+    expect(t).toContain("todavía no lo medimos");
   });
 
   it("singular: 1 llamada, 1 cerrada y 1 cancelado", async () => {
@@ -80,7 +80,7 @@ describe("ResumenKpisVoz", () => {
     expect(t).not.toContain("1 terminadas");
     expect(t).toContain("1 llamada");
     expect(t).not.toContain("1 llamadas");
-    expect(t).toContain("1 cancelado ·");
+    expect(t).toContain("1 cancelado (");
   });
 
   it("un 403 de voz/kpi (rol sin permiso) no se lee como telemetria apagada", async () => {

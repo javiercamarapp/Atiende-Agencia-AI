@@ -20,13 +20,13 @@ for (const vista of [
       await expect(t1).toContainText("Pedido #201");
       await expect(t1).toContainText("4× Taco de pastor");
       await expect(t1).toContainText("2× Coca-Cola");
-      await expect(t1).toContainText("Nuevo total: $190");
+      await expect(t1).toContainText("El total pasa de $100.00 a $190.00");
       await expect(t1).toContainText("Ya está en cocina: quizá no salgan juntos.");
       await expect(t1.getByTestId("cronometro")).toContainText("Hace");
       const t2 = page.getByTestId("tarjeta-agregado-00000000-0000-4000-8000-000000000902");
       await expect(t2.getByTestId("cronometro")).toHaveAttribute("data-nivel", "sin_respuesta"); // 12 min: pasó el plazo de 10
       await expect(t2).toContainText("el dueño y el cliente ya fueron avisados");
-      await expect(page.getByTestId("banner-agregados")).toContainText("2 agregados por validar");
+      await expect(page.getByTestId("pestana-pendientes")).toContainText("2");
       const caja = await page.getByRole("button", { name: "Aceptar agregado al pedido #201" }).boundingBox();
       expect(caja?.height ?? 0).toBeGreaterThanOrEqual(56);
       vigilante.verificar();

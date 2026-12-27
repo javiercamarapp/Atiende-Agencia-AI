@@ -114,7 +114,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
           <p className="li-t" title={target}>{nombre}</p>
           {i?.motivo ? <p className="li-s" title={i.motivo}>{i.motivo}</p> : null}
         </div>
-        <StatusBadge tone={bloqueado ? "danger" : "success"} className="shrink-0">{t(bloqueado ? "superadmin.operacion.int.detenido" : "superadmin.operacion.int.activo")}</StatusBadge>
+        <StatusBadge tone={bloqueado ? "danger" : "neutral"} className="shrink-0">{t(bloqueado ? "superadmin.operacion.int.detenido" : "superadmin.operacion.int.activo")}</StatusBadge>
         <Button variant={bloqueado ? "default" : "outline"} size="sm" className="shrink-0" aria-label={`${verbo(!bloqueado)}: ${nombre}`} onClick={() => abrir({ scope, target, bloquear: !bloqueado })}>
           {verbo(!bloqueado)}
         </Button>
@@ -128,7 +128,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
         <CardTitle>{titulo}</CardTitle>
       </CardHeader>
       <CardContent>
-        {claves.length === 0 ? <p className="text-sm text-muted-foreground">{t("superadmin.operacion.int.vacio")}</p> : <ul className="lista">{claves.map((clave) => fila(scope, clave))}</ul>}
+        {claves.length === 0 ? <p className="text-sm text-muted-foreground">{t("superadmin.operacion.int.vacio")}</p> : <ul className="lista">{[...claves].sort((a, b) => Number(estadoDe(scope, b)?.bloqueado === true) - Number(estadoDe(scope, a)?.bloqueado === true)).map((clave) => fila(scope, clave))}</ul>}
       </CardContent>
     </Card>
   );
@@ -140,8 +140,8 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
       {!datos.disponible && <Callout tone="warning">{t("superadmin.operacion.int.noDisponible")}</Callout>}
 
       {datos.disponible && (
-        <div className="grid items-start gap-3 lg:grid-cols-2">
-          <div className="grid gap-3">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="grid gap-4">
             {grupo(t("superadmin.operacion.int.globales"), "global", datos.catalogo.globales)}
             {grupo(t("superadmin.operacion.int.agentes"), "agente", datos.catalogo.agentes)}
           </div>

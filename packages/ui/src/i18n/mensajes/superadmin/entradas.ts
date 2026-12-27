@@ -13,9 +13,6 @@ export const superadminEntradas = {
   "superadmin.entradas.error.cuenta": "Elige la cuenta.",
   "superadmin.entradas.error.motivo": "El motivo debe tener al menos 20 caracteres.",
   "superadmin.entradas.noDisponible": "Entrar como la cuenta todavía no está disponible en esta base de datos.",
-  "superadmin.entradas.kpi.activas": "Abiertas ahora",
-  "superadmin.entradas.kpi.total": "Entradas en total",
-  "superadmin.entradas.kpi.eventos": "Movimientos registrados",
   "superadmin.entradas.sesiones": "Sesiones",
   "superadmin.entradas.sesiones.vacio": "Todavía nadie ha entrado a una cuenta.",
   "superadmin.entradas.registro": "Registro (no se puede modificar)",
@@ -39,4 +36,7 @@ export const superadminEntradas = {
   "superadmin.entradas.aviso.terminar": "Terminar sesión",
   "superadmin.entradas.aviso.error": "No se pudo terminar la sesión. Sigue abierta; inténtalo de nuevo.",
   "superadmin.entradas.actualizando": "Actualizando…",
+  "superadmin.entradas.abierta": "Abierta ahora",
+  "superadmin.entradas.cuenta": "Abiertas ahora: {activas} · Entradas en total: {total} · Movimientos registrados: {eventos}",
+  "superadmin.entradas.sesiones.sinCerradas": "Todavía no hay entradas cerradas.",
 } as const satisfies ModuloEs;

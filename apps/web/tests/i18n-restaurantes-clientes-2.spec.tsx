@@ -16,7 +16,7 @@ import { PrivacidadPage } from "../src/verticals/restaurantes/pages/Privacidad.t
 import { AUDIT_LOG_ENTITY_TYPE_LABELS } from "../src/verticals/restaurantes/lib/auditoria-client.ts";
 import { formatoDia } from "../src/verticals/restaurantes/voz/formato-kpi.ts";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
-import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -128,18 +128,37 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
   }
 
   it("Turnos en ingles: guardia, campos y botones en ingles; nombres del personal y del turno tal cual", async () => {
-    const { texto, html } = await textoEn(<TurnosPage {...CTX} />);
-    for (const en of ["On call now", "lead", "backup 1", "Starts", "Ends", "Remove shift", "Mon", "Fri", "Add shift", "Save shifts", "Who handles it (in order)"]) expect(texto, en).toContain(en);
-    for (const es of ["De guardia ahora", "principal", "respaldo", "Inicia", "Quitar turno", "Lun", "Agregar turno", "Guardar turnos"]) expect(texto, es).not.toContain(es);
-    expect(texto).toContain("Ana Pech — Turno 1");
+    const { texto: cerrado } = await textoEn(<TurnosPage {...CTX} />);
+    for (const en of ["Answering now", "If there is no answer", "Mon", "Fri", "Add shift"]) expect(cerrado, en).toContain(en);
+    expect(cerrado).toContain("Ana Pech · Turno 1");
+    // Los campos salen al tocar el turno y «Guardar turnos» solo con cambios.
+    const c = rendered!.container;
+    const pulsar = async (texto: string) => {
+      const b = [...c.querySelectorAll("button")].find((x) => x.textContent?.trim() === texto || x.getAttribute("aria-label") === texto);
+      expect(b, texto).toBeDefined();
+      click(b!);
+      await act(async () => {
+        for (let i = 0; i < 4; i++) await flushMicrotasks();
+      });
+    };
+    await pulsar("Edit Turno 1");
+    const { texto: abierto, html } = { texto: c.textContent ?? "", html: c.innerHTML };
+    for (const en of ["Starts", "Ends", "Remove shift", "Who handles it (in order)"]) expect(abierto, en).toContain(en);
+    expect(abierto).not.toContain("Save shifts");
+    await pulsar("Add shift");
+    const texto = c.textContent ?? "";
+    expect(texto).toContain("Save shifts");
+    for (const es of ["Contesta ahora", "Si no contesta", "Inicia", "Quitar turno", "Lun", "Agregar turno", "Guardar turnos", "Descartar"]) expect(texto, es).not.toContain(es);
     expect(html).toContain('aria-label="Shift 1 days"');
     expect(html).not.toMatch(CLAVE_CRUDA);
   });
 
   it("Cierres en ingles: KPIs, canales, pendientes y definiciones en ingles; cifras con formatMoney", async () => {
     const { texto, html } = await textoEn(<CierresPage {...CTX} />);
-    for (const en of ["Daily closeout", "Generate Mar 10", "Closeout for Mar 9, generated automatically", "Average ticket", "1 not picked up", "9 out of 10 in 57 min or less (2 delivered)", "By channel", "Online order (legacy)", "Phone call", "Entered by the team", "Definitions:", "Comparison: Mar 2 (2 orders, $200.00).", "$385.75"]) expect(texto, en).toContain(en);
+    for (const en of ["Daily closeout", "Generate Mar 10", "Closeout for Mar 9, generated automatically", "Average ticket", "1 not picked up", "9 out of 10 in 57 min or less (2 delivered)", "Sales by channel", "Online order (legacy)", "Phone call", "Entered by the team", "How it's counted", "Comparison: Mar 2 (2 orders, $200.00).", "$385.75"]) expect(texto, en).toContain(en);
     for (const es of ["Cierre del día", "Generar", "Ticket promedio", "Por canal", "Llamada", "Capturado por el equipo", "Definiciones", "Comparativo", "pedidos"]) expect(texto, es).not.toContain(es);
+    click([...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "How it's counted")!);
+    expect(document.body.querySelector('[data-testid="notas-definiciones"]')?.textContent).toContain("Definitions:");
     expect(texto).toContain("WhatsApp");
     expect(html).not.toMatch(CLAVE_CRUDA);
   });
@@ -151,7 +170,7 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Auditoria en ingles: filtros, tabla, acciones y conteo en ingles", async () => {
     const { texto, html } = await textoEn(<AuditoriaPage {...CTX} />);
-    for (const en of ["Audit log", "Action type", "From", "To", "Team changes", "When", "Who", "Action", "Field", "Before", "After", "Products", "1 of 30", "Load more"]) expect(texto, en).toContain(en);
+    for (const en of ["Audit log", "Action type", "From", "To", "Team changes", "Products", "1 of 30", "Load more"]) expect(texto, en).toContain(en);
     for (const es of ["Filtros", "Tipo de acción", "Desde", "Cambios del equipo", "Cuándo", "Productos", "Cargar más", " de 30"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Price updated");
     expect(html).not.toMatch(CLAVE_CRUDA);

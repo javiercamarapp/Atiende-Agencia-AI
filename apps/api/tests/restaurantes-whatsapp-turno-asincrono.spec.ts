@@ -78,7 +78,8 @@ describe("webhook de WhatsApp de restaurantes: turno asincrono", () => {
     s.liberar();
     const r = await s.app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload("wamid.1", "Hola")));
     expect(r.status).toBe(200);
-    expect(s.tareas).toHaveLength(0);
+    expect(s.tareas).toHaveLength(1); // solo el barrido de turnos huerfanos: el turno ya termino dentro de la peticion
+    expect(s.vistos).toHaveLength(1);
     // Ola 4 (H2, main): el camino sincrono tambien le pasa al turno el fin de la funcion de 30 s menos el margen de cierre (antes no pasaba ninguno).
     expect(s.vistos).toEqual([{ finTurnoMs: 1_000 + FUNCION_MAX_MS - MARGEN, turnoAsincrono: undefined, mensajes: ["Hola"] }]);
   });
@@ -88,7 +89,8 @@ describe("webhook de WhatsApp de restaurantes: turno asincrono", () => {
     s.liberar();
     const r = await s.app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload("wamid.1", "Hola")));
     expect(r.status).toBe(200);
-    expect(s.tareas).toHaveLength(0);
+    expect(s.tareas).toHaveLength(1); // solo el barrido de turnos huerfanos: el turno ya termino dentro de la peticion
+    expect(s.vistos).toHaveLength(1);
     expect(s.vistos.map((v) => v.turnoAsincrono)).toEqual([undefined]);
   });
 

@@ -16,6 +16,7 @@ import {
   hashearContacto,
   normalizarCorreo,
   normalizarTelefono,
+  procesarMensajeAlta,
   procesarMensajeBaja,
   registrarSupresion,
 } from "../src/supresion/index.ts";
@@ -266,6 +267,33 @@ describe("despacho de correo con la lista de supresion", () => {
     const { repo } = repoCorreo([correo]);
     const resumen = await dispatchPendingEmailJobs(repo, resend, { fetchImpl: fetchOk as unknown as typeof fetch });
     expect(resumen).toEqual({ processed: 1, sent: 1, failed: 0, dead: 0, errors: [], notConfigured: false });
+  });
+});
+
+describe("bajas de una sola organización (208)", () => {
+  const ORG = "00000000-0000-0000-0000-000000000001";
+  const base = { telefono: "+525512345678", origen: "whatsapp.restaurantes", organizationId: ORG, alcance: "organizacion" as const };
+
+  it("el despachador consulta las dos listas con la organización del mensaje y falla cerrado si no puede leer la suya", async () => {
+    const guard = (vigente: unknown) => crearGuardTelefono(new AbortAwareFakeSession([{ match: /esta_suprimido/, respond: () => [{ suprimido: false }] }, { match: /baja_organizacion_vigente/, respond: () => vigente as never }]));
+    expect(await guard([{ r: true }])("+525512345678", ORG)).toBe(true);
+    expect(await guard([{ r: false }])("+525512345678", ORG)).toBe(false);
+    await expect(guard(pgError("40001", "fallo"))("+525512345678", ORG)).rejects.toThrow();
+  });
+
+  it("base sin la 208: la baja cae a la lista de siempre y un ALTA de la app propia no quita ninguna", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const quitar = vi.fn(() => [{ quitada: true }]);
+    const session = new AbortAwareFakeSession([
+      { match: /baja_organizacion_/, respond: () => pgError("42883", "function does not exist") },
+      { match: /registrar_supresion/, respond: () => [{ nueva: true }] },
+      { match: /reactivar_supresion_baja/, respond: quitar },
+    ]);
+    const confirmar = vi.fn(async () => undefined);
+    expect(await procesarMensajeBaja(session, { ...base, texto: "BAJA", confirmar })).toEqual({ manejada: true, resultado: "registrada" });
+    expect(confirmar).toHaveBeenCalledWith("plataforma");
+    expect(await procesarMensajeAlta(session, { ...base, texto: "ALTA", confirmar })).toEqual({ manejada: false, resultado: "sin_baja" });
+    expect(quitar).not.toHaveBeenCalled();
   });
 });
 

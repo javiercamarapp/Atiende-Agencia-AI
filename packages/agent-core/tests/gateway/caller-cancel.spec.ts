@@ -83,7 +83,49 @@ describe('LlmGateway — costo de la pata cancelada', () => {
     expect(await liquidacion('cancelada')).toEqual([0.5]);
   });
 
-  it('un fallo o tope normal sigue liberando la reserva a 0', async () => {
-    expect(await liquidacion('tope')).toEqual([0]);
+  it('un tope de tiempo tambien se liquida al estimado: la peticion ya habia salido', async () => {
+    expect(await liquidacion('tope')).toEqual([0.5]);
+  });
+
+  it('un rechazo del proveedor o una red caida liberan la reserva a 0', async () => {
+    const correr = async (falla: Error): Promise<number[]> => {
+      const base = new InMemoryBudgetLedgerStore();
+      const liquidados: number[] = [];
+      const budgetStore = { reserve: base.reserve.bind(base), settle: async (t: string, id: string, usd: number) => { liquidados.push(usd); return base.settle(t, id, usd); } };
+      const gateway = new LlmGateway({ breaker: new CircuitBreaker(new InMemoryCircuitBreakerStore()), budgetStore, budgetLimits: { maxRunUsd: 100, maxTenantDailyUsd: 100 }, costEstimator: () => 0.5 });
+      gateway.registerLadder('r:rol', [new FakeLlmProvider({ id: 'x', script: () => { throw falla; } })]);
+      await expect(llamar(gateway, new AbortController().signal)).rejects.toThrow();
+      return liquidados;
+    };
+    expect(await correr(Object.assign(new Error('mal'), { status: 422 }))).toEqual([0]);
+    expect(await correr(new Error('ECONNREFUSED'))).toEqual([0]);
+  });
+});
+
+describe('LlmGateway — el circuito es de todas las cuentas', () => {
+  const conFalla = (falla: Error) => {
+    const breaker = new CircuitBreaker(new InMemoryCircuitBreakerStore());
+    const gateway = new LlmGateway({ breaker, budgetStore: new InMemoryBudgetLedgerStore(), budgetLimits: { maxRunUsd: 100, maxTenantDailyUsd: 100 }, costEstimator: () => 0.001 });
+    gateway.registerLadder('r:rol', [new FakeLlmProvider({ id: 'lento', script: () => { throw falla; } })]);
+    return { gateway, breaker };
+  };
+  const conArchivo = (gateway: LlmGateway) =>
+    gateway.complete({ tenantId: 'org-A', runId: 'r', lane: 'interactive', role: 'r:rol', request: { system: 's', messages: [{ role: 'user', content: 'lee', archivos: [{ kind: 'pdf', mimeType: 'application/pdf', data: 'x', filename: 'a.pdf' }] }] } });
+
+  it('rechazos por el contenido y archivos que agotan el tiempo no lo abren', async () => {
+    for (const [falla, correr] of [
+      [Object.assign(new Error('contenido'), { status: 400 }), (g: LlmGateway) => llamar(g, new AbortController().signal)],
+      [Object.assign(new Error('tarde'), { name: 'TimeoutError' }), conArchivo],
+    ] as const) {
+      const { gateway, breaker } = conFalla(falla);
+      for (let i = 0; i < 10; i++) await expect(correr(gateway)).rejects.toThrow();
+      expect(await breaker.getBreakerState('lento')).toBe('closed');
+    }
+  });
+
+  it('un modelo caido (5xx) si lo abre', async () => {
+    const { gateway, breaker } = conFalla(Object.assign(new Error('caido'), { status: 503 }));
+    for (let i = 0; i < 5; i++) await expect(llamar(gateway, new AbortController().signal)).rejects.toThrow();
+    expect(await breaker.getBreakerState('lento')).toBe('open');
   });
 });

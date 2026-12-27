@@ -15,6 +15,7 @@
 // Base sin migrar: las lecturas devuelven "sin configurar" (vacío honesto) y las escrituras
 // responden 503 (`RestaurantesConfigUnavailableError`), nunca 500.
 import { Hono } from "hono";
+import { motorPorTramos } from "@atiende/db";
 import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
@@ -26,6 +27,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { assertNumeroEsDeLaCuenta, MENSAJE_NUMERO_DE_CUENTA } from "./whatsapp-embedded-signup.ts";
 
 const PHONE_NUMBER_ID_RE = /^\d{5,32}$/;
 const PROPINA_POLITICAS: readonly PropinaPolitica[] = ["nunca", "siempre", "solo_tarjeta"];
@@ -178,7 +180,8 @@ export function restaurantesAdminModeloPmRoutes(deps: AppDeps): Hono<CoreAuthHon
   const noDomicilioCategoriaPath = `${noDomicilioPath}/categorias/:categoryId`;
 
   for (const path of [politicaPath, zonasRepartoPath, whatsappPath, coloniasAmbiguasPath, puentesPath, puentePath, noDomicilioPath, noDomicilioProductoPath, noDomicilioCategoriaPath]) {
-    app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+    // Por tramos el del numero: comprobar que es de la cuenta puede preguntarle a Meta.
+    app.use(path, authMiddleware(deps.env), dbSession(path === whatsappPath ? motorPorTramos(deps.engine) : deps.engine), requirePropertyMembership("propertyId"));
   }
 
   /** La sucursal debe existir en ESTA organización y estar dentro del alcance del staff. */
@@ -365,6 +368,9 @@ export function restaurantesAdminModeloPmRoutes(deps: AppDeps): Hono<CoreAuthHon
     if (typeof raw.phoneNumberId !== "string" || !PHONE_NUMBER_ID_RE.test(raw.phoneNumberId)) {
       throw Errors.validation("phoneNumberId inválido -- se esperaban solo dígitos (5 a 32).");
     }
+    // El número compartido de la cuenta no se amarra a una sucursal: todos los chats entrarían como de ella (misma regla que el alta con Meta).
+    if ((await repo.getWhatsappChannelConfig(organizationId)).phoneNumberId === raw.phoneNumberId) throw Errors.conflict(MENSAJE_NUMERO_DE_CUENTA);
+    await assertNumeroEsDeLaCuenta(deps, repo, organizationId, raw.phoneNumberId);
     const anterior = (await repo.listWhatsappBranchChannels(organizationId)).find((n) => n.propertyId === branch.propertyId);
 
     let guardado;

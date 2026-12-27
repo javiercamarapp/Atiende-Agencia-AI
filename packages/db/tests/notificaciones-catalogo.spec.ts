@@ -82,6 +82,12 @@ describe("catalogo de notificaciones", () => {
         const archivo = path.join(REPO, e.productor.archivo);
         expect(existsSync(archivo), `${e.id}: no existe ${e.productor.archivo}`).toBe(true);
         const fuente = readFileSync(archivo, "utf8");
+        // Un aviso que sale de un trigger lo emite la propia migracion: el texto vive en los dos lados y tiene que ser el mismo.
+        if (archivo.endsWith(".sql")) {
+          expect(fuente, e.id).toContain("core.emit_notification(");
+          for (const t of [e.id, e.titulo, e.cuerpo ?? "", e.enlace, e.categoria, e.severidad]) expect(fuente, `${e.id}: la migracion no emite ${t}`).toContain(`'${t}'`);
+          continue;
+        }
         expect(fuente, `${e.id}: ${e.productor.archivo} no emite este evento`).toContain(`"${e.id}"`);
         expect(fuente, `${e.id}: ${e.productor.archivo} no usa emitirNotificacion`).toContain("emitirNotificacion");
       } else {

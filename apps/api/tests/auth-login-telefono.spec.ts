@@ -64,11 +64,25 @@ async function montar(opts: { bandera?: boolean; plantilla?: boolean; pisoMs?: n
   };
 }
 
-async function solicitar(e: Escenario, telefono: string, headers = nuevaIp()) {
-  return e.app.request("/auth/login-telefono/solicitar", jsonRequestInit({ telefono }, headers));
+/** Un navegador: guarda la galleta que le deja el servidor. Por omisión cada escenario usa siempre el mismo. */
+interface Navegador {
+  galleta: string | null;
 }
-async function verificar(e: Escenario, telefono: string, codigo: string, headers = nuevaIp()) {
-  return e.app.request("/auth/login-telefono/verificar", jsonRequestInit({ telefono, codigo }, headers));
+const navegadores = new WeakMap<Escenario, Navegador>();
+function navegadorDe(e: Escenario): Navegador {
+  const n = navegadores.get(e) ?? { galleta: null };
+  navegadores.set(e, n);
+  return n;
+}
+const conGalleta = (n: Navegador, headers: Record<string, string>) => (n.galleta ? { ...headers, cookie: n.galleta } : headers);
+
+async function solicitar(e: Escenario, telefono: string, headers = nuevaIp(), n = navegadorDe(e)) {
+  const r = await e.app.request("/auth/login-telefono/solicitar", jsonRequestInit({ telefono }, conGalleta(n, headers)));
+  n.galleta = r.headers.get("set-cookie")?.split(";")[0] ?? n.galleta;
+  return r;
+}
+async function verificar(e: Escenario, telefono: string, codigo: string, headers = nuevaIp(), n = navegadorDe(e)) {
+  return e.app.request("/auth/login-telefono/verificar", jsonRequestInit({ telefono, codigo }, conGalleta(n, headers)));
 }
 
 describe("bandera y disponibilidad", () => {
@@ -262,7 +276,7 @@ describe("verificar: ciclo del codigo", () => {
     const bueno = e.codigosEnviados().at(-1)!;
     const malo = bueno === "000000" ? "111111" : "000000";
     for (let i = 0; i < 5; i += 1) expect((await verificar(e, TEL_CHOFER, malo)).status).toBe(401);
-    expect((await verificar(e, TEL_CHOFER, bueno)).status).toBe(401);
+    expect([401, 429]).toContain((await verificar(e, TEL_CHOFER, bueno)).status);
   });
 
   it("expira a los 5 minutos", async () => {
@@ -309,6 +323,57 @@ describe("verificar: ciclo del codigo", () => {
     const eventos = JSON.stringify(e.repo.eventosRegistrados());
     expect(eventos).not.toContain("9991230001");
     for (const ev of e.repo.eventosRegistrados()) expect(ev.telefonoHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("los intentos pertenecen al navegador que pidió el código (0123)", () => {
+  const otro = (): Navegador => ({ galleta: null });
+
+  it("un tercero que se equivoca, pide códigos y agota los suyos no gasta el del repartidor ni pausa su número", async () => {
+    const e = await montar();
+    await solicitar(e, TEL_CHOFER);
+    const suyo = e.codigosEnviados().at(-1)!;
+    const tercero = otro();
+    for (let ronda = 0; ronda < 2; ronda += 1) {
+      await solicitar(e, TEL_CHOFER, nuevaIp(), tercero);
+      for (let i = 0; i < 6; i += 1) expect([401, 429]).toContain((await verificar(e, TEL_CHOFER, "000000", nuevaIp(), tercero)).status);
+    }
+    expect((await verificar(e, TEL_CHOFER, suyo)).status).toBe(200);
+    // Ya con sesión previa en ese navegador, vuelve a pedir y entrar aunque el tercero siga insistiendo.
+    expect((await solicitar(e, TEL_CHOFER)).status).toBe(200);
+    expect((await verificar(e, TEL_CHOFER, e.codigosEnviados().at(-1)!)).status).toBe(200);
+  });
+
+  it("el código correcto desde otro navegador, sin galleta o con una galleta inventada responde el mismo 401", async () => {
+    const e = await montar();
+    await solicitar(e, TEL_CHOFER);
+    const codigo = e.codigosEnviados().at(-1)!;
+    const ajeno = otro();
+    await solicitar(e, TEL_NADIE, nuevaIp(), ajeno);
+    for (const n of [ajeno, otro(), { galleta: `atiende_acceso=${"a".repeat(32)}.${"0".repeat(64)}` }]) expect((await verificar(e, TEL_CHOFER, codigo, nuevaIp(), n)).status).toBe(401);
+    expect((await verificar(e, TEL_CHOFER, codigo)).status).toBe(200);
+  });
+
+  it("la galleta es HttpOnly, firmada y de esta ruta, y sale igual exista o no la cuenta", async () => {
+    const e = await montar();
+    for (const tel of [TEL_CHOFER, TEL_NADIE]) {
+      const cabecera = (await solicitar(e, tel, nuevaIp(), otro())).headers.get("set-cookie") ?? "";
+      expect(cabecera).toMatch(/^atiende_acceso=[A-Za-z0-9_-]{32}\.[0-9a-f]{64};/);
+      expect(cabecera).toMatch(/HttpOnly/);
+      expect(cabecera).toMatch(/SameSite=Strict/);
+      expect(cabecera).toMatch(/Path=\/auth\/login-telefono/);
+    }
+  });
+
+  it("los navegadores nuevos comparten un tope por número; quien ya entró no depende de él", async () => {
+    const e = await montar();
+    await solicitar(e, TEL_CHOFER);
+    expect((await verificar(e, TEL_CHOFER, e.codigosEnviados().at(-1)!)).status).toBe(200);
+    const estados: number[] = [];
+    for (let i = 0; i < 9; i += 1) estados.push((await solicitar(e, TEL_CHOFER, nuevaIp(), otro())).status);
+    expect(estados.at(-1)).toBe(429);
+    expect((await solicitar(e, TEL_CHOFER)).status).toBe(200);
+    expect(await e.repo.listarPausas(e.organizationId)).toEqual(new Set([e.choferId]));
   });
 });
 
@@ -446,7 +511,10 @@ describe("alta del telefono por el encargado/admin", () => {
 
   it("el encargado (staff) tambien puede registrar; un repartidor NO (403)", async () => {
     const { ctx, app } = await ctxAdmin();
-    const chofer = ctx.staff.repartidor.id;
+    const chofer = randomUUID();
+    const core = ctx.deps.coreRepo as unknown as import("@atiende/db").InMemoryCoreRepository;
+    core.addStaff({ id: chofer, email: "chofer-a@correo.mx", fullName: "Chofer A", passwordHash: null, createdVia: "seed", emailVerifiedAt: null });
+    core.addMembership({ userId: chofer, organizationId: ctx.organizationId, platformRole: "member", verticalRole: "repartidor", propertyIds: [ctx.propertyIdA] });
     const ok = await app.request(url(ctx.propertyIdA, `miembros/${chofer}/telefono-acceso`), authedJson(ctx.staff.staffSucursalA.token, { telefono: "9997778899" }, "PUT"));
     expect(ok.status).toBe(200);
     const no = await app.request(url(ctx.propertyIdA, `miembros/${chofer}/telefono-acceso`), authedJson(ctx.staff.repartidor.token, { telefono: "9997778898" }, "PUT"));
@@ -465,6 +533,27 @@ describe("alta del telefono por el encargado/admin", () => {
     const malo = await app.request(ruta(ctx.staff.repartidor.id), authedJson(ctx.staff.owner.token, { telefono: "123" }, "PUT"));
     expect(malo.status).toBe(400);
   });
+
+  it("el encargado ve la pausa de un número y la quita; un repartidor no puede y queda en la bitácora sin el número", async () => {
+    const { ctx, app, repo } = await ctxAdmin();
+    const chofer = ctx.staff.repartidor.id;
+    repo.sembrarTelefono(chofer, ctx.organizationId, "+529997778899");
+    const pedir = (i: number) => app.request("/auth/login-telefono/solicitar", jsonRequestInit({ telefono: "9997778899" }, { "x-forwarded-for": `198.51.100.${i}` }));
+    for (let i = 1; i <= 9; i += 1) await pedir(i);
+    expect((await pedir(10)).status).toBe(429);
+    const leer = async () => ((await (await app.request(url(ctx.propertyIdA, "telefonos-acceso"), authedGet(ctx.staff.owner.token))).json()) as { telefonos: Array<{ userId: string; enPausa: boolean }> }).telefonos.find((t) => t.userId === chofer)?.enPausa;
+    expect(await leer()).toBe(true);
+    const ruta = url(ctx.propertyIdA, `miembros/${chofer}/telefono-acceso/quitar-pausa`);
+    expect((await app.request(ruta, authedJson(ctx.staff.repartidor.token, {}, "POST"))).status).toBe(403);
+    expect((await app.request(url(ctx.propertyIdA, `miembros/${ctx.staff.otroOrgOwner.id}/telefono-acceso/quitar-pausa`), authedJson(ctx.staff.owner.token, {}, "POST"))).status).toBe(404);
+    expect((await app.request(ruta, authedJson(ctx.staff.owner.token, {}, "POST"))).status).toBe(200);
+    expect(await leer()).toBe(false);
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await pedir(11)).status).toBe(200);
+    const fila = ctx.restaurantesRepo.auditLog.find((a) => a.action === "staff.telefono_acceso_pausa_quitada");
+    expect(fila).toBeDefined();
+    expect(JSON.stringify(ctx.restaurantesRepo.auditLog)).not.toContain("9997778899");
+  }, 30_000);
 
   it("telefono ya usado por otra cuenta: 409 generico", async () => {
     const { ctx, app, repo } = await ctxAdmin();

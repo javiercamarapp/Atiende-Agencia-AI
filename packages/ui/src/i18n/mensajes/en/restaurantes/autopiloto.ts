@@ -113,4 +113,5 @@ export const restaurantesAutopilotoEn: Traduccion<typeof restaurantesAutopiloto>
   "restaurantes.autopiloto.reglas.completadoAyuda": "They move to Completed.",
   "restaurantes.autopiloto.reglas.topeAyuda": "For a complaint.",
   "restaurantes.autopiloto.reglas.extraAyuda": "Added when demand is high.",
+  "restaurantes.autopiloto.prog.vacioAyuda": "Orders for later wait here until it is time to start cooking.",
 };

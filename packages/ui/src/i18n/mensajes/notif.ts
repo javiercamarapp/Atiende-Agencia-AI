@@ -52,4 +52,6 @@ export const notif = {
   "notif.red.servidor": "El servidor no pudo atender la solicitud. Inténtalo de nuevo.",
   "notif.red.conexion": "No se pudo conectar con el servidor. Verifica tu conexión e inténtalo de nuevo.",
   "notif.red.respuesta": "La respuesta del servidor no es válida.",
+  "notif.grupo.resolver": "Por resolver",
+  "notif.grupo.informar": "Para tu información",
 } as const satisfies ModuloEs;

@@ -166,7 +166,7 @@ describe("<SolicitudesPage />", () => {
     const f = stub({ [`GET ${API}/solicitudes`]: { status: 200, body: { disponible: true, items: [] } } });
     rendered = renderComponent(<SolicitudesPage {...ctx("owner")} fetchImpl={f as unknown as typeof fetch} />);
     await settle();
-    expect(texto()).toContain("Aún no hay solicitudes con este filtro.");
+    expect(texto()).toContain("Aún no hay solicitudes");
     rendered.unmount();
     const sin = stub({ [`GET ${API}/solicitudes`]: { status: 200, body: { disponible: false, motivo: "No disponible aún: 116.", items: [] } } });
     rendered = renderComponent(<SolicitudesPage {...ctx("owner")} fetchImpl={sin as unknown as typeof fetch} />);

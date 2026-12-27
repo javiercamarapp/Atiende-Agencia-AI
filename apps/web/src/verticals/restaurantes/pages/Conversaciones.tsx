@@ -2,9 +2,10 @@
 // responder), devolucion al agente, notas internas, cobertura de turno (quien esta de guardia) y registro de
 // callbacks. Contrato: lib/conversaciones-client.ts. Tres estados honestos: cargando, `disponible: false` (la
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
 import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, notify, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import type { Traductor } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
 import {
   CANAL_LABEL,
@@ -22,7 +23,7 @@ import {
 import type { BandejaWire, BandejaItemWire, ConversacionCanal, DetalleWire, HandoffEstado, RetomarWire } from "../lib/conversaciones-client.ts";
 import { HANDOFF_ESTADO_TONES } from "../lib/status-tones.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
-import { CallbacksPanel } from "./CallbacksPanel.tsx";
+import { CallbacksPanel, duracion } from "./CallbacksPanel.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 
@@ -65,6 +66,22 @@ export function sinRepetir(items: readonly BandejaItemWire[], yaVisibles: readon
   const vistas = new Set(yaVisibles.map(claveItem));
   return items.filter((i) => !vistas.has(claveItem(i)) && Boolean(vistas.add(claveItem(i))));
 }
+
+const LUGAR: Readonly<Partial<Record<HandoffEstado, number>>> = { pendiente: 0, tomada: 1 };
+
+/** Quien espera a una persona va arriba, primero quien lleva más tiempo; luego las tomadas y el resto, en el orden en que llegaron (puro: con test). */
+export function ordenarBandeja(items: readonly BandejaItemWire[]): BandejaItemWire[] {
+  const lugar = (i: BandejaItemWire) => LUGAR[i.estado] ?? 2;
+  return [...items].sort((a, b) => lugar(a) - lugar(b) || (a.estado === "pendiente" && b.estado === "pendiente" ? (a.solicitadaEn ?? a.actividadEn).localeCompare(b.solicitadaEn ?? b.actividadEn) : 0));
+}
+
+/** El orden que ya se ve, con lo nuevo al final: mientras alguien escribe, la lista no se mueve bajo su mano (puro: con test). */
+export function conservarOrden(items: readonly BandejaItemWire[], claves: readonly string[]): BandejaItemWire[] {
+  const lugar = new Map(claves.map((k, i) => [k, i]));
+  return [...items].sort((a, b) => (lugar.get(claveItem(a)) ?? claves.length) - (lugar.get(claveItem(b)) ?? claves.length));
+}
+
+const escribiendo = (): boolean => typeof document !== "undefined" && /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName ?? "");
 
 /** Los avisos de llamadas por devolver abren directo esa pestaña (`?ver=llamadas`). */
 function pestanaDeEnlace(): "bandeja" | "callbacks" {
@@ -175,7 +192,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
         if (cancelado) return;
         recibirPrimera(b);
         marcarNuevos(b.items, false);
-        const primera = b.items[0];
+        const primera = ordenarBandeja(b.items)[0];
         // En escritorio la primera conversacion se abre sola (solo lectura); en el movil la lista va primero.
         if (primera && window.matchMedia?.("(min-width: 1001px)").matches) setSeleccion((x) => x ?? { canal: primera.canal, id: primera.conversationId });
       } catch (err) {
@@ -200,6 +217,14 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
       setError(null);
     },
   });
+
+  const ordenVisto = useRef<readonly string[]>([]);
+  const visibles = useMemo(() => {
+    const todas = [...(data?.items ?? []), ...(mas?.items ?? [])];
+    const orden = escribiendo() && ordenVisto.current.length > 0 ? conservarOrden(todas, ordenVisto.current) : ordenarBandeja(todas);
+    ordenVisto.current = orden.map(claveItem);
+    return orden;
+  }, [data, mas]);
 
   // Sin agente de voz solo hay WhatsApp: ni filtro con una sola opcion ni textos de llamadas. La lista de avisos se queda siempre: ahi deja el
   // agente de WhatsApp las facturas, llegadas y clientes que esperan a una persona.
@@ -242,8 +267,8 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2">
-            <Selector aria-label={t("restaurantes.conversaciones.filtro.estado")} value={estado} onChange={(e) => setEstado(e.target.value as HandoffEstado | "")} wrapperClassName="w-auto min-w-48">
+          <div className={cn("flex gap-2", seleccion && "max-[1000px]:hidden")}>
+            <Selector aria-label={t("restaurantes.conversaciones.filtro.estado")} value={estado} onChange={(e) => setEstado(e.target.value as HandoffEstado | "")} wrapperClassName="min-w-0 max-sm:flex-1 sm:w-auto sm:min-w-48">
               <option value="">{t("restaurantes.conversaciones.filtro.todosEstados")}</option>
               {(Object.keys(ESTADO_LABEL) as HandoffEstado[]).map((e) => (
                 <option key={e} value={e}>
@@ -252,7 +277,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
               ))}
             </Selector>
             {conVoz && (
-              <Selector aria-label={t("restaurantes.conversaciones.filtro.canal")} value={canal} onChange={(e) => setCanal(e.target.value as ConversacionCanal | "")} wrapperClassName="w-auto min-w-48">
+              <Selector aria-label={t("restaurantes.conversaciones.filtro.canal")} value={canal} onChange={(e) => setCanal(e.target.value as ConversacionCanal | "")} wrapperClassName="min-w-0 max-sm:flex-1 sm:w-auto sm:min-w-48">
                 <option value="">{t("restaurantes.conversaciones.filtro.todosCanales")}</option>
                 <option value="whatsapp">{t("restaurantes.conversaciones.canal.whatsapp")}</option>
                 <option value="voz">{t("restaurantes.conversaciones.filtro.llamadas")}</option>
@@ -263,15 +288,33 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
           {error && <EstadoError mensaje={error} onReintentar={recargar} />}
           {!error && data === null && <EstadoCargando lineas={4} />}
           {!error && data && !data.disponible && (
-            <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.noDisponible.titulo")} mensaje={t("restaurantes.conversaciones.noDisponible.mensaje")} />
+            <EstadoVacio imagen="conversacion" titulo={t("restaurantes.conversaciones.noDisponible.titulo")} mensaje={t("restaurantes.conversaciones.noDisponible.mensaje")} />
           )}
-          {!error && data && data.disponible && data.items.length === 0 && <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.vacio.titulo")} mensaje={t("restaurantes.conversaciones.vacio.mensaje")} />}
+          {!error && data && data.disponible && data.items.length === 0 &&
+            (estado === "" && canal === "" ? (
+              <EstadoVacio imagen="conversacion" titulo={t("restaurantes.conversaciones.vacio.titulo")} mensaje={t("restaurantes.conversaciones.vacio.mensaje")} />
+            ) : (
+              <p role="status" className="m-0 flex flex-wrap items-center gap-3 text-ui text-muted-foreground">
+                {t("restaurantes.conversaciones.sinResultados")}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEstado("");
+                    setCanal("");
+                  }}
+                >
+                  {t("restaurantes.conversaciones.quitarFiltros")}
+                </Button>
+              </p>
+            ))}
 
           {!error && data && data.disponible && data.items.length > 0 && (
             <div className="conv">
               <section className={cn("card conv-l", seleccion && "max-[1000px]:hidden")} aria-label={t("restaurantes.conversaciones.lista")}>
                 <ul>
-                  {[...data.items, ...(mas?.items ?? [])].map((i) => (
+                  {visibles.map((i) => (
                     <FilaConversacion key={claveItem(i)} item={i} activa={seleccion?.id === i.conversationId} nueva={conNuevos.has(claveItem(i))} onElegir={() => elegir(i)} />
                   ))}
                 </ul>
@@ -291,7 +334,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
                   <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} borradores={borradores.current} />
                 </div>
               ) : (
-                <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.elige")} mensaje={t("restaurantes.conversaciones.eligeAyuda")} />
+                <EstadoVacio className="max-[1000px]:hidden" icon={MessageSquare} titulo={t("restaurantes.conversaciones.elige")} mensaje={t("restaurantes.conversaciones.eligeAyuda")} />
               )}
             </div>
           )}
@@ -303,6 +346,13 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
       </Tabs>
     </PageContainer>
   );
+}
+
+/** «Hace 12 min»; en el primer minuto, «Ahora». */
+function textoHace(iso: string, t: Traductor): string {
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (!Number.isFinite(min)) return "";
+  return min < 1 ? t("restaurantes.conversaciones.ahora") : t("restaurantes.conversaciones.hace", { tiempo: duracion(min) });
 }
 
 function FilaConversacion({ item, activa, nueva, onElegir }: { item: BandejaItemWire; activa: boolean; nueva: boolean; onElegir: () => void }) {
@@ -317,14 +367,19 @@ function FilaConversacion({ item, activa, nueva, onElegir }: { item: BandejaItem
             {CANAL_LABEL[item.canal]} {item.telefono ? `· ${item.telefono}` : ""}
           </span>
           <span className={cn("block truncate text-ui", nueva ? "font-semibold text-foreground" : "text-foreground/80")}>{item.vistaPrevia || t("restaurantes.conversaciones.sinMensajes")}</span>
-          <span className="li-s mb-1.5 block">
-            {hora(item.actividadEn)}
-            {item.tomadaPorNombre ? t("restaurantes.conversaciones.laTiene", { nombre: item.tomadaPorNombre }) : ""}
-            {item.motivo ? t("restaurantes.conversaciones.motivoFila", { motivo: item.motivo }) : ""}
-          </span>
-          <span className="flex flex-wrap gap-1.5">
+          <span className="li-s mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" title={hora(item.actividadEn)}>
             {nueva && <StatusBadge tone="info">{t("restaurantes.conversaciones.nuevo")}</StatusBadge>}
-            <StatusBadge tone={statusTone(HANDOFF_ESTADO_TONES, item.estado)}>{ESTADO_LABEL[item.estado]}</StatusBadge>
+            {/* Solo quien espera lleva color; lo demás es texto. */}
+            {item.estado === "pendiente" ? (
+              <>
+                <StatusBadge tone={statusTone(HANDOFF_ESTADO_TONES, item.estado)}>{ESTADO_LABEL[item.estado]}</StatusBadge>
+                <span>{textoHace(item.solicitadaEn ?? item.actividadEn, t)}</span>
+              </>
+            ) : (
+              <span>
+                {item.estado === "tomada" && item.tomadaPorNombre ? t("restaurantes.conversaciones.laTieneFila", { nombre: item.tomadaPorNombre }) : ESTADO_LABEL[item.estado]} · {textoHace(item.actividadEn, t)}
+              </span>
+            )}
           </span>
           {esc && <span className="mt-1 block text-xs text-destructive">{esc}</span>}
         </span>

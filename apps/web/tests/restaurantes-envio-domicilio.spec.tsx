@@ -239,4 +239,21 @@ describe("detalle del pedido: renglón de envío", () => {
     await settle();
     expect(rendered!.container.querySelector('[data-testid="detalle-envio"]')).toBeNull();
   });
+
+  it("si se canceló el pedido que pagaba el viaje: lo avisa y al marcarlo revisado se quita sin cambiar el total", async () => {
+    montarDetalle({ ...PEDIDO, total: 160, envio: { monto: 0, distanciaKm: 5.4, conLluvia: false, porRevisar: true } });
+    const fetchDeLectura = globalThis.fetch;
+    const enviados: string[] = [];
+    vi.stubGlobal("fetch", (async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return enviados.push(url), json({ ok: true });
+      return fetchDeLectura(url, init);
+    }) as typeof fetch);
+    await settle();
+    expect(texto()).toContain("Revisa el envío de este pedido");
+    click(boton("Envío revisado")!);
+    await settle();
+    expect(enviados).toEqual(["https://api.test/v1/restaurantes/prop-1/admin/orders/ord-1/envio-revisado"]);
+    expect(texto()).not.toContain("Revisa el envío de este pedido");
+    expect(rendered!.container.querySelector('[data-testid="detalle-total"]')?.textContent).toBe("$160.00");
+  });
 });

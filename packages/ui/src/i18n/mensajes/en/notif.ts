@@ -52,4 +52,6 @@ export const notifEn: Traduccion<typeof notif> = {
   "notif.red.servidor": "The server couldn't handle the request. Try again.",
   "notif.red.conexion": "Couldn't connect to the server. Check your connection and try again.",
   "notif.red.respuesta": "The server's response isn't valid.",
+  "notif.grupo.resolver": "To resolve",
+  "notif.grupo.informar": "For your information",
 };

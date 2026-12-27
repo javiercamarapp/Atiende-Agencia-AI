@@ -121,4 +121,13 @@ export const restaurantesProductosEn: Traduccion<typeof restaurantesProductos> =
   "restaurantes.productos.alias.quitar": "Remove {alias}",
   "restaurantes.productos.alias.vacio": "None yet.",
   "restaurantes.productos.alias.ph": "For example, flautas",
+  "restaurantes.productos.filtro.etiqueta": "Filter the catalog",
+  "restaurantes.productos.filtro.todos": "All",
+  "restaurantes.productos.filtro.agotados": "Sold out",
+  "restaurantes.productos.filtro.vacio": "No products in this filter.",
+  "restaurantes.productos.filtro.quitar": "Clear filters",
+  "restaurantes.productos.col.estado": "Status at this location",
+  "restaurantes.productos.sinCategoriaFila": "No category",
+  "restaurantes.disp.noVende": "Not sold here",
+  "restaurantes.disp.disponibleEn": "Available",
 };

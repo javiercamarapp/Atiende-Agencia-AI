@@ -16,26 +16,33 @@ describe("<CfoOperacion />", () => {
   it("trae entregas, entregas por hora, repartidores, embudo, escalaciones y costo del agente", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
-    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toEqual(["Tiempo de entrega por sucursal", "Tiempo de entrega por hora", "Repartidores", "Cuánto cierra el agente", "Conversaciones que pasaron a una persona", "Costo del agente"]);
-    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/Conversaciones de WhatsApp/);
-    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/Llamadas/);
+    expect(b.qa("[data-testid=chart-card] h3.sec-t").map((h) => h.textContent)).toEqual(["Tiempo de entrega por sucursal", "Entregas tarde por hora", "Cuánto cierra el agente", "Costo del agente"]);
+    for (const x of ["Repartidores", "Conversaciones que pasaron a una persona", "Cierre del agente por sucursal"]) expect(b.qa("[data-testid=plegado] button[aria-expanded=false]").some((p) => p.textContent!.startsWith(x)), x).toBe(true);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/[\d,]+ conversaciones de WhatsApp/);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/[\d,]+ llamadas/);
   });
 
   it("el renglón del conjunto se rotula «Todas» y trae 9 de cada 10", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
-    const conjunto = b.q("tr[data-tipo=conjunto]")!;
-    expect(conjunto.textContent).toMatch(/^Todas.*58 min/);
+    const filas = b.qa("[data-testid=fila-eje]");
+    expect(filas).toHaveLength(8);
+    expect(filas.at(-1)!.textContent).toMatch(/^Todas\d+ a 58 min/);
     expect(b.texto()).not.toContain("p90");
-    expect(b.qa("tr[data-tipo=sucursal]").length).toBe(7);
-    for (const s of b.qa("tr[data-tipo=sucursal]")) expect(s.textContent).not.toContain("Todas");
+    for (const s of filas.slice(0, -1)) expect(s.textContent).not.toContain("Todas");
+    // Sin entregas no hay tramo aunque llegue una mediana; el acento va solo en la que más se retrasa.
+    const galerias = filas.find((f) => f.textContent!.startsWith("Galerías"))!;
+    expect(galerias.textContent).toContain("Sin entregas");
+    expect(galerias.querySelector("[data-testid=eje-tramo]")).toBeNull();
+    expect(b.qa("[data-testid=eje-tramo][data-tono=acento]")).toHaveLength(1);
+    expect(b.q("[data-testid=entregas-titular]")!.textContent).toContain("Altabrisa");
   });
 
   it("Meta sin eventos dice «No medido» y «Meta: no medido», nunca $0; la IA de texto va como «No asignado»", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
     const costo = b.q("[data-testid=costo-agente]")!;
-    const meta = [...costo.children].find((c) => c.textContent?.includes("Mensajes de WhatsApp"))!;
+    const meta = b.qa("[data-testid=costo-agente] li").find((c) => c.textContent?.includes("Mensajes de WhatsApp"))!;
     expect(meta.textContent).toContain("Sin dato");
     expect(meta.textContent).toContain("Sin cobros de Meta registrados");
     expect(meta.textContent).not.toContain("$0");
@@ -47,7 +54,7 @@ describe("<CfoOperacion />", () => {
     const cuerpo = { ...base, costoAgente: { ...base.costoAgente, total: { ...base.costoAgente.total, meta: { valor: 12_345, confianza: "medido", fuente: "x" } } } };
     await b.pintar(CfoOperacion, crearApiCfo({ "GET /operacion": { status: 200, cuerpo } }));
     await listo();
-    const meta = [...b.q("[data-testid=costo-agente]")!.children].find((c) => c.textContent?.includes("Mensajes de WhatsApp"))!;
+    const meta = b.qa("[data-testid=costo-agente] li").find((c) => c.textContent?.includes("Mensajes de WhatsApp"))!;
     expect(meta.textContent).toContain("$123.45");
     expect(meta.textContent).not.toContain("Sin cobros");
   });

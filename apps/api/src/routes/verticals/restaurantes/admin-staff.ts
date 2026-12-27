@@ -45,12 +45,15 @@ import { Errors } from "../../../errors.ts";
 import { readJsonCapped, requestActor } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
-import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { vistaMinimaPii } from "./pii-minimo.ts";
+import { assertAdminGeneral, comparteSucursal, dentroDelAlcance, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 // 7 días: razonable para que quien invita
 // comparta el link sin presión y sin dejarlo abierto indefinidamente.
 const STAFF_INVITE_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 
+/** Invitaciones creadas por persona y por organización: holgado para dar de alta un equipo completo en una tarde. */
+const INVITAR_RATE_LIMIT = { porPersona: 30, porOrganizacion: 60, windowMs: 60 * 60_000 } as const;
 const REENVIO_RATE_LIMIT = { max: 20, windowMs: 5 * 60_000 } as const;
 const INVITACION_NO_ENCONTRADA = "Invitación no encontrada, ya fue usada, o ya estaba revocada.";
 
@@ -74,12 +77,6 @@ export function enmascararCorreoInvitado(email: string): string {
 interface CreateInviteBody {
   readonly email?: unknown;
   readonly verticalRole?: unknown;
-}
-
-/** ¿`sucursales` (null = todas) cabe en el alcance de quien gestiona (null = todas)? Un administrador de sucursal solo gobierna las suyas. */
-function dentroDelAlcance(alcance: readonly string[] | null, sucursales: readonly string[] | null): boolean {
-  if (alcance === null) return true;
-  return sucursales !== null && sucursales.length > 0 && sucursales.every((id) => alcance.includes(id));
 }
 
 /**
@@ -251,6 +248,12 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       throw Errors.staffInviteRolInsuficiente();
     }
 
+    // Cada invitación manda un correo real a un tercero: se acota antes de consultar o escribir nada.
+    const cupo =
+      (await rateLimit(`admin:staff-invitar:${organizationId}:${staffId}`, INVITAR_RATE_LIMIT.porPersona, INVITAR_RATE_LIMIT.windowMs, { category: "admin" })) &&
+      (await rateLimit(`admin:staff-invitar-org:${organizationId}`, INVITAR_RATE_LIMIT.porOrganizacion, INVITAR_RATE_LIMIT.windowMs, { category: "admin" }));
+    if (!cupo) throw Errors.tooManyRequests("Demasiadas invitaciones en poco tiempo. Intenta de nuevo más tarde.");
+
     // Ya es staff de esta organización -> conflicto explícito en vez de una
     // invitación fantasma que nunca podría "vincularse" dos veces al mismo membership.
     //
@@ -409,8 +412,11 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
   app.get(repartidoresPath, async (c) => {
     assertVerticalRole(c, MANAGER_ROLES);
     const organizationId = c.get("organizationId");
-    const members = await deps.coreStaffRepo(c.get("db")).listMembersByVerticalRole(organizationId, "repartidor");
-    return c.json({ repartidores: members.map(serializeMember) });
+    const alcance = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    const members = (await deps.coreStaffRepo(c.get("db")).listMembersByVerticalRole(organizationId, "repartidor")).filter((m) => comparteSucursal(alcance, m.propertyIds));
+    // El correo es con lo que esa persona entra: el mostrador solo necesita reconocerla por su nombre.
+    const minima = vistaMinimaPii(c);
+    return c.json({ repartidores: members.map((m) => ({ ...serializeMember(m), ...(minima ? { email: enmascararCorreoInvitado(m.email) } : {}) })) });
   });
 
   // Hallazgo de auditoría (rubro 15, roles/permisos, severidad MEDIA, "solo
@@ -423,7 +429,9 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
   app.get(miembrosPath, async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
     const organizationId = c.get("organizationId");
-    const members = await deps.coreStaffRepo(c.get("db")).listOrgMembers(organizationId);
+    // Un administrador de sucursal ve a quien puede gestionar (y a sí mismo), no el directorio completo de la organización.
+    const alcance = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    const members = (await deps.coreStaffRepo(c.get("db")).listOrgMembers(organizationId)).filter((m) => m.userId === c.get("userId") || dentroDelAlcance(alcance, m.propertyIds));
     // Perfil de cada `staff` (Encargado por omision, o Cajero). Sin lectura posible (base sin migrar, administrador de una sola sucursal): el panel lo oculta.
     const repo = deps.restaurantesRepo(c.get("db"));
     const perfiles = repo.leerPerfilesOperativos ? await repo.leerPerfilesOperativos(organizationId, members.filter((m) => m.verticalRole === "staff").map((m) => m.userId)) : null;

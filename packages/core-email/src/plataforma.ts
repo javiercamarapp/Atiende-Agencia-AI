@@ -32,7 +32,6 @@ export function correoAlertaPlataforma(a: {
   return componerCorreo(a.titulo, {
     titulo: a.titulo,
     preheader: a.detalle.slice(0, 140),
-    imagen: "alerta",
     etiqueta: SEVERIDAD[a.severidad],
     parrafosHtml: [escapeHtml(a.detalle)],
     ...(a.datos.length > 0 ? { tabla: { filas: a.datos } } : {}),
@@ -69,7 +68,7 @@ export function correoPrueba(c: { readonly organizacion: string; readonly diasAn
   return componerCorreo(asunto, {
     titulo: terminada ? "Tu prueba terminó" : `Tu prueba termina en ${dias}`,
     preheader: "Revisa Plan y uso para elegir el plan de tu cuenta.",
-    imagen: "resumen",
+    imagen: "prueba",
     etiqueta: { texto: "Plan de tu cuenta", color: COLOR_ETIQUETA.ambar },
     parrafosHtml: [`La prueba de <strong>${escapeHtml(c.organizacion)}</strong> ${terminada ? "terminó" : `termina en ${dias}`}. Revisa Plan y uso para elegir el plan de tu cuenta.`],
     tabla: { filas: [{ etiqueta: "Restaurante", valor: c.organizacion }, ...(fecha ? [{ etiqueta: terminada ? "Terminó el" : "Termina el", valor: fecha }] : [])] },

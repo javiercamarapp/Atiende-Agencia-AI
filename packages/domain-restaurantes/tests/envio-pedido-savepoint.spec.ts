@@ -37,6 +37,21 @@ describe("envio por distancia: repositorio Postgres contra la base sin la 115", 
     await expect(s.query("select 1")).resolves.toEqual({ rows: [{ ok: 1 }] });
   });
 
+  it("sin la 209 el envio compartido se guarda igual, el desglose sale sin marca y «revisado» se declara no disponible", async () => {
+    const s = new AbortAwareFakeSession([
+      { match: /sistema_pedido_envio_registrar/, respond: () => [{}] },
+      { match: /sistema_pedido_envio_compartir|pedido_envio_revisado/, respond: () => pgError("42883", "function restaurantes.pedido_envio_revisado(uuid, uuid) does not exist") },
+      { match: /envio_por_revisar_at/, respond: () => pgError("42703", 'column "envio_por_revisar_at" does not exist') },
+      { match: /select id, cargo_envio/, respond: () => [{ id: PEDIDO, cargo_envio: "0.00", envio_distancia_km: "5.40", envio_con_lluvia: false, por_revisar: false }] },
+      { match: /select 1/, respond: () => [{ ok: 1 }] },
+    ]);
+    const repo = new PostgresRestaurantesRepository(s);
+    await expect(repo.registrarEnvioPedido(ORG, PEDIDO, { monto: 0, distanciaKm: 5.4, conLluvia: false, compartidoConPedido: SUC })).resolves.toBeUndefined();
+    expect(await repo.listOrderEnvioInfo(ORG, [PEDIDO])).toEqual([{ orderId: PEDIDO, monto: 0, distanciaKm: 5.4, conLluvia: false }]);
+    await expect(repo.marcarEnvioRevisado(ORG, PEDIDO)).rejects.toBeInstanceOf(RestaurantesConfigUnavailableError);
+    await expect(s.query("select 1")).resolves.toEqual({ rows: [{ ok: 1 }] });
+  });
+
   it("registrarEnvioPedido no hace nada sin la funcion y deja la sesion utilizable (el pedido ya creado no se pierde)", async () => {
     const s = new AbortAwareFakeSession([{ match: /sistema_pedido_envio_registrar/, respond: () => pgError("42883", "function does not exist") }, { match: /select 1/, respond: () => [{ ok: 1 }] }]);
     await expect(new PostgresRestaurantesRepository(s).registrarEnvioPedido(ORG, PEDIDO, { monto: 47, distanciaKm: 4.6, conLluvia: false })).resolves.toBeUndefined();

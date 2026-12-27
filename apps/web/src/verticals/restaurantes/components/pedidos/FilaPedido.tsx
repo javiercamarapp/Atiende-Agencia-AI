@@ -2,18 +2,19 @@
 // —incidencia, ticket, historial, cancelar— vive en «Más». Las transiciones ofrecidas son las de la máquina de estados real.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Bike, ChefHat, CheckCircle2, Ellipsis, Eye, History, Printer, ShoppingBag, Truck, X } from "lucide-react";
+import { AlertTriangle, Bike, ChefHat, CheckCircle2, Clock, Ellipsis, Eye, History, Printer, ShoppingBag, Truck, X } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Selector, StatusBadge, cn, statusTone, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
-import { fechaCortaHoraEsMx, hora24EsMx } from "../../../../lib/formato-fecha.ts";
+import { fechaAnioHoraEsMx, hora24EsMx } from "../../../../lib/formato-fecha.ts";
 import { idCortoPedido, nextStatusesForCanal, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary, RepartidorSugerido } from "../../lib/orders-client.ts";
-import { ETIQUETA_ESTADO_COMANDA, TONO_ESTADO_COMANDA, etiquetaInsigniaPedido } from "../../lib/pos-comandas-client.ts";
+import { ETIQUETA_ESTADO_COMANDA, etiquetaInsigniaPedido } from "../../lib/pos-comandas-client.ts";
 import type { EstadoComandaWire } from "../../lib/pos-comandas-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
-import { montoFila } from "./formato.ts";
+import { ETIQUETA_SEMAFORO } from "../../lib/semaforo.ts";
+import { montoFila, resumenProductos, tiempoDePedido } from "./formato.ts";
 import { BotonesTransferencia, InsigniaTransferencia, transferenciaPorRevisar } from "./Transferencia.tsx";
 import type { DecisionTransferencia } from "./Transferencia.tsx";
 
@@ -28,6 +29,8 @@ export interface FilaPedidoProps {
   readonly seleccionado: boolean;
   readonly ahoraMs: number;
   readonly orgSlug: string;
+  /** Sucursal en la que está la persona: el renglón solo nombra la suya cuando es otra. */
+  readonly nombreSucursal?: string | undefined;
   readonly repartidores: readonly RepartidorMember[] | null;
   readonly sugerido?: RepartidorSugerido | undefined;
   readonly comandaEstado?: EstadoComandaWire | undefined;
@@ -63,6 +66,8 @@ export function FilaPedido(props: FilaPedidoProps) {
   const marcas = proximos.filter((s) => s !== "en_camino" && s !== "cancelado" && s !== "problema");
   const repartidor = order.assignedRepartidorId ? repartidores?.find((r) => r.id === order.assignedRepartidorId) : undefined;
   const demorado = esDemorado(order, ahoraMs);
+  const { texto: haceCuanto, semaforo } = tiempoDePedido(order, ahoraMs);
+  const productos = resumenProductos(order.items);
   const etiquetaConfirmar = t(order.status === "preparando" ? "restaurantes.pedidos.fila.confirmarEnvio" : "restaurantes.pedidos.fila.asignar");
 
   const alAsignar = (): void => {
@@ -89,19 +94,25 @@ export function FilaPedido(props: FilaPedidoProps) {
       </span>
       <div className="min-w-0">
         <div className="ped-t">
-          <button type="button" onClick={(e) => { detener(e); props.onAbrir(order); }} className="max-w-full truncate text-left hover:underline" aria-label={t("restaurantes.pedidos.fila.abrir", { cliente: order.customerName })}>
+          <button type="button" onClick={(e) => { detener(e); props.onAbrir(order); }} className="max-w-full truncate text-left hover:underline [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:py-3" aria-label={t("restaurantes.pedidos.fila.abrir", { cliente: order.customerName })}>
             {order.customerName}
           </button>
           <StatusBadge tone={statusTone(ORDER_STATUS_TONES, order.status)} data-testid={`estado-${order.id}`}>
             {ORDER_STATUS_LABELS[order.status]}
           </StatusBadge>
           <InsigniaTransferencia order={order} />
+          {order.envio?.porRevisar && (
+            <StatusBadge tone="warning" data-testid={`envio-por-revisar-${order.id}`}>
+              {t("restaurantes.pedidos.fila.envioPorRevisar")}
+            </StatusBadge>
+          )}
           {comandaEstado ? (
-            <Link to={`/restaurantes/${props.orgSlug}/comandas-pos`} onClick={detener} title={t("restaurantes.pedidos.fila.comandaPos", { estado: ETIQUETA_ESTADO_COMANDA[comandaEstado] })} data-testid={`comanda-pos-${order.id}`}>
-              <StatusBadge tone={TONO_ESTADO_COMANDA[comandaEstado]}>{etiquetaInsigniaPedido(comandaEstado)}</StatusBadge>
+            <Link to={`/restaurantes/${props.orgSlug}/comandas-pos`} onClick={detener} className="toque inline-flex min-h-6 items-center" title={t("restaurantes.pedidos.fila.comandaPos", { estado: ETIQUETA_ESTADO_COMANDA[comandaEstado] })} data-testid={`comanda-pos-${order.id}`}>
+              <StatusBadge tone={comandaEstado === "fallida" ? "danger" : "neutral"} dot={comandaEstado === "fallida"}>{etiquetaInsigniaPedido(comandaEstado)}</StatusBadge>
             </Link>
           ) : null}
         </div>
+        {productos ? <p className="truncate text-ui text-foreground" title={productos} data-testid={`productos-${order.id}`}>{productos}</p> : null}
         <div className="ped-s">
           <span>
             {/* El folio es lo que la gente dice en voz alta; el id corto solo sale cuando el pedido no tiene folio. */}
@@ -109,7 +120,7 @@ export function FilaPedido(props: FilaPedidoProps) {
           </span>
           {order.canal ? <span data-testid={`canal-${order.id}`}>{t(order.canal === "recoger" ? "restaurantes.canal.recoger" : "restaurantes.canal.domicilio")}</span> : null}
           {order.customerAddress ? <span className="max-w-full truncate">{order.customerAddress}</span> : null}
-          {order.branch ? <span>{order.branch}</span> : null}
+          {order.branch && order.branch !== props.nombreSucursal ? <span>{order.branch}</span> : null}
           {order.horaRecogida ? <span data-testid={`recoger-${order.id}`}>{t("restaurantes.pedidos.fila.recogeA", { hora: hora24EsMx(order.horaRecogida) })}</span> : null}
           {order.listoAt && order.status === "preparando" ? (
             <span className="font-semibold text-success" data-testid={`listo-${order.id}`}>
@@ -133,7 +144,11 @@ export function FilaPedido(props: FilaPedidoProps) {
       <div className="ped-a" onClick={detener}>
         <div className="ped-m max-[860px]:mr-0 max-[860px]:flex max-[860px]:w-full max-[860px]:items-baseline max-[860px]:justify-between">
           <b className="tabular-nums">{montoFila(order.total)}</b>
-          <span>{fechaCortaHoraEsMx(order.createdAt)}</span>
+          <span title={fechaAnioHoraEsMx(order.createdAt)} data-testid={`hace-${order.id}`} data-semaforo={semaforo ?? undefined} className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular-nums", semaforo === "rojo" ? "font-semibold !text-destructive" : semaforo === "amarillo" && "font-semibold !text-warning")}>
+            {semaforo === "rojo" ? <AlertTriangle className="size-3.5" aria-hidden="true" /> : semaforo === "amarillo" ? <Clock className="size-3.5" aria-hidden="true" /> : null}
+            {haceCuanto}
+            {semaforo === "rojo" || semaforo === "amarillo" ? <span className="sr-only"> · {ETIQUETA_SEMAFORO[semaforo]}</span> : null}
+          </span>
         </div>
         {/* Ancho fijo en escritorio: con uno o dos botones, los montos de todas las filas quedan en la misma columna. */}
         <div className="flex flex-wrap items-center gap-1.5 min-[861px]:w-[326px] min-[861px]:justify-end">

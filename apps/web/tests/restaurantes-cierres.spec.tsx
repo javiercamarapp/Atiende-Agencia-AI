@@ -7,7 +7,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { CierresPage } from "../src/verticals/restaurantes/pages/Cierres.tsx";
 import { click, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
-import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
+import { prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 beforeAll(prepararJsdomParaRadix);
 
@@ -148,7 +148,7 @@ describe("<CierresPage />", () => {
       [`GET ${BASE}?tipo=semana`]: { status: 200, body: lista({ tipo: "semana", cierres: [semana] }) },
     });
     await pintar(fetchMock);
-    elegirValor(rendered!.container.querySelector("#tipo-cierre") as HTMLElement, "semana");
+    click(rendered!.container.querySelector("input[name=tipo-cierre][value=semana]")!);
     await settle();
     expect(fetchMock).toHaveBeenLastCalledWith(`${BASE}?tipo=semana`, expect.anything());
     expect(texto()).toContain("Resumen de la semana del");
@@ -162,11 +162,14 @@ describe("<CierresPage />", () => {
     const otro = cierre({ id: "c0", fechaInicio: "2026-03-08", fechaFin: "2026-03-08", ventasCentavos: 99900, pedidos: 9, ticketPromedioCentavos: 11100 });
     await pintar(stub({ [`GET ${BASE}?tipo=dia`]: { status: 200, body: lista({ cierres: [cierre(), otro] }) } }));
     expect(rendered!.container.querySelector("[data-testid=cierre-detalle]")!.getAttribute("data-cierre-id")).toBe("c1");
-    const ver = Array.from(rendered!.container.querySelectorAll("tr[data-cierre='2026-03-08'] button"))[0]!;
+    const ver = Array.from(rendered!.container.querySelectorAll("li[data-cierre='2026-03-08'] button"))[0]!;
     click(ver);
     await settle();
     expect(rendered!.container.querySelector("[data-testid=cierre-detalle]")!.getAttribute("data-cierre-id")).toBe("c0");
     expect(texto()).toContain("$999.00");
+    // Una sola tarjeta oscura y el elegido marcado en la lista.
+    expect(rendered!.container.querySelectorAll(".card.dark")).toHaveLength(1);
+    expect(ver.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("base sin migrar (disponible=false o 503): estado honesto, sin cifras", async () => {

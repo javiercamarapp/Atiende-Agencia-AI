@@ -2,7 +2,7 @@
 // para el grupo (sin PII por omision), la validacion de umbrales, la medicion, el estado de la vigilancia, el plazo de escalacion, los barridos con
 // el productor de notificaciones y la base SIN migrar con AbortAwareFakeSession (estado abortado real).
 import { describe, expect, it } from "vitest";
-import { mensajeGrupoRepartidores, montoGrupo, type DatosMensajeGrupo } from "../src/reparto/mensaje-grupo.ts";
+import { coloniaSinDomicilio, mensajeGrupoRepartidores, montoGrupo, type DatosMensajeGrupo } from "../src/reparto/mensaje-grupo.ts";
 import {
   RepartoParametrosError,
   RepartoSinAccesoError,
@@ -55,6 +55,11 @@ describe("mensajeGrupoRepartidores", () => {
     expect(m).toContain("Envío: $35");
     expect(m).toContain("Cliente: Ana Ficticia");
     expect(m).toContain("Dirección: Calle 10 x 5");
+  });
+
+  it("sin datos completos, una colonia que trae la calle pegada sale sola; las que llevan numero en el nombre no cambian", () => {
+    expect(mensajeGrupoRepartidores({ ...BASE, colonia: "Centro calle 60 123 entre 45 y 47" }).split("\n")[0]).toMatch(/PARA CENTRO \$/);
+    for (const [dada, sale] of [["Itzimná C.P. 97100", "Itzimná"], ["Las Américas 123 x 45", "Las Américas"], ["Pacabtún 12 x 45 y 47", "Pacabtún"], ["5 de Febrero", "5 de Febrero"], ["Vergel 2", "Vergel 2"], ["Casa Blanca", "Casa Blanca"], ["Avenida Alemán", "Avenida Alemán"], ["", null]] as const) expect(coloniaSinDomicilio(dada), dada).toBe(sale);
   });
 
   it("formas de pago: terminal, transferencia verificada (no cobrar) o por confirmar; sin colonia lo dice", () => {

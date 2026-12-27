@@ -7,7 +7,6 @@ export const restaurantesHistorialEn: Traduccion<typeof restaurantesHistorial> =
   "restaurantes.historial.periodo.7": "Last 7 days",
   "restaurantes.historial.periodo.30": "Last 30 days",
   "restaurantes.historial.periodo.90": "Last 90 days",
-  "restaurantes.historial.periodo.personalizado": "Custom",
   "restaurantes.historial.errorCargar": "Couldn't load the history.",
   "restaurantes.historial.errorCerrar": "Couldn't close the order.",
   "restaurantes.historial.errorIncidencia": "Couldn't record the issue.",
@@ -42,8 +41,9 @@ export const restaurantesHistorialEn: Traduccion<typeof restaurantesHistorial> =
   "restaurantes.historial.col.sucursal": "Branch",
   "restaurantes.historial.col.monto": "Amount",
   "restaurantes.historial.col.estado": "Status",
-  "restaurantes.historial.col.fecha": "Date",
   "restaurantes.historial.col.acciones": "Actions",
   "restaurantes.historial.cerrar": "Close (completed)",
   "restaurantes.historial.cargarMas": "Load more",
+  "restaurantes.historial.periodo.elegir": "Choose dates",
+  "restaurantes.historial.col.hora": "Time",
 };

@@ -137,8 +137,8 @@ export function Heatmap({ celdas, etiquetasFilas: etiquetasFilasProp, filas = 7,
   if (conDato.length === 0) return <SinDatos texto={sinDatos} />;
   const max = Math.max(...conDato.map((c) => c.valor), 0);
   const porClave = new Map(conDato.map((c) => [`${c.fila}:${c.columna}`, c.valor] as const));
-  // El SVG nunca baja de 56rem (896 px) y su viewBox mide 896: escala >= 1, asi 11 unidades = >= 11 px (R17).
-  const IZQ = Math.max(32, Math.ceil(6.5 * Math.max(...etiquetasFilas.map((e) => e.length))) + 8);
+  // El SVG nunca baja de 56rem (896 px) y su viewBox mide 896: escala >= 1, asi 12 unidades = >= 12 px.
+  const IZQ = Math.max(32, Math.ceil(7 * Math.max(...etiquetasFilas.map((e) => e.length))) + 8);
   const TOP = 18;
   const LADO = 34;
   const ALTO = 20;
@@ -148,18 +148,18 @@ export function Heatmap({ celdas, etiquetasFilas: etiquetasFilasProp, filas = 7,
   const pico = conDato.reduce((m, c) => (c.valor > m.valor ? c : m), conDato[0]!);
   const etiqueta = ariaLabel ?? t("graficas.calor.aria", { metrica, maximo: formato(pico.valor), dia: etiquetasFilas[pico.fila] ?? t("graficas.calor.dia"), hora: String(pico.columna) });
   return (
-    <div data-testid="heatmap" className="overflow-x-auto">
+    <div data-testid="heatmap" className="overflow-x-auto" role="group" aria-label={metrica} tabIndex={0}>
       <svg viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} className="block h-auto min-w-[56rem] w-full">
         {Array.from({ length: columnas }, (_, c) =>
           c % 3 === 0 ? (
-            <text key={`h${c}`} x={IZQ + c * (LADO + GAP) + LADO / 2} y={12} textAnchor="middle" fontSize={11} fill={TENUE}>
+            <text key={`h${c}`} x={IZQ + c * (LADO + GAP) + LADO / 2} y={12} textAnchor="middle" fontSize={12} fill={TENUE}>
               {c}
             </text>
           ) : null,
         )}
         {Array.from({ length: filas }, (_, f) => (
           <g key={`f${f}`}>
-            <text x={IZQ - 6} y={TOP + f * (ALTO + GAP) + ALTO / 2 + 3.5} textAnchor="end" fontSize={11} fill={TENUE}>
+            <text x={IZQ - 6} y={TOP + f * (ALTO + GAP) + ALTO / 2 + 3.5} textAnchor="end" fontSize={12} fill={TENUE}>
               {etiquetasFilas[f] ?? String(f + 1)}
             </text>
             {Array.from({ length: columnas }, (_, c) => {
@@ -195,10 +195,12 @@ export function Heatmap({ celdas, etiquetasFilas: etiquetasFilasProp, filas = 7,
 
 export interface PasoCascada {
   readonly etiqueta: string;
-  /** Monto con signo POSITIVO en magnitud; `tipo` dice si suma, resta o es un total. `null` = sin dato. */
+  /** `resta`: magnitud en positivo. `total`: con su signo (una pérdida llega negativa). `null` = sin dato. */
   readonly valor: number | null;
-  /** `total` = barra que parte de 0 (bruta, neta); `resta` = baja desde el total corriente. */
+  /** `total` = barra que parte de 0 (bruta, neta, resultado); `resta` = baja desde el total corriente. */
   readonly tipo: "total" | "resta";
+  /** Qué decir cuando no hay dato («falta la nómina»); sin él, «—». */
+  readonly textoSinDato?: string;
 }
 
 export interface CascadaProps {
@@ -209,47 +211,50 @@ export interface CascadaProps {
 }
 
 /**
- * Bruta → descuentos → compensaciones → neta → IVA → sin IVA. Las barras de resta flotan desde el total corriente en tono recesivo y
- * con su signo («−») y etiqueta; los totales parten de 0. Un paso sin dato dice «—» y no dibuja barra.
+ * Bruta → descuentos → compensaciones → neta → IVA → sin IVA. Las restas flotan desde el total corriente, con su signo («−»); los totales
+ * parten de 0 y pueden quedar del otro lado: la escala incluye los negativos y la línea del cero se ve. El acento va solo en el último
+ * total. Un paso sin dato lo dice y no dibuja barra.
  */
 export function Cascada({ pasos, formato = fmtDefecto, ariaLabel, sinDatos }: CascadaProps) {
   const t = useT(graficas);
-  const medibles = pasos.filter((p) => p.valor !== null && Number.isFinite(p.valor));
-  if (medibles.length === 0) return <SinDatos texto={sinDatos} />;
-  const max = Math.max(...medibles.map((p) => Math.abs(p.valor as number)), 1);
+  const medible = (v: number | null): v is number => v !== null && Number.isFinite(v);
+  if (!pasos.some((p) => medible(p.valor))) return <SinDatos texto={sinDatos} />;
   let corriente = 0;
   const filas = pasos.map((p) => {
-    if (p.valor === null || !Number.isFinite(p.valor)) return { ...p, ini: 0, fin: 0, medible: false as const };
-    const v = Math.abs(p.valor);
-    if (p.tipo === "total") {
-      corriente = v;
-      return { ...p, ini: 0, fin: v, medible: true as const };
-    }
-    const ini = Math.max(0, corriente - v);
-    const fila = { ...p, ini, fin: corriente, medible: true as const };
-    corriente = ini;
-    return fila;
+    if (!medible(p.valor)) return { ...p, tramo: null };
+    const desde = p.tipo === "total" ? 0 : corriente;
+    corriente = p.tipo === "total" ? p.valor : corriente - Math.abs(p.valor);
+    return { ...p, tramo: [Math.min(desde, corriente), Math.max(desde, corriente)] as const };
   });
-  const resumen = pasos.map((p) => `${p.etiqueta}: ${p.valor === null ? t("graficas.sinDato") : `${p.tipo === "resta" ? t("graficas.menos") : ""}${formato(Math.abs(p.valor))}`}`).join("; ");
+  const tramos = filas.flatMap((f) => f.tramo ?? []);
+  const min = Math.min(0, ...tramos);
+  const rango = Math.max(0, ...tramos) - min || 1;
+  const pct = (v: number) => ((v - min) / rango) * 100;
+  const ultimoTotal = filas.reduce((u, f, i) => (f.tipo === "total" && f.tramo ? i : u), -1);
+  const negativo = (p: PasoCascada) => p.tipo === "resta" || (p.valor ?? 0) < 0;
+  const cifra = (p: PasoCascada, menos: string) => (medible(p.valor) ? `${negativo(p) ? menos : ""}${formato(Math.abs(p.valor))}` : null);
+  const resumen = pasos.map((p) => `${p.etiqueta}: ${cifra(p, t("graficas.menos")) ?? p.textoSinDato ?? t("graficas.sinDato")}`).join("; ");
   return (
-    <div data-testid="cascada" role="group" aria-label={ariaLabel ?? t("graficas.cascada.aria", { resumen })} className="space-y-2">
-      {filas.map((f) => (
-        <div key={f.etiqueta} data-testid="cascada-paso" data-tipo={f.tipo} className="flex items-center gap-3">
-          <div className="w-32 shrink-0 text-right text-xs text-muted-foreground sm:w-44" title={f.etiqueta}>
-            {f.etiqueta}
+    <div className="eje-caja">
+      <div data-testid="cascada" role="group" aria-label={ariaLabel ?? t("graficas.cascada.aria", { resumen })} className="eje cascada">
+        {filas.map((f, i) => (
+          <div key={f.etiqueta} data-testid="cascada-paso" data-tipo={f.tipo} className={cn("eje-f", i === ultimoTotal && "on")}>
+            <span className="eje-n">{f.etiqueta}</span>
+            <span className={cn("eje-v", !f.tramo && "sd")}>{cifra(f, "−") ?? f.textoSinDato ?? SIN_DATO}</span>
+            <span className="eje-t" aria-hidden="true">
+              {f.tramo ? (
+                <i
+                  data-testid="cascada-barra"
+                  className="eje-b"
+                  data-tono={i === ultimoTotal ? "acento" : f.tipo === "total" ? "suave" : "resta"}
+                  style={{ left: `${Math.min(pct(f.tramo[0]), 99.2)}%`, width: `${Math.max(pct(f.tramo[1]) - pct(f.tramo[0]), 0.8)}%` }}
+                />
+              ) : null}
+              {min < 0 ? <i data-testid="cascada-cero" className="eje-cero" style={{ left: `${pct(0)}%` }} /> : null}
+            </span>
           </div>
-          <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-sunken" aria-hidden="true">
-            {f.medible && (
-              <div
-                data-testid="cascada-barra"
-                className={cn("absolute inset-y-0 rounded-md", f.tipo === "total" ? "bg-primary" : "bg-muted-foreground/40")}
-                style={{ left: `${(f.ini / max) * 100}%`, width: `${Math.max(((f.fin - f.ini) / max) * 100, 0.8)}%` }}
-              />
-            )}
-          </div>
-          <div className="w-24 shrink-0 text-right text-xs font-medium tabular-nums">{!f.medible ? SIN_DATO : `${f.tipo === "resta" ? "−" : ""}${formato(Math.abs(f.valor as number))}`}</div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -290,7 +295,7 @@ export function RankingBarras({ filas, formato = fmtDefecto, etiquetaOutlier, ar
             {f.etiqueta}
           </span>
           <span className="h-5 flex-1 overflow-hidden rounded-md bg-sunken" aria-hidden="true">
-            {f.valor !== null && <span data-testid="ranking-barra" className="block h-full rounded-md bg-primary motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${Math.max(0, (Math.abs(f.valor) / max) * 100)}%` }} />}
+            {f.valor !== null && <span data-testid="ranking-barra" className="block h-full rounded-md bg-primary" style={{ width: `${Math.max(0, (Math.abs(f.valor) / max) * 100)}%` }} />}
           </span>
           <span className="w-20 shrink-0 text-right text-xs font-medium tabular-nums">{f.valor === null ? SIN_DATO : formato(f.valor)}</span>
           <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:block">{f.participacionPct == null ? "" : `${f.participacionPct} %`}</span>

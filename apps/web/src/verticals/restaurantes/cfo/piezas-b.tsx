@@ -1,6 +1,7 @@
 // CFO-08 · piezas compartidas de las pestañas Clientes, Platillos, Patrones, Operación y SoftRestaurant.
-import { ClipboardList } from "lucide-react";
-import { Barras, Button, idiomaActivo, traductorActivo } from "@atiende/ui";
+import type { ReactNode } from "react";
+import { ChevronRight, ClipboardList } from "lucide-react";
+import { Barras, Button, CeldaConBarra, cn, idiomaActivo, traductorActivo } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import type { FiltrosCfo } from "./filtros-url.ts";
@@ -30,9 +31,6 @@ export function mesCorto(iso: string): string {
   return m ? `${(idiomaActivo() === "en" ? MESES_CORTOS_EN : MESES_CORTOS)[Number(m[2]) - 1] ?? m[2]} ${m[1]}` : iso;
 }
 
-/** Tarjeta de cifra DENTRO de otra tarjeta: superficie plana, para no encimar un recuadro en otro. */
-export const CIFRA_PLANA = "border-0 bg-canvas shadow-none";
-
 export interface PuntoBarra {
   readonly etiqueta: string;
   /** null = sin dato: la barra no se dibuja y el globo lo dice. */
@@ -40,7 +38,7 @@ export interface PuntoBarra {
 }
 
 /** Barras verticales con su rótulo abajo. Con un solo punto no hay nada que comparar: se escribe la cifra. */
-export function BarrasCfo({ datos, formato, sinDatos }: { readonly datos: readonly PuntoBarra[]; readonly formato: (v: number) => string; readonly sinDatos: string }) {
+export function BarrasCfo({ datos, formato, sinDatos, hi, alto = 150 }: { readonly datos: readonly PuntoBarra[]; readonly formato: (v: number) => string; readonly sinDatos: string; /** Barra con el acento. */ readonly hi?: number; readonly alto?: number }) {
   const conDato = datos.filter((d) => d.valor !== null);
   if (conDato.length === 0 || conDato.every((d) => d.valor === 0)) {
     return (
@@ -60,8 +58,76 @@ export function BarrasCfo({ datos, formato, sinDatos }: { readonly datos: readon
   }
   return (
     <div data-testid="bar-chart">
-      <Barras valores={datos.map((d) => d.valor ?? 0)} etiquetas={datos.map((d) => d.etiqueta)} textos={datos.map(texto)} alto={150} aria={tr("restaurantes.cfo.graficaAria", { resumen: datos.map(texto).join("; ") })} />
+      <Barras valores={datos.map((d) => d.valor ?? 0)} etiquetas={datos.map((d) => d.etiqueta)} textos={datos.map(texto)} hi={hi} alto={alto} aria={tr("restaurantes.cfo.graficaAria", { resumen: datos.map(texto).join("; ") })} />
     </div>
+  );
+}
+
+export interface RenglonCfo {
+  readonly id: string;
+  readonly etiqueta: string;
+  readonly sub?: string;
+  readonly valor: number | null;
+  readonly texto: string;
+  /** Abre los pedidos que respaldan la cifra. */
+  readonly onClick?: () => void;
+  readonly ariaLabel?: string;
+}
+
+/** Renglones con su cifra y, con `barra`, su tamaño frente al mayor (el mayor lleva el acento). El renglón abre sus pedidos. */
+export function RenglonesCfo({ filas, aria, sinDatos, barra = false, max: tope }: { readonly filas: readonly RenglonCfo[]; readonly aria: string; readonly sinDatos?: string; readonly barra?: boolean; /** Escala fija de la barra (100 en porcentajes); sin ella, el mayor. */ readonly max?: number }) {
+  if (filas.length === 0) {
+    return (
+      <p role="status" data-testid="grafica-sin-datos" className="py-6 text-center text-xs text-faint">
+        {sinDatos}
+      </p>
+    );
+  }
+  const mayor = Math.max(...filas.map((f) => f.valor ?? 0), 0);
+  const primera = filas.findIndex((f) => f.valor === mayor && mayor > 0);
+  const conEnlace = filas.some((f) => f.onClick);
+  return (
+    <ul className="lista" aria-label={aria} data-testid="renglones-cfo">
+      {filas.map((f, i) => {
+        const cuerpo = (
+          <>
+            <span className="sp">
+              <span className="li-t block text-ui">{f.etiqueta}</span>
+              {f.sub ? <span className="li-s block">{f.sub}</span> : null}
+            </span>
+            <span className="shrink-0 text-right text-ui font-semibold tabular-nums text-foreground [&_.celda-barra]:min-w-24">
+              {barra ? <CeldaConBarra valor={f.valor} max={tope ?? mayor} texto={f.texto} resaltada={i === primera} /> : f.texto}
+            </span>
+          </>
+        );
+        return (
+          <li key={f.id} data-testid="renglon-cfo" className="border-b border-border last:border-0">
+            {f.onClick ? (
+              <button type="button" onClick={f.onClick} aria-label={f.ariaLabel ? `${f.ariaLabel}: ${f.texto}` : undefined} className="li min-h-11 w-full border-0 text-left hover:[&_.li-t]:underline">
+                {cuerpo}
+                <ChevronRight aria-hidden="true" />
+              </button>
+            ) : (
+              <div className={cn("li min-h-11 border-0", conEnlace && "pr-[30px]")}>{cuerpo}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Tabla en escritorio; en el teléfono, dos líneas por renglón en vez de una etiqueta por dato. */
+export function TablaODosLineas({ tabla, filas, aria, barra, pie }: { readonly tabla: ReactNode; readonly filas: readonly RenglonCfo[]; readonly aria: string; readonly barra?: boolean; /** Bajo la lista del teléfono (p. ej. «Ver todas»). */ readonly pie?: ReactNode }) {
+  if (filas.length === 0) return <>{tabla}</>;
+  return (
+    <>
+      <div className="hidden lg:block">{tabla}</div>
+      <div className="lg:hidden">
+        <RenglonesCfo filas={filas} aria={aria} {...(barra ? { barra } : {})} />
+        {pie}
+      </div>
+    </>
   );
 }
 
@@ -72,16 +138,4 @@ export function BotonPedidos({ etiqueta, onClick, ariaLabel }: { readonly etique
       {etiqueta}
     </Button>
   );
-}
-
-/**
- * Intensidad (0..8) de una celda de tabla con relleno de un solo tono: clases fijas de Tailwind (sin `style` inline).
- * Contraste AA (4.5:1) en ambos tramos: texto oscuro hasta /60 (>= 5.6:1) y texto blanco en /90 y sólido (>= 5.4:1). Los tonos
- * medios /70-/80 no pasan con ninguno de los dos colores (blanco 2.9-4.4, oscuro 3.7-4.6), por eso la escala salta de /60 a /90.
- */
-const RELLENO = ["bg-primary/5", "bg-primary/10", "bg-primary/20", "bg-primary/30", "bg-primary/40", "bg-primary/50", "bg-primary/60", "bg-primary/90", "bg-primary"] as const;
-export function rellenoCelda(valor: number | null, max: number): { readonly clase: string; readonly fuerte: boolean } {
-  if (valor === null || !Number.isFinite(valor) || max <= 0) return { clase: "", fuerte: false };
-  const paso = Math.min(RELLENO.length - 1, Math.max(0, Math.round((valor / max) * (RELLENO.length - 1))));
-  return { clase: RELLENO[paso]!, fuerte: paso >= 7 };
 }

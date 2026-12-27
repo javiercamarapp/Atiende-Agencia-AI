@@ -25,6 +25,7 @@ import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import type { ActorAuditoria, RestaurantesAuditEntityType, RestaurantesRole } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 const ENTITY_TYPES: readonly RestaurantesAuditEntityType[] = ["producto", "promocion", "pedido", "repartidor", "staff", "configuracion", "exportacion", "acceso"];
 // Solo owner/admin (mandato explícito de esta fase) -- deliberadamente MÁS
@@ -113,6 +114,11 @@ export function restaurantesAuditoriaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     const limit = parseLimit(c.req.query("limit"));
     const offset = parseOffset(c.req.query("offset"));
 
+    // La bitácora es de toda la organización y no guarda la sucursal: a quien solo gobierna algunas se le muestran los valores de lo suyo.
+    const alcance = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    const verValores = (r: { readonly entityId: string | null; readonly actorUserId: string }): boolean =>
+      alcance === null || r.actorUserId === c.get("userId") || (r.entityId !== null && alcance.includes(r.entityId));
+
     const pagina = await repo.listAuditoria(organizationId, { entityType: tipo, desde, hasta }, { limit, offset });
     // Quién hizo cada cosa: nombre (o correo enmascarado) de las personas de ESTA página. La función SQL exige owner/admin de la organización.
     const actores = new Map((await repo.listActoresAuditoria(organizationId, pagina.items.map((r) => r.actorUserId))).map((a) => [a.userId, a] as const));
@@ -131,8 +137,8 @@ export function restaurantesAuditoriaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
           entityType: r.entityType,
           entityId: r.entityId,
           campo: r.campo,
-          antes: r.antes,
-          despues: r.despues,
+          antes: verValores(r) ? r.antes : null,
+          despues: verValores(r) ? r.despues : null,
           creadoEn: new Date(r.createdAtMs).toISOString(),
         })),
       },

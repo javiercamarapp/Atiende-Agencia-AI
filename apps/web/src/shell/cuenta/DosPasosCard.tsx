@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Copy, Download, KeyRound, ShieldCheck } from "lucide-react";
-import { Button, Card, Checkbox, EstadoCargando, EstadoError, FormDialogElegante, FormField, Input, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, Card, Checkbox, EstadoCargando, EstadoError, FormDialogElegante, FormField, ImagenPase, Input, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesDosPasos } from "@atiende/ui/i18n/restaurantes/dosPasos";
 import { leerSegundoFactor } from "../../lib/segundo-factor.ts";
 import { trazoQr } from "../../lib/qr.ts";
@@ -15,6 +15,7 @@ import type { CuentaEstado, DosPasosEstado } from "./cuenta-client.ts";
 import type { CuentaCardProps } from "./SeguridadCuenta.tsx";
 
 type Dialogo =
+  | { readonly tipo: "verificar" }
   | { readonly tipo: "alta"; readonly secret: string; readonly otpauthUrl: string }
   | { readonly tipo: "codigos"; readonly codigos: readonly string[]; readonly alta: boolean }
   | { readonly tipo: "nuevos" }
@@ -79,7 +80,7 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
     });
   }
 
-  const alActivar = () => void correr(async () => abrir({ tipo: "alta", ...(await cuenta.iniciarDosPasos(fetch, apiBaseUrl, token)) }));
+  const alVerificar = (password: string) => void correr(async () => abrir({ tipo: "alta", ...(await cuenta.iniciarDosPasos(fetch, apiBaseUrl, token, password)) }));
   const alCrearContrasena = () =>
     void correr(async () => {
       await solicitarRestablecerContrasena(fetch, apiBaseUrl, cuentaEstado.email, vertical);
@@ -115,7 +116,7 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
               {t("restaurantes.dosPasos.crearContrasena")}
             </Button>
           ) : (
-            <Button size="xs" className="max-md:h-11" loading={ocupado} onClick={alActivar}>
+            <Button size="xs" className="max-md:h-11" onClick={() => abrir({ tipo: "verificar" })}>
               {t("restaurantes.dosPasos.activar")}
             </Button>
           )}
@@ -130,9 +131,15 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
         <h2 className="sec-t">{t("restaurantes.dosPasos.titulo")}</h2>
         {estado !== null && estado !== "error" && estado.available && <StatusBadge tone={estado.enabled ? "success" : "neutral"}>{t(estado.enabled ? "restaurantes.dosPasos.activa" : "restaurantes.dosPasos.inactiva")}</StatusBadge>}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.dosPasos.texto")}</p>
-      <div className="mt-2.5 flex flex-col gap-2.5">{cuerpo}</div>
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.dosPasos.texto")}</p>
+          <div className="mt-2.5 flex flex-col gap-2.5">{cuerpo}</div>
+        </div>
+        {estado !== null && estado !== "error" && estado.available && !estado.enabled ? <ImagenPase nombre="seguridad" tamano={96} className="max-[480px]:hidden" /> : null}
+      </div>
 
+      {dialogo?.tipo === "verificar" && <DialogoVerificar ocupado={ocupado} error={error} onCerrar={cerrar} onConfirmar={alVerificar} />}
       {dialogo?.tipo === "alta" && (
         <DialogoAlta
           {...dialogo}
@@ -179,6 +186,34 @@ interface PropsDialogo {
   readonly onCerrar: () => void;
 }
 
+/** Antes del alta: el servidor pide la contraseña actual (una sesión abierta no basta para decidir quién vuelve a entrar). */
+function DialogoVerificar({ ocupado, error, onCerrar, onConfirmar }: PropsDialogo & { readonly onConfirmar: (password: string) => void }) {
+  const t = useT(restaurantesDosPasos);
+  const [password, setPassword] = useState("");
+  const [falta, setFalta] = useState(false);
+  return (
+    <FormDialogElegante
+      open
+      onOpenChange={onCerrar}
+      icono={KeyRound}
+      titulo={t("restaurantes.dosPasos.verificar.titulo")}
+      subtitulo={t("restaurantes.dosPasos.verificar.subtitulo")}
+      bloquearCierre={ocupado}
+      guardando={ocupado}
+      textoBotonGuardar={t("restaurantes.dosPasos.verificar.confirmar")}
+      onGuardar={() => {
+        setFalta(password === "");
+        if (password === "") document.getElementById("dos-pasos-verificar")?.focus();
+        else onConfirmar(password);
+      }}
+    >
+      <FormField label={t("restaurantes.dosPasos.contrasena")} id="dos-pasos-verificar" error={falta ? t("restaurantes.dosPasos.contrasenaError") : (error ?? undefined)}>
+        <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </FormField>
+    </FormDialogElegante>
+  );
+}
+
 function DialogoAlta({ secret, otpauthUrl, ocupado, error, onCerrar, onConfirmar }: PropsDialogo & { readonly secret: string; readonly otpauthUrl: string; readonly onConfirmar: (codigo: string) => void }) {
   const t = useT(restaurantesDosPasos);
   const [codigo, setCodigo] = useState("");
@@ -217,7 +252,7 @@ function DialogoAlta({ secret, otpauthUrl, ocupado, error, onCerrar, onConfirmar
       <svg role="img" aria-label={t("restaurantes.dosPasos.alta.qr")} viewBox={`0 0 ${qr.lado} ${qr.lado}`} shapeRendering="crispEdges" className="mx-auto size-44 rounded-lg bg-white">
         <path d={qr.d} fill="#000" />
       </svg>
-      <a href={otpauthUrl} className="mx-auto text-ui text-primary underline md:hidden">
+      <a href={otpauthUrl} className="toque mx-auto text-ui text-primary underline md:hidden">
         {t("restaurantes.dosPasos.alta.abrir")}
       </a>
       <div>

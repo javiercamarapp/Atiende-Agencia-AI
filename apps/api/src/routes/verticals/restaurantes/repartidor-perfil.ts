@@ -29,6 +29,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { UUID_RE } from "./voz-admin.ts";
+import { dentroDelAlcance, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 const MSG_NO_DISPONIBLE = "El perfil del repartidor aún no está disponible: requiere aplicar la migración 044 en la base de datos.";
 
@@ -124,12 +125,14 @@ export function restaurantesRepartidorPerfilRoutes(deps: AppDeps): Hono<CoreAuth
   });
 
   // ---- gestion por owner/admin ----
-  /** El objetivo debe ser un repartidor de ESTA organizacion (404 uniforme si no: mismo mensaje para inexistente y ajeno). */
+  /** El objetivo debe ser un repartidor de ESTA organizacion y de las sucursales de quien gestiona (404 uniforme si no: mismo mensaje para inexistente y ajeno). */
   async function exigirRepartidor(c: Context<CoreAuthHonoEnv>): Promise<string> {
     const userId = c.req.param("userId") ?? "";
     if (!UUID_RE.test(userId)) throw Errors.validation("userId: se esperaba un UUID.");
     const miembros = await deps.coreStaffRepo(c.get("db")).listMembersByVerticalRole(c.get("organizationId"), "repartidor");
-    if (!miembros.some((m) => m.userId === userId)) throw Errors.notFound("Ese miembro no es repartidor de esta organización.");
+    const alcance = await resolveEffectivePropertyIds(deps, c, c.get("organizationId"), null);
+    const objetivo = miembros.find((m) => m.userId === userId);
+    if (!objetivo || !dentroDelAlcance(alcance, objetivo.propertyIds)) throw Errors.notFound("Ese miembro no es repartidor de esta organización.");
     return userId;
   }
 

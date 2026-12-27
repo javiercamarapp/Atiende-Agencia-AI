@@ -131,8 +131,31 @@ export function redactarPlantillaDeterminista(a: DiarioAgregados): string {
  * (antes de pasar por el agregador) para confirmar que nunca llegan aquí.
  */
 export function construirPromptLlm(agregados: DiarioAgregados): string {
-  return JSON.stringify(agregados);
+  return JSON.stringify(conEtiquetas(agregados).agregados);
 }
+
+/**
+ * Los nombres de organizacion los escribe quien se registra: al modelo le llegan como etiquetas neutras (`Organización A1`) y el nombre real se pone DESPUES en
+ * el parrafo ya redactado. Asi un nombre es solo un dato que se muestra, nunca parte de lo que el modelo lee.
+ */
+function conEtiquetas(agregados: DiarioAgregados): { readonly agregados: DiarioAgregados; readonly nombres: ReadonlyMap<string, string> } {
+  const porNombre = new Map<string, string>();
+  const etiqueta = (nombre: string): string => {
+    let e = porNombre.get(nombre);
+    if (!e) porNombre.set(nombre, (e = `Organización A${porNombre.size + 1}`));
+    return e;
+  };
+  const staff = agregados.organizacionesStaff;
+  const top = agregados.gastoLlm.topOrganizaciones;
+  const sinNombres: DiarioAgregados = {
+    ...agregados,
+    organizacionesStaff: staff === null ? null : { ...staff, nombresOrganizacionesNuevas: staff.nombresOrganizacionesNuevas.map(etiqueta) },
+    gastoLlm: { ...agregados.gastoLlm, topOrganizaciones: top === null ? null : top.map((o) => ({ ...o, organizationName: etiqueta(o.organizationName) })) },
+  };
+  return { agregados: sinNombres, nombres: new Map([...porNombre].map(([nombre, e]) => [e, nombre])) };
+}
+
+const conNombres = (texto: string, nombres: ReadonlyMap<string, string>): string => texto.replace(/Organización A\d+/g, (e) => nombres.get(e) ?? e);
 
 const SYSTEM_PROMPT_LLM =
   "Eres un redactor ejecutivo. A partir de un JSON de métricas YA CALCULADAS de una plataforma SaaS B2B, escribe UN SOLO párrafo narrativo en español neutro, claro y directo, dirigido al dueño de la plataforma para que entienda en un minuto cómo amaneció la operación. Reglas estrictas: nunca inventes ni menciones un número que no esté literalmente en el JSON; nunca decidas ni sugieras qué es una alerta o qué tan grave es (esa clasificación ya viene resuelta en el JSON, solo repórtala); nunca recomiendes ninguna acción de negocio; nunca menciones a ningún cliente o persona por nombre (el JSON no trae nombres de personas, solo de organizaciones, y sí puedes mencionarlas). Responde solo con el párrafo, sin título ni viñetas.";
@@ -173,7 +196,7 @@ export async function generarNarrativaLlm(gateway: LlmGateway | undefined, agreg
     const texto = resultado.text.trim();
     if (texto.length === 0) return null;
     return {
-      narrativa: texto,
+      narrativa: conNombres(texto, conEtiquetas(agregados).nombres),
       generadoPor: "llm",
       costoLlmMicroUsd: Math.round(resultado.costUsd * 1_000_000),
       modeloLlm: resultado.model,

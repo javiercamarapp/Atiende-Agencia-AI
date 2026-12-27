@@ -84,13 +84,13 @@ describe("Indicadores del agente de WhatsApp ES/EN", () => {
     const sin = await htmlDe(indicadores());
     const con = await htmlDe(<IdiomaProvider idiomaInicial="es">{indicadores()}</IdiomaProvider>);
     expect(con).toBe(sin);
-    expect(sin).toContain("4 de 10 conversaciones nuevas");
+    expect(sin).toContain("40 % de las conversaciones nuevas");
   });
 
   it("en ingles sale en ingles, sin claves crudas", async () => {
     const c = await montar(<IdiomaProvider idiomaInicial="en">{indicadores()}</IdiomaProvider>);
     const texto = c.textContent ?? "";
-    for (const en of ["WhatsApp agent", "New conversations", "Ended in an order", "4 of 10 new conversations", "By day", "A new conversation is"]) expect(texto, en).toContain(en);
+    for (const en of ["WhatsApp agent", "Ended in an order", "4 of 10", "40 % of new conversations", "By day", "A new conversation is"]) expect(texto, en).toContain(en);
     for (const es of ["Agente de WhatsApp", "Conversaciones nuevas", "Terminaron en pedido", "Por día", "Una conversación nueva"]) expect(texto, es).not.toContain(es);
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });

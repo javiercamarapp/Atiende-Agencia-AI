@@ -3,7 +3,7 @@
 // servidor al consultar; aqui, ademas, la fila sale de la vista en cuanto llega su hora de promocion, igual que el original). Desde aqui el
 // staff puede ADELANTAR el pedido a cocina o CANCELARLO (la cancelacion pide motivo en Pedidos.tsx).
 import { CalendarClock, MapPin, Store } from "lucide-react";
-import { Button, StatusBadge, cn, statusTone, useT } from "@atiende/ui";
+import { Button, EstadoVacio, StatusBadge, cn, statusTone, useT } from "@atiende/ui";
 import { restaurantesAutopiloto } from "@atiende/ui/i18n/restaurantes/autopiloto";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
@@ -60,10 +60,7 @@ export function ProgramadosPanel({
           <p className="text-ui text-muted-foreground">{t("restaurantes.autopiloto.prog.noDisponible")}</p>
         </div>
       ) : visibles.length === 0 ? (
-        <div className="py-16 text-center" role="status">
-          <CalendarClock className="mx-auto mb-3 h-10 w-10 text-muted-foreground/30" strokeWidth={1.5} aria-hidden="true" />
-          <p className="text-ui text-muted-foreground">{t("restaurantes.autopiloto.prog.vacio")}</p>
-        </div>
+        <EstadoVacio imagen="calendario" titulo={t("restaurantes.autopiloto.prog.vacio")} mensaje={t("restaurantes.autopiloto.prog.vacioAyuda")} />
       ) : (
         <div className="border-t border-border">
           {visibles.map((o) => (
@@ -128,7 +125,7 @@ export function ProgramadosPanel({
                 <Button type="button" size="sm" variant="outline" className="h-7 rounded-full px-3 text-xs" loading={changingId === o.id} disabled={changingId === o.id} onClick={() => onAdelantar(o)}>
                   {t("restaurantes.autopiloto.prog.enviarCocina")}
                 </Button>
-                <Button type="button" size="sm" variant="danger" className="h-7 rounded-full px-3 text-xs" disabled={changingId === o.id} onClick={() => onCancelar(o)}>
+                <Button type="button" size="sm" variant="outline" className="h-7 rounded-full px-3 text-xs" disabled={changingId === o.id} onClick={() => onCancelar(o)}>
                   {t("restaurantes.pedidos.fila.cancelarPedido")}
                 </Button>
               </div>

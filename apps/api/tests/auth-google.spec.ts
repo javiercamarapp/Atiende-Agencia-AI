@@ -29,7 +29,7 @@ afterEach(async () => {
 /** Recorre `/auth/google/iniciar` -> el authorize del servidor falso (fetch real de
  *  red, `redirect: "manual"` para leer el `Location` sin seguirlo) y devuelve
  *  `code`+`state` listos para `/auth/google/callback`. */
-async function autorizarConGoogle(app: ReturnType<typeof buildApp>, vertical: string): Promise<{ code: string; state: string }> {
+async function autorizarConGoogle(app: ReturnType<typeof buildApp>, vertical: string): Promise<{ code: string; state: string; cookie: string }> {
   const iniciar = await app.request(`/auth/google/iniciar?vertical=${vertical}`);
   expect(iniciar.status).toBe(302);
   const authorizeUrl = iniciar.headers.get("location")!;
@@ -42,7 +42,7 @@ async function autorizarConGoogle(app: ReturnType<typeof buildApp>, vertical: st
   const state = callbackUrl.searchParams.get("state");
   expect(code).toBeTruthy();
   expect(state).toBeTruthy();
-  return { code: code!, state: state! };
+  return { code: code!, state: state!, cookie: iniciar.headers.get("set-cookie")!.split(";")[0]! };
 }
 
 function testDepsWithFakeGoogle(deps: Awaited<ReturnType<typeof buildTestDeps>>["deps"]) {
@@ -64,8 +64,8 @@ describe("GET /auth/google/iniciar + /auth/google/callback", () => {
 
     fakeGoogle.setNextUser({ sub: "google-sub-1", email: base.ownerEmail, emailVerified: true, name: "Dueña de prueba" });
 
-    const { code, state } = await autorizarConGoogle(app, "restaurantes");
-    const callback = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizarConGoogle(app, "restaurantes");
+    const callback = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     expect(callback.status).toBe(302);
 
     const finalUrl = new URL(callback.headers.get("location")!);
@@ -96,8 +96,8 @@ describe("GET /auth/google/iniciar + /auth/google/callback", () => {
     const app = buildApp(deps);
 
     fakeGoogle.setNextUser({ sub: "google-sub-replay", email: base.ownerEmail, emailVerified: true });
-    const { code, state } = await autorizarConGoogle(app, "restaurantes");
-    const callback = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizarConGoogle(app, "restaurantes");
+    const callback = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     const exchangeCode = new URL(callback.headers.get("location")!).searchParams.get("code");
 
     const primero = await app.request("/auth/exchange-code", jsonRequestInit({ code: exchangeCode }));
@@ -114,10 +114,10 @@ describe("GET /auth/google/iniciar + /auth/google/callback", () => {
 
     fakeGoogle.setNextUser({ sub: "google-sub-2", email: base.ownerEmail, emailVerified: true });
     const primero = await autorizarConGoogle(app, "restaurantes");
-    await app.request(`/auth/google/callback?code=${primero.code}&state=${primero.state}`);
+    await app.request(`/auth/google/callback?code=${primero.code}&state=${primero.state}`, { headers: { cookie: primero.cookie } });
 
     const segundo = await autorizarConGoogle(app, "restaurantes");
-    const callback = await app.request(`/auth/google/callback?code=${segundo.code}&state=${segundo.state}`);
+    const callback = await app.request(`/auth/google/callback?code=${segundo.code}&state=${segundo.state}`, { headers: { cookie: segundo.cookie } });
     expect(callback.status).toBe(302);
     const finalUrl = new URL(callback.headers.get("location")!);
     const exchangeCode = finalUrl.searchParams.get("code");
@@ -134,8 +134,8 @@ describe("GET /auth/google/iniciar + /auth/google/callback", () => {
     const app = buildApp(deps);
 
     fakeGoogle.setNextUser({ sub: "google-sub-desconocido", email: "nadie-invito-a-este-correo@example.com", emailVerified: true });
-    const { code, state } = await autorizarConGoogle(app, "restaurantes");
-    const callback = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
+    const { code, state, cookie } = await autorizarConGoogle(app, "restaurantes");
+    const callback = await app.request(`/auth/google/callback?code=${code}&state=${state}`, { headers: { cookie } });
     expect(callback.status).toBe(302);
     const finalUrl = new URL(callback.headers.get("location")!);
     expect(finalUrl.pathname).toBe("/restaurantes/login");

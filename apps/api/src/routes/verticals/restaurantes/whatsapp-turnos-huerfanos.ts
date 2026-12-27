@@ -8,16 +8,17 @@
 //   * Esta ruta, para barrer todas las organizaciones: cron cada 5 minutos de `vercel.json` (ver docs/CRONS.md), con latido y kill switch. Cubre las horas
 //     sin trafico y la organizacion cuyo unico turno del dia murio.
 // Mismo guard que el resto de rutas internas: `x-atiende-internal-secret` o `Authorization: Bearer <CRON_SECRET>`. Sin la 192 responde 200 `not_available`.
-// Una transaccion por unidad: el reclamo confirma en la suya y cada huerfano corre en la propia (en paralelo, acotados por HUERFANOS_POR_BARRIDO).
+// Cubre a TODAS las organizaciones: el mensaje se confirma antes de contestarlo tambien en el camino sincrono, asi que cualquiera puede dejar un huerfano. (Un sincrono fallido ademas
+// lo reintenta Meta; el reclamo es atomico y el arrendamiento de la conversacion decide quien contesta.)
+// Transacciones cortas: el reclamo confirma en la suya y cada huerfano corre por tramos (en paralelo, acotados por HUERFANOS_POR_BARRIDO), sin conexion mientras el modelo piensa.
 import { Hono } from "hono";
 import { HUERFANOS_POR_BARRIDO, descripcionSeguraDeError, liberarTurnoTrasFalloDeFaseB, reclamarTurnosHuerfanos, retomarTurnoHuerfano } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { internalOrCronSecretMatches } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { CronPartialFailureError, withHeartbeat } from "../../../salud/with-heartbeat.ts";
-import { turnoAsincronoDeEntorno } from "../../../en-segundo-plano.ts";
-import { triggerRestaurantesWhatsAppDispatchInline } from "../../internal/whatsapp-dispatch.ts";
-import { triggerRestaurantesEmailDispatchInline } from "./email-dispatch.ts";
+import { enviarLoEncolado } from "./whatsapp-salidas.ts";
+import { tramosDeSistema } from "./whatsapp-tramos.ts";
 import type { AppDeps } from "../../../deps.ts";
 
 export const RUTA_TURNOS_HUERFANOS = "/internal/restaurantes/whatsapp/turnos-huerfanos";
@@ -29,27 +30,17 @@ export async function barrerTurnosHuerfanosWhatsApp(
   opts: { readonly inicioMs: number; readonly organizationId: string | null; readonly limite: number },
 ): Promise<{ readonly retomados: number; readonly fallidos: number } | null> {
   const reclamar = deps.reclamarTurnosHuerfanos ?? reclamarTurnosHuerfanos;
-  const lista = await deps.engine.withAppSession({ userId: null }, (db) => reclamar(db, { organizationId: opts.organizationId, todas: turnoAsincronoDeEntorno(), limite: opts.limite }));
+  const lista = await deps.engine.withAppSession({ userId: null }, (db) => reclamar(db, { organizationId: opts.organizationId, todas: true, limite: opts.limite }));
   if (lista === null) return null;
   let fallidos = 0;
   await Promise.all(
     lista.map(async (h) => {
       try {
-        await deps.engine.withAppSession({ userId: null }, async (db) => {
-          const repo = deps.restaurantesRepo(db);
-          await retomarTurnoHuerfano(repo, deps.turnHandler, h, {
-            inicioMs: opts.inicioMs,
-            reloj: deps.relojMs ?? Date.now,
-            ...(deps.privacidadRepo ? { privacy: deps.privacidadRepo(db) } : {}),
-            ...(deps.handoffGate ? { handoffGate: deps.handoffGate(db) } : {}),
-          });
-          await triggerRestaurantesWhatsAppDispatchInline(deps, db, repo);
-          await triggerRestaurantesEmailDispatchInline(deps, db, repo);
-        });
+        await retomarTurnoHuerfano(tramosDeSistema(deps), deps.turnHandler, h, { inicioMs: opts.inicioMs, reloj: deps.relojMs ?? Date.now });
       } catch (err) {
         fallidos += 1;
         logEvent(c, "error", "restaurantes_whatsapp_huerfano_fallido", { organizationId: h.organizationId, error: descripcionSeguraDeError(err) });
-        // La transaccion del huerfano no confirmo: se marca `failed` y se suelta su turno para el siguiente barrido (igual que la fase B del webhook).
+        // Ni siquiera se pudo marcar el fallo (la base no respondio): se intenta una vez mas; si no, manda el vencimiento del arrendamiento.
         if (!h.phone) return;
         const phone = h.phone;
         await deps.engine
@@ -58,6 +49,7 @@ export async function barrerTurnosHuerfanosWhatsApp(
       }
     }),
   );
+  if (lista.length > 0) await enviarLoEncolado(deps);
   return { retomados: lista.length, fallidos };
 }
 

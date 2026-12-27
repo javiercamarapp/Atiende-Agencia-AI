@@ -1,5 +1,6 @@
 // Doble en memoria del panel del operador para pruebas: comparte los pedidos de `InMemoryRestaurantesRepository` y refleja las reglas de las funciones de
 // las migraciones 092 y 198 (una sola vez, compare-and-set, ventana de 60 s). Los permisos los comprueba la ruta, igual que en produccion antes de llegar aqui.
+import { mismoTelefono } from "../phone.ts";
 import type { InMemoryRestaurantesRepository } from "../in-memory-repository.ts";
 import { esPedidoParaRecoger } from "../order-lifecycle.ts";
 import { VENTANA_DESHACER_ENTREGA_SEG } from "../operacion/contratos.ts";
@@ -92,7 +93,7 @@ export class InMemoryOperacionPanelRepository implements OperacionPanelRepositor
 
   async renglonesRecientes(organizationId: string, propertyId: string, telefono10: string, desde: Date): Promise<readonly (readonly PersistedOrderItem[])[]> {
     return this.repo.pedidosEnMemoria()
-      .filter((o) => o.organizationId === organizationId && o.propertyId === propertyId && o.customerPhone.replace(/\D/g, "").slice(-10) === telefono10 && Date.parse(o.createdAt) >= desde.getTime() && o.status !== "cancelado" && o.status !== "no_recogido")
+      .filter((o) => o.organizationId === organizationId && o.propertyId === propertyId && mismoTelefono(o.customerPhone, telefono10) && Date.parse(o.createdAt) >= desde.getTime() && o.status !== "cancelado" && o.status !== "no_recogido")
       .map((o) => o.items);
   }
 

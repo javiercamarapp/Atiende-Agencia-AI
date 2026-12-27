@@ -27,6 +27,9 @@ export interface RestaurantesKpiStaff {
   readonly token: string;
 }
 
+/** Contraseña de todas las cuentas de este contexto. */
+export const CLAVE_DE_PRUEBA = "correcto-caballo-batería";
+
 export interface RestaurantesKpiTestContext {
   readonly deps: AppDeps;
   /** Mismo objeto que `deps.restaurantesRepo`, tipado concreto (no la interfaz
@@ -122,7 +125,7 @@ export async function buildRestaurantesKpiTestContext(buildApp: BuildAppFn): Pro
   async function seedStaff(orgId: string, role: "owner" | "admin" | "staff" | "repartidor", label: string, propertyIds: readonly string[] | null): Promise<RestaurantesKpiStaff> {
     const id = randomUUID();
     const email = `${label}@${orgId.slice(0, 8)}.mx`;
-    const password = "correcto-caballo-batería";
+    const password = CLAVE_DE_PRUEBA;
     coreRepo.addStaff({ id, email, fullName: label, passwordHash: await hashPassword(password), createdVia: "seed", emailVerifiedAt: new Date().toISOString() });
     const platformRole = role === "owner" ? "owner" : role === "admin" ? "admin" : "member";
     coreRepo.addMembership({ userId: id, organizationId: orgId, platformRole, verticalRole: role, propertyIds });

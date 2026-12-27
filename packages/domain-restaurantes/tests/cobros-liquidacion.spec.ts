@@ -157,3 +157,14 @@ describe("PostgresCobrosRepository", () => {
     await expect(otro.leer("o", null, "a", "b")).rejects.toThrow("falla interna");
   });
 });
+
+describe("leerCsv: archivos desmedidos", () => {
+  it("un encabezado con miles de columnas se trata como archivo sin encabezado, sin compararlas", () => {
+    const t0 = performance.now();
+    const t = leerCsv(`${"fecha,".repeat(500_000)}\n1,2`);
+    expect(t).toEqual({ encabezados: [], filas: [] });
+    expect(sugerirMapeo(t.encabezados)).toEqual({});
+    expect(mapearLiquidacion(t, {})).toMatchObject({ ok: false, motivo: "sin_encabezado" });
+    expect(performance.now() - t0).toBeLessThan(1_500);
+  });
+});

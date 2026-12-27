@@ -12,11 +12,13 @@
 //  - Sin ETag ni caché: el archivo se genera en cada petición y lleva `Cache-Control: no-store`.
 import { Hono } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
+import { diaLocalSucursal } from "@atiende/domain-restaurantes";
 import { CfoNoDisponibleError, CfoParametroInvalidoError, CfoSinAccesoError } from "@atiende/domain-restaurantes/cfo";
 import type { ConsultaCfo, ServicioCfo, VistaExportacionCfo } from "@atiende/domain-restaurantes/cfo";
 import { Errors } from "../../../errors.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { nombreOrganizacion } from "../../../data-chat/reporte-routes.ts";
 import { assertAccion } from "./permisos-accion.ts";
 import { consumirTopesEnSesionDeSistema } from "./rate-limit-sistema.ts";
 import { construirContextoCfo, MENSAJE_SIN_ACCESO_CFO } from "./cfo.ts";
@@ -114,8 +116,12 @@ export function restaurantesCfoExportarRoutes(deps: AppDeps): Hono<CoreAuthHonoE
       ctx = await construirContextoCfo(deps, c, ids);
       const q: ConsultaCfo = { desde, hasta, comparar, granularidad: "dia" };
       const vistas = await cargarVistasCfo(ctx.servicio, vista, formato, q);
+      // Encabezado y hora del documento: el nombre real y la zona del negocio. Sin nombre en la base, el identificador corto de siempre.
+      const nombre = await nombreOrganizacion(c.get("db"), ctx.organizationId);
+      const { zonaHoraria } = await deps.restaurantesRepo(c.get("db")).findBranchZonaHoraria(c.req.param("propertyId") ?? "");
       const alcance: AlcanceExportacion = {
-        organizacion: `Organización ${orgCorta(ctx.organizationId)}`,
+        organizacion: nombre === "Atiende" ? `Organización ${orgCorta(ctx.organizationId)}` : nombre,
+        zonaHoraria: diaLocalSucursal(generadoEn, zonaHoraria).zonaHoraria,
         vista,
         desde,
         hasta,

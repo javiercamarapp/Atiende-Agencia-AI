@@ -1,6 +1,6 @@
-// «Resumen general» de restaurantes (/restaurantes/:orgSlug/general): TODAS las sucursales de la organizacion en una vista, con la
-// composicion de Rovaq «Hoy» (eyebrow, H1, frase con las cifras clave en negritas, tira de KPI, franja de estado de los datos,
-// «Requiere tu atencion», comparativo por sucursal y su propio «Pregúntale a tus datos»).
+// «Todo el grupo» de restaurantes (/restaurantes/:orgSlug/general): TODAS las sucursales de la organizacion en una vista: H1 con la frase de
+// las cifras clave, una linea de contexto (fuentes y fecha), tira de KPI, sucursales por venta con su barra, «Requiere tu atencion» y
+// «Pregúntale a tus datos».
 //
 // Datos: SOLO la vista `/admin/cfo/resumen` (dueño/admin, accion `cfo.ver`). No hay endpoint nuevo: el CFO ya fija el alcance desde la
 // membresia verificada (toda la organizacion o las sucursales del admin acotado), incluye las sucursales de «solo venta local» con su
@@ -8,8 +8,8 @@
 // Copiloto de restaurantes, cuyo alcance de datos ya es el de la membresia (todas las sucursales para el dueño), nunca la sucursal activa.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardList, Lock, Receipt, Sparkles, Store, Wallet, XCircle } from "lucide-react";
-import { Button, Callout, Card, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, RadioSegmentado, StatCard, cn, useT } from "@atiende/ui";
+import { Lock } from "lucide-react";
+import { Button, Card, CeldaConBarra, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
@@ -17,8 +17,9 @@ import { CfoNoDisponibleError, CfoSinAccesoError, fetchResumen, type ContextoCfo
 import { enlaceDeAccion } from "../cfo/contexto.ts";
 import { ATAJOS_RANGO, atajoActivo, escribirFiltros, hoyLocal, leerFiltros, rangoElegido, type FiltrosCfo } from "../cfo/filtros-url.ts";
 import { PAGINAS_CFO } from "../cfo/paginas.ts";
+import { TablaODosLineas } from "../cfo/piezas-b.tsx";
 import { puedeEn } from "../lib/permisos.ts";
-import { ATAJOS_RESUMEN_GENERAL, armarAtencion, armarComparativo, armarEstadoDatos, sucursalLider, variacionDe, type AtajoResumenGeneral, type FilaComparativo } from "../lib/resumen-general.ts";
+import { ATAJOS_RESUMEN_GENERAL, armarAtencion, armarComparativo, armarEstadoDatos, sucursalLider, porVenta, variacionDe, type AtajoResumenGeneral, type FilaComparativo } from "../lib/resumen-general.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 type Carga = { readonly fase: "cargando" } | { readonly fase: "listo"; readonly d: ResumenVista } | { readonly fase: "sin_acceso" } | { readonly fase: "no_disponible" } | { readonly fase: "error" };
@@ -92,7 +93,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   };
   const preguntar = (texto: string) => {
     const q = texto.trim();
-    if (q) navigate(`${base}/copiloto?q=${encodeURIComponent(q.slice(0, 500))}`);
+    if (q) navigate(`${base}/copiloto?q=${encodeURIComponent(q.slice(0, 500))}`, { state: { enviar: true } });
   };
   const alEnviar = (e: FormEvent) => {
     e.preventDefault();
@@ -105,7 +106,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
 
   if (carga.fase === "cargando") return <PageContainer><EstadoCargando etiqueta={t("general.cargando")} /></PageContainer>;
   if (carga.fase === "sin_acceso") return <PageContainer><EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 /></PageContainer>;
-  if (carga.fase === "no_disponible") return <PageContainer><EstadoVacio icon={Store} titulo={t("general.noDisponible.titulo")} mensaje={t("general.noDisponible.mensaje")} /></PageContainer>;
+  if (carga.fase === "no_disponible") return <PageContainer><EstadoVacio imagen="fachada" titulo={t("general.noDisponible.titulo")} mensaje={t("general.noDisponible.mensaje")} /></PageContainer>;
   if (carga.fase === "error") return <PageContainer><EstadoError titulo={t("general.error.titulo")} mensaje={t("general.error.mensaje")} onReintentar={() => setIntento((n) => n + 1)} /></PageContainer>;
 
   const { d } = carga;
@@ -125,7 +126,13 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   const fraseTop = lider && liderPct && n > 1 ? ` ${t("general.frase.top", { sucursal: lider.nombre, pct: liderPct })}` : "";
   const kpi = (id: string) => d.kpis.total.kpis.find((k) => k.id === id);
   const k = (id: string) => kpi(id)?.valor.valor ?? null;
-  const delta = (id: string) => variacionDe(kpi(id));
+  const cifra = (etiqueta: string, valor: string | null, id: string, tono?: "dark") => {
+    const v = valor === null ? undefined : variacionDe(kpi(id));
+    return <CifraKpi etiqueta={etiqueta} valor={valor ?? "—"} {...(tono ? { tono } : {})} delta={v ?? null} sub={valor === null ? t("general.kpi.sinDato") : v ? t("general.kpi.vsAnterior") : v === null ? t("general.kpi.sinComparable") : undefined} />;
+  };
+  const ordenadas = porVenta(comparativo.filas);
+  const nombreDe = (fila: FilaComparativo) => (fila.activa ? fila.nombre : `${fila.nombre} (${t("general.fila.inactiva")})`);
+  const ventaDe = (fila: FilaComparativo) => (comparativo.origen === "softrestaurant" ? fila.ventasNegocio : fila.ventas);
 
   return (
     <PageContainer padding="none" data-testid="resumen-general">
@@ -146,41 +153,79 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
         }
       />
 
-        {(d.periodoPedido || avisoUltima) && (
-          <Callout tone="info" data-testid="resumen-general-ultima-venta">
-            {[d.periodoPedido ? t("general.periodoPedido", { pedido: textoRango(d.periodoPedido), rango }) : null, avisoUltima].filter(Boolean).join(" ")}
-          </Callout>
-        )}
-
-        <Card className="flex flex-wrap items-center gap-x-5 gap-y-1 px-3.5 py-2.5 text-xs" data-testid="resumen-general-datos" aria-label={t("general.datos.etiqueta")}>
-          <span>
-            <span className="text-muted-foreground">{t("general.datos.fuentes")}</span> <strong className="font-semibold">{t("general.datos.fuentesValor", { con: estado.conDatos, total: estado.total })}</strong>
-            {estado.sinCargar.length > 0 && <span className="text-muted-foreground"> {t("general.datos.sinCargar", { lista: f.lista(estado.sinCargar) })}</span>}
-          </span>
-          <span>
-            <span className="text-muted-foreground">{t("general.datos.hasta")}</span> <strong className="font-semibold">{estado.hasta ? fecha(estado.hasta, "media") : t("general.datos.sinFecha")}</strong>
-          </span>
-          <Link className="font-medium text-primary underline-offset-2 hover:underline" to={`${base}/cfo/resumen`}>{t("general.datos.verCfo")}</Link>
-        </Card>
-
-        <div aria-label={t("general.kpis.etiqueta")} role="group" className="kpis">
-          <StatCard tono="dark" icon={Wallet} label={d.titular.etiqueta} value={totalTexto ?? ""} sinDato={totalTexto ? undefined : t("general.kpi.sinDato")} delta={delta(d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
-          {d.titular.origen === "softrestaurant" ? (
-            <StatCard icon={Sparkles} label={t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente")} value={dinero(k("ventas_netas")) ?? ""} sinDato={k("ventas_netas") === null ? t("general.kpi.sinDato") : undefined} delta={delta("ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
-          ) : (
-            <StatCard icon={XCircle} label={t("general.kpi.cancelacion")} value={k("cancelacion_pct") === null ? "" : `${k("cancelacion_pct")}%`} sinDato={k("cancelacion_pct") === null ? t("general.kpi.sinDato") : undefined} delta={delta("cancelacion_pct")} deltaNota={t("general.kpi.vsAnterior")} />
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground" data-testid="resumen-general-datos" aria-label={t("general.datos.etiqueta")}>
+          {(d.periodoPedido || avisoUltima) && (
+            <span data-testid="resumen-general-ultima-venta">
+              {[d.periodoPedido ? t("general.periodoPedido", { pedido: textoRango(d.periodoPedido), rango }) : null, avisoUltima].filter(Boolean).join(" ")}
+            </span>
           )}
-          <StatCard icon={ClipboardList} label={t("general.kpi.pedidos")} value={k("pedidos") === null ? "" : f.numero(k("pedidos") as number)} sinDato={k("pedidos") === null ? t("general.kpi.sinDato") : undefined} delta={delta("pedidos")} deltaNota={t("general.kpi.vsAnterior")} />
-          <StatCard icon={Receipt} label={t("general.kpi.ticket")} value={dinero(k("ticket")) ?? ""} sinDato={k("ticket") === null ? t("general.kpi.sinDato") : undefined} delta={delta("ticket")} deltaNota={t("general.kpi.vsAnterior")} />
-        </div>
+          <span>
+            {t("general.datos.linea", { con: estado.conDatos, total: estado.total, fecha: estado.hasta ? fecha(estado.hasta, "media") : t("general.datos.sinFecha") })}
+            {estado.sinCargar.length > 0 && `; ${t("general.datos.sinCargar", { lista: f.lista(estado.sinCargar) })}`}.
+          </span>
+          <Link className="toque inline-block font-medium text-primary underline-offset-2 hover:underline" to={`${base}/cfo/resumen`}>{t("general.datos.verCfo")}</Link>
+        </p>
 
-        <div className="grid g2">
+        <section aria-label={t("general.kpis.etiqueta")}>
+          <FilaKpi>
+            {cifra(d.titular.etiqueta, totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", "dark")}
+            {d.titular.origen === "softrestaurant"
+              ? cifra(t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente"), dinero(k("ventas_netas")), "ventas_netas")
+              : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : `${k("cancelacion_pct")} %`, "cancelacion_pct")}
+            {cifra(t("general.kpi.pedidos"), k("pedidos") === null ? null : f.numero(k("pedidos") as number), "pedidos")}
+            {cifra(t("general.kpi.ticket"), dinero(k("ticket")), "ticket")}
+          </FilaKpi>
+        </section>
+
+        <Tarjeta variante="flush" titulo={t("general.comparativo.titulo")}>
+          <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("general.comparativo.descripcion")}</p>
+          <div className="max-md:px-[18px] max-md:pb-2">
+          <TablaODosLineas
+            barra
+            aria={t("general.comparativo.titulo")}
+            filas={ordenadas.map((fila) => ({
+              id: fila.propertyId,
+              etiqueta: nombreDe(fila),
+              sub: [
+                fila.participacion === null ? "" : f.porcentaje(fila.participacion, 1),
+                fila.pedidos === null ? "" : t("general.fila.pedidos", { n: f.numero(fila.pedidos) }),
+                fila.ticket === null ? "" : `${t("general.col.ticket")} ${dinero(fila.ticket)}`,
+                fila.variacion ? `${fila.variacion.pct > 0 ? "↑ " : fila.variacion.pct < 0 ? "↓ " : ""}${Math.abs(fila.variacion.pct)} %` : "",
+              ].filter(Boolean).join(" · "),
+              valor: fila.participacion,
+              texto: dinero(ventaDe(fila)) ?? "—",
+            }))}
+            tabla={
+          <DataTable<FilaComparativo>
+            etiqueta={t("general.comparativo.titulo")}
+            filas={ordenadas}
+            obtenerId={(fila) => fila.propertyId}
+            paginacion={false}
+            vista="tabla"
+            atributosFila={(fila) => ({ "data-sucursal": fila.nombre })}
+            columnas={[
+              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, celda: nombreDe },
+              ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
+              ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
+              { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
+              { id: "pedidos", encabezado: t("general.col.pedidos"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.pedidos === null ? "—" : f.numero(fila.pedidos)) },
+              { id: "ticket", encabezado: t("general.col.ticket"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ticket) ?? "—" },
+              { id: "variacion", encabezado: t("general.col.variacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <Delta v={fila.variacion} /> },
+              { id: "participacion", encabezado: t("general.col.participacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <CeldaConBarra valor={fila.participacion} max={lider?.participacion ?? 0} texto={fila.participacion === null ? "" : f.porcentaje(fila.participacion, 1)} resaltada={fila === lider} /> },
+            ]}
+          />
+            }
+          />
+          </div>
+        </Tarjeta>
+
+        <Rejilla cols="g21">
           <Card className="p-[18px]" data-testid="resumen-general-atencion">
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <h2 className="sec-t">
                 {t("general.atencion.titulo")} <span className="font-normal text-muted-foreground">({atencion.total})</span>
               </h2>
-              {atencion.total > atencion.avisos.length && <Link className="text-xs font-medium text-primary hover:underline" to={`${base}/cfo/resumen`}>{t("general.atencion.verTodo")}</Link>}
+              {atencion.total > atencion.avisos.length && <Link className="toque text-xs font-medium text-primary hover:underline" to={`${base}/cfo/resumen`}>{t("general.atencion.verTodo")}</Link>}
             </div>
             {atencion.avisos.length === 0 ? (
               <p className="text-ui text-muted-foreground">{avisoUltima ?? t("general.atencion.vacio")}</p>
@@ -190,13 +235,10 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
                   const href = enlaceDeAccion(a.ruta, base, filtros, PESTANAS_CFO);
                   const cuerpo = (
                     <>
-                      <span aria-hidden="true" className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", a.urgente ? "bg-destructive" : "bg-foreground")} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-ui font-medium text-foreground">
-                          {a.urgente && <span className="sr-only">{t("general.atencion.urgente")}: </span>}
-                          {a.titulo}
-                        </span>
-                        <span className="block truncate text-xs text-muted-foreground">{a.nota}</span>
+                        <span className="block text-ui font-medium text-foreground">{a.titulo}</span>
+                        <span className="block text-xs text-muted-foreground">{a.nota}</span>
+                        {a.urgente && <Semaforo estado="rojo" texto={t("general.atencion.urgente")} className="mt-0.5" />}
                       </span>
                       <span className="shrink-0 text-ui font-semibold tabular-nums">{a.cifra}</span>
                     </>
@@ -218,43 +260,12 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
           <Card className="p-[18px]" data-testid="resumen-general-preguntar">
             <h2 className="sec-t">{t("general.preguntar.titulo")}</h2>
             <p className="mb-2 text-xs text-muted-foreground">{t("general.preguntar.descripcion", { count: n })}</p>
-            <form onSubmit={alEnviar} className="flex min-w-0 gap-2">
-              <Input aria-label={t("general.preguntar.campo")} placeholder={t("general.preguntar.placeholder")} value={pregunta} maxLength={500} onChange={(e) => setPregunta(e.target.value)} className="min-w-0 flex-1" />
-              <Button type="submit" disabled={pregunta.trim().length === 0}>{t("general.preguntar.enviar")}</Button>
+            <form onSubmit={alEnviar} className="flex min-w-0 flex-wrap gap-2">
+              <Input aria-label={t("general.preguntar.campo")} placeholder={t("general.preguntar.placeholder")} value={pregunta} maxLength={500} onChange={(e) => setPregunta(e.target.value)} className="min-w-40 flex-1" />
+              <Button type="submit" variant="outline" disabled={pregunta.trim().length === 0}>{t("general.preguntar.enviar")}</Button>
             </form>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(["general.preguntar.s1", "general.preguntar.s2", "general.preguntar.s3"] as const).map((clave) => (
-                <Button key={clave} type="button" variant="outline" size="sm" onClick={() => preguntar(t(clave))}>{t(clave)}</Button>
-              ))}
-            </div>
           </Card>
-        </div>
-
-        <section aria-labelledby="resumen-general-comparativo" className="space-y-1.5">
-          <h2 id="resumen-general-comparativo" className="sec-t">{t("general.comparativo.titulo")}</h2>
-          <p className="text-xs text-muted-foreground">{t("general.comparativo.descripcion")}</p>
-          <DataTable<FilaComparativo>
-            etiqueta={t("general.comparativo.titulo")}
-            filas={comparativo.filas}
-            obtenerId={(fila) => fila.propertyId}
-            paginacion={false}
-            vista="tabla"
-            atributosFila={(fila) => ({ "data-sucursal": fila.nombre })}
-            columnas={[
-              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, celda: (fila) => (fila.activa ? fila.nombre : `${fila.nombre} (${t("general.fila.inactiva")})`) },
-              ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
-              ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
-              { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
-              { id: "pedidos", encabezado: t("general.col.pedidos"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.pedidos === null ? "—" : f.numero(fila.pedidos)) },
-              { id: "ticket", encabezado: t("general.col.ticket"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ticket) ?? "—" },
-              { id: "variacion", encabezado: t("general.col.variacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <Delta v={fila.variacion} /> },
-              { id: "participacion", encabezado: t("general.col.participacion"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.participacion === null ? "—" : f.porcentaje(fila.participacion, 1)) },
-            ]}
-          />
-          <p className="text-right text-xs text-muted-foreground" data-testid="resumen-general-total">
-            {t("general.col.total")}: <strong className="font-semibold tabular-nums">{totalTexto ?? "—"}</strong>
-          </p>
-        </section>
+        </Rejilla>
     </PageContainer>
   );
 }

@@ -59,9 +59,12 @@ describe("<CfoSoftRestaurant /> · (a) comandas", () => {
     await b.pintar(CfoSoftRestaurant, crearApiCfo());
     await cargado();
     const t = b.q("[data-testid=sr-comandas]")!.textContent!;
-    for (const etiqueta of ["Comandas", "Confirmadas", "Capturadas a mano", "Fallidas", "Pendientes", "Ya capturadas", "Tiempo de captura", "Atrasadas"]) expect(t).toContain(etiqueta);
+    for (const etiqueta of ["35 por capturar, 2 atrasadas", "Comandas", "Confirmadas", "Capturadas a mano", "Ya capturadas", "Se capturan en"]) expect(t).toContain(etiqueta);
     expect(b.q("[data-testid=comandas-folios]")!.textContent).toContain("sin verificar");
     expect(t).toContain("De prueba");
+    // Sin fallidas no se nombran; sin modos distintos, el modo no se repite por renglón.
+    expect(t).not.toContain("Fallidas");
+    expect([...b.q("table[aria-label='Comandas por sucursal']")!.querySelectorAll("thead th")].map((x) => x.textContent?.trim())).not.toContain("Envío");
   });
 
   it("con el envío apagado lo dice y enlaza a Comandas al POS, sin cifras de captura", async () => {
@@ -74,14 +77,15 @@ describe("<CfoSoftRestaurant /> · (a) comandas", () => {
 });
 
 describe("<CfoSoftRestaurant /> · (b) importar y (c) cuadre", () => {
-  it("sin reporte: lotes vacíos y el cuadre es un estado vacío grande con el botón a importar", async () => {
+  it("sin reporte: lotes vacíos y el cuadre lo dice; hay un solo «Importar reporte»", async () => {
     await b.pintar(CfoSoftRestaurant, crearApiCfo());
     await cargado();
     expect(b.q("[data-testid=sr-lotes]")!.textContent).toContain("Todavía no cargas ningún reporte.");
     expect(b.texto()).toContain(TITULO_SIN_SR);
     expect(b.texto()).toContain(MENSAJE_SIN_SR);
     expect(b.q("[data-testid=sr-cuadre]")).toBeNull();
-    click(b.q("[data-testid=cuadre-subir]")!);
+    expect(b.qa("button").filter((x) => x.textContent === "Importar reporte")).toHaveLength(1);
+    click(b.q("[data-testid=sr-importar-abrir]")!);
     await b.esperar(() => b.dialogo()?.textContent?.includes("Importar reporte") === true, "el botón abre la importación");
   });
 

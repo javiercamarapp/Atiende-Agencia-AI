@@ -17,7 +17,7 @@
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" }
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }
       ]
     },
     {
@@ -54,6 +54,7 @@
   "crons": [
     { "path": "/internal/restaurantes/email-dispatch", "schedule": "*/15 * * * *" },
     { "path": "/internal/whatsapp/dispatch", "schedule": "*/5 * * * *" },
+    { "path": "/internal/whatsapp/plantillas", "schedule": "*/30 * * * *" },
     { "path": "/internal/superadmin/resumen-diario", "schedule": "0 15 * * *" },
     { "path": "/internal/superadmin/mantenimiento", "schedule": "5 15 * * *" },
     { "path": "/internal/superadmin/alertas-cfo", "schedule": "15 15 * * *" },

@@ -54,4 +54,5 @@ export const superadminGestionEn: Traduccion<typeof superadminGestion> = {
   "superadmin.gestion.placeholderNombre": "El Faro Taqueria",
   "superadmin.gestion.placeholderSlug": "el-faro-taqueria",
   "superadmin.gestion.slug": "Web address identifier",
+  "superadmin.gestion.mas": "More actions: {nombre}",
 };

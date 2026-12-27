@@ -22,6 +22,13 @@
 #   BACKUP_ENCRYPT        none (default) | age | gpg
 #   BACKUP_AGE_RECIPIENT  llave PÚBLICA age (age1...) si BACKUP_ENCRYPT=age
 #   BACKUP_GPG_RECIPIENT  id de la llave pública gpg si BACKUP_ENCRYPT=gpg
+#   BACKUP_STAGING_DIR    carpeta LOCAL donde se arma el dump antes de cifrarlo (default: TMPDIR). El
+#                         texto plano nunca pasa por BACKUP_DEST cuando hay cifrado.
+#   BACKUP_HMAC_KEY_FILE  archivo con una llave (>= 32 bytes) guardada FUERA de BACKUP_DEST: autentica
+#                         el manifest, y restore.sh/drill.sh la exigen para restaurar.
+#   PGSSLROOTCERT         certificado de la autoridad del proveedor. Un origen remoto siempre va por
+#                         TLS; con este certificado además se comprueba el servidor (verify-full).
+#                         Supabase no lo necesita: se comprueba con supabase-ca.crt, junto a este script.
 #   BACKUP_ALLOW_PLAINTEXT=1  necesario para respaldar sin cifrar un origen NO local: el dump
 #                         trae datos personales de todos los tenants.
 #   BACKUP_PRUNE=1        aplica la retención después del respaldo (default: no borra nada)
@@ -56,7 +63,14 @@ TS="$(date -u +%Y%m%dT%H%M%SZ)"
 NAME="atiende-$TS"
 WORK="$DEST/.tmp-$NAME"
 mkdir "$WORK" || die "no pude crear el directorio de trabajo"
-trap 'rm -rf "$WORK"' EXIT
+STAGE="$WORK"
+trap 'rm -rf "$WORK" "$STAGE"' EXIT
+# Con cifrado, el dump en claro se arma en un directorio local propio: BACKUP_DEST puede ser una carpeta sincronizada.
+if [ "$ENCRYPT" != none ]; then
+  STAGE="$(mktemp -d "${BACKUP_STAGING_DIR:-${TMPDIR:-/tmp}}/atiende-dump.XXXXXX")" || die "no pude crear el directorio temporal local"
+fi
+case "$STAGE" in *"'"*) die "el directorio temporal no puede contener comillas simples";; esac
+[ -n "${BACKUP_HMAC_KEY_FILE:-}" ] || log "AVISO: sin BACKUP_HMAC_KEY_FILE el respaldo no queda autenticado y restaurarlo pedirá RESTORE_ALLOW_UNSIGNED=1"
 
 # Solo lectura a nivel de sesión, por si el rol tuviera permisos de escritura.
 export PGOPTIONS="${PGOPTIONS:-} -c default_transaction_read_only=on -c statement_timeout=0"
@@ -91,7 +105,7 @@ select pg_export_snapshot() as snap \gset
 \o '$WORK/catalog.json'
 \i '$RESPALDO_DIR/catalog-snapshot.sql'
 \o
-\! pg_dump -Fc --no-owner --snapshot="\$ATIENDE_SNAP" ${DUMP_ARGS[*]} -f '$WORK/dump.pgdump' && touch '$WORK/.dump-ok'
+\! pg_dump -Fc --no-owner --snapshot="\$ATIENDE_SNAP" ${DUMP_ARGS[*]} -f '$STAGE/dump.pgdump' && touch '$WORK/.dump-ok'
 commit;
 SQL
 psql -X -q -v ON_ERROR_STOP=1 -f "$WORK/session.sql" 2> >(redact >&2) >/dev/null
@@ -99,15 +113,15 @@ rc=$?
 rm -f "$WORK/session.sql"
 { [ "$rc" -eq 0 ] && [ -f "$WORK/.dump-ok" ]; } || die "el respaldo falló (psql rc=$rc); no se publicó nada"
 rm -f "$WORK/.dump-ok"
-{ [ -s "$WORK/dump.pgdump" ] && [ -s "$WORK/catalog.json" ]; } || die "dump o catálogo vacío"
-pg_restore -l "$WORK/dump.pgdump" >/dev/null || die "el dump no es un archivo pg_dump válido"
+{ [ -s "$STAGE/dump.pgdump" ] && [ -s "$WORK/catalog.json" ]; } || die "dump o catálogo vacío"
+pg_restore -l "$STAGE/dump.pgdump" >/dev/null || die "el dump no es un archivo pg_dump válido"
 node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$WORK/catalog.json" || die "catalog.json inválido"
 DUMP_SECONDS=$(( ($(now_ms) - START_MS) / 1000 ))
 
-PLAIN_SHA="$(node --input-type=module -e "import {sha256File} from '$RESPALDO_DIR/lib.mjs'; console.log(await sha256File('$WORK/dump.pgdump'))")"
+PLAIN_SHA="$(node --input-type=module -e "import {sha256File} from '$RESPALDO_DIR/lib.mjs'; console.log(await sha256File('$STAGE/dump.pgdump'))")"
 case "$ENCRYPT" in
-  age) age -r "$BACKUP_AGE_RECIPIENT" -o "$WORK/dump.pgdump.age" "$WORK/dump.pgdump" 2> >(redact >&2) || die "falló el cifrado age"; rm -f "$WORK/dump.pgdump";;
-  gpg) gpg --batch --yes --trust-model always -r "$BACKUP_GPG_RECIPIENT" -o "$WORK/dump.pgdump.gpg" --encrypt "$WORK/dump.pgdump" 2> >(redact >&2) || die "falló el cifrado gpg"; rm -f "$WORK/dump.pgdump";;
+  age) age -r "$BACKUP_AGE_RECIPIENT" -o "$WORK/dump.pgdump.age" "$STAGE/dump.pgdump" 2> >(redact >&2) || die "falló el cifrado age"; rm -f "$STAGE/dump.pgdump";;
+  gpg) gpg --batch --yes --trust-model always -r "$BACKUP_GPG_RECIPIENT" -o "$WORK/dump.pgdump.gpg" --encrypt "$STAGE/dump.pgdump" 2> >(redact >&2) || die "falló el cifrado gpg"; rm -f "$STAGE/dump.pgdump";;
 esac
 
 META="$(node -e '
@@ -119,6 +133,7 @@ META="$(node -e '
 cli write-manifest "$WORK" "$META" || die "no pude escribir manifest.json"
 
 mv "$WORK" "$DEST/$NAME" || die "no pude publicar el respaldo"
+[ "$STAGE" = "$WORK" ] || rm -rf "$STAGE"
 trap - EXIT
 log "OK: $DEST/$NAME ($(du -sh "$DEST/$NAME" | cut -f1), ${DUMP_SECONDS}s, cifrado=$ENCRYPT)"
 printf '%s\n' "$DEST/$NAME"

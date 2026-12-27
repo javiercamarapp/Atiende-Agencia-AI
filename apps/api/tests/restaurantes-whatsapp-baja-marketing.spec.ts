@@ -20,6 +20,7 @@ const payload = (texto: string, id: string) => ({ entry: [{ changes: [{ value: {
 async function setup(modo: "ok" | "sin_migrar" = "ok") {
   const base = await buildTestDeps();
   const revocaciones: unknown[][] = [];
+  const avisos: unknown[][] = [];
   const turnos: string[] = [];
   const envolver = (session: TenantDbSession): TenantDbSession => ({
     exec: (sql) => session.exec(sql),
@@ -28,6 +29,11 @@ async function setup(modo: "ok" | "sin_migrar" = "ok") {
         if (modo === "sin_migrar") throw Object.assign(new Error("function restaurantes.marketing_revocar_por_telefono(uuid, text) does not exist"), { code: "42883" });
         revocaciones.push(params ?? []);
         return { rows: [{ revocados: 1 }] as unknown as T[] };
+      }
+      if (/revocar_consentimiento_aviso/.test(sql)) {
+        if (modo === "sin_migrar") throw Object.assign(new Error("function restaurantes.revocar_consentimiento_aviso(uuid, text) does not exist"), { code: "42883" });
+        avisos.push(params ?? []);
+        return { rows: [{ revocado: true }] as unknown as T[] };
       }
       return session.query<T>(sql, params);
     },
@@ -40,7 +46,7 @@ async function setup(modo: "ok" | "sin_migrar" = "ok") {
     },
   };
   const app = buildApp({ ...base.deps, engine, turnHandler });
-  return { ...base, app, revocaciones, turnos };
+  return { ...base, app, revocaciones, avisos, turnos };
 }
 
 describe("webhook de WhatsApp de restaurantes: BAJA revoca el consentimiento de marketing", () => {
@@ -49,6 +55,8 @@ describe("webhook de WhatsApp de restaurantes: BAJA revoca el consentimiento de 
     const res = await s.app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload(texto, `wamid.baja-${texto.trim()}`)));
     expect(res.status).toBe(200);
     expect(s.revocaciones).toEqual([[s.organizationId, "+5219991234567"]]);
+    // Tambien el permiso de avisos que anoto el personal, en las dos formas del numero.
+    expect(s.avisos).toEqual([[s.organizationId, "+529991234567"], [s.organizationId, "+5219991234567"]]);
   });
 
   it("una frase normal que contiene la palabra NO revoca nada y llega al agente", async () => {

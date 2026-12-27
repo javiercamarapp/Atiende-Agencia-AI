@@ -39,11 +39,10 @@ export function SucursalesOrganizacion({ apiBaseUrl, token, organizacionId }: Pr
   return (
     <Card className="min-w-0" data-seccion="sucursales">
       <CardHeader className="flex-row items-center justify-between gap-3">
-        <CardTitle className="flex items-center gap-2">
-          <Store className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        <CardTitle>
           {t("superadmin.ficha.sucursales.titulo")}
         </CardTitle>
-        <Button type="button" size="sm" className="gap-1.5" onClick={() => setAbierto(true)}>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setAbierto(true)}>
           <Plus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
           {t("superadmin.ficha.sucursales.agregar")}
         </Button>
@@ -60,7 +59,7 @@ export function SucursalesOrganizacion({ apiBaseUrl, token, organizacionId }: Pr
             {sucursales.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-1.5 text-ui">
                 <span className="min-w-0 truncate text-foreground">{s.nombre}</span>
-                <StatusBadge tone={s.estado === "active" ? "success" : "neutral"}>{t(s.estado === "active" ? "superadmin.ficha.sucursales.activa" : "superadmin.ficha.sucursales.inactiva")}</StatusBadge>
+                <StatusBadge tone="neutral">{t(s.estado === "active" ? "superadmin.ficha.sucursales.activa" : "superadmin.ficha.sucursales.inactiva")}</StatusBadge>
               </li>
             ))}
           </ul>

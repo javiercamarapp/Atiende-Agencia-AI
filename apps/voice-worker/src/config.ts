@@ -1,7 +1,7 @@
 // Configuracion del worker, leida SOLO de variables de entorno. Si falta algo imprescindible el worker arranca en modo NO CONFIGURADO: registra
 // el motivo, responde 503 en /salud y NO contesta llamadas (nunca atiende a medias). Ningun valor secreto se registra ni se devuelve.
 import { ESCALERA_VOZ } from "@atiende/voice-core";
-import type { EscalonVoz, MensajeId } from "@atiende/voice-core";
+import type { EscalonActivo, MensajeId } from "@atiende/voice-core";
 
 export type ModoEntrada = "desborde" | "total" | "prueba";
 export type ModoRuido = "krisp-telefonia" | "krisp" | "ninguno";
@@ -33,7 +33,7 @@ export interface ConfigWorker {
   readonly avisos: readonly string[];
   /** Por que no esta configurado (nombres de variables y problemas, nunca valores). */
   readonly motivos: readonly string[];
-  readonly livekit: { readonly url: string; readonly apiKey: string; readonly apiSecret: string; readonly prefijoSala: string } | null;
+  readonly livekit: { readonly url: string; readonly apiKey: string; readonly apiSecret: string; readonly prefijoSala: string; readonly cabeceraCertificacion: string | null } | null;
   readonly apiBaseUrl: string;
   readonly internalSecret: string;
   readonly geminiApiKey: string | null;
@@ -47,8 +47,8 @@ export interface ConfigWorker {
   readonly cascadaV2Habilitada: boolean;
   /** `ELEVENLABS_API_KEY`: STT Scribe v2 Realtime + TTS eleven_v4_turbo como etapas principales de la cascada v2 (Deepgram queda de respaldo); null = solo Deepgram. */
   readonly elevenlabsApiKey: string | null;
-  /** `VOZ_ESCALERA` (escalones separados por coma): orden de la escalera; null = el de la plataforma. PM usa `cascada-v2,cascada-openrouter` (cascada, no voz a voz). */
-  readonly escalera: readonly EscalonVoz[] | null;
+  /** `VOZ_ESCALERA` (escalones separados por coma): orden de la escalera; null = el de la plataforma. PM usa `cascada-v2` (cascada, no voz a voz). */
+  readonly escalera: readonly EscalonActivo[] | null;
   /** `VOZ_RUIDO`: cancelacion de ruido de LiveKit sobre el audio del cliente: `ninguno` (por omision), `krisp-telefonia` (BVC telefonico) o `krisp` (NC estandar).
    * Se enciende explicito tras medirlo con voz real (cambia el audio de TODAS las llamadas del worker). */
   readonly ruido: ModoRuido;
@@ -60,6 +60,8 @@ export interface ConfigWorker {
   readonly vad: { readonly silencioFinMs?: number; readonly sensibilidadFin?: "END_SENSITIVITY_HIGH" | "END_SENSITIVITY_LOW" | null };
   /** Tope de costo por llamada en micro-USD (`VOICE_COSTO_MAX_LLAMADA_USD`); null = el de la plataforma (US$0.50, `COSTO_MAX_LLAMADA_MICRO_USD`). */
   readonly costoMaxLlamadaMicroUsd: number | null;
+  /** Topes de llamadas (ausente en pruebas antiguas = los de omision). */
+  readonly cupos?: CuposLlamadas;
   readonly dnis: ReadonlyMap<string, EntradaDnis>;
   /** Tope mensual de plataforma en micro-USD (null = sin tope de plataforma). */
   readonly topeMensualPlataformaMicroUsd: number | null;
@@ -69,6 +71,14 @@ export interface ConfigWorker {
 }
 
 /** Numero marcado en una forma canonica comparable: solo digitos, ultimos 10 (el plan de numeracion mexicano: 52 + 10 digitos). */
+/** Cuantas llamadas se atienden: cada una abre una sesion de pago y ocupa el unico proceso del worker. */
+export interface CuposLlamadas {
+  readonly simultaneas: number;
+  readonly simultaneasPorNumero: number;
+  readonly porHoraYLlamante: number;
+}
+export const CUPOS_LLAMADAS_POR_OMISION: CuposLlamadas = Object.freeze({ simultaneas: 20, simultaneasPorNumero: 8, porHoraYLlamante: 20 });
+
 export function normalizarNumero(numero: string | null | undefined): string | null {
   if (typeof numero !== "string") return null;
   const digitos = numero.replace(/\D/g, "");
@@ -178,11 +188,12 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
   const openrouter = lleno(env.OPENROUTER_API_KEY) ? env.OPENROUTER_API_KEY.trim() : null;
   const deepgram = lleno(env.DEEPGRAM_API_KEY) ? env.DEEPGRAM_API_KEY.trim() : null;
   const elevenlabs = lleno(env.ELEVENLABS_API_KEY) ? env.ELEVENLABS_API_KEY.trim() : null;
-  let escalera: EscalonVoz[] | null = null;
+  let escalera: EscalonActivo[] | null = null;
   if (lleno(env.VOZ_ESCALERA)) {
     const pedidos = env.VOZ_ESCALERA.split(",").map((x) => x.trim()).filter((x) => x !== "");
-    const validos = pedidos.filter((x): x is EscalonVoz => (ESCALERA_VOZ as readonly string[]).includes(x));
-    if (validos.length !== pedidos.length || validos.length === 0 || new Set(validos).size !== validos.length) motivos.push(`VOZ_ESCALERA: escalones separados por coma, sin repetir, de entre ${ESCALERA_VOZ.join(", ")}.`);
+    const validos = pedidos.filter((x): x is EscalonActivo => (ESCALERA_VOZ as readonly string[]).includes(x));
+    if (pedidos.includes("cascada-openrouter")) motivos.push("VOZ_ESCALERA: cascada-openrouter se retiro (no garantizaba retencion cero): quitalo de la lista.");
+    else if (validos.length !== pedidos.length || validos.length === 0 || new Set(validos).size !== validos.length) motivos.push(`VOZ_ESCALERA: escalones separados por coma, sin repetir, de entre ${ESCALERA_VOZ.join(", ")}.`);
     else escalera = validos;
   }
   const ruidoCrudo = lleno(env.VOZ_RUIDO) ? env.VOZ_RUIDO.trim().toLowerCase() : "ninguno";
@@ -206,7 +217,10 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
   } else if (backendCrudo !== "api") {
     motivos.push("GEMINI_BACKEND debe ser api o vertex.");
   }
-  if (!gemini && !vertex && !openrouter) motivos.push("Falta GEMINI_API_KEY u OPENROUTER_API_KEY (ninguna escalera de voz puede abrir).");
+  const orden: readonly EscalonActivo[] = escalera ?? ESCALERA_VOZ;
+  const puedeGemini = orden.includes("gemini-3.8-live") && (gemini !== null || vertex !== null);
+  const puedeV2 = orden.includes("cascada-v2") && v2Habilitada && openrouter !== null && (deepgram !== null || elevenlabs !== null);
+  if (!puedeGemini && !puedeV2) motivos.push("Ningun escalon de voz puede abrir: falta GEMINI_API_KEY, o la cascada v2 completa (OPENROUTER_API_KEY, ELEVENLABS_API_KEY o DEEPGRAM_API_KEY, y VOZ_CASCADA_V2_HABILITADA=1).");
   const vad: { silencioFinMs?: number; sensibilidadFin?: "END_SENSITIVITY_HIGH" | "END_SENSITIVITY_LOW" | null } = {};
   if (lleno(env.VOICE_VAD_SILENCIO_MS)) {
     const ms = Number(env.VOICE_VAD_SILENCIO_MS);
@@ -241,12 +255,27 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     avisos.push("VOICE_TOPE_MENSUAL_USD vacio: sin tope mensual de voz por organizacion (ninguna llamada se corta por gasto; un topeMensualUsd en VOICE_DNIS_MAP lo fija por organizacion).");
   }
   if ((opts.pregrabadosFaltantes?.length ?? 0) > 0) motivos.push(`Faltan ${opts.pregrabadosFaltantes?.length} audios pregrabados en assets/ (corre scripts/voz-pregrabados.ts).`);
+  const entero = (nombre: string, omision: number): number => {
+    const crudo = (env[nombre] ?? "").trim();
+    if (crudo === "") return omision;
+    const n = Number(crudo);
+    if (Number.isInteger(n) && n >= 1 && n <= 1_000) return n;
+    motivos.push(`${nombre} debe ser un entero entre 1 y 1000.`);
+    return omision;
+  };
+  const cupos: CuposLlamadas = {
+    simultaneas: entero("VOICE_MAX_LLAMADAS_SIMULTANEAS", CUPOS_LLAMADAS_POR_OMISION.simultaneas),
+    simultaneasPorNumero: entero("VOICE_MAX_LLAMADAS_POR_NUMERO", CUPOS_LLAMADAS_POR_OMISION.simultaneasPorNumero),
+    porHoraYLlamante: entero("VOICE_MAX_LLAMADAS_POR_HORA_LLAMANTE", CUPOS_LLAMADAS_POR_OMISION.porHoraYLlamante),
+  };
+  const cabeceraCertificacion = lleno(env.VOZ_SIP_CABECERA_CERTIFICACION) ? env.VOZ_SIP_CABECERA_CERTIFICACION.trim().toLowerCase() : null;
+  if (cabeceraCertificacion !== null && !/^[a-z][a-z0-9-]{1,63}$/.test(cabeceraCertificacion)) motivos.push("VOZ_SIP_CABECERA_CERTIFICACION debe ser el nombre de un encabezado SIP (p. ej. x-twilio-verstat).");
   const puerto = Number(env.PORT ?? env.VOICE_WORKER_PORT ?? 8080);
   return {
     estado: motivos.length === 0 ? "configurado" : "no_configurado",
     motivos,
     avisos,
-    livekit: livekitOk ? { url: env.LIVEKIT_URL!.trim(), apiKey: env.LIVEKIT_API_KEY!.trim(), apiSecret: env.LIVEKIT_API_SECRET!.trim(), prefijoSala: (env.VOICE_ROOM_PREFIX ?? "llamada-").trim() || "llamada-" } : null,
+    livekit: livekitOk ? { url: env.LIVEKIT_URL!.trim(), apiKey: env.LIVEKIT_API_KEY!.trim(), apiSecret: env.LIVEKIT_API_SECRET!.trim(), prefijoSala: (env.VOICE_ROOM_PREFIX ?? "llamada-").trim() || "llamada-", cabeceraCertificacion } : null,
     apiBaseUrl,
     internalSecret,
     geminiApiKey: gemini,
@@ -262,6 +291,7 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     proveedoresZdr,
     vad,
     costoMaxLlamadaMicroUsd: costoMax,
+    cupos,
     dnis: tabla,
     topeMensualPlataformaMicroUsd: tope,
     assetsDir: lleno(env.VOICE_ASSETS_DIR) ? env.VOICE_ASSETS_DIR.trim() : "assets",

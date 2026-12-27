@@ -6,10 +6,11 @@
 // margen se muestran como "—" con su razon; sin plan o con plan sin precio, el ingreso
 // se muestra como "—" con su razon. El costo en USD siempre se muestra.
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, Percent, TrendingUp, Wallet } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatCard, StatusBadge, formatMoney, statusTone, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, formatMoney, statusTone, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { CifraConsola } from "../components/CifraConsola.tsx";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ComoSeCalcula } from "../components/ComoSeCalcula.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -205,6 +206,23 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
   if (!datos) return <EstadoCargando etiqueta="Calculando costos y margen…" />;
 
   const r = datos.resumen;
+  const sinCalcular = t("superadmin.costos.sinCalcular");
+  // Sin margen no hay riesgo que afirmar: el servidor manda «bajo» cuando no encontro alertas, y eso no es «sano».
+  const sinMargen = datos.organizaciones.filter((f) => f.margenPct === null).length;
+  const conRiesgo = r ? r.enRiesgoAlto + r.enRiesgoMedio : 0;
+  const riesgo = (f: Fila) =>
+    f.margenPct === null && f.riesgo !== "alto" && f.riesgo !== "medio" ? (
+      <span className="text-muted-foreground">{sinCalcular}</span>
+    ) : (
+      <StatusBadge tone={statusTone(RIESGO_MARGEN_TONES, f.riesgo)}>{t(`superadmin.costos.margen.riesgo.${f.riesgo}`)}</StatusBadge>
+    );
+  const costo = (f: Fila) => (f.costoMxn === null ? usd(f.costoMicroUsd.total) : `${mxn(f.costoMxn)} (${usd(f.costoMicroUsd.total)})`);
+  const margen = (f: Fila) => (f.margenPct === null ? sinCalcular : `${f.margenPct.toFixed(1)}% (${mxn(f.margenMxn)})`);
+  const verDetalle = (f: Fila) => (
+    <Button variant="outline" size="sm" onClick={() => void abrirDetalle(f)}>
+      {t("superadmin.costos.detalle")}
+    </Button>
+  );
   const columnas: readonly DataTableColumna<Fila>[] = [
     {
       id: "cuenta",
@@ -222,7 +240,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       encabezado: t("superadmin.costos.margen.col.costo"),
       celda: (f) => (
         <>
-          {f.costoMxn === null ? usd(f.costoMicroUsd.total) : `${mxn(f.costoMxn)} (${usd(f.costoMicroUsd.total)})`}
+          {costo(f)}
           <span className="block text-xs text-muted-foreground">{desglose(t, f.costoMicroUsd)}</span>
           {f.eventosEstimados > 0 && <span className="block text-xs text-muted-foreground">{t("superadmin.costos.margen.estimados", { n: f.eventosEstimados, total: f.eventosTotal })}</span>}
         </>
@@ -234,13 +252,13 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       alinear: "right",
       celda: (f) => (f.ingresoMxn !== null ? mxn(f.ingresoMxn) : <span className="text-muted-foreground">— {t(f.ingresoRazon === "sin_plan" ? "superadmin.costos.margen.sinPlan" : "superadmin.costos.margen.sinPrecio")}</span>),
     },
-    { id: "margen", encabezado: t("superadmin.costos.margen.col.margen"), alinear: "right", celda: (f) => (f.margenPct === null ? "—" : `${f.margenPct.toFixed(1)}% (${mxn(f.margenMxn)})`) },
+    { id: "margen", encabezado: t("superadmin.costos.margen.col.margen"), alinear: "right", celda: (f) => <span className={f.margenPct === null ? "text-muted-foreground" : undefined}>{margen(f)}</span> },
     {
       id: "riesgo",
       encabezado: t("superadmin.costos.margen.col.riesgo"),
       celda: (f) => (
         <>
-          <StatusBadge tone={statusTone(RIESGO_MARGEN_TONES, f.riesgo)}>{t(`superadmin.costos.margen.riesgo.${f.riesgo}`)}</StatusBadge>
+          {riesgo(f)}
           {f.alertas.map((a) => (
             <span key={a.codigo + a.mensaje} className="mt-1 block text-xs text-muted-foreground">
               {a.mensaje}
@@ -254,11 +272,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       encabezado: "",
       etiqueta: "",
       alinear: "right",
-      celda: (f) => (
-        <Button variant="outline" size="sm" onClick={() => void abrirDetalle(f)}>
-          {t("superadmin.costos.detalle")}
-        </Button>
-      ),
+      celda: verDetalle,
     },
   ];
   const colsEventos: readonly DataTableColumna<Evento>[] = [
@@ -277,7 +291,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
         acciones={
           <div className="flex flex-wrap items-center gap-2">
             <Input id="costos-mes" type="month" aria-label={t("superadmin.costos.mes")} className="w-auto" value={mes} max={mesActual()} onChange={(e) => e.target.value && setMes(e.target.value)} />
-            {datos.disponible && (
+            {datos.disponible && datos.tipoCambio !== null && (
               <Button variant="outline" onClick={() => setFxAbierto(true)}>
                 {t("superadmin.costos.margen.capturar")}
               </Button>
@@ -296,20 +310,32 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       {datos.disponible && r && (
         <>
           {datos.tipoCambio === null && (
-            <Callout tone="warning" titulo={t("superadmin.costos.margen.sinCambioTitulo")}>
+            <Callout
+              tone="warning"
+              titulo={t("superadmin.costos.margen.sinCambioTitulo")}
+              accion={
+                <Button size="sm" onClick={() => setFxAbierto(true)}>
+                  {t("superadmin.costos.margen.capturar")}
+                </Button>
+              }
+            >
               {t("superadmin.costos.margen.sinCambio")}
             </Callout>
           )}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard
-              icon={TrendingUp}
-              label={t("superadmin.costos.margen.kpi.ingreso")}
-              value={mxn(r.ingresoMxn)}
+          <div className="kpis">
+            <CifraConsola etiqueta={t("superadmin.costos.margen.kpi.margen")} valor={r.margenPct === null ? null : `${r.margenPct.toFixed(1)}%`} nota={r.margenMxn === null ? undefined : mxn(r.margenMxn)} sinDato={`${sinCalcular}. ${t("superadmin.costos.margen.kpi.margenSin")}`} />
+            <CifraConsola
+              etiqueta={t("superadmin.costos.margen.kpi.ingreso")}
+              valor={mxn(r.ingresoMxn)}
               nota={r.organizacionesSinIngreso === 1 ? t("superadmin.costos.margen.kpi.ingresoSinUna") : r.organizacionesSinIngreso > 1 ? t("superadmin.costos.margen.kpi.ingresoSin", { n: r.organizacionesSinIngreso }) : t("superadmin.costos.margen.kpi.ingresoNota")}
             />
-            <StatCard icon={Wallet} label={t("superadmin.costos.margen.kpi.costo")} value={r.costoMxn === null ? `US$${formatMoney(r.costoUsd)}` : mxn(r.costoMxn)} nota={r.costoMxn === null ? t("superadmin.costos.margen.kpi.costoNota") : `US$${formatMoney(r.costoUsd)}`} />
-            <StatCard icon={Percent} label={t("superadmin.costos.margen.kpi.margen")} value={r.margenPct === null ? "—" : `${r.margenPct.toFixed(1)}%`} nota={r.margenMxn === null ? undefined : mxn(r.margenMxn)} sinDato={r.margenPct === null ? t("superadmin.costos.margen.kpi.margenSin") : undefined} />
-            <StatCard icon={AlertTriangle} label={t("superadmin.costos.margen.kpi.riesgo")} value={String(r.enRiesgoAlto + r.enRiesgoMedio)} nota={t("superadmin.costos.margen.kpi.riesgoNota", { alto: r.enRiesgoAlto, medio: r.enRiesgoMedio, umbral: datos.umbralMargenPct })} />
+            <CifraConsola etiqueta={t("superadmin.costos.margen.kpi.costo")} valor={r.costoMxn === null ? `US$${formatMoney(r.costoUsd)}` : mxn(r.costoMxn)} nota={r.costoMxn === null ? t("superadmin.costos.margen.kpi.costoNota") : `US$${formatMoney(r.costoUsd)}`} />
+            <CifraConsola
+              etiqueta={t("superadmin.costos.margen.kpi.riesgo")}
+              valor={conRiesgo === 0 && sinMargen > 0 ? null : String(conRiesgo)}
+              nota={[t("superadmin.costos.margen.kpi.riesgoNota", { alto: r.enRiesgoAlto, medio: r.enRiesgoMedio, umbral: datos.umbralMargenPct }), sinMargen > 0 ? t("superadmin.costos.margen.kpi.riesgoSin", { n: sinMargen, total: datos.organizaciones.length }) : null].filter(Boolean).join(". ")}
+              sinDato={`${sinCalcular}. ${t("superadmin.costos.margen.kpi.riesgoSin", { n: sinMargen, total: datos.organizaciones.length })}`}
+            />
           </div>
 
           <Card>
@@ -317,7 +343,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
               <CardTitle>{t("superadmin.costos.margen.porCuenta")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <DataTable etiqueta={t("superadmin.costos.margen.porCuenta")} columnas={columnas} filas={datos.organizaciones} obtenerId={(f) => f.organizationId} paginacion={paginacionSi(datos.organizaciones, 20)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
+              <TablaConsola telefono={(f) => ({ titulo: f.nombre, marca: f.riesgo === "alto" || f.riesgo === "medio" ? riesgo(f) : null, sub: <>{`${t("superadmin.costos.margen.col.costo")}: ${costo(f)} · ${t("superadmin.costos.margen.col.margen")}: ${margen(f)}`}{f.alertas.map((a) => <span key={a.codigo + a.mensaje} className="block">{a.mensaje}</span>)}</>, fin: verDetalle(f) })} etiqueta={t("superadmin.costos.margen.porCuenta")} columnas={columnas} filas={datos.organizaciones} obtenerId={(f) => f.organizationId} paginacion={paginacionSi(datos.organizaciones, 20)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
             </CardContent>
           </Card>
 

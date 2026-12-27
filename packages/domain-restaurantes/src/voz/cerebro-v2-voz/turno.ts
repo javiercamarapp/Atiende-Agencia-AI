@@ -4,9 +4,12 @@
 // de grabacion, el silencio, los cierres sin modelo y la limpieza para TTS.
 //
 // Transacciones: (1) leer + decidir + marcar «en proceso» (o guardar la respuesta sin modelo) y confirmar, para que un reintento concurrente del mismo
-// seq vea la marca y reciba 409 sin gastar modelo; (2) turno del agente + guardar la respuesta en la MISMA transaccion (el pedido y su respuesta se
-// confirman juntos: si el compare-and-swap pierde, el pedido tambien se revierte); (3) si (2) falla, se libera la marca (mejor esfuerzo; caduca sola).
+// seq vea la marca y reciba 409 sin gastar modelo; (2) turno del agente POR TRAMOS (sin transaccion mientras el modelo piensa; cada herramienta confirma la suya) y guardar la
+// respuesta con compare-and-swap. Cada tramo comprueba antes que la marca siga siendo la suya: una llamada que ya avanzo no recibe un pedido tarde. Si el pedido se creo y la
+// respuesta no se pudo guardar, el reintento del mismo seq no lo duplica (estado del pedido de la llamada + llave por turno); (3) si (2) falla, se libera la marca (mejor
+// esfuerzo; caduca sola).
 import { canonicalizeMexicanPhone } from "../../phone.ts";
+import { redactarConversacion, redactarTranscripcion } from "../transcripcion.ts";
 import type { CambioHiloVoz, HiloVoz, MensajeHiloVoz, RepositorioHilosVoz, RespuestaVozTurno } from "./hilos.ts";
 import {
   AVISO_VOZ_INICIAL,
@@ -50,6 +53,10 @@ export interface EntradaVozTurno {
   readonly texto?: unknown;
   readonly seq?: unknown;
   readonly aviso_dado?: unknown;
+  /** `true` = el telefono es el que dio la LINEA (caller ID confiable). Ausente o `false` = lo dicto quien llama: sirve para el pedido, pero no identifica a nadie. */
+  readonly telefono_de_linea?: unknown;
+  /** `true` = ademas la red certifico ese numero. Sin certificar se trata como dictado: el numero de origen lo escribe quien llama. */
+  readonly telefono_verificado?: unknown;
 }
 
 export interface EntradaValidada {
@@ -58,6 +65,7 @@ export interface EntradaValidada {
   readonly texto: string;
   readonly seq: number;
   readonly avisoDado: boolean;
+  readonly telefonoDictado: boolean;
 }
 
 export function validarEntradaVoz(entrada: EntradaVozTurno): EntradaValidada {
@@ -75,15 +83,33 @@ export function validarEntradaVoz(entrada: EntradaVozTurno): EntradaValidada {
   if (entrada.aviso_dado !== undefined && entrada.aviso_dado !== null && typeof entrada.aviso_dado !== "boolean") {
     throw new VozTurnoInvalidoError("aviso_dado inválido: solo true o false");
   }
-  return { callId: entrada.call_id, telefono, texto, seq, avisoDado: entrada.aviso_dado === true && seq === 0 && !texto.trim() };
+  if (entrada.telefono_de_linea !== undefined && entrada.telefono_de_linea !== null && typeof entrada.telefono_de_linea !== "boolean") {
+    throw new VozTurnoInvalidoError("telefono_de_linea inválido: solo true o false");
+  }
+  if (entrada.telefono_verificado !== undefined && entrada.telefono_verificado !== null && typeof entrada.telefono_verificado !== "boolean") {
+    throw new VozTurnoInvalidoError("telefono_verificado inválido: solo true o false");
+  }
+  return {
+    callId: entrada.call_id,
+    telefono,
+    // Lo dicho en este turno; lo repartido entre turnos lo quita `sinTarjetas`. Un texto fuera del tope no se guarda (se pide por partes), asi que no se procesa.
+    texto: texto.length > MAX_TEXTO_VOZ_CHARS * 2 ? texto : redactarTranscripcion(texto),
+    seq,
+    avisoDado: entrada.aviso_dado === true && seq === 0 && !texto.trim(),
+    telefonoDictado: !(entrada.telefono_de_linea === true && entrada.telefono_verificado === true),
+  };
 }
 
 /** El turno del cerebro (el handler de WhatsApp de restaurantes con el adaptador de voz). */
 export type AgenteVoz = (args: {
   readonly mensajes: readonly MensajeHiloVoz[];
   readonly telefono: string;
+  /** El numero lo dicto quien llama: el turno no puede leer ni tocar datos de su titular. */
+  readonly telefonoDictado: boolean;
   readonly callId: string;
   readonly turno: number;
+  /** ¿La llamada sigue esperando ESTE turno? Lo pregunta cada tramo que se abre despues de esperar al modelo; si no, el turno se corta sin escribir nada mas. */
+  readonly sigueVigente: (hilos: RepositorioHilosVoz) => Promise<boolean>;
 }) => Promise<{ readonly reply: string; readonly orderId: string | null }>;
 
 /** Lo disponible DENTRO de una transaccion de sistema. */
@@ -109,7 +135,7 @@ export const LIMITES_VOZ_DEFECTO: LimitesVoz = { porLlamadaPorMinuto: 30, porTel
 export interface DepsTurnoVoz {
   readonly organizationId: string;
   readonly propertyId: string | null;
-  /** Abre UNA transaccion de sistema, corre `fn` y la confirma (o la revierte si `fn` lanza). */
+  /** Abre una sesion de sistema, corre `fn` y la confirma (o la revierte si `fn` lanza). Dentro, `agente` la suelta mientras espera al modelo: lo escrito antes queda confirmado. */
   enTransaccion<T>(fn: (tx: TransaccionVoz) => Promise<T>): Promise<T>;
   readonly ahora?: () => Date;
   readonly limites?: LimitesVoz;
@@ -123,12 +149,24 @@ const ultimoDelCliente = (h: readonly MensajeHiloVoz[]): string | undefined => [
 /** Solo dijo silencios o se despidio: no hay nada en curso que «es todo» deba cerrar. */
 const sinConversacion = (h: readonly MensajeHiloVoz[]): boolean => h.filter((m) => m.role === "user").every((m) => esSilencioVoz(m.content) || esDespedidaDelCliente(m.content));
 
+/** Quita las tarjetas y codigos de seguridad dictados ANTES de guardar el hilo y de llamar al modelo, sobre toda la conversacion: un numero repartido en varios
+ * turnos tampoco queda, y uno a medio dictar se retiene (el hilo se guarda en cada turno, asi que no se puede esperar a ver como termina). */
+export function sinTarjetas(mensajes: readonly MensajeHiloVoz[]): MensajeHiloVoz[] {
+  const limpios = redactarConversacion(mensajes.map((m) => ({ rol: m.role, texto: m.content })), { rolCliente: "user", retenerFinal: true });
+  return mensajes.map((m, i) => (limpios[i] === m.content ? m : { ...m, content: limpios[i]! }));
+}
+
 export async function turnoVoz(entrada: EntradaVozTurno, deps: DepsTurnoVoz): Promise<RespuestaVozTurno> {
   const e = validarEntradaVoz(entrada);
   const ahora = deps.ahora ?? (() => new Date());
   const limites = deps.limites ?? LIMITES_VOZ_DEFECTO;
   const { organizationId, propertyId } = deps;
   const esApertura = !e.texto.trim();
+  /** El hilo y lo que acaba de decir el cliente, ya sin tarjetas ni codigos (ver `sinTarjetas`). */
+  const redactar = (previos: readonly MensajeHiloVoz[], texto: string): { readonly hilo: readonly MensajeHiloVoz[]; readonly texto: string } => {
+    const limpios = sinTarjetas([...previos, { role: "user", content: texto }]);
+    return { hilo: limpios.slice(0, -1), texto: limpios.at(-1)!.content };
+  };
 
   const decision = await deps.enTransaccion<Decision>(async (tx) => {
     const fila = await tx.hilos.leer(organizationId, e.callId);
@@ -181,7 +219,10 @@ export async function turnoVoz(entrada: EntradaVozTurno, deps: DepsTurnoVoz): Pr
     }
 
     const pedidoId = fila?.pedidoId ?? null;
-    const conCliente = (texto: string, respuesta: string): MensajeHiloVoz[] => [...hilo, { role: "user", content: texto }, { role: "assistant", content: respuesta }];
+    const conCliente = (texto: string, respuesta: string): MensajeHiloVoz[] => {
+      const limpio = redactar(hilo, texto);
+      return [...limpio.hilo, { role: "user", content: limpio.texto }, { role: "assistant", content: respuesta }];
+    };
     const sinModelo = async (textoCliente: string, texto: string, fin: boolean): Promise<Decision> => ({
       tipo: "lista",
       respuesta: await guardar(conCliente(textoCliente, texto), { texto, pedido_id: pedidoId, fin, turno: turnos + 1 }),
@@ -239,12 +280,12 @@ export async function turnoVoz(entrada: EntradaVozTurno, deps: DepsTurnoVoz): Pr
 
   if (decision.tipo === "lista") return decision.respuesta;
   const { hilo, versionMarcada, turno } = decision;
-  const texto = e.texto.trim();
+  const limpio = redactar(hilo.mensajes, e.texto.trim());
 
   try {
     return await deps.enTransaccion(async (tx) => {
-      const mensajes: MensajeHiloVoz[] = [...hilo.mensajes, { role: "user", content: texto }];
-      const res = await tx.agente({ mensajes, telefono: e.telefono, callId: e.callId, turno });
+      const mensajes: MensajeHiloVoz[] = [...limpio.hilo, { role: "user", content: limpio.texto }];
+      const res = await tx.agente({ mensajes, telefono: e.telefono, telefonoDictado: e.telefonoDictado, callId: e.callId, turno, sigueVigente: async (hilos) => (await hilos.leer(organizationId, e.callId))?.version === versionMarcada });
       const pedidoId = res.orderId ?? hilo.pedidoId;
       // Fallo del proveedor del modelo (texto fijo de problema tecnico): al 2.º seguido se deriva a una persona y se cierra.
       const fallo = !res.orderId && FALLO_PROVEEDOR.test(res.reply);
@@ -270,7 +311,7 @@ export async function turnoVoz(entrada: EntradaVozTurno, deps: DepsTurnoVoz): Pr
         enProcesoDesde: null,
         ahora: ahora(),
       });
-      // Otra peticion movio el hilo mientras el modelo pensaba: se revierte TODO (incluido el pedido) y el worker reintenta.
+      // Otra peticion movio el hilo mientras el modelo pensaba: esta respuesta se descarta y el worker reintenta.
       if (!ok) throw new VozTurnoConflictoError("otra petición de la misma llamada se adelantó");
       return respuesta;
     });

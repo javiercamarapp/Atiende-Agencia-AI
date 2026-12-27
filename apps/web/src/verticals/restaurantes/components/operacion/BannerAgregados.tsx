@@ -20,7 +20,7 @@ export function BannerAgregados({ apiBaseUrl, token, propertyId, orgSlug, activo
   const { pathname } = useLocation();
   const destino = rutaAgregados(orgSlug);
   const enLaPantalla = pathname.startsWith(destino);
-  const { pendientes } = useAgregadosPendientes({ apiBaseUrl, token, propertyId, orgSlug, activo });
+  const { pendientes, guardarLugar } = useAgregadosPendientes({ apiBaseUrl, token, propertyId, orgSlug, activo });
   const alerta = useMemo(() => crearAlertaRepetida({ reproducir: reproducirAviso, vibrar: vibrarAviso, intervaloMs: 60_000 }), []);
   const sonido = (() => {
     try {
@@ -36,7 +36,14 @@ export function BannerAgregados({ apiBaseUrl, token, propertyId, orgSlug, activo
     return () => alerta.detener();
   }, [alerta, debeSonar]);
 
-  if (!activo || pendientes === 0 || enLaPantalla) return null;
+  if (!activo || enLaPantalla) return null;
+  if (guardarLugar)
+    return (
+      <AvisoPagina>
+        <div className="aviso h-12" aria-hidden="true" />
+      </AvisoPagina>
+    );
+  if (pendientes === 0) return null;
   // Va en la ranura de avisos de la pantalla (debajo de su encabezado), no entre el antetitulo y el contenido (auditoria R2 #5).
   return (
     <AvisoPagina>

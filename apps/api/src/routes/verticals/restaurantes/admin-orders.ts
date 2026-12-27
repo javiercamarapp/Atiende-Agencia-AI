@@ -20,10 +20,12 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { dispatchWhatsAppVertical, triggerRestaurantesWhatsAppDispatchInline } from "../../internal/whatsapp-dispatch.ts";
 import { assertOperadorPuede } from "./permisos-accion.ts";
-import { correoDePedido, telefonoDePedido, vistaMinimaPii } from "./pii-minimo.ts";
+import { correoDePedido, notasDePedido, telefonoDePedido, vistaMinimaPii } from "./pii-minimo.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 import { softRestaurantComandaDeps, softRestaurantStoreFor } from "./softrestaurant-wiring.ts";
+
+const ENVIO_REVISADO_NO_DISPONIBLE = "Marcar el envío como revisado todavía no está disponible en esta base.";
 
 /** Canal, propina y hora de recogida (migracion 031). `null` en los tres cuando la base aun no esta migrada o
  * el pedido es anterior: los listados no seleccionan esas columnas, se leen aparte con SAVEPOINT. */
@@ -70,7 +72,8 @@ function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, sch
     status: o.status,
     items: o.items,
     source: o.source,
-    notes: o.notes,
+    // Un telefono escrito en las notas (p. ej. el alterno) sigue la misma regla que el del pedido.
+    notes: notasDePedido(minima, o.notes, o.status),
     paymentMethod: o.paymentMethod,
     // Estado real de la transferencia (108/196): pendiente | por_verificar | verificado | no_llego; `null` con otra forma de pago.
     pagoTransferenciaEstado: cobro.pagoTransferenciaEstado,
@@ -95,7 +98,7 @@ function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, sch
     estimatedDeliveryAt: o.estimatedDeliveryAt,
     incidentNote: o.incidentNote,
     // Migracion 115: cargo de envio por distancia YA incluido en `total` (monto, km y si llevo el recargo por lluvia). `null` sin envio cobrado.
-    envio: envio ? { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia } : null,
+    envio: envio ? { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia, ...(envio.porRevisar ? { porRevisar: true } : {}) } : null,
   };
 }
 
@@ -156,6 +159,13 @@ function parseStatus(raw: string | undefined) {
   return raw;
 }
 
+/** Permiso operativo que pide un cambio de estado, o `null` si basta con ser del mostrador. */
+export function accionDeCambio(order: Pick<Order, "status" | "deliveredAt">, siguiente: Order["status"]): "cancelar" | "despachar" | null {
+  if (siguiente === "cancelado" || siguiente === "no_recogido") return "cancelar";
+  if (siguiente === "en_camino" || siguiente === "entregado" || siguiente === "completado") return "despachar";
+  return order.status === "entregado" || order.deliveredAt ? "despachar" : null;
+}
+
 interface StatusBody {
   readonly status?: unknown;
   /** `false` = no avisar por WhatsApp al cliente de este cambio (aviso opcional de "listo para recoger"). */
@@ -204,7 +214,7 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     if (status === undefined || status === "pending" || status === "programado") {
       await promoverAlConsultar(c, repo, organizationId, propertyIds);
     }
-    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, transferenciaPorVerificar, limit, cursor });
+    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, transferenciaPorVerificar, telefonoMinimo: vistaMinimaPii(c), limit, cursor });
     return c.json({ orders: await serializeOrders(repo, organizationId, page.orders, vistaMinimaPii(c)), nextCursor: page.nextCursor });
   });
 
@@ -319,8 +329,9 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     }
     // Perfil operativo (migracion 090): el cajero no cancela ni pone en camino; el encargado y el dueño/admin si.
     // Despachar incluye salir a reparto y cerrar la entrega: el cajero tampoco marca «entregado» ni «completado».
-    if (raw.status === "cancelado") await assertOperadorPuede(deps, c, order.propertyId, "cancelar");
-    else if (raw.status === "en_camino" || raw.status === "entregado" || raw.status === "completado") await assertOperadorPuede(deps, c, order.propertyId, "despachar");
+    // Cuenta tambien de donde viene el pedido: «no recogido» anula la venta igual que cancelar, y reabrir uno entregado mueve el efectivo por rendir.
+    const accion = accionDeCambio(order, raw.status);
+    if (accion !== null) await assertOperadorPuede(deps, c, order.propertyId, accion);
     // Taxonomia cerrada de cancelacion (A-24/C-13): cancelar SIN motivo se rechaza antes de tocar el pedido.
     let motivoCancelacion: string | null = null;
     if (raw.status === "cancelado") {
@@ -580,6 +591,31 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     }
     const notifications = await repo.listStaffOrderNotifications(organizationId, propertyIds, { unacknowledgedOnly, limit });
     return c.json({ notifications: notifications.map(serializeStaffNotification) });
+  });
+
+  // Migracion 209: se cancelo el pedido que pagaba el viaje de este; una persona ya decidio si cobra el envio y quita la marca. El total no se toca aqui.
+  app.post("/v1/restaurantes/:propertyId/admin/orders/:orderId/envio-revisado", async (c) => {
+    assertVerticalRole(c, MANAGER_ROLES);
+    const repo = deps.restaurantesRepo(c.get("db"));
+    const organizationId = c.get("organizationId");
+    const orderId = c.req.param("orderId");
+    const order = await repo.findOrderById(organizationId, orderId);
+    if (!order) throw Errors.notFound("Pedido no encontrado.");
+    const scope = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    if (scope !== null && !scope.includes(order.propertyId)) throw Errors.forbidden("No tienes acceso a este pedido.");
+    if (!repo.marcarEnvioRevisado) throw Errors.serviceUnavailable(ENVIO_REVISADO_NO_DISPONIBLE);
+    let habia: boolean;
+    try {
+      habia = await repo.marcarEnvioRevisado(organizationId, orderId);
+    } catch (err) {
+      if (err instanceof RestaurantesConfigUnavailableError) throw Errors.serviceUnavailable(ENVIO_REVISADO_NO_DISPONIBLE);
+      throw err;
+    }
+    if (habia) {
+      logEvent(c, "info", "restaurantes_admin_pedido_envio_revisado", { actorUserId: c.get("userId"), organizationId, orderId });
+      await repo.registrarAuditoria({ organizationId, actorUserId: c.get("userId"), action: "pedido.envio_revisado", entityType: "pedido", entityId: orderId, campo: "envio", antes: "por revisar", despues: "revisado" });
+    }
+    return c.json({ ok: true });
   });
 
   app.post("/v1/restaurantes/:propertyId/admin/order-notifications/:notificationId/acknowledge", async (c) => {

@@ -17,6 +17,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
+import { resolverTls } from "./tls-conexion.ts";
 
 /**
  * P0 de disponibilidad (PM, cuenta real): no hubo conexion del pool disponible para abrir la sesion dentro del tiempo de
@@ -134,19 +135,13 @@ export interface ManagedPostgresConfig {
   database?: string;
   user?: string;
   password?: string;
-  /** `true` (default) exige TLS pero SIN validar la cadena de certificado completa
-   *  (`rejectUnauthorized: false`) — verificado en producción real: el pooler de
-   *  Supabase (Supavisor, tanto "Session" como "Transaction") presenta un certificado
-   *  autofirmado/sin cadena completa por diseño (multiplexa muchos proyectos detrás de
-   *  un solo proceso), así que `rejectUnauthorized: true` falla SIEMPRE contra él con
-   *  `SELF_SIGNED_CERT_IN_CHAIN` -- no es una conexión mal configurada, es el
-   *  comportamiento documentado del pooler. La conexión sigue siendo TLS real
-   *  (cifrado en tránsito genuino), solo no se valida el certificado del servidor
-   *  contra una CA pública -- mismo patrón que la documentación/tutoriales oficiales
-   *  de Supabase recomiendan para conexiones serverless a través del pooler. Poner en
-   *  `false` (deshabilita TLS por completo) únicamente para un túnel local de un solo
-   *  uso (nunca en producción real). */
+  /** `true` (default) exige TLS; con que se comprueba al servidor lo decide `resolverTls` (`./tls-conexion.ts`): un anfitrion de Supabase se comprueba
+   *  siempre con sus raices publicas; otro, solo si llega `sslCa`. `false` deshabilita TLS: unicamente para un tunel o una base de esta maquina. */
   ssl?: boolean;
+  /** Certificado(s) PEM de la autoridad del proveedor; sustituyen a los de fabrica. */
+  sslCa?: string;
+  /** Interruptor de emergencia (`DATABASE_TLS_SIN_VERIFICAR=1`): cifra sin comprobar al servidor. Ver docs/runbooks/CERTIFICADO-DE-LA-BASE.md. */
+  sslSinVerificar?: boolean;
   poolMax?: number;
   /** Espera maxima (ms) por un cupo de admision antes de lanzar `DatabaseBusyError`. Default 10 000: cabe en `maxDuration` (30 s) junto a un turno. */
   admissionTimeoutMs?: number;
@@ -165,13 +160,24 @@ export interface ManagedPostgresEngine extends TenancyEngine {
   stop(): Promise<void>;
 }
 
-function wrapPgClient(client: pg.PoolClient): TenantDbSession {
+/** La sesion ya termino: su conexion volvio al pool y puede estar atendiendo a otra cuenta. Un trabajo que siguiera vivo (p. ej. abandonado por tiempo) recibe
+ *  este error en vez de consultar dentro de la transaccion de otro. */
+export class SessionClosedError extends Error {
+  constructor() {
+    super("withAppSession: la sesion ya se cerro; no acepta mas consultas");
+    this.name = "SessionClosedError";
+  }
+}
+
+function wrapPgClient(client: pg.PoolClient, abierta: () => boolean): TenantDbSession {
   return {
     async query<T>(sql: string, params?: unknown[]) {
+      if (!abierta()) throw new SessionClosedError();
       const res = await client.query(sql, params as unknown[] | undefined);
       return { rows: res.rows as T[] };
     },
     async exec(sql: string) {
+      if (!abierta()) throw new SessionClosedError();
       await client.query(sql);
     },
   };
@@ -184,8 +190,10 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
     );
   }
 
+  // Un certificado mal pegado lanza aqui: no degrada en silencio a una conexion sin verificar.
+  const tls = resolverTls({ connectionString: config.connectionString, host: config.host, sslCa: config.sslCa, sinVerificar: config.sslSinVerificar });
   const poolConfig: pg.PoolConfig = config.connectionString
-    ? { connectionString: config.connectionString }
+    ? { connectionString: config.ssl === false ? config.connectionString : tls.connectionString }
     : {
         host: config.host,
         port: config.port ?? 5432,
@@ -205,7 +213,7 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
     max: poolMax,
     connectionTimeoutMillis: config.connectionTimeoutMs ?? 5000,
     statement_timeout: config.statementTimeoutMs ?? 30_000,
-    ssl: config.ssl === false ? undefined : { rejectUnauthorized: false },
+    ssl: config.ssl === false ? undefined : tls.ssl,
   });
 
   let poolErrorCount = 0;
@@ -270,12 +278,15 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
 
   async function runSession<T>(claims: { userId: string | null }, fn: (session: TenantDbSession) => Promise<T>): Promise<T> {
     const client = await pool.connect();
+    let abierta = true;
     try {
       await client.query("begin;");
       await client.query("set local role authenticated;");
       await client.query("select set_config('request.jwt.claim.sub', $1, true);", [claims.userId ?? ""]);
-      const session = wrapPgClient(client);
+      const session = wrapPgClient(client, () => abierta);
       const result = await fn(session);
+      // Se cierra ANTES del commit: lo que ya estaba en la cola del cliente corre primero (pg serializa) y nada nuevo puede entrar despues.
+      abierta = false;
       const commitResult = await client.query("commit;");
       client.release();
       if (commitResult.command !== "COMMIT") {
@@ -289,6 +300,7 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
       }
       return result;
     } catch (err) {
+      abierta = false;
       if (err instanceof AbortedTransactionCommitError) throw err;
       await client.query("rollback;").catch(() => undefined);
       client.release(err instanceof Error ? err : new Error(String(err)));

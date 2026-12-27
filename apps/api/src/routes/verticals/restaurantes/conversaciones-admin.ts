@@ -46,6 +46,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { telefonoDeConversacion, vistaMinimaPii } from "./pii-minimo.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -123,11 +124,11 @@ export function restaurantesConversacionesAdminRoutes(deps: AppDeps): Hono<CoreA
     return (await deps.restaurantesRepo(c.get("db")).findBranchZonaHoraria(propertyId)).zonaHoraria;
   }
 
-  function serializeItem(i: BandejaItem, escalacion: ReturnType<typeof calcularEscalacion>) {
+  function serializeItem(minima: boolean, i: BandejaItem, escalacion: ReturnType<typeof calcularEscalacion>) {
     return {
       canal: i.canal,
       conversationId: i.conversationId,
-      telefono: i.telefono,
+      telefono: telefonoDeConversacion(minima, i.telefono, i.estado),
       vistaPrevia: i.vistaPrevia,
       actividadEn: i.actividadAt,
       estado: i.estado,
@@ -172,7 +173,7 @@ export function restaurantesConversacionesAdminRoutes(deps: AppDeps): Hono<CoreA
         total: lectura.valor.total,
         nextOffset: offset + limit < lectura.valor.total ? offset + limit : null,
         cobertura: serializeCobertura(cobertura),
-        items: lectura.valor.items.map((i) => serializeItem(i, calcularEscalacion({ estado: i.estado, solicitadaAt: i.solicitadaAt }, cobertura, ahora))),
+        items: lectura.valor.items.map((i) => serializeItem(vistaMinimaPii(c), i, calcularEscalacion({ estado: i.estado, solicitadaAt: i.solicitadaAt }, cobertura, ahora))),
       });
     } catch (err) {
       return aHttp(err);
@@ -319,7 +320,7 @@ export function restaurantesConversacionesAdminRoutes(deps: AppDeps): Hono<CoreA
         })
         .filter(({ estado }) => !estadoFiltro || estado === estadoFiltro)
         .map(({ cb, estado }) => ({
-          id: cb.id, sucursalId: cb.propertyId, nombre: cb.customerName, telefono: cb.customerPhone, motivo: cb.reason, mensaje: cb.message, origen: cb.source, resuelto: cb.resolved, creadoEn: cb.createdAt,
+          id: cb.id, sucursalId: cb.propertyId, nombre: cb.customerName, telefono: telefonoDeConversacion(vistaMinimaPii(c), cb.customerPhone, estado === "resuelto" ? "cerrada" : "pendiente"), motivo: cb.reason, mensaje: cb.message, origen: cb.source, resuelto: cb.resolved, creadoEn: cb.createdAt,
           // R-12 (migracion 033). `gestionable: false` = base sin 033: solo hay abierto/resuelto, sin asignacion.
           estado,
           gestionable: cb.estado !== undefined,

@@ -21,7 +21,7 @@ y la API entera no arranca. Sin esa marca la variable es opcional: su ausencia d
 | `VOICE_TOOL_SECRET` | `openssl rand -hex 32` | Sí | Autentica las llamadas entrantes a las herramientas de voz de restaurantes (header `x-atiende-tool-secret`) y la emisión del token por llamada | La API no arranca | **Sí** |
 | `INTERNAL_SECRET` | `openssl rand -hex 32` | Sí | Autentica las rutas `/internal/*`: Vercel Cron manda `Authorization: Bearer $CRON_SECRET`; a mano se usa el header `x-atiende-internal-secret` (`http-security.ts::internalOrCronSecretMatches`) | La API no arranca | **Sí** |
 | `VOICE_REQUIRE_CALL_TOKEN` | `true` (vacío = apagado) | No | Las herramientas de voz exigen el token por llamada (`x-atiende-call-token`); el secreto solo sirve para emitirlo. Ver `docs/VOZ-PM.md` | Se sigue aceptando el secreto sin token | No |
-| `LOGIN_CHOFER_WHATSAPP` | `true` (vacío = apagado) | No | Login del repartidor con celular y código de 6 dígitos por WhatsApp. Actívalo después de que Meta apruebe la plantilla del código de acceso | La pantalla y los endpoints responden "no disponible aún"; el login por correo no cambia | No |
+| `LOGIN_CHOFER_WHATSAPP` | `false` para apagarlo (vacío = encendido) | No | Login del repartidor con celular y código de 6 dígitos por WhatsApp. Se abre solo cuando Meta aprueba la plantilla `codigo_acceso` de alguna cuenta | Se abre al aprobarse la plantilla; mientras tanto la pantalla y los endpoints responden "no disponible aún". El login por correo no cambia | No |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_SECONDS` | segundos; default 900 / 2592000 | No | Vida de los tokens de staff | Usa el default | No |
 | `SUPERADMIN_MFA_REQUIRED` | `1` o `true` | No | MFA TOTP obligatoria del superadmin: las acciones sensibles exigen step-up aunque el superadmin aún no haya enrolado (403 `mfa_enrollment_required`) y fallan cerrado si la migración `0025` no está aplicada. No la actives hasta que cada superadmin tenga su factor | Step-up solo para quien ya tiene factor | No |
 | `SUPERADMIN_MFA_ENCRYPTION_KEY` | `openssl rand -hex 32`, distinta de `JWT_SECRET` | Sí | Cifra (AES-256-GCM) el secreto TOTP de cada superadmin | Se deriva de `JWT_SECRET`; rotar `JWT_SECRET` obliga a re-enrolar | No |
@@ -35,6 +35,8 @@ y la API entera no arranca. Sin esa marca la variable es opcional: su ausencia d
 | Variable | Dónde se obtiene | Secreta | Habilita | Sin ella | Arranque |
 |---|---|:-:|---|---|:-:|
 | `DATABASE_URL` | Supabase → Project Settings → Database → Connection string, **pooler de transacción** (puerto 6543); el modo sesión se agota con los cold starts de Vercel | Sí | Todo el motor Postgres | `buildProductionDeps()` lanza al arrancar | **Sí** |
+| `DATABASE_CA_CERT` | Supabase → Project Settings → Database → SSL Configuration → certificado (PEM; los saltos de línea pueden ir como `\n`) | No | Sustituye a las raíces públicas de Supabase que ya van en el código para **verificar** el certificado del servidor (`docs/runbooks/CERTIFICADO-DE-LA-BASE.md`) | Un anfitrión de Supabase se verifica igual, con las raíces del código; otro proveedor se cifra sin comprobar quién contesta | No |
+| `DATABASE_TLS_SIN_VERIFICAR` | `1`, solo en una emergencia | No | Cifra sin comprobar el certificado y lo anota en cada arranque | Operación normal: vacía | No |
 
 Ningún código de servidor lee `SUPABASE_URL`, `SUPABASE_ANON_KEY` ni `SUPABASE_SERVICE_ROLE_KEY`; no se configuran.
 
@@ -49,21 +51,35 @@ Ningún código de servidor lee `SUPABASE_URL`, `SUPABASE_ANON_KEY` ni `SUPABASE
 | `WHATSAPP_CREDENTIALS_KEY` | `openssl rand -base64 32`, guardada en un gestor de secretos con respaldo | Sí | Cifra (AES-256-GCM) el token y el secreto de app de cada organización que usa su propia app de Meta (migración 0090, `apps/api/src/whatsapp-credenciales/`). El envío elige el token por número remitente y el webhook verifica contra la app dueña del número | Todo sigue con las credenciales de plataforma; la pantalla del superadmin dice "no disponible aún". Perderla vuelve ilegibles las credenciales guardadas (se recapturan) | No |
 | `WHATSAPP_CREDENTIALS_KEY_VERSION` | entero, default 1 | No | Versión de la llave escrita en cada sobre cifrado | Usa 1 | No |
 
-**Pendiente al conectar Meta (decide el dueño):** `vercel.json` manda `Cross-Origin-Opener-Policy: same-origin`, que corta la comunicación con ventanas
-emergentes de otro origen. El alta de WhatsApp por ventana de Meta (Embedded Signup) puede no recibir el resultado con ese valor; la alternativa habitual es
-`same-origin-allow-popups`. Sin probar todavía: comprobarlo con la app de Meta real antes de cambiarlo.
+**Ventana de Meta:** `vercel.json` manda `Cross-Origin-Opener-Policy: same-origin-allow-popups` (decisión del dueño, 27-dic-2026) para que el panel reciba la respuesta
+de la ventana del alta. Conserva el aislamiento ante páginas que abran el panel. Sin probar todavía con una cuenta real.
 
-Estados de entrega: la app de Meta debe estar suscrita al campo **`messages`** del webhook. Los `statuses` (`delivered`, `read`, `failed`)
-llegan por ese campo al mismo webhook firmado (`/v1/restaurantes/whatsapp/webhook`); sin la suscripción los avisos fallidos no se detectan.
+Campos del webhook a los que la app de Meta debe estar suscrita (todos llegan al mismo webhook firmado, `/v1/restaurantes/whatsapp/webhook`):
+
+| Campo | Para qué |
+|---|---|
+| `messages` | Mensajes de clientes y estados de entrega (`delivered`, `read`, `failed`) |
+| `message_template_status_update` | Plantilla aprobada, rechazada, pausada o deshabilitada. Sin él lo descubre la tarea programada, hasta 30 minutos después |
+| `account_update` | El negocio desconectó su número (aviso en la campana). Meta lo exige para el registro integrado |
+| `smb_message_echoes` | Lo que el personal contesta desde la app del celular: el agente se calla en ese chat |
+
+No hace falta suscribir `history` ni `smb_app_state_sync`: Atiende no pide el historial ni los contactos del celular y descarta esos avisos.
+
+### Conectar un número
+
+Configuración → WhatsApp (un número para toda la cuenta) o las reglas de la sucursal (un número por sucursal). La ventana de Meta admite un número nuevo o uno que ya
+se usa en la app WhatsApp Business del celular («coexistencia»): en ese caso el número no se registra con PIN y la app sigue funcionando. Al terminar, las plantillas
+del catálogo se mandan solas a revisión (`docs/PLANTILLAS-META.md`). El registro integrado exige que la app de Meta de la plataforma esté dada de alta como
+**proveedor de tecnología** (Tech Provider), con la empresa verificada y acceso avanzado a `whatsapp_business_management` y `whatsapp_business_messaging`.
 
 ### Multinúmero y alta de números (opcionales)
 
 | Variable | De dónde sale | Para qué sirve | Si falta |
 |---|---|---|---|
-| `WHATSAPP_GRAPH_API_VERSION` | versión con forma `v23.0` | Versión de Graph API del cliente | Default del cliente; un valor mal formado se ignora con advertencia |
+| `WHATSAPP_GRAPH_API_VERSION` | versión con forma `v27.0` (la vigente al 26-dic-2026; el default del cliente es v21.0) | Versión de Graph API del cliente | Default del cliente; un valor mal formado se ignora con advertencia |
 | `META_APP_ID` | Meta for Developers → tu App → Settings → Basic | Comprobar la suscripción de la app a la WABA; Embedded Signup | La verificación marca "app no verificada" |
 | `WHATSAPP_WABA_IDS` | WhatsApp Manager (varias, separadas por comas) | WABAs que revisa por defecto la verificación | Hay que pasar `--waba` al script |
-| `WHATSAPP_ES_CONFIG_ID` | Facebook Login for Business → configuración de Embedded Signup | Alta de números por Embedded Signup | Esa vía no está disponible |
+| `WHATSAPP_ES_CONFIG_ID` | Facebook Login for Business → Configuraciones → variante «WhatsApp Embedded Signup», producto Cloud API (v4: Meta retiró v2 y v3 el 15-oct-2026) | Alta de números por Embedded Signup | Esa vía no está disponible |
 | `WHATSAPP_SYSTEM_USER_ID` | Business Manager → Usuarios del sistema → el dueño de `WHATSAPP_ACCESS_TOKEN` | Embedded Signup le da acceso MANAGE sobre la WABA del restaurante; no se guardan tokens de clientes | Embedded Signup no está disponible |
 | `WHATSAPP_EMBEDDED_SIGNUP` | `true` | Interruptor de "Conectar mi número con Meta" en el panel | El panel dice "no disponible aún" con lo que falta |
 
@@ -156,11 +172,18 @@ Arquitectura, roles, privacidad y costos: `docs/LLM-GATEWAY.md`.
 | `OPENROUTER_COUNTRY_OF_RESIDENCE` | ISO 3166-1 alpha-2 | No | Alimenta un gate de residencia que ningún caller activa hoy |
 | `OPENAI_API_KEY` + `OPENAI_MODEL` | — | No | Legado: ya no encienden el LLM (sin ZDR garantizado) |
 
+## Rutas de Google (costo de envío por km)
+
+| Variable | Dónde se obtiene | Secreta | Nota |
+|---|---|:-:|---|
+| `GOOGLE_MAPS_API_KEY` | Google Cloud → Routes API | Sí | Mide los km por calles al cobrar un envío. Sin ella se usa la estimación. Fija también una cuota diaria en la consola |
+| `GOOGLE_ROUTES_MAX_DIA` | entero | No | Mediciones de pago por día en toda la plataforma (1,000 por omisión). Al llegar se usa la estimación |
+
 ## Redis distribuido (Upstash, opcional)
 
 | Variable | Dónde se obtiene | Habilita | Sin ella |
 |---|---|---|---|
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Upstash → tu base Redis → REST API | Rate limiting compartido entre instancias (`packages/core-ratelimit`), circuit breaker de modelos y piso por hora de alertas | Cada instancia cuenta en memoria: sigue protegiendo, pero no globalmente |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Upstash → tu base Redis → REST API | Rate limiting compartido entre instancias (`packages/core-ratelimit`), circuit breaker de modelos y piso por hora de alertas | Los topes de entrada se comparten por la base (migración 0122); sin ella, y para el resto de topes, cada instancia cuenta en memoria |
 
 La concurrencia de una misma conversación de WhatsApp no depende de Redis: la serializa una lease atómica en Postgres
 (`claim_whatsapp_conversation`).

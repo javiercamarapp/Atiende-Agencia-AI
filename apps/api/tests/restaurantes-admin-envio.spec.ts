@@ -219,3 +219,29 @@ describe("detalle del pedido: renglon de envio", () => {
     expect(((await sin.json()) as { order: { envio: unknown } }).order.envio).toBeNull();
   });
 });
+
+describe("envio por revisar (209): se cancelo el pedido que pagaba el viaje", () => {
+  it("el detalle lo dice, el equipo de esa sucursal quita la marca y queda en la bitacora; el total no cambia", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const pagador = makeOrder({ organizationId: ctx.organizationId, propertyId: ctx.propertyIdB, status: "cancelado", total: 554 });
+    const pedido = makeOrder({ organizationId: ctx.organizationId, propertyId: ctx.propertyIdA, status: "pending", total: 160 });
+    for (const o of [pagador, pedido]) ctx.restaurantesRepo.seedOrder(o);
+    await ctx.restaurantesRepo.registrarEnvioPedido(ctx.organizationId, pedido.id, { monto: 0, distanciaKm: 5.4, conLluvia: false, compartidoConPedido: pagador.id });
+    const app = buildApp(ctx.deps);
+    const url = `/v1/restaurantes/${ctx.propertyIdA}/admin/orders/${pedido.id}`;
+    const leer = async () => ((await (await app.request(url, authedGet(ctx.staff.owner.token))).json()) as { order: { total: number; envio: unknown } }).order;
+    expect(await leer()).toMatchObject({ total: 160, envio: { monto: 0, porRevisar: true } });
+
+    expect((await app.request(`${url}/envio-revisado`, authedJson(ctx.staff.repartidor.token, {}, "POST"))).status).toBe(403);
+    expect((await app.request(`${url}/envio-revisado`, authedJson(ctx.staff.otroOrgOwner.token, {}, "POST"))).status).toBe(403);
+    const ajeno = `/v1/restaurantes/${ctx.propertyIdA}/admin/orders/${pagador.id}/envio-revisado`;
+    expect((await app.request(ajeno, authedJson(ctx.staff.staffSucursalA.token, {}, "POST"))).status).toBe(403);
+    expect(await leer()).toMatchObject({ envio: { porRevisar: true } });
+
+    expect((await app.request(`${url}/envio-revisado`, authedJson(ctx.staff.staffSucursalA.token, {}, "POST"))).status).toBe(200);
+    const despues = await leer();
+    expect(despues.total).toBe(160);
+    expect(despues.envio).not.toHaveProperty("porRevisar");
+    expect(ctx.restaurantesRepo.auditLog.filter((r) => r.action === "pedido.envio_revisado")).toHaveLength(1);
+  });
+});

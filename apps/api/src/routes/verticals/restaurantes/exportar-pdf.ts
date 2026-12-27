@@ -4,8 +4,9 @@
 // pie con la fecha de generacion, el alcance (sucursal/filtros) y "Pagina i de n". Diseno: A4 horizontal.
 //
 // Determinista: fecha de creacion/modificacion = `generadoEn` (inyectada), no el reloj del proceso.
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
+import { ALTO_ENCABEZADO, dibujarEncabezado, FONDO_TABLA, GRIS_TEXTO, LINEA, TINTA } from "../../../pdf/encabezado.ts";
 
 const PAGE_W = 841.89;
 const PAGE_H = 595.28;
@@ -15,10 +16,10 @@ const FONT_SIZE = 8.5;
 const ROW_H = 14;
 const PAD = 4;
 const FOOTER_Y = 20;
-const COLOR_TEXT = rgb(0.1, 0.1, 0.12);
-const COLOR_MUTED = rgb(0.4, 0.42, 0.46);
-const COLOR_HEADER_BG = rgb(0.9, 0.93, 0.97);
-const COLOR_RULE = rgb(0.78, 0.8, 0.84);
+const COLOR_TEXT = TINTA;
+const COLOR_MUTED = GRIS_TEXTO;
+const COLOR_HEADER_BG = FONDO_TABLA;
+const COLOR_RULE = LINEA;
 
 export interface ColumnaPdf {
   readonly titulo: string;
@@ -37,6 +38,8 @@ export interface TablaPdf {
   /** Texto del pie, izquierda: fecha de generacion y alcance. */
   readonly pie: string;
   readonly generadoEn: Date;
+  /** De quien es la lista: va en el encabezado de cada hoja. */
+  readonly organizacion?: string;
   /** Se pinta en lugar de la tabla cuando no hay filas (nunca una tabla vacia). */
   readonly mensajeSinFilas: string;
 }
@@ -77,11 +80,12 @@ export async function tablaAPdf(t: TablaPdf): Promise<Uint8Array> {
     if (paginas.length >= EXPORTAR_PDF_MAX_PAGINAS) throw new Error("exportar_pdf_demasiadas_paginas");
     page = doc.addPage([PAGE_W, PAGE_H]);
     paginas.push(page);
-    y = PAGE_H - MARGIN;
+    dibujarEncabezado(page, { margen: MARGIN, documento: t.titulo, organizacion: t.organizacion, regular, negrita, limpiar });
+    y = PAGE_H - MARGIN - ALTO_ENCABEZADO;
   };
   nuevaPagina();
 
-  page.drawText(limpiar(t.titulo), { x: MARGIN, y: y - 14, size: 14, font: negrita, color: COLOR_TEXT });
+  page.drawText(limpiar(t.titulo), { x: MARGIN, y: y - 14, size: 15, font: negrita, color: COLOR_TEXT });
   y -= 22;
   for (const linea of t.contexto) {
     page.drawText(recortar(linea, CONTENT_W, regular), { x: MARGIN, y: y - 9, size: 9, font: regular, color: COLOR_MUTED });

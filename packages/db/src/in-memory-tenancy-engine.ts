@@ -36,6 +36,7 @@ interface MembershipQueryRow {
   organization_id: string;
   platform_role: PlatformRole;
   vertical_role: string;
+  organization_status?: string;
 }
 
 function isMembershipPropertyJoinQuery(sql: string): boolean {
@@ -46,8 +47,10 @@ function isMembershipPropertyJoinQuery(sql: string): boolean {
 export class InMemoryTenancyEngine implements TenancyEngine {
   private readonly properties = new Map<string, SeedTenancyProperty>();
   private readonly memberships: SeedTenancyMembership[] = [];
+  private readonly estados = new Map<string, string>();
   /** SA-L-46: lista de supresion de plataforma (core.supresion_contacto), solo `tipo:hash` (como la real). */
   private readonly suprimidos = new Set<string>();
+  private readonly bajasDeOrganizacion = new Set<string>();
   private readonly plantillasAprobadas = new Set<string>();
 
   seedProperty(property: SeedTenancyProperty): void {
@@ -59,8 +62,17 @@ export class InMemoryTenancyEngine implements TenancyEngine {
     this.plantillasAprobadas.add(`${organizationId}:${nombre}`);
   }
 
+  /** Estado de plataforma de una organizacion (`suspended` corta el panel); sin sembrar cuenta como activa. */
+  seedOrganizationStatus(organizationId: string, status: string): void {
+    this.estados.set(organizationId, status);
+  }
+
   seedMembership(membership: SeedTenancyMembership): void {
     this.memberships.push(membership);
+  }
+
+  private filaDeMembresia(m: SeedTenancyMembership): MembershipQueryRow {
+    return { organization_id: m.organizationId, platform_role: m.platformRole, vertical_role: m.verticalRole, organization_status: this.estados.get(m.organizationId) ?? "active" };
   }
 
   async withAppSession<T>(claims: { userId: string | null }, fn: (session: TenantDbSession) => Promise<T>): Promise<T> {
@@ -78,7 +90,12 @@ export class InMemoryTenancyEngine implements TenancyEngine {
                 m.organizationId === property.organizationId &&
                 (m.propertyIds === null || m.propertyIds.includes(propertyId)),
             )
-            .map((m) => ({ organization_id: m.organizationId, platform_role: m.platformRole, vertical_role: m.verticalRole }));
+            .map((m) => this.filaDeMembresia(m));
+          return { rows: rows as unknown as R[] };
+        }
+        // requireOrganizationMembership (core-authz): la membresia por organizacion, sin sucursal.
+        if (sql.includes("from core.membership m") && sql.includes("m.organization_id = $1") && sql.includes("m.user_id = auth.uid()")) {
+          const rows = this.memberships.filter((m) => m.userId === claims.userId && m.organizationId === params[0]).map((m) => this.filaDeMembresia(m));
           return { rows: rows as unknown as R[] };
         }
         // SA-L-46: core.esta_suprimido / core.registrar_supresion (migracion 0043), modelo minimo en memoria.
@@ -91,6 +108,14 @@ export class InMemoryTenancyEngine implements TenancyEngine {
           const nueva = !this.suprimidos.has(`${tipo}:${hash}`);
           this.suprimidos.add(`${tipo}:${hash}`);
           return { rows: [{ nueva }] as unknown as R[] };
+        }
+        // Bajas de una sola organizacion (migracion 208), modelo minimo en memoria.
+        if (sql.includes("restaurantes.baja_organizacion_")) {
+          const llave = `${params[0] as string}:${params[1] as string}`;
+          const habia = this.bajasDeOrganizacion.has(llave);
+          if (sql.includes("_registrar(")) this.bajasDeOrganizacion.add(llave);
+          if (sql.includes("_quitar(")) this.bajasDeOrganizacion.delete(llave);
+          return { rows: [{ r: sql.includes("_registrar(") ? !habia : habia }] as unknown as R[] };
         }
         // PL-32: core.reactivar_supresion_baja (migracion 0050), modelo minimo: el modelo en memoria no distingue motivos.
         if (sql.includes("core.reactivar_supresion_baja")) {

@@ -25,9 +25,12 @@
   }
 }
 
+/* Dentro de una página ya vista (el marco le quitó `.anim`) no hay entrada: ni al filtrar ni con el sondeo. Los cajones viven fuera. */
+.sk-pagina:not(.anim) :is(.at-aparecer, .at-escalon > *) { animation: none; }
+
 /* ---- 2. Barra «en vivo» -----------------------------------------------------------------------------------------------
  * Ancho completo; escritorio: una linea; ventana mediana (hasta 1280): las cifras bajan de renglon si no caben; < 768: dos columnas de cifras.
- * Cada cifra es un boton (abre su filtro en el mapa) de 32 px con etiqueta 11.5 y valor 13/700. «sin dato» va en gris, nunca 0. */
+ * Cada cifra es un boton (abre su filtro en el mapa) de 32 px con etiqueta 12 y valor 13/700. «sin dato» va en gris, nunca 0. */
 .at-envivo {
   display: flex;
   align-items: center;
@@ -78,14 +81,14 @@
   color: hsl(var(--foreground));
   transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
 }
-.at-envivo-cifra span { font-size: 11.5px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.at-envivo-cifra span { font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); }
 .at-envivo-cifra b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 32px; }
 .at-envivo-cifra b[data-sin-dato] { font-weight: 600; color: hsl(var(--muted-foreground)); }
-.at-envivo-cifra small { font-size: 11px; color: hsl(var(--muted-foreground)); }
+.at-envivo-cifra small { font-size: 12px; color: hsl(var(--muted-foreground)); }
 button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 .at-envivo-cifra[aria-pressed="true"] { border-color: hsl(var(--action)); background-color: hsl(var(--primary-soft)); color: hsl(var(--primary-ink)); }
 .at-envivo-cifra:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
-.at-envivo-hora { flex: none; font-size: 11.5px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.at-envivo-hora { flex: none; font-size: 12px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
 @media (max-width: 767.98px) {
   .at-envivo { flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-radius: 16px; }
   /* En movil, dos columnas sin scroll: ninguna cifra queda cortada a la mitad (la de la orilla se veia sin su valor). */
@@ -118,6 +121,8 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 }
 @media (pointer: coarse) {
   .at-mapa { --mapa-c: 44px; }
+  .at-mapa .at-mapa-seg button { height: 44px; }
+  button.at-envivo-cifra { height: 44px; }
 }
 .at-mapa-caja { position: relative; height: 420px; }
 .at-mapa[data-alto="m"] .at-mapa-caja { height: 320px; }
@@ -156,7 +161,7 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 .at-mapa-grupo > button:hover { background-color: hsl(var(--primary-soft)); }
 .at-mapa-grupo > button[aria-pressed="true"] { background-color: hsl(var(--primary-soft-hover)); color: hsl(var(--primary-ink)); }
 .at-mapa-grupo svg { width: 17px; height: 17px; }
-.at-mapa-txt { font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; }
+.at-mapa-txt { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
 .at-mapa button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 .at-mapa-estilos { position: absolute; top: 0; right: calc(var(--mapa-c) + 8px); display: flex; flex-direction: column; gap: 2px; min-width: 132px; padding: 4px; }
 .at-mapa-estilos button {
@@ -272,3 +277,25 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 .at-linea-tiempo b { font-size: 13px; font-weight: 600; color: hsl(var(--foreground)); }
 .at-linea-tiempo time { font-size: 12px; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
 .at-linea-tiempo small { grid-column: 2 / span 2; font-size: 12px; color: hsl(var(--muted-foreground)); }
+
+/* Riel del pedido (`RielPedido`): lleno = ya pasó; hueco = falta o es estimada; con tache = ahí se detuvo. */
+.riel-caja { container-type: inline-size; width: 100%; }
+.riel.at-linea-tiempo li[data-estado]::before { background-color: hsl(var(--action)); }
+.riel.at-linea-tiempo li:is([data-estado="falta"], [data-estado="estimado"])::before { border-color: hsl(var(--input)); background-color: hsl(var(--card)); }
+.riel.at-linea-tiempo li[data-estado="estimado"]::before { border-style: dashed; }
+.riel.at-linea-tiempo li[data-estado="detenido"]::before { width: 16px; height: 16px; margin: 1px 0 0 -3px; border-color: hsl(var(--destructive)); background-color: hsl(var(--destructive)); }
+.riel .riel-x { position: absolute; top: 4px; left: 0; width: 10px; height: 10px; stroke-width: 3.5; color: hsl(var(--card)); }
+.riel.at-linea-tiempo li::after { left: 4px; background-color: hsl(var(--border-strong)); }
+.riel.at-linea-tiempo li[data-estado="hecho"]:has(+ li:is([data-estado="hecho"], [data-estado="detenido"]))::after { background-color: hsl(var(--action)); }
+.riel li:is([data-estado="falta"], [data-estado="estimado"]) b { color: hsl(var(--muted-foreground)); }
+.riel li[data-estado="detenido"] b { color: hsl(var(--destructive)); }
+.riel.at-linea-tiempo li:last-child { padding-bottom: 0; }
+.riel-hora { font-size: 12px; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
+@container (min-width: 420px) {
+  .riel-h.at-linea-tiempo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .riel-h.at-linea-tiempo li { display: flex; flex-direction: column; gap: 1px; padding: 24px 14px 0 0; }
+  .riel-h.at-linea-tiempo li::before { position: absolute; top: 0; left: 0; }
+  .riel-h.at-linea-tiempo li[data-estado="detenido"]::before { margin-left: 0; }
+  .riel-h .riel-x { top: 4px; left: 3px; }
+  .riel-h.at-linea-tiempo li::after { top: 8px; right: 6px; bottom: auto; left: 18px; width: auto; height: 2px; }
+}

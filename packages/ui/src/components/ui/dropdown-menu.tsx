@@ -37,7 +37,7 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      "z-50 min-w-[8rem] overflow-hidden menu-flota text-sm data-[state=open]:animate-popover-in data-[state=closed]:animate-overlay-out",
+      "z-50 min-w-[8rem] overflow-hidden menu-flota text-sm data-[state=open]:animate-popover-in",
       className,
     )}
     {...props}
@@ -45,6 +45,7 @@ const DropdownMenuSubContent = React.forwardRef<
 ));
 DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayName;
 
+// Se quita al instante, sin animación de salida: mientras se desvanecía se quedaba con el Escape del diálogo que abre una de sus opciones.
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
@@ -54,7 +55,7 @@ const DropdownMenuContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 min-w-[8rem] overflow-hidden menu-flota text-sm data-[state=open]:animate-popover-in data-[state=closed]:animate-overlay-out",
+        "z-50 min-w-[8rem] overflow-hidden menu-flota text-sm data-[state=open]:animate-popover-in",
         className,
       )}
       {...props}

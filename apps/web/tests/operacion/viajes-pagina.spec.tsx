@@ -58,7 +58,7 @@ describe("Viajes", () => {
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe("https://api.test/v1/restaurantes/prop-1/admin/operacion/viajes");
     expect(textos()).toContain("#146 · Cliente 146");
     expect(boton(/^Salió/).disabled).toBe(true);
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("más de 90 minutos");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Más de 90 min en camino. Llama al chofer.");
     const camino = document.querySelector('[data-testid="en-camino-141"]')!;
     expect(camino.getAttribute("data-semaforo")).toBe("rojo");
     expect(camino.textContent).toContain("Chofer: Luis");

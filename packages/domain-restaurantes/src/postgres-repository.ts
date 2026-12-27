@@ -9,6 +9,7 @@
 // hay `auth.uid()` real en esos canales (ver diseño Fase 1 §3: ninguno de los 3 usa
 // Supabase Auth de usuario, el "service role" original se traduce aquí a una sesión
 // de sistema con userId:null + policies RLS explícitas para esa sesión).
+import { mismoTelefono } from "./phone.ts";
 import { descripcionSeguraDeError } from "./log-seguro.ts";
 import {
   ESTADOS_PEDIDO_VIGENTE,
@@ -25,7 +26,7 @@ import {
 } from "./clientes-procedencia.ts";
 import type { MedirRutaKm } from "./ruta-google.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
-import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
+import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback, soltarSesion } from "@atiende/db";
 import * as cliente360 from "./cliente-360/postgres.ts";
 import type { CustomerAddressChanges, CustomerPolicy, CustomerProfilePatch, OrderClosureInput, PreferenceAction } from "./cliente-360/types.ts";
 import type { OrderFlowContext, OrderFlowSnapshot, OrderFlowState, OrderFlowWriteResult } from "./agent-tools/order-flow.ts";
@@ -113,6 +114,7 @@ import type {
   StorefrontCatalogRow,
 } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
+import { ESTADOS_PEDIDO_TERMINADO, digitosBusquedaMinima } from "./telefono-minimo.ts";
 import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, ResumenConfigRechazadaError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA, MOTIVOS_ESCALACION_DESACTIVABLES, TONOS_AGENTE_WHATSAPP, type TonoAgenteWhatsApp } from "./types.ts";
 import { fotoConfigAgente } from "./whatsapp/agent-config-editor.ts";
 import { leerHorarioPersistido } from "./horarios.ts";
@@ -703,9 +705,9 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   // Una organizacion archivada (core.organization.archived_at, 0109) no se resuelve por slug: ni pagina publica, ni voz, ni widget.
   // `to_jsonb(o) ->> 'archived_at'` da NULL cuando la columna no existe, asi que la misma consulta sirve contra la base sin migrar sin
   // provocar un 42703 (que abortaria la transaccion compartida) ni pagar un SAVEPOINT en la ruta de voz.
-  async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string } | null> {
-    const { rows } = await this.db.query<{ id: string; slug: string; name: string }>(
-      `select o.id, o.slug, o.name from core.organization o
+  async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string; status?: string } | null> {
+    const { rows } = await this.db.query<{ id: string; slug: string; name: string; status?: string }>(
+      `select o.id, o.slug, o.name, o.status from core.organization o
        where o.slug = $1 and o.vertical = 'restaurantes' and (to_jsonb(o) ->> 'archived_at') is null;`,
       [slug],
     );
@@ -1325,6 +1327,19 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return rows[0]?.claim_whatsapp_conversation === true;
   }
 
+  async renovarTurnoWhatsApp(organizationId: string, phoneHash: string, owner: string, leaseSeconds: number): Promise<boolean | null> {
+    return runWithSavepointFallback<boolean | null>({
+      session: this.db,
+      savepointName: "sp_renovar_turno_whatsapp",
+      primary: async () => {
+        const { rows } = await this.db.query<{ vigente: boolean }>(`select restaurantes.renovar_turno_whatsapp($1::uuid, $2::text, $3::text, $4::integer) as vigente;`, [organizationId, phoneHash, owner, leaseSeconds]);
+        return rows[0]?.vigente === true;
+      },
+      isRecoverable: isMigrationPendingError,
+      fallback: async () => null,
+    });
+  }
+
   async appendWhatsAppUserMessageOnce(organizationId: string, phone: string, message: ConversationMessage): Promise<readonly ConversationMessage[]> {
     const { rows } = await this.db.query<{ append_whatsapp_user_message_once: ConversationMessage[] }>(
       `select restaurantes.append_whatsapp_user_message_once($1, $2, $3, $4::jsonb) as append_whatsapp_user_message_once;`,
@@ -1426,6 +1441,10 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         throw err;
       },
     });
+  }
+
+  async soltarConexion(): Promise<void> {
+    await soltarSesion(this.db);
   }
 
   // ---- Voz: secretos por sucursal y bitacora (migracion 026) ----
@@ -2900,6 +2919,14 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async findLatestOrderByPhone(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined> {
+    // La base sin la 207 compara solo los ultimos 10 digitos: el pedido vale unicamente si su telefono completo es el de quien pregunta.
+    const suyo = (o: Order | null | undefined) => (o && !mismoTelefono(o.customerPhone, customerPhone) ? null : o);
+    const pedido = suyo(await this.leerPedidoReciente(organizationId, customerPhone, sinceIso));
+    if (pedido !== null || !customerPhone.startsWith("+")) return pedido;
+    return suyo(await this.leerPedidoReciente(organizationId, customerPhone.slice(-10), sinceIso));
+  }
+
+  private async leerPedidoReciente(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined> {
     // Se llama en CADA mensaje de WhatsApp, dentro de la transaccion unica del lote: un error de Postgres (p. ej. un permiso o una
     // columna que la base vieja no tiene) sin SAVEPOINT la dejaria abortada (25P02) y rompería el turno. Respaldo honesto: "no hay
     // pedido reciente conocido" (undefined: el agente no inventa un estado) y la sesion sigue viva.
@@ -2984,7 +3011,18 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         conditions.push(`customer_name ilike $${iNombre} escape '\\'`);
       } else {
         params.push(`%${digitos}%`);
-        conditions.push(`(customer_name ilike $${iNombre} escape '\\' or regexp_replace(customer_phone, '[^0-9]', '', 'g') like $${params.length})`);
+        let porTelefono = `regexp_replace(customer_phone, '[^0-9]', '', 'g') like $${params.length}`;
+        if (filter.telefonoMinimo) {
+          // Telefono enmascarado en pedidos terminados: la busqueda no puede revelar los digitos ocultos (telefono-minimo.ts).
+          params.push([...ESTADOS_PEDIDO_TERMINADO]);
+          porTelefono = `(status <> all($${params.length}::text[]) and ${porTelefono})`;
+          const visibles = digitosBusquedaMinima(filter.busqueda);
+          if (visibles !== null) {
+            params.push(visibles);
+            porTelefono = `(${porTelefono} or right(regexp_replace(customer_phone, '[^0-9]', '', 'g'), length($${params.length}::text)) = $${params.length}::text)`;
+          }
+        }
+        conditions.push(`(customer_name ilike $${iNombre} escape '\\' or ${porTelefono})`);
       }
     }
 
@@ -4621,23 +4659,54 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         if (!isMigrationPendingError(err)) console.warn("restaurantes: no se pudo guardar el envio del pedido", descripcionSeguraDeError(err));
       },
     });
+    const pagador = envio.compartidoConPedido;
+    if (!pagador) return;
+    await runWithSavepointFallback<void>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pedido_envio_compartir",
+      primary: async () => {
+        await this.db.query(`select restaurantes.sistema_pedido_envio_compartir($1, $2, $3);`, [organizationId, orderId, pagador]);
+      },
+      // Base sin la 209: la nota del pedido ya dice con que marca viaja; solo falta el aviso automatico si ese se cancela.
+      isRecoverable: () => true,
+      fallback: async (err) => {
+        if (!isMigrationPendingError(err)) console.warn("restaurantes: no se pudo ligar el envio compartido", descripcionSeguraDeError(err));
+      },
+    });
   }
 
   async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
     if (orderIds.length === 0) return [];
+    const leer = async (porRevisar: string): Promise<readonly OrderEnvioInfo[]> => {
+      const { rows } = await this.db.query<{ id: string; cargo_envio: string; envio_distancia_km: string | null; envio_con_lluvia: boolean | null; por_revisar: boolean }>(
+        `select id, cargo_envio, envio_distancia_km, envio_con_lluvia, ${porRevisar} as por_revisar from restaurantes.orders
+          where organization_id = $1 and id = any($2::uuid[]) and cargo_envio is not null;`,
+        [organizationId, [...orderIds]],
+      );
+      return rows.map((r) => ({ orderId: r.id, monto: Number(r.cargo_envio), distanciaKm: r.envio_distancia_km === null ? 0 : Number(r.envio_distancia_km), conLluvia: r.envio_con_lluvia === true, ...(r.por_revisar === true ? { porRevisar: true as const } : {}) }));
+    };
     return runWithSavepointFallback<readonly OrderEnvioInfo[]>({
       session: this.db,
-      savepointName: "sp_restaurantes_order_envio_info",
+      savepointName: "sp_restaurantes_order_envio_revisar",
+      primary: () => leer("envio_por_revisar_at is not null"),
+      isRecoverable: (err) => isMigrationPendingError(err),
+      // Base sin la 209 (sin la marca) o sin la 115 (sin desglose).
+      fallback: () => runWithSavepointFallback<readonly OrderEnvioInfo[]>({ session: this.db, savepointName: "sp_restaurantes_order_envio_info", primary: () => leer("false"), isRecoverable: (err) => isMigrationPendingError(err), fallback: async () => [] }),
+    });
+  }
+
+  async marcarEnvioRevisado(organizationId: string, orderId: string): Promise<boolean> {
+    return runWithSavepointFallback<boolean>({
+      session: this.db,
+      savepointName: "sp_restaurantes_envio_revisado",
       primary: async () => {
-        const { rows } = await this.db.query<{ id: string; cargo_envio: string; envio_distancia_km: string | null; envio_con_lluvia: boolean | null }>(
-          `select id, cargo_envio, envio_distancia_km, envio_con_lluvia from restaurantes.orders
-            where organization_id = $1 and id = any($2::uuid[]) and cargo_envio is not null;`,
-          [organizationId, [...orderIds]],
-        );
-        return rows.map((r) => ({ orderId: r.id, monto: Number(r.cargo_envio), distanciaKm: r.envio_distancia_km === null ? 0 : Number(r.envio_distancia_km), conLluvia: r.envio_con_lluvia === true }));
+        const { rows } = await this.db.query<{ r: boolean }>(`select restaurantes.pedido_envio_revisado($1, $2) as r;`, [organizationId, orderId]);
+        return rows[0]?.r === true;
       },
       isRecoverable: (err) => isMigrationPendingError(err),
-      fallback: async () => [],
+      fallback: async () => {
+        throw new RestaurantesConfigUnavailableError();
+      },
     });
   }
 

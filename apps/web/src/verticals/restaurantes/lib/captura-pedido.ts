@@ -90,24 +90,37 @@ export function entradaCotizar(f: FormularioCaptura): CotizarPedidoOperadorEntra
   };
 }
 
+/** Campo del formulario al que lleva cada faltante (`data-campo` en la página). */
+export type CampoCaptura = "telefono" | "nombre" | "direccion" | "productos" | "tortilla" | "mayorDeEdad" | "pagaCon" | "consentimiento";
+export interface Faltante {
+  readonly campo: CampoCaptura;
+  readonly texto: string;
+}
+
 /** Lo que falta para poder guardar, en lenguaje de mostrador (vacio = listo). El consentimiento es obligatorio y explicito. */
-export function faltantes(f: FormularioCaptura, total: number | null, dentroDeCobertura: boolean | null): readonly string[] {
-  const falta: string[] = [];
-  if (!normalizarTelefono(f.telefono)) falta.push(tr("restaurantes.captura.falta.telefono"));
-  if (f.nombre.trim().length === 0) falta.push(tr("restaurantes.captura.falta.nombre"));
-  if (f.canal === "domicilio" && f.direccion.trim().length < 3) falta.push(tr("restaurantes.captura.falta.direccion"));
-  if (f.lineas.length === 0) falta.push(tr("restaurantes.captura.falta.producto"));
-  for (const l of f.lineas) if (l.eligeTortilla && l.tortilla === null) falta.push(tr("restaurantes.captura.falta.tortilla", { nombre: l.nombre }));
-  if (llevaAlcohol(f) && !f.mayorDeEdad) falta.push(tr("restaurantes.captura.falta.mayorDeEdad"));
-  if (f.canal === "domicilio" && dentroDeCobertura === false) falta.push(tr("restaurantes.captura.falta.cobertura"));
-  if (total === null && f.lineas.length > 0) falta.push(tr("restaurantes.captura.falta.total"));
+export function camposFaltantes(f: FormularioCaptura, total: number | null, dentroDeCobertura: boolean | null): readonly Faltante[] {
+  const falta: Faltante[] = [];
+  const pedir = (campo: CampoCaptura, texto: string) => falta.push({ campo, texto });
+  if (!normalizarTelefono(f.telefono)) pedir("telefono", tr("restaurantes.captura.falta.telefono"));
+  if (f.nombre.trim().length === 0) pedir("nombre", tr("restaurantes.captura.falta.nombre"));
+  if (f.canal === "domicilio" && f.direccion.trim().length < 3) pedir("direccion", tr("restaurantes.captura.falta.direccion"));
+  if (f.lineas.length === 0) pedir("productos", tr("restaurantes.captura.falta.producto"));
+  for (const l of f.lineas) if (l.eligeTortilla && l.tortilla === null) pedir("tortilla", tr("restaurantes.captura.falta.tortilla", { nombre: l.nombre }));
+  if (llevaAlcohol(f) && !f.mayorDeEdad) pedir("mayorDeEdad", tr("restaurantes.captura.falta.mayorDeEdad"));
+  if (f.canal === "domicilio" && dentroDeCobertura === false) pedir("direccion", tr("restaurantes.captura.falta.cobertura"));
+  if (total === null && f.lineas.length > 0) pedir("productos", tr("restaurantes.captura.falta.total"));
   if (f.forma === "efectivo" && f.pagaCon.trim() !== "") {
     const monto = Number(f.pagaCon.replace(/,/g, ""));
-    if (!Number.isFinite(monto) || monto < 0) falta.push(tr("restaurantes.captura.falta.montoValido"));
-    else if (total !== null && monto < total) falta.push(tr("restaurantes.captura.falta.noCubre"));
+    if (!Number.isFinite(monto) || monto < 0) pedir("pagaCon", tr("restaurantes.captura.falta.montoValido"));
+    else if (total !== null && monto < total) pedir("pagaCon", tr("restaurantes.captura.falta.noCubre"));
   }
-  if (f.consentimiento === null) falta.push(tr("restaurantes.captura.falta.consentimiento"));
+  if (f.consentimiento === null) pedir("consentimiento", tr("restaurantes.captura.falta.consentimiento"));
   return falta;
+}
+
+/** Solo los textos de `camposFaltantes`. */
+export function faltantes(f: FormularioCaptura, total: number | null, dentroDeCobertura: boolean | null): readonly string[] {
+  return camposFaltantes(f, total, dentroDeCobertura).map((x) => x.texto);
 }
 
 /** Cuerpo de `POST admin/orders`; `null` si falta algo (usa `faltantes` para decir que). */

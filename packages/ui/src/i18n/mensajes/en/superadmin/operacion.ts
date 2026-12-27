@@ -4,6 +4,7 @@ import type { superadminOperacion } from "../../superadmin/operacion.ts";
 export const superadminOperacionEn: Traduccion<typeof superadminOperacion> = {
   "superadmin.operacion.tarea.correo": "Email delivery",
   "superadmin.operacion.tarea.whatsapp": "WhatsApp delivery",
+  "superadmin.operacion.tarea.plantillas": "Message approval at Meta",
   "superadmin.operacion.tarea.resumenDiario": "Platform daily summary",
   "superadmin.operacion.tarea.mantenimiento": "Cleanup and maintenance",
   "superadmin.operacion.tarea.alertasCfo": "Cost and revenue alerts",
@@ -154,4 +155,8 @@ export const superadminOperacionEn: Traduccion<typeof superadminOperacion> = {
   "superadmin.operacion.inte.uso.llm-openrouter": "Powers the agents and the Copilot. Without it, agents do not reply.",
   "superadmin.operacion.inte.uso.llm-openai": "Previous connection. No longer used.",
   "superadmin.operacion.inte.uso.redis-ratelimit": "Limits excess requests across the system.",
+  "superadmin.operacion.inte.variables": { one: "View the missing variable", other: "View the {n} missing variables" },
+  "superadmin.operacion.inte.actualizar": "Refresh",
+  "superadmin.operacion.inte.actualizando": "Refreshing…",
+  "superadmin.operacion.inte.cargando": "Loading integration status…",
 };

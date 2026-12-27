@@ -14,7 +14,7 @@ import { buildPmSeedPlan } from "../../packages/domain-restaurantes/src/seed/pm-
 import { buildInMemoryPmWorld } from "../../packages/domain-restaurantes/src/seed/pm-world.ts";
 import { DEMO_PERFIL_T7, DEMO_VOLUME_SCALES, DemoVolumeError, generarVolumenDemo, type DemoVolumeSummary } from "../../packages/domain-restaurantes/src/seed/demo-volume.ts";
 import { DemoVolumeSqlError, renderDemoVolumeDoBlock, renderVolumePreflightSql } from "../../packages/domain-restaurantes/src/seed/demo-volume-sql.ts";
-import { assertPuedeAplicar, describirObjetivo, parseVolumeArgs, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
+import { assertPuedeAplicar, describirObjetivo, opcionesConexionSeed, parseVolumeArgs, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
 import { PostgresRestaurantesRepository } from "../../packages/domain-restaurantes/src/postgres-repository.ts";
 import { loadSeedInputs } from "./inputs.ts";
 import { sesionDesdePg } from "./pg-session.ts";
@@ -72,8 +72,8 @@ async function main(): Promise<number> {
   assertPuedeAplicar(target, { apply: args.apply, confirmHost: args.confirmHost });
 
   const { default: pg } = await import("pg");
-  const lector = new pg.Client({ connectionString: process.env.SEED_DATABASE_URL });
-  const escritor = new pg.Client({ connectionString: process.env.SEED_DATABASE_URL });
+  const lector = new pg.Client(opcionesConexionSeed(process.env.SEED_DATABASE_URL, process.env.DATABASE_CA_CERT));
+  const escritor = new pg.Client(opcionesConexionSeed(process.env.SEED_DATABASE_URL, process.env.DATABASE_CA_CERT));
   await lector.connect();
   await escritor.connect();
   try {

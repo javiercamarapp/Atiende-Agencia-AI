@@ -27,7 +27,7 @@ import {
   type DataChatScope,
 } from "@atiende/agent-core/data-chat";
 import type { TenantDbSession } from "@atiende/core-tenancy";
-import { runWithSavepointFallback } from "@atiende/db";
+import { runWithSavepointFallback, soltarSesion } from "@atiende/db";
 import { ApiError } from "@atiende/core-auth";
 import { Errors } from "../errors.ts";
 import type { AppDeps } from "../deps.ts";
@@ -68,6 +68,7 @@ export function sinCache(c: Context<CoreAuthHonoEnv>): void {
   c.header("x-content-type-options", "nosniff");
 }
 
+/** Nombre de la organización para el encabezado de un documento; «Atiende» si la base no lo da. */
 export async function nombreOrganizacion(db: TenantDbSession, organizationId: string): Promise<string> {
   return runWithSavepointFallback<string>({
     session: db,
@@ -233,6 +234,8 @@ export function mountReporteRoutes(app: Hono<CoreAuthHonoEnv>, deps: AppDeps, cf
       // 2-4) Analista + redactor + guardia numerica (o solo datos).
       const financiero = esReporteFinanciero(cfg.vertical, tablas);
       const completion = deps.dataChat?.completion;
+      // Las tablas y la bitacora ya estan: el analisis y la redaccion (varios segundos de modelo) no retienen la conexion del request.
+      await soltarSesion(db);
       const contenido = await generarContenidoReporte({
         tablas,
         omitidas,

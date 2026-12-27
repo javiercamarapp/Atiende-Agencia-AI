@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button, useT } from "@atiende/ui";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
-import { decideOrganizacionSeleccionadaPath, readPersistedSession } from "../lib/auth-client.ts";
+import { clearSession, decideOrganizacionSeleccionadaPath, logout, readPersistedSession } from "../lib/auth-client.ts";
 import type { LoginSession } from "../lib/auth-client.ts";
 import { etiquetaRol } from "../lib/roles.ts";
 import { SinOrganizacionPage } from "./SinOrganizacion.tsx";
@@ -15,7 +15,7 @@ interface SeleccionarOrganizacionState {
   readonly vertical?: string;
 }
 
-export function SeleccionarOrganizacionPage() {
+export function SeleccionarOrganizacionPage({ apiBaseUrl }: { readonly apiBaseUrl: string }) {
   const t = useT(cuenta);
   const location = useLocation();
   const navigate = useNavigate();
@@ -33,6 +33,13 @@ export function SeleccionarOrganizacionPage() {
         </Button>
       </MarcoPublico>
     );
+  }
+
+  function usarOtroCorreo(abierta: LoginSession) {
+    const vigente = readPersistedSession(window.localStorage) ?? abierta;
+    clearSession(window.localStorage);
+    void logout(fetch, apiBaseUrl, vigente.refreshToken);
+    navigate("/restaurantes/login", { replace: true });
   }
 
   const organizaciones = session.organizations.filter((o) => o.vertical === vertical);
@@ -54,6 +61,12 @@ export function SeleccionarOrganizacionPage() {
           </Button>
         ))}
       </div>
+      <p className="m-0 text-sm text-muted-foreground">
+        {t("cuenta.elegir.sesionDe")} <strong className="break-all text-foreground">{session.email}</strong>
+      </p>
+      <Button type="button" variant="ghost" onClick={() => usarOtroCorreo(session)}>
+        {t("cuenta.elegir.otroCorreo")}
+      </Button>
     </MarcoPublico>
   );
 }

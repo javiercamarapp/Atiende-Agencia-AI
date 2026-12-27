@@ -80,4 +80,9 @@ export const superadminConsola = {
   "superadmin.consola.grafica.sinDatosDias": "Sin datos en estos días",
   "superadmin.consola.corrida.ok": "Correcta",
   "superadmin.consola.cuentas.col.costoIa": "Costo de IA (30 días)",
+  "superadmin.consola.kpi.mrrFuente": "según el plan de cada cuenta",
+  "superadmin.consola.masCifras": "Más cifras de la plataforma",
+  "superadmin.consola.kpi.cuentas": "Cuentas",
+  "superadmin.consola.falla.varias": "{n} tareas fallaron",
+  "superadmin.consola.falla.ver": "Ver tareas",
 } as const satisfies ModuloEs;

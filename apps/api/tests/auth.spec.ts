@@ -82,8 +82,10 @@ describe("POST /auth/refresh — rotación (replay rejection)", () => {
     expect(rotatedRefreshToken).not.toBe(refreshToken);
 
     // Replay del MISMO refresh token ya usado — debe rechazarse.
+    // 429 = «otra pestaña acaba de renovar»: no emite sesión, pero la web no borra la que ya guardó.
     const replay = await app.request("/auth/refresh", jsonRequestInit({ refreshToken }));
-    expect(replay.status).toBe(401);
+    expect(replay.status).toBe(429);
+    expect(await replay.json()).not.toHaveProperty("token");
 
     // El refresh token NUEVO emitido por la rotación sigue funcionando normal.
     const withRotated = await app.request("/auth/refresh", jsonRequestInit({ refreshToken: rotatedRefreshToken }));

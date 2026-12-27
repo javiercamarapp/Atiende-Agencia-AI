@@ -47,6 +47,7 @@ export const restaurantesAuditoriaEn: Traduccion<typeof restaurantesAuditoria> =
   "restaurantes.auditoria.accion.configuracion.conocimiento_eliminado": "Knowledge deleted",
   "restaurantes.auditoria.accion.pedido.marcado_falso": "Order marked as fake",
   "restaurantes.auditoria.accion.pedido.desmarcado_falso": "Fake order mark removed",
+  "restaurantes.auditoria.accion.pedido.envio_revisado": "Delivery fee checked",
   "restaurantes.auditoria.accion.pedido.pago_transferencia_verificado": "Transfer verified",
   "restaurantes.auditoria.accion.pedido.pago_transferencia_no_llego": "Transfer not received",
   "restaurantes.auditoria.accion.pedido.cancelado": "Order canceled",
@@ -124,6 +125,7 @@ export const restaurantesAuditoriaEn: Traduccion<typeof restaurantesAuditoria> =
   "restaurantes.auditoria.accion.staff.invitado": "Person invited",
   "restaurantes.auditoria.accion.staff.perfil_operativo_actualizado": "Person's profile updated",
   "restaurantes.auditoria.accion.staff.rol_actualizado": "Role updated",
+  "restaurantes.auditoria.accion.staff.telefono_acceso_pausa_quitada": "Sign-in phone pause lifted",
   "restaurantes.auditoria.accion.staff.telefono_acceso_quitado": "Sign-in phone removed",
   "restaurantes.auditoria.accion.staff.telefono_acceso_registrado": "Sign-in phone registered",
   "restaurantes.auditoria.accion.sucursal.actualizada": "Location updated",
@@ -214,4 +216,7 @@ export const restaurantesAuditoriaEn: Traduccion<typeof restaurantesAuditoria> =
   "restaurantes.auditoria.valor.rol.staff": "Staff",
   "restaurantes.auditoria.valor.rol.repartidor": "Courier",
   "restaurantes.auditoria.error.fechas": "The end date must be the same as or after the start date.",
+  "restaurantes.auditoria.hoy": "Today, {fecha}",
+  "restaurantes.auditoria.quitarFiltros": "Clear filters",
+  "restaurantes.auditoria.sinResultados": "No changes match these filters.",
 };

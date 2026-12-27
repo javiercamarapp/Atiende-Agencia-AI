@@ -28,7 +28,11 @@ interface Numero {
   readonly propertyNombre: string | null;
   readonly phoneNumberId: string | null;
   readonly credencialId: string | null;
+  readonly origen?: "sucursal" | "organizacion" | "credencial";
 }
+
+/** Renglon para asignar un numero a toda la cuenta cuando todavia no tiene uno. */
+const NUMERO_DE_CUENTA_VACIO: Numero = { propertyId: null, propertyNombre: null, phoneNumberId: null, credencialId: null, origen: "organizacion" };
 
 interface Respuesta {
   readonly disponible: boolean;
@@ -112,7 +116,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
       }
       path = `${base}/numeros`;
       method = "PUT";
-      body = { phoneNumberId: campos.phoneNumberId, credencialId: campos.credencialId || null, propertyId: dialogo.numero.propertyId };
+      body = { phoneNumberId: campos.phoneNumberId, credencialId: campos.credencialId || null, propertyId: dialogo.numero.propertyId, ...(dialogo.numero.origen === "organizacion" && campos.phoneNumberId.trim() !== dialogo.numero.phoneNumberId ? { numeroDeCuenta: true } : {}) };
     }
     setGuardando(true);
     setFormError(null);
@@ -132,6 +136,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!datos) return <EstadoCargando etiqueta={t("waMeta.cargando")} />;
 
+  const numeros = datos.numeros.length === 0 || datos.numeros.some((n) => n.origen === "organizacion") ? datos.numeros : [...datos.numeros, NUMERO_DE_CUENTA_VACIO];
   const activas = datos.credenciales.filter((c) => c.activa);
   const nombreApp = (credencialId: string | null) => (credencialId ? (datos.credenciales.find((c) => c.id === credencialId)?.etiqueta ?? credencialId) : t("waMeta.appPlataforma"));
 
@@ -143,7 +148,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
       valorOrden: (c) => c.etiqueta,
       celda: (c) => <span className="font-medium text-foreground">{c.etiqueta}</span>,
     },
-    { id: "estado", encabezado: t("waMeta.col.estado"), celda: (c) => <StatusBadge tone={c.activa ? "success" : "neutral"}>{c.activa ? t("waMeta.estado.activa") : t("waMeta.estado.revocada")}</StatusBadge> },
+    { id: "estado", encabezado: t("waMeta.col.estado"), celda: (c) => <StatusBadge tone="neutral">{c.activa ? t("waMeta.estado.activa") : t("waMeta.estado.revocada")}</StatusBadge> },
     { id: "app", encabezado: t("waMeta.col.appId"), celda: (c) => <span className="text-xs">{c.appId}</span> },
     { id: "waba", encabezado: t("waMeta.col.waba"), celda: (c) => <span className="text-xs">{c.wabaId}</span> },
     { id: "verify", encabezado: t("waMeta.col.verifyToken"), celda: (c) => (c.tieneVerifyToken ? t("waMeta.verifyPropio") : t("waMeta.verifyPlataforma")) },
@@ -160,7 +165,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
             <Button size="sm" variant="outline" onClick={() => abrir({ tipo: "rotar", credencial: c })}>
               {t("waMeta.rotar")}
             </Button>
-            <Button size="sm" variant="danger" onClick={() => abrir({ tipo: "revocar", credencial: c })}>
+            <Button size="sm" variant="outline" onClick={() => abrir({ tipo: "revocar", credencial: c })}>
               {t("waMeta.revocar")}
             </Button>
           </span>
@@ -223,23 +228,25 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
               <DataTable etiqueta={t("waMeta.apps.titulo")} columnas={columnasApp} filas={datos.credenciales} obtenerId={(c) => c.id} paginacion={datos.credenciales.length > 10 ? { tamano: 10 } : false} vacio={{ mensaje: t("waMeta.apps.vacio") }} />
             </CardContent>
           </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("waMeta.numeros.titulo")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DataTable
-                etiqueta={t("waMeta.numeros.titulo")}
-                columnas={columnasNumero}
-                filas={datos.numeros}
-                obtenerId={(n) => `${n.propertyId ?? "org"}:${n.phoneNumberId ?? "sin"}`}
-                paginacion={datos.numeros.length > 10 ? { tamano: 10 } : false}
-                vacio={{ mensaje: t("waMeta.numeros.vacio") }}
-              />
-            </CardContent>
-          </Card>
         </>
+      )}
+      {/* Sin la llave de credenciales los números de la app de Atiende se asignan igual. */}
+      {(datos.disponible || datos.numeros.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("waMeta.numeros.titulo")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DataTable
+              etiqueta={t("waMeta.numeros.titulo")}
+              columnas={columnasNumero}
+              filas={numeros}
+              obtenerId={(n) => `${n.propertyId ?? "org"}:${n.phoneNumberId ?? "sin"}`}
+              paginacion={numeros.length > 10 ? { tamano: 10 } : false}
+              vacio={{ mensaje: t("waMeta.numeros.vacio") }}
+            />
+          </CardContent>
+        </Card>
       )}
 
       <PlantillasMeta apiBaseUrl={apiBaseUrl} token={token} base={base} />
@@ -248,7 +255,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
         open={dialogo !== null}
         onOpenChange={(open) => !open && cerrar()}
         titulo={dialogo ? t(`waMeta.dlg.${dialogo.tipo}.titulo`) : ""}
-        subtitulo={dialogo ? t(`waMeta.dlg.${dialogo.tipo}.subtitulo`) : undefined}
+        subtitulo={dialogo?.tipo === "asignar" && dialogo.numero.origen === "organizacion" ? t("waMeta.dlg.asignar.subtituloCuenta") : dialogo ? t(`waMeta.dlg.${dialogo.tipo}.subtitulo`) : undefined}
         anchoClase="max-w-lg"
         footer={
           <>

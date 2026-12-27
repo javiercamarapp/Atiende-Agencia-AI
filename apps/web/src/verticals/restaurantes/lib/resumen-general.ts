@@ -101,6 +101,9 @@ export function armarComparativo(d: ResumenVista): Comparativo {
   };
 }
 
+/** Las sucursales de mayor a menor venta (sobre la base del titular); las que no tienen dato, al final y en el orden del servidor. */
+export const porVenta = (filas: readonly FilaComparativo[]): FilaComparativo[] => [...filas].sort((a, b) => (b.participacion ?? -1) - (a.participacion ?? -1));
+
 /** Sucursal que mas aporta (para la frase). null si nadie tiene participacion medible. */
 export function sucursalLider(c: Comparativo): FilaComparativo | null {
   let lider: FilaComparativo | null = null;

@@ -36,6 +36,7 @@ import { Errors } from "../errors.ts";
 import type { AppDeps } from "../deps.ts";
 import { COMPACTACION_HISTORIAL_ROLE, TITULOS_RESUMENES_ROLE } from "../production/llm-models.ts";
 import { compactarHistorial } from "./compactacion.ts";
+import { sinRetenerSesion } from "./ndjson.ts";
 import { generarTitulo, tituloPredeterminado } from "./titulos.ts";
 import { mountValoracionesRoutes } from "./valoraciones.ts";
 
@@ -464,6 +465,8 @@ export interface BeginTurnInput {
   readonly propertyId: string | null;
   /** Turno de ruta directa (chip/boton): no usa modelo, asi que tampoco se compacta el historial (no espera al proveedor). */
   readonly tool?: string | undefined;
+  /** Pregunta del turno: vacia no llega al modelo, asi que tampoco se compacta. */
+  readonly pregunta?: string | undefined;
   /** Aborto del request: corta la espera de la compactacion si el cliente se fue. */
   readonly signal?: AbortSignal | undefined;
   /** Repositorio de conversaciones a usar en lugar del de `deps` (el Copiloto de superadmin inyecta el suyo; las verticales no lo pasan). */
@@ -472,6 +475,19 @@ export interface BeginTurnInput {
 
 export function conversacionesRepo(deps: AppDeps, db: TenantDbSession): ConversacionesRepository {
   return deps.dataChat?.conversaciones?.(db) ?? new PostgresConversacionesRepository(db);
+}
+
+async function permiteCompactar(deps: AppDeps, organizationId: string, userId: string): Promise<boolean> {
+  const limitador = deps.dataChat?.rateLimiter;
+  if (!limitador) return true;
+  try {
+    return (
+      (await limitador.allow(`datachat:compactar:u:${organizationId}:${userId}`, 20, 10 * 60_000)) &&
+      (await limitador.allow(`datachat:compactar:o:${organizationId}`, 120, 60 * 60_000))
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Sin `conversationId` es transparente (mismo historial del cuerpo, bitacora tal cual, respuesta sin cambios). */
@@ -496,8 +512,9 @@ export async function beginTurnPersistence(deps: AppDeps, db: TenantDbSession, i
   }
   // MOD-12 -- compactacion: en una conversacion larga la parte vieja se resume (rol `plataforma:compactacion_historial`); si algo falla, el historial tal cual.
   let resumen: string | undefined;
-  if (history.length > 0 && completion && input.tool === undefined) {
-    const compactado = await compactarHistorial(completion(orgId!, COMPACTACION_HISTORIAL_ROLE), history, (err) => console.error(JSON.stringify({ level: "error", event: "data_chat_compactacion_error", message: err instanceof Error ? err.message.slice(0, 200) : "error" })), input.signal);
+  // El tope de preguntas lo cobra el motor DESPUES; esta llamada tiene el suyo (mismas cifras) para que una pregunta que se va a rechazar no gaste modelo.
+  if (history.length > 0 && completion && input.tool === undefined && input.pregunta?.trim() !== "" && (await permiteCompactar(deps, orgId!, scope.userId))) {
+    const compactado = await compactarHistorial(sinRetenerSesion(db, completion(orgId!, COMPACTACION_HISTORIAL_ROLE)), history, (err) => console.error(JSON.stringify({ level: "error", event: "data_chat_compactacion_error", message: err instanceof Error ? err.message.slice(0, 200) : "error" })), input.signal);
     history = compactado.history;
     resumen = compactado.resumen;
   }

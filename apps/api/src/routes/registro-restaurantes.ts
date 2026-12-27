@@ -18,8 +18,10 @@
 //      responde el MISMO 202 generico sin crear nada (el bot no aprende que lo detectaron);
 //   3) dominios de correo desechable rechazados con mensaje honesto;
 //   4) nombres sin enlaces (spam) y con longitud acotada;
-//   5) topes en la base (0077): 3 enlaces vigentes por correo, 10 solicitudes y 3 organizaciones por origen en 24 h, 300 por hora en
-//      toda la plataforma. El origen es un HMAC de la IP con el secreto del servidor: la IP cruda nunca se guarda.
+//   5) reto firmado por el servidor que resuelve el navegador (reto-registro.ts, GET /auth/registro/restaurantes/reto), de un solo uso: sin el no hay
+//      solicitud, y solo lo que lo trae cuenta contra el cupo comun;
+//   6) topes en la base (0077 y 0123): 3 enlaces vigentes por correo, 10 solicitudes y 3 organizaciones por origen en 24 h, y un cortacircuitos por hora
+//      para cada metodo. El origen es un HMAC de la IP con el secreto del servidor: la IP cruda nunca se guarda.
 // La cuenta nace con el correo YA verificado (el enlace o Google lo prueban) y sin contraseña: entra por enlace o Google.
 import { createHmac } from "node:crypto";
 import { Hono, type Context } from "hono";
@@ -38,9 +40,14 @@ import { correoEnlaceRegistro, correoYaTienesCuenta } from "@atiende/core-email"
 import { rateLimit } from "@atiende/core-ratelimit";
 import { correoConFormaValida, emitirNotificacion, RegistroAutoservicioError, RegistroAutoservicioNoDisponibleError } from "@atiende/db";
 import type { RegistroCompletado } from "@atiende/db";
+import { generarTokenDeCuenta } from "../corte-sesiones.ts";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
+import { atarNavegador } from "../navegador-oauth.ts";
+import { destinatarioConCupo } from "../topes-correo-acceso.ts";
+import { crearReto, RETO_REGISTRO, verificarReto } from "../reto-registro.ts";
+import { trasResponder } from "../tras-responder.ts";
 import { EXCHANGE_CODE_TTL_MS } from "./auth.ts";
 import type { AppDeps } from "../deps.ts";
 
@@ -90,6 +97,8 @@ interface IniciarBody {
   readonly sitioWeb?: unknown;
   /** Milisegundos que tardo el formulario en llenarse (lo mide el navegador). */
   readonly msLlenado?: unknown;
+  /** `{ reto, soluciones }`: el reto que entrego el servidor, resuelto. */
+  readonly reto?: unknown;
 }
 
 export interface CapturaRegistroValidada {
@@ -109,6 +118,20 @@ function texto(v: unknown, campo: string): string {
   return t;
 }
 
+function zonaHorariaExiste(zona: string): boolean {
+  try {
+    new Intl.DateTimeFormat("es-MX", { timeZone: zona });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** El nombre va en un correo que sale ANTES de confirmar la dirección: con algo que el lector del correo pueda volver enlace se usa un genérico. */
+export function nombreParaCorreo(nombre: string): string {
+  return /[\p{L}\p{N}_-][.。．｡]\p{L}[\p{L}\p{N}-]+|[\p{L}\p{N}]\/[\p{L}\p{N}]|@/u.test(nombre) ? "tu restaurante" : nombre;
+}
+
 export function validarCapturaRegistro(body: IniciarBody): CapturaRegistroValidada {
   const metodo = body.metodo === "google" ? "google" : body.metodo === "correo" ? "correo" : null;
   if (!metodo) throw Errors.validation("metodo debe ser 'correo' o 'google'.");
@@ -122,6 +145,8 @@ export function validarCapturaRegistro(body: IniciarBody): CapturaRegistroValida
   let zonaHoraria: string | null = null;
   if (body.zonaHoraria !== undefined && body.zonaHoraria !== null && body.zonaHoraria !== "") {
     if (typeof body.zonaHoraria !== "string" || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$/.test(body.zonaHoraria)) throw Errors.validation("Zona horaria inválida.");
+    // Contra el catálogo y antes de mirar la cuenta: si la rechazara la base, la respuesta dependería de que el correo ya tenga cuenta.
+    if (!zonaHorariaExiste(body.zonaHoraria)) throw Errors.validation("Zona horaria inválida.");
     zonaHoraria = body.zonaHoraria;
   }
   return {
@@ -146,6 +171,10 @@ export function origenHash(secreto: string, req: Request): string {
   return createHmac("sha256", secreto).update(`registro-autoservicio:${requestActor(req)}`).digest("hex");
 }
 
+function retoInvalido(): ApiError {
+  return new ApiError(409, "reto_invalido", "No pudimos verificar tu navegador. Recarga la página e intenta de nuevo.");
+}
+
 function noDisponible() {
   return Errors.serviceUnavailable("El registro de restaurantes no está disponible aún en este despliegue.");
 }
@@ -164,6 +193,8 @@ function mapearError(err: unknown): never {
         throw Errors.conflict("Ya existe una cuenta con ese correo: inicia sesión.");
       case "forbidden":
         throw Errors.forbidden();
+      case "reto_usado":
+        throw retoInvalido();
     }
   }
   throw err;
@@ -188,7 +219,7 @@ async function enviarCorreo(deps: AppDeps, c: Context, to: string, subject: stri
 
 /** Emite el codigo de intercambio de 60 s para el puente del navegador (mismo mecanismo que magic link y Google). */
 async function codigoDeIntercambio(deps: AppDeps, staffId: string): Promise<string> {
-  const { tokenPlain, tokenHash } = generateInviteToken();
+  const { tokenPlain, tokenHash } = generarTokenDeCuenta((await deps.coreRepo.findStaffById(staffId)) ?? { id: staffId });
   await deps.coreRepo.createAuthExchangeCode({ staffId, codeHash: tokenHash, expiresAt: new Date(Date.now() + EXCHANGE_CODE_TTL_MS).toISOString() });
   return tokenPlain;
 }
@@ -261,6 +292,8 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
 
   app.get("/auth/registro/restaurantes/estado", (c) => c.json({ disponible: deps.registroAutoservicioRepo !== undefined, google: deps.env.googleOAuth !== null, correo: deps.env.resend.apiKey !== null }));
 
+  app.get("/auth/registro/restaurantes/reto", (c) => c.json(crearReto(deps.env.jwtSecret)));
+
   app.post("/auth/registro/restaurantes/iniciar", async (c) => {
     const L = REGISTRO_RESTAURANTES_LIMITES;
     if (!(await rateLimit(`auth:registro-restaurantes:${requestActor(c.req.raw, "ip")}`, L.porIp.max, L.porIp.windowMs, { category: "auth:password-reset" }))) {
@@ -277,6 +310,9 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
     }
     const repo = deps.registroAutoservicioRepo;
     if (!repo) throw noDisponible();
+    // Se gasta antes de responder (el correo sale despues); la base lo vuelve a exigir unico.
+    const retoHash = verificarReto(deps.env.jwtSecret, body.reto);
+    if (!retoHash || !(await rateLimit(`auth:registro-reto:${retoHash}`, 1, RETO_REGISTRO.ttlMs, { category: "auth:password-reset" }))) throw retoInvalido();
 
     if (captura.metodo === "google") {
       const google = deps.env.googleOAuth;
@@ -284,7 +320,7 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
       const { tokenHash } = generateInviteToken();
       try {
         await deps.engine.withAppSession({ userId: null }, (db) =>
-          repo(db).solicitar({ vertical: "restaurantes", ...captura, correo: null, tokenHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlGoogleMin }),
+          repo(db).solicitar({ vertical: "restaurantes", ...captura, correo: null, tokenHash, retoHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlGoogleMin }),
         );
       } catch (err) {
         mapearError(err);
@@ -292,31 +328,33 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
       const codeVerifier = generateCodeVerifier();
       const nonce = generateNonce();
       const redirectUri = `${google.redirectBaseUrl}/auth/google/callback`;
-      const state = await signOAuthState({ purpose: "signup", vertical: "restaurantes", nonce, codeVerifier, redirectUri, registroHash: tokenHash }, deps.env.jwtSecret);
+      const state = await signOAuthState({ purpose: "signup", vertical: "restaurantes", nonce, codeVerifier, redirectUri, registroHash: tokenHash, navegador: atarNavegador(c, google.redirectBaseUrl) }, deps.env.jwtSecret);
       const url = buildAuthorizationUrl({ authBaseUrl: deps.env.googleStaffAuth.authBaseUrl, clientId: google.clientId, redirectUri, state, nonce, codeChallenge: computeCodeChallenge(codeVerifier) });
       return c.json({ ok: true, metodo: "google", url }, 200);
     }
 
     const correo = captura.correo as string;
-    const existente = await deps.coreRepo.findStaffByEmail(correo);
-    if (existente) {
-      const loginUrl = new URL("/restaurantes/login", deps.env.appBaseUrl).toString();
-      const m = correoYaTienesCuenta({ para: correo, url: loginUrl });
-      await enviarCorreo(deps, c, correo, m.asunto, m.html, m.texto);
-      return c.json({ ok: true, metodo: "correo" }, 202);
-    }
-    const { tokenPlain, tokenHash } = generateInviteToken();
-    try {
-      await deps.engine.withAppSession({ userId: null }, (db) =>
-        repo(db).solicitar({ vertical: "restaurantes", ...captura, tokenHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlCorreoMin }),
-      );
-    } catch (err) {
-      mapearError(err);
-    }
-    const url = new URL("/restaurantes/registro/confirmar", deps.env.appBaseUrl);
-    url.hash = `token=${tokenPlain}`;
-    const m = correoEnlaceRegistro({ para: correo, nombreNegocio: captura.nombreNegocio, url: url.toString(), vigenciaMs: L.ttlCorreoMin * 60_000 });
-    await enviarCorreo(deps, c, correo, m.asunto, m.html, m.texto);
+    // Desde aquí todo depende de si el correo ya tiene cuenta: ocurre fuera de la respuesta, y un tope o rechazo de la base se registra pero no se cuenta.
+    await trasResponder(async () => {
+      try {
+        if (!(await destinatarioConCupo("registro", correo))) return logEvent(c, "warn", "registro_restaurantes_tope_destinatario", {});
+        if (await deps.coreRepo.findStaffByEmail(correo)) {
+          const loginUrl = new URL("/restaurantes/login", deps.env.appBaseUrl).toString();
+          const m = correoYaTienesCuenta({ para: correo, url: loginUrl });
+          return await enviarCorreo(deps, c, correo, m.asunto, m.html, m.texto);
+        }
+        const { tokenPlain, tokenHash } = generateInviteToken();
+        await deps.engine.withAppSession({ userId: null }, (db) =>
+          repo(db).solicitar({ vertical: "restaurantes", ...captura, tokenHash, retoHash, origenHash: origenHash(deps.env.jwtSecret, c.req.raw), ttlMinutos: L.ttlCorreoMin }),
+        );
+        const url = new URL("/restaurantes/registro/confirmar", deps.env.appBaseUrl);
+        url.hash = `token=${tokenPlain}`;
+        const m = correoEnlaceRegistro({ para: correo, nombreNegocio: nombreParaCorreo(captura.nombreNegocio), url: url.toString(), vigenciaMs: L.ttlCorreoMin * 60_000 });
+        await enviarCorreo(deps, c, correo, m.asunto, m.html, m.texto);
+      } catch (err) {
+        logEvent(c, "error", "registro_restaurantes_no_emitido", { motivo: err instanceof RegistroAutoservicioError ? err.codigo : err instanceof Error ? err.message : String(err) });
+      }
+    }, deps.enSegundoPlano);
     return c.json({ ok: true, metodo: "correo" }, 202);
   });
 

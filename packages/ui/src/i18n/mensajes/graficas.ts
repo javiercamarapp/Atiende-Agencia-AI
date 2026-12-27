@@ -33,4 +33,6 @@ export const graficas = {
   "graficas.serie.semanas": "Agrupado por semana ({n} semanas): cada punto suma sus 7 días.",
   "graficas.serie.actual": "actual",
   "graficas.serie.anterior": "periodo anterior",
+  "graficas.eje.meta": "Meta",
+  "graficas.eje.antes": "Antes",
 } as const satisfies ModuloEs;

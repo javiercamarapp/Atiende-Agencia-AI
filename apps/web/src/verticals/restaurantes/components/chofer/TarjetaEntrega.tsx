@@ -4,7 +4,7 @@
 import { Card, CardContent, StatusBadge, Button, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import type { EntregaChofer } from "@atiende/domain-restaurantes/operacion";
-import { AlertTriangle, Check, MapPin, Navigation, Phone, Undo2 } from "lucide-react";
+import { Check, MapPin, Navigation, Phone, Undo2 } from "lucide-react";
 import { CobroEntrega, ComoLlegar } from "./CobroEntrega.tsx";
 import { minutosEnCamino, segundosParaDeshacer, TONO_SEMAFORO, urlNavegar } from "../../lib/chofer-entregas.ts";
 
@@ -40,8 +40,13 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
     <Card>
       <CardContent>
         <article aria-label={t("restaurantes.chofer.tarjeta.aria", { numero })} className="flex flex-col gap-3">
-          <header className="flex flex-wrap items-start justify-between gap-2">
-            <h2 className="m-0 font-display text-xl font-semibold text-foreground">
+          {/* Primero a dónde va: es lo que se lee con el casco puesto. El nombre se necesita hasta la puerta. */}
+          <p className="m-0 flex items-start gap-1.5 text-lg font-semibold leading-snug text-foreground">
+            <MapPin className="mt-1 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+            <span className="[overflow-wrap:anywhere]">{direccion || t("restaurantes.chofer.tarjeta.sinDireccion")}</span>
+          </p>
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0 text-base font-medium text-foreground">
               #{e.numero} · {e.clienteNombre}
             </h2>
             {nuevo && <StatusBadge tone="info">{t("restaurantes.chofer.nuevo.insignia")}</StatusBadge>}
@@ -51,10 +56,6 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
             {e.estado === "problema" && <StatusBadge tone="danger">{t("restaurantes.chofer.tarjeta.problema")}</StatusBadge>}
           </header>
 
-          <p className="m-0 flex items-start gap-1.5 text-base text-foreground">
-            <MapPin className="mt-1 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-            <span>{direccion || t("restaurantes.chofer.tarjeta.sinDireccion")}</span>
-          </p>
           {e.indicaciones && <ComoLlegar texto={e.indicaciones} />}
 
           <CobroEntrega forma={e.pago.forma} total={e.total} pagaCon={e.pago.pagaCon} transferencia={e.pago.transferencia} />
@@ -93,8 +94,7 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
                 <Check />
                 {t("restaurantes.chofer.tarjeta.entregado")}
               </Button>
-              <Button type="button" variant="danger-outline" className="h-14 w-full" disabled={ocupado} aria-label={t("restaurantes.chofer.tarjeta.noPudeAria", { numero })} onClick={() => onProblema(e)}>
-                <AlertTriangle />
+              <Button type="button" variant="ghost" className="h-11 w-full text-destructive" disabled={ocupado} aria-label={t("restaurantes.chofer.tarjeta.noPudeAria", { numero })} onClick={() => onProblema(e)}>
                 {t("restaurantes.chofer.tarjeta.noPude")}
               </Button>
             </>

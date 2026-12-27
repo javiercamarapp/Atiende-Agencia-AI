@@ -19,4 +19,5 @@ export const restaurantesCfoResumen = {
   "restaurantes.cfoResumen.llmSinDato": " (parte sin dato)",
   "restaurantes.cfoResumen.verTodos": "Ver los {n} restantes",
   "restaurantes.cfoResumen.verMenos": "Ver menos",
+  "restaurantes.cfoResumen.masIndicadores": "Más indicadores",
 } as const satisfies ModuloEs;

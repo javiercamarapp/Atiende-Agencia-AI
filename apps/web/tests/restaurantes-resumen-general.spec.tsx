@@ -129,6 +129,10 @@ describe("resumen general: pagina", () => {
     expect(c.querySelectorAll('[data-testid="resumen-general-aviso"]')).toHaveLength(3);
     const filas = [...c.querySelectorAll("[data-sucursal]")].map((e) => e.getAttribute("data-sucursal"));
     expect(filas).toContain("Galerías");
+    // De mayor a menor venta, con el acento solo en la que más aporta.
+    expect(filas[0]).toBe("Prolongación Montejo");
+    expect(filas.at(-1)).toBe("Chicxulub");
+    expect([...c.querySelectorAll("tr .celda-barra.on")].map((e) => e.closest("tr")!.getAttribute("data-sucursal"))).toEqual(["Prolongación Montejo"]);
     expect(filas).toHaveLength(7);
   });
 
@@ -166,7 +170,7 @@ describe("resumen general: pagina", () => {
     const texto = await montarEn("/restaurantes/demo/general");
     expect(new URL(urls[0]!).searchParams.get("ultimo_con_datos")).toBe("1");
     expect(texto).toMatch(/Última venta registrada: 27 sept? 2026\. Las nuevas aparecerán al conectar tu WhatsApp\./);
-    expect(texto).toContain("No hay ventas del 18 dic");
+    expect(texto).toContain("no hay ventas del 18 dic");
     expect(texto).not.toMatch(/cayó|Nada urgente/);
     expect(armarComparativo(importada).filas.every((x) => x.ventasAgente === 0 && (x.ventas ?? 0) > 0)).toBe(true);
     r.unmount();

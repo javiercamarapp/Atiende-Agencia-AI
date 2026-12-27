@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 import { handleInboundWhatsAppMessage } from "../src/whatsapp/inbound.ts";
 import { PostgresRestaurantesRepository } from "../src/postgres-repository.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
-import { AbortAwareFakeSession } from "./support/aborting-fake-session.ts";
+import { AbortAwareFakeSession, reglasDeHilo } from "./support/aborting-fake-session.ts";
 
 // Mismo valor que `v_max_attempts` en
 // packages/domain-restaurantes/migrations/020_whatsapp_retry_cap.sql.
@@ -49,12 +49,11 @@ describe("handleInboundWhatsAppMessage (restaurantes) — tope de reintentos: el
         },
       },
       { match: /select restaurantes\.claim_whatsapp_conversation/, respond: () => [{ claim_whatsapp_conversation: true }] },
-      { match: /select restaurantes\.append_whatsapp_user_message_once/, respond: () => [] },
+      ...reglasDeHilo(),
       // Cliente nunca visto -- `lookupCustomer` corta ahí, sin más consultas. Cliente 360: la memoria llega por
       // `cliente_memoria` (devuelve null = cliente nuevo); la consulta directa queda para la base sin migrar.
       { match: /select restaurantes\.cliente_memoria/, respond: () => [{ r: null }] },
       { match: /select id, organization_id, phone, name, order_count from restaurantes\.customers/, respond: () => [] },
-      { match: /select restaurantes\.whatsapp_append_turn/, respond: () => [] },
       { match: /select restaurantes\.finish_whatsapp_message/, respond: () => [] },
     ]);
     const repo = new PostgresRestaurantesRepository(session);
@@ -134,6 +133,6 @@ describe("handleInboundWhatsAppMessage (restaurantes) — tope de reintentos: el
     expect(turnHandlerCallCount).toBe(0);
     // Ninguna otra consulta corrió -- `handleInboundWhatsAppMessage` corta en la
     // primera línea, antes de tocar el lease/turno/outbox.
-    expect(session.calls).toEqual(["select restaurantes.claim_whatsapp_message($1, $2, $3) as claim_whatsapp_message;"]);
+    expect(session.calls.filter((c) => !c.includes("savepoint"))).toEqual(["select restaurantes.claim_whatsapp_message($1, $2, $3) as claim_whatsapp_message;"]);
   });
 });

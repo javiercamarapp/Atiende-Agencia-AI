@@ -24,13 +24,15 @@ const FONDO = "#F4F7FE";
 export const COLOR_ETIQUETA = { azul: AZUL, ambar: "#B45309", rojo: "#B91C1C" } as const;
 const FONDO_ETIQUETA: Readonly<Record<string, string>> = { [AZUL]: "#E8EFFE", "#B45309": "#FEF3E2", "#B91C1C": "#FDECEC" };
 
-/** Encabezados 1200x514 que se muestran a 600x257 (apps/web/public/email/<nombre>.jpg). */
-export type ImagenCorreo = "acceso" | "bienvenida" | "pedido" | "resumen" | "alerta" | "seguridad";
+/** Encabezados 1200x514 que se muestran a 600x257 (apps/web/public/email/<nombre>.jpg). Una alerta va SIN imagen: lo urgente se lee de
+ * entrada. `alerta` queda para los avisos de conversacion del agente (cerebro-v2) y para los correos que ya salieron con ella. */
+export type ImagenCorreo = "acceso" | "bienvenida" | "pedido" | "resumen" | "prueba" | "alerta" | "seguridad";
 const ALT_IMAGEN: Readonly<Record<ImagenCorreo, string>> = {
   acceso: "Acceso a atiende",
   bienvenida: "Bienvenida a atiende",
   pedido: "Pedido del restaurante",
   resumen: "Resumen de operación",
+  prueba: "Prueba de atiende",
   alerta: "Aviso de atiende",
   seguridad: "Seguridad de la cuenta",
 };
@@ -121,7 +123,7 @@ function tablaHtml(t: NonNullable<SeccionPlantilla["tabla"]>): string {
   const filas = t.filas
     .map(
       (f) =>
-        `<tr><td valign="top" class="t2 linea" style="padding:12px 12px 12px 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:14px;line-height:20px;color:${TEXTO};">${escapeHtml(f.etiqueta)}</td><td valign="top" align="right" class="t1 linea" style="padding:12px 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:14px;line-height:20px;font-weight:600;color:${MARINO};word-break:break-word;">${escapeHtml(f.valor)}</td></tr>`,
+        `<tr><td valign="top" class="t2 linea" style="min-width:120px;padding:12px 12px 12px 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:14px;line-height:20px;color:${TEXTO};">${escapeHtml(f.etiqueta)}</td><td valign="top" align="right" class="t1 linea" style="padding:12px 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:14px;line-height:20px;font-weight:600;color:${MARINO};word-break:break-word;">${escapeHtml(f.valor)}</td></tr>`,
     )
     .join("\n          ");
   const titulo = t.titulo ? `<p class="t1" style="margin:0 0 10px 0;font-family:${FUENTE};font-size:15px;line-height:20px;font-weight:700;color:${MARINO};">${escapeHtml(t.titulo)}</p>` : "";

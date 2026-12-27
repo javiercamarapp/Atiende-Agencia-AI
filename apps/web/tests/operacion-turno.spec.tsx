@@ -52,8 +52,10 @@ describe("Turno de hoy", () => {
     const f = montar(() => json(200, HOY));
     await esperar();
     expect(String(f.mock.calls[0]![0])).toBe("https://api.test/v1/restaurantes/prop-1/admin/operacion/hoy?propertyId=prop-1&turno=actual");
-    for (const s of ["Pedidos", "$16,300.00", "$708.00", "91%", "31 min", "WhatsApp", "#141 lleva 104 min en camino", "Luis", "$3,120.00", "Chofer con más entregas"]) expect(texto()).toContain(s);
+    for (const s of ["Pedidos", "$16,300.00", "$708.00", "91%", "31 min", "WhatsApp", "#141 lleva 104 min en camino", "Luis", "$3,120.00"]) expect(texto()).toContain(s);
     expect(document.querySelector('[data-alerta="roja"]')).not.toBeNull();
+    // El efectivo es la tarjeta protagonista, y la única oscura.
+    expect([...document.querySelectorAll(".card.dark")].map((x) => x.textContent)).toEqual([expect.stringContaining("Efectivo por cuadrar")]);
   });
 
   it("muestra el corte en hora de Merida, no en la del navegador", async () => {

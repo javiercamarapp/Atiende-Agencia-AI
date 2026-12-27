@@ -5,7 +5,7 @@
 // Los eventos se procesan en serie (una cola), asi una acción async (reconectar, escalar) nunca se mezcla con el
 // siguiente evento. Los logs salen por `eventoSinPII` y la transcripcion se redacta antes de guardarla.
 import type { VozResultadoBase } from "../types.ts";
-import { redactarTranscripcion } from "../transcripcion.ts";
+import { primerFragmentoAbierto, redactarConversacion, redactarFragmentos } from "../transcripcion.ts";
 import type { EjecutorTools } from "./ejecutor-tools.ts";
 import { evaluarInicioLlamada } from "./inicio.ts";
 import type { EntradaInicioLlamada } from "./inicio.ts";
@@ -116,6 +116,9 @@ function resumenCarrito(resultado: unknown): string | null {
 
 const MENSAJES_QUE_NO_CORTAN: ReadonlySet<MensajeId> = new Set<MensajeId>(["tool_timeout", "silencio_reprompt", "aviso_duracion"]);
 
+/** Ultimos mensajes de una misma persona que se revisan juntos (una tarjeta dictada en grupos cabe de sobra). */
+const MAX_FRAGMENTOS_JUNTOS = 24;
+
 export class ControladorLlamada<R extends string = string> {
   readonly maquina: CallStateMachine<R>;
   readonly transcripcion: TurnoTranscrito[] = [];
@@ -154,9 +157,18 @@ export class ControladorLlamada<R extends string = string> {
       this.resolverFin({ resultado: "escalado", costoMicroUsd: 0 });
       return { iniciada: false };
     }
+    // El cliente pudo colgar antes de llegar aqui: no se abre (ni se paga) una sesion que ya nadie va a usar.
+    if (this.finalizado) return { iniciada: false };
     try {
-      this.sesion = await this.abrir(null);
+      const sesion = await this.abrir(null);
+      // ...o colgar MIENTRAS abria: `finalizar` ya corrio sin sesion que cerrar, asi que la cierra quien la abrio.
+      if (this.finalizado) {
+        await sesion.cerrar().catch(() => undefined);
+        return { iniciada: false };
+      }
+      this.sesion = sesion;
     } catch {
+      if (this.finalizado) return { iniciada: false };
       await this.encolar(() => this.eventoInterno({ tipo: "proveedor_cae" }));
       return { iniciada: this.maquina.estadoActual !== "cerrada" };
     }
@@ -171,12 +183,12 @@ export class ControladorLlamada<R extends string = string> {
   /** Habla del cliente ya transcrita (en modo texto, el guion). */
   usuarioDijo(texto: string, inteligible = true): Promise<void> {
     return this.encolar(async () => {
-      this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
+      this.anotar("cliente", texto);
       // La guardia va ANTES del modelo: el texto del cliente con una senal de seguridad nunca se le manda para que decida el.
       if (inteligible && (await this.aplicarGuardia(texto))) return;
       if (inteligible) this.turnosCliente += 1;
       await this.eventoInterno({ tipo: "usuario_dijo", inteligible });
-      if (inteligible && this.maquina.estadoActual !== "cerrada") this.sesion?.enviarTexto(texto);
+      if (inteligible && this.maquina.estadoActual !== "cerrada") this.sesion?.enviarTexto(this.dichoPorElCliente(texto));
     });
   }
   silencio(ms: number): Promise<void> {
@@ -218,6 +230,42 @@ export class ControladorLlamada<R extends string = string> {
     return siguiente;
   }
 
+  /** Agrega lo que dijo alguien y repasa junto TODO lo reciente de esa persona: un numero partido en varios mensajes se quita aunque la otra hable en medio. */
+  private anotar(rol: "cliente" | "agente", texto: string): void {
+    this.transcripcion.push({ rol, texto });
+    this.repasar(rol, false);
+  }
+
+  private repasar(rol: "cliente" | "agente", retenerFinal: boolean): void {
+    const indices = this.ultimosDe(rol);
+    const limpios = redactarFragmentos(indices.map((i) => this.transcripcion[i]!.texto), { retenerFinal });
+    indices.forEach((i, k) => {
+      if (limpios[k] !== this.transcripcion[i]!.texto) this.transcripcion[i] = { rol, texto: limpios[k]! };
+    });
+  }
+
+  /** Lo ultimo que dijo el cliente, ya repasado: es lo que recibe el modelo en modo texto. */
+  private dichoPorElCliente(texto: string): string {
+    const i = this.ultimosDe("cliente").at(-1);
+    return i === undefined ? texto : this.transcripcion[i]!.texto;
+  }
+
+  private ultimosDe(rol: "cliente" | "agente"): number[] {
+    const out: number[] = [];
+    for (let i = this.transcripcion.length - 1; i >= 0 && out.length < MAX_FRAGMENTOS_JUNTOS; i -= 1) if (this.transcripcion[i]!.rol === rol) out.unshift(i);
+    return out;
+  }
+
+  /** Cuantos turnos del principio ya no van a cambiar: unas cifras recientes todavia pueden redactarse si lo siguiente que diga esa persona completa el numero. */
+  turnosEstables(): number {
+    let estables = this.transcripcion.length;
+    for (const rol of ["cliente", "agente"] as const) {
+      const indices = this.ultimosDe(rol);
+      estables = Math.min(estables, indices[primerFragmentoAbierto(indices.map((i) => this.transcripcion[i]!.texto))] ?? estables);
+    }
+    return estables;
+  }
+
   private log(evento: string, campos: Readonly<Record<string, unknown>> = {}): void {
     if (this.deps.log) eventoSinPII(this.deps.log, evento, { callRef: this.ref, propertyId: this.deps.propertyId, organizationId: this.deps.organizationId, ...campos });
   }
@@ -243,7 +291,7 @@ export class ControladorLlamada<R extends string = string> {
           this.cancelarVigiaSilencio();
           // QA-PM-R2-voz-12: el modelo llego a "pronunciar" la llamada a una herramienta (":buscar_cliente{...}"): no entra a la transcripcion.
           const limpio = limpiarTextoAgente(texto);
-          if (limpio.trim() !== "") this.transcripcion.push({ rol: "agente", texto: redactarTranscripcion(limpio) });
+          if (limpio.trim() !== "") this.anotar("agente", limpio);
           this.turnoAgenteTexto += limpio;
           await this.eventoInterno({ tipo: "agente_empieza" });
           if (this.maquina.hayObjetivo && DESPEDIDA_RE.test(this.turnoAgenteTexto)) await this.eventoInterno({ tipo: "despedida_dicha" });
@@ -257,7 +305,7 @@ export class ControladorLlamada<R extends string = string> {
           await this.eventoInterno({ tipo: "agente_termina" });
         }),
         usuarioDijo: (texto) => void this.encolar(async () => {
-          this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
+          this.anotar("cliente", texto);
           if (await this.aplicarGuardia(texto)) return;
           this.turnosCliente += 1;
           await this.eventoInterno({ tipo: "usuario_dijo", inteligible: true });
@@ -358,7 +406,9 @@ export class ControladorLlamada<R extends string = string> {
 
   /** Ultimos turnos de la conversacion (ya redactados), con tope de tamano, para sembrar una sesion nueva tras una caida. */
   private historialParaReanudar(): { readonly rol: "cliente" | "agente"; readonly texto: string }[] {
-    const turnos = this.transcripcion.filter((t): t is TurnoTranscrito & { rol: "cliente" | "agente" } => t.rol !== "herramienta").slice(-30);
+    const conversacion = this.transcripcion.filter((t): t is TurnoTranscrito & { rol: "cliente" | "agente" } => t.rol !== "herramienta");
+    const limpios = redactarConversacion(conversacion, { retenerFinal: true });
+    const turnos = conversacion.map((t, i) => ({ rol: t.rol, texto: limpios[i]! })).slice(-30);
     let total = 0;
     const out: { rol: "cliente" | "agente"; texto: string }[] = [];
     for (const t of [...turnos].reverse()) {
@@ -392,6 +442,8 @@ export class ControladorLlamada<R extends string = string> {
     if (this.finalizado) return;
     this.finalizado = true;
     this.cancelarVigiaSilencio();
+    // La llamada termino: una tarjeta que se quedo a medio dictar ya no se completara y tampoco se guarda.
+    this.repasar("cliente", true);
     const sesion = this.sesion;
     this.sesion = null;
     await sesion?.cerrar().catch(() => undefined);

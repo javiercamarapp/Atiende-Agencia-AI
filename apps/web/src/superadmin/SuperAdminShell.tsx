@@ -103,7 +103,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
     }
     // Token vencido (o por vencer) al abrir: se renueva antes de pintar; si ya no se puede, se manda a iniciar sesion en
     // vez de dejar cada tarjeta en "No se pudo cargar" por un 401.
-    void renovarSesionSuperadmin(fetch, apiBaseUrl, s).then((nueva) => {
+    void renovarSesionSuperadmin(fetch, apiBaseUrl, s, () => readPersistedSuperadminSession(window.localStorage)).then((nueva) => {
       if (!vivo) return;
       if (nueva) {
         persistSuperadminSession(window.localStorage, nueva);
@@ -127,7 +127,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
     if (vence === null) return;
     const espera = Math.max(0, vence - Date.now() - MARGEN_RENOVACION_MS);
     const timer = window.setTimeout(() => {
-      void renovarSesionSuperadmin(fetch, apiBaseUrl, session).then((nueva) => {
+      void renovarSesionSuperadmin(fetch, apiBaseUrl, session, () => readPersistedSuperadminSession(window.localStorage)).then((nueva) => {
         if (nueva) {
           persistSuperadminSession(window.localStorage, nueva);
           setSession(nueva);
@@ -146,7 +146,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
     if (!session) return;
     setLoggingOut(true);
     try {
-      await logout(fetch, apiBaseUrl, session.refreshToken);
+      await logout(fetch, apiBaseUrl, (readPersistedSuperadminSession(window.localStorage) ?? session).refreshToken);
     } finally {
       limpiarStepUp();
       clearSuperadminSession(window.localStorage);
@@ -186,7 +186,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
         // Campana con contador en la cabecera movil.
         notificaciones={{ to: "/superadmin/notificaciones", contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas }}
       >
-        <div className="grid min-w-0 gap-4">
+        <div className="contents [&>:not(:last-child)]:mb-4">
           <ImpersonacionBanner apiBaseUrl={apiBaseUrl} token={session.token} />
           <StepUpDialog />
           <AvisoCifrasCerradas apiBaseUrl={apiBaseUrl} token={session.token} onAbierto={() => setRecarga((n) => n + 1)} />

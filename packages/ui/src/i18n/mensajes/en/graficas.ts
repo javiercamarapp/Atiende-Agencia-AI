@@ -33,4 +33,6 @@ export const graficasEn: Traduccion<typeof graficas> = {
   "graficas.serie.semanas": "Grouped by week ({n} weeks): each point adds up its 7 days.",
   "graficas.serie.actual": "current",
   "graficas.serie.anterior": "previous period",
+  "graficas.eje.meta": "Target",
+  "graficas.eje.antes": "Before",
 };

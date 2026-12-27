@@ -3,11 +3,12 @@
 // envía a cuentas existentes, nunca crea una, y reenviarlo espera 60 s. El texto por vertical vive en login-copia.ts.
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { BarChart3, Mail, MessageCircle, Truck } from "lucide-react";
 import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, Input, cn, leerIdioma, useI18n } from "@atiende/ui";
 import { iniciarMagicLink, mensajeGoogleError, mensajeMagicLinkError, urlIniciarGoogleLogin, verificarGoogleConfigurado } from "../lib/google-auth.ts";
-import { decideLandingPath, readPersistedSession } from "../lib/auth-client.ts";
+import { decideLandingPath, marcarEntradaPedida, readPersistedSession } from "../lib/auth-client.ts";
+import type { LoginSession } from "../lib/auth-client.ts";
 import { esCorreoValido, type VerticalLoginProps } from "./login-comun.ts";
 import { copiaLogin } from "./login-copia.ts";
 import "../pages/acceso.css";
@@ -22,17 +23,17 @@ export function segundosVisibles(n: number): string {
   return n < 10 ? `\u2007${n}` : String(n);
 }
 
-/** Motivos por los que se vuelve al acceso con algo que explicar: con cualquiera de ellos se queda en el formulario. */
+/** Motivos por los que se vuelve al acceso con algo que explicar: con cualquiera de ellos no se ofrece la sesión guardada. */
 const MOTIVOS = ["google_error", "magic_link_error", "sesion"] as const;
 
-/** Con la sesión abierta entra directo al panel; si ya venció, el panel la borra y regresa aquí con el aviso. */
+/** El formulario siempre está a la vista. Si el navegador guarda una sesión, dice de quién es y ofrece seguir con ella; si ya venció, el panel la borra y regresa aquí con el aviso. */
 export function VerticalLogin(props: VerticalLoginProps) {
   const [params] = useSearchParams();
   const [sesion] = useState(() => (MOTIVOS.some((m) => params.has(m)) ? null : readPersistedSession(window.localStorage)));
-  return sesion ? <Navigate to={decideLandingPath(sesion)} replace /> : <FormularioAcceso {...props} />;
+  return <FormularioAcceso {...props} sesion={sesion} />;
 }
 
-function FormularioAcceso({ apiBaseUrl, vertical, nombre, descripcion, placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps) {
+function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps & { readonly sesion: LoginSession | null }) {
   const conGoogle = metodos?.google ?? true;
   const conMagicLink = metodos?.magicLink ?? true;
   const [correo, setCorreo] = useState("");
@@ -89,6 +90,7 @@ function FormularioAcceso({ apiBaseUrl, vertical, nombre, descripcion, placehold
 
   function irAGoogle() {
     if (!googleHabilitado) return;
+    marcarEntradaPedida(window.localStorage);
     window.location.href = urlIniciarGoogleLogin(apiBaseUrl, vertical);
   }
 
@@ -111,6 +113,7 @@ function FormularioAcceso({ apiBaseUrl, vertical, nombre, descripcion, placehold
         setErrorEnvio(resultado.error ?? tr("No se pudo enviar el enlace. Intenta de nuevo.", "We couldn’t send the link. Try again."));
         return;
       }
+      marcarEntradaPedida(window.localStorage);
       setEnviadoA(correo.trim());
       const t = Date.now();
       setAhora(t);
@@ -150,6 +153,18 @@ function FormularioAcceso({ apiBaseUrl, vertical, nombre, descripcion, placehold
             </p>
           )}
 
+          {sesion && (
+            <section className="acc-sesion" aria-label={tr("Sesión abierta", "Open session")}>
+              <p>
+                {tr("Ya hay una sesión abierta en este navegador con", "This browser already has an open session for")} <strong>{sesion.email}</strong>.
+              </p>
+              <Link to={decideLandingPath(sesion)} className="btn btn-p btn-l">
+                {tr("Continuar con esta cuenta", "Continue with this account")}
+              </Link>
+              <p className="acc-o">{tr("o entra con otro correo", "or sign in with another email")}</p>
+            </section>
+          )}
+
           {googleHabilitado && (
             <button type="button" onClick={irAGoogle} className="btn btn-s btn-l">
               <GoogleIcon />
@@ -177,7 +192,7 @@ function FormularioAcceso({ apiBaseUrl, vertical, nombre, descripcion, placehold
                   />
                 )}
               </FormField>
-              <button type="submit" disabled={enviando || espera > 0} aria-busy={enviando || undefined} className="btn btn-p btn-l">
+              <button type="submit" disabled={enviando || espera > 0} aria-busy={enviando || undefined} className={cn("btn btn-l", sesion ? "btn-s" : "btn-p")}>
                 <Mail aria-hidden="true" />
                 {/* Tres textos en la misma celda (solo uno visible): cambiar de estado o de segundo no mueve nada. */}
                 <span className="acc-pila">

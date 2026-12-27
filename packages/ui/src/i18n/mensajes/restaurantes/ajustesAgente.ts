@@ -73,7 +73,6 @@ export const restaurantesAjustesAgente = {
   "restaurantes.ajustesAgente.humanizar.apagada": "apagadas",
   "restaurantes.ajustesAgente.vistaPreviaSonido": "En la vista previa no se oyen el fondo ni el tecleo.",
   "restaurantes.ajustesAgente.guardar": "Guardar ajustes",
-  "restaurantes.ajustesAgente.sinGuardar": "Hay cambios sin guardar.",
   "restaurantes.ajustesAgente.guardados": "Ajustes guardados",
   "restaurantes.ajustesAgente.clonacion.titulo": "Copiar una voz propia",
   "restaurantes.ajustesAgente.clonacion.motivo": "Hoy solo hay voces de catálogo: todavía no se puede copiar la voz de una persona.",
@@ -107,4 +106,7 @@ export const restaurantesAjustesAgente = {
   "restaurantes.ajustesAgente.saludo.guardar": "Guardar voz y saludo",
   "restaurantes.ajustesAgente.saludo.elegirVoz": "Elige una voz para poder guardar.",
   "restaurantes.ajustesAgente.saludo.guardados": "Voz y saludo guardados.",
+  "restaurantes.ajustesAgente.descartar": "Descartar",
+  "restaurantes.ajustesAgente.saludo.noSeCargo": "No se pudo cargar",
+  "restaurantes.ajustesAgente.saludo.sinVoz": "Sin voz elegida",
 } as const satisfies ModuloEs;

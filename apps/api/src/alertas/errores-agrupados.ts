@@ -62,7 +62,7 @@ export function crearAgrupadorErrores(alertas: DespachadorAlertas | undefined, a
         await alertas.notificar({
           tipo: `${api ? "http_500" : "error_navegador"}:${e.ruta}:${e.clase}`,
           severidad: api ? "alta" : "media",
-          titulo: api ? `Error interno en la API: ${e.ruta}` : `Una pantalla falló en el navegador: ${e.ruta}`,
+          titulo: api ? `Error interno en la API: ${e.ruta}` : `Un navegador reportó una falla (sin verificar): ${e.ruta}`,
           detalle: `${e.clase}. ${veces}${e.detalle ? ` ${e.detalle}` : ""}`,
           href: "/superadmin/operacion?tab=salud",
           contexto: { ruta: e.ruta, clase: e.clase, repeticiones: n },

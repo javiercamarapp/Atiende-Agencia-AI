@@ -67,6 +67,21 @@ describe("direcciones, historial, pedido por id y pedido reciente", () => {
     expect(await new PostgresRestaurantesRepository(sin).findLatestOrderByPhone(ORG, "9991230001", "2026-10-01T00:00:00.000Z")).toBeNull();
   });
 
+  it("base que aún compara solo la terminación: nadie recibe el pedido de un número distinto, y el de otro país encuentra el suyo", async () => {
+    const fila = { id: "o1", organization_id: ORG, property_id: "p1", customer_id: CLIENTE, customer_name: "Nora", customer_phone: "9991230001", customer_address: null, customer_email: null, branch: "T7", total: "301.00", status: "entregado", items: [], source: "whatsapp", notes: null, payment_method: "efectivo", call_transcript: null, call_recording_url: null, dedupe_fingerprint: null, idempotency_key: null, created_at: "2026-10-02T20:00:00.000Z", assigned_repartidor_id: null, estimated_delivery_at: null, incident_note: null };
+    // Como la base sin la 207: compara los últimos 10 dígitos de lo guardado con lo que recibe.
+    const vieja = (guardado: string) =>
+      ({
+        exec: async () => undefined,
+        query: async (sql: string, params: unknown[] = []) => ({ rows: /sistema_pedido_reciente_por_telefono/.test(sql) ? [{ pedido: guardado.slice(-10) === params[1] ? { ...fila, customer_phone: guardado } : null }] : [] }),
+      }) as unknown as ConstructorParameters<typeof PostgresRestaurantesRepository>[0];
+    const buscar = (guardado: string, quien: string) => new PostgresRestaurantesRepository(vieja(guardado)).findLatestOrderByPhone(ORG, quien, "2026-10-01T00:00:00.000Z");
+    expect(await buscar("9991230001", "+19991230001")).toBeNull();
+    expect(await buscar("+19991230001", "9991230001")).toBeNull();
+    expect(await buscar("+19991230001", "+19991230001")).toMatchObject({ id: "o1" });
+    expect(await buscar("9991230001", "9991230001")).toMatchObject({ id: "o1" });
+  });
+
   it("findOrderById por funcion y, sin migrar, directo", async () => {
     const fila = { id: ID_PEDIDO, organization_id: ORG, property_id: "p1", customer_id: null, customer_name: "N", customer_phone: "1", customer_address: null, customer_email: null, branch: "T7", total: "10.00", status: "pending", items: [], source: "voice", notes: null, payment_method: "efectivo", call_transcript: null, call_recording_url: null, dedupe_fingerprint: null, idempotency_key: null, created_at: "2026-10-02T20:00:00.000Z", assigned_repartidor_id: null, estimated_delivery_at: null, incident_note: null };
     const viaFn = new AbortAwareFakeSession([{ match: /sistema_pedido_por_id/, respond: () => [{ pedido: fila }] }]);

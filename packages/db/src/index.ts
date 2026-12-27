@@ -53,9 +53,12 @@ export type { SeedOrganization, SeedMembership } from "./in-memory-core-reposito
 export { PostgresCoreRepository } from "./postgres-core-repository.ts";
 export { InMemoryTenancyEngine } from "./in-memory-tenancy-engine.ts";
 export type { SeedTenancyProperty, SeedTenancyMembership } from "./in-memory-tenancy-engine.ts";
-export { openManagedPostgres, AbortedTransactionCommitError, DatabaseBusyError, admissionLimits } from "./managed-postgres-engine.ts";
+export { openManagedPostgres, AbortedTransactionCommitError, DatabaseBusyError, SessionClosedError, admissionLimits } from "./managed-postgres-engine.ts";
 export type { ManagedPostgresConfig, ManagedPostgresEngine } from "./managed-postgres-engine.ts";
 export { runWithSavepointFallback } from "./savepoint-fallback.ts";
+export { conSesionPorTramos, motorPorTramos, soltarSesion } from "./sesion-por-tramos.ts";
+export type { OpcionesPorTramos, SesionPorTramos } from "./sesion-por-tramos.ts";
+export { conConsultasExternas, consultaExterna, ConsultaExternaPendienteError, sesionConConsultasExternas } from "./consulta-externa.ts";
 export * from "./notificaciones/index.ts";
 export * from "./planes-topes.ts";
 export type { SavepointFallbackOptions } from "./savepoint-fallback.ts";
@@ -204,7 +207,7 @@ export {
   PostgresCostosPlanesRepository,
   VERTICALES_COSTOS,
 } from "./superadmin-costos-planes-repository.ts";
-export type { ContratosRepository, ContratoVersionRow, InsumosFacturacionRow, TerminosContratoInput } from "./superadmin-contratos-repository.ts";
+export type { ContratosRepository, ContratoVersionRow, EstadoFinContrato, InsumosFacturacionRow, SolicitudFinContratoRow, TerminosContratoInput } from "./superadmin-contratos-repository.ts";
 export { InMemoryContratosRepository, PostgresContratosRepository } from "./superadmin-contratos-repository.ts";
 export type { BillingSnapshotRow, CfoOrgRow, CfoRepository } from "./superadmin-cfo-repository.ts";
 export { InMemoryCfoRepository, PostgresCfoRepository } from "./superadmin-cfo-repository.ts";
@@ -327,3 +330,4 @@ export type {
   RegistroCompletado,
   SolicitudRegistroInput,
 } from "./registro-autoservicio-repository.ts";
+export { anfitrionDeConexion, esAnfitrionSupabase, resolverTls, SUPABASE_ROOT_CAS } from "./tls-conexion.ts";

@@ -65,8 +65,8 @@ describe("<IndicadoresWhatsappPage />", () => {
     const t = texto();
     expect(t).toContain("Conversaciones nuevas");
     expect(t).toContain("Terminaron en pedido");
-    expect(t).toContain("40 %");
-    expect(t).toContain("4 de 10 conversaciones nuevas");
+    expect(t).toContain("4 de 10");
+    expect(t).toContain("40 % de las conversaciones nuevas");
     expect(t).toContain("Pasaron a una persona");
     expect(t).toContain("Costo de IA por pedido");
     expect(t).not.toMatch(/costo por pedido real/i);

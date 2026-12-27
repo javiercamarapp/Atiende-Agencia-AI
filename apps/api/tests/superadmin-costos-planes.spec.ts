@@ -9,7 +9,7 @@ import type { CostosPlanesRepository, FxRateRow } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { elegirTipoCambio } from "../src/routes/superadmin-costos.ts";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 afterEach(() => vi.useRealTimers());
 
@@ -324,7 +324,7 @@ describe("step-up en las acciones sensibles del catalogo", () => {
   async function conFactorActivo() {
     const t = await setup();
     const sa = await t.superadmin();
-    const enr = await req(t.app, "POST", "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+    const enr = await req(t.app, "POST", "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
     const { secreto } = (await enr.json()) as { secreto: string };
     const ver = await req(t.app, "POST", "/superadmin/mfa/verificar", { codigo: totpAt(secreto, Date.now()) }, bearer(sa.token));
     const { stepUpToken } = (await ver.json()) as { stepUpToken: string };

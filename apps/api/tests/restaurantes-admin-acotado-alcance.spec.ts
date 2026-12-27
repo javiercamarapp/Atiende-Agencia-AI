@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.ts";
 import { authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { numerosEnMeta } from "./support/numeros-meta.ts";
 
 describe("admin acotado: escrituras de toda la organizacion", () => {
   it("catalogo: crear/editar categoria y producto -> 403 al acotado, 2xx al admin general y al dueño", async () => {
@@ -46,7 +47,7 @@ describe("admin acotado: escrituras de toda la organizacion", () => {
 
   it("configuracion de canales (WhatsApp) y zonas -> 403 al acotado", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
-    const app = buildApp(ctx.deps);
+    const app = buildApp({ ...ctx.deps, ...numerosEnMeta(ctx.deps, { [ctx.organizationId]: ["123456789"] }) });
     const wa = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/config/whatsapp`, authedJson(ctx.staff.adminSucursalA.token, { phoneNumberId: "123456789" }, "PUT"));
     expect(wa.status).toBe(403);
     const waGeneral = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/config/whatsapp`, authedJson(ctx.staff.admin.token, { phoneNumberId: "123456789" }, "PUT"));

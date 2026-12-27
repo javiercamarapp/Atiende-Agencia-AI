@@ -26,6 +26,7 @@ function fetchFalso(opciones: { disponible?: boolean; google?: boolean; iniciar?
     const u = String(url);
     llamadas.push({ url: u, body: init?.body ? JSON.parse(String(init.body)) : null });
     if (u.endsWith("/estado")) return respuesta(200, { disponible: opciones.disponible ?? true, google: opciones.google ?? true, correo: true });
+    if (u.endsWith("/reto")) return respuesta(200, { reto: `reto-${llamadas.length}`, partes: 2, bits: 3 });
     if (u.endsWith("/iniciar")) return opciones.iniciar ? opciones.iniciar() : respuesta(202, { ok: true, metodo: "correo" });
     return respuesta(404, {});
   }) as unknown as typeof fetch;
@@ -53,13 +54,33 @@ describe("RestaurantesRegistroPage", () => {
         <RestaurantesRegistroPage apiBaseUrl="https://api.test" fetchImpl={f.impl} />
       </MemoryRouter>,
     );
-    await flushMicrotasks();
+    await esperarHasta(() => f.llamadas.some((l) => l.url.endsWith("/reto")), "reto adelantado");
     llenar(rendered.container);
     await submitForm(rendered.container.querySelector("form")!);
     await esperarHasta(() => rendered!.container.textContent!.includes("Revisa tu correo"), "pantalla de revisa tu correo");
     const iniciar = f.llamadas.find((l) => l.url === "https://api.test/auth/registro/restaurantes/iniciar")!;
     expect(iniciar.body).toMatchObject({ metodo: "correo", correo: "lupita@example.com", nombreNegocio: "Taquería Lupita", nombreSucursal: "Centro", nombreCompleto: "Lupita Pérez", sitioWeb: "" });
     expect(typeof (iniciar.body as { msLlenado: number }).msLlenado).toBe("number");
+    // El reto viaja resuelto y se pidió al abrir la pantalla, no al enviar.
+    expect((iniciar.body as { reto: { reto: string; soluciones: number[] } }).reto).toMatchObject({ reto: expect.stringMatching(/^reto-/) as string, soluciones: [expect.any(Number), expect.any(Number)] });
+    expect(f.llamadas.filter((l) => l.url.endsWith("/reto"))).toHaveLength(1);
+  });
+
+  it("si el reto ya no sirve, prepara otro y repite el envío una sola vez", async () => {
+    let n = 0;
+    const f = fetchFalso({ iniciar: () => ((n += 1) === 1 ? respuesta(409, { code: "reto_invalido", message: "Recarga la página." }) : respuesta(202, { ok: true, metodo: "correo" })) });
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/restaurantes/registro"]}>
+        <RestaurantesRegistroPage apiBaseUrl="https://api.test" fetchImpl={f.impl} />
+      </MemoryRouter>,
+    );
+    await flushMicrotasks();
+    llenar(rendered.container);
+    await submitForm(rendered.container.querySelector("form")!);
+    await esperarHasta(() => rendered!.container.textContent!.includes("Revisa tu correo"), "pantalla de revisa tu correo");
+    const retos = f.llamadas.filter((l) => l.url.endsWith("/iniciar")).map((l) => (l.body as { reto: { reto: string } }).reto.reto);
+    expect(retos).toHaveLength(2);
+    expect(retos[0]).not.toBe(retos[1]);
   });
 
   it("sin Google configurado la pantalla no lo menciona", async () => {

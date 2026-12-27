@@ -174,3 +174,60 @@ describe("analizarAdjunto: PDF", () => {
     expect(await analizarAdjunto("roto.pdf", enc("%PDF-1.4 esto no es un pdf valido"))).toMatchObject({ ok: false, status: "invalid_input" });
   });
 });
+
+describe("costo acotado: el analisis es sincrono, asi que ningun archivo dentro del tope de tamano puede ocupar el proceso", () => {
+  // Tiempo de procesador y no de reloj: con la maquina ocupada el reloj cuenta tambien la espera de otros procesos.
+  const rapido = async (f: () => unknown): Promise<void> => {
+    const antes = process.cpuUsage();
+    await f();
+    const { user, system } = process.cpuUsage(antes);
+    expect((user + system) / 1_000).toBeLessThan(3_000);
+  };
+
+  it("una celda mas larga que el tope de Excel se rechaza con su motivo", async () => {
+    const r = await analizarAdjunto("x.csv", enc(`nota,monto\n${"a".repeat(1_000_000)},5`));
+    expect(r).toMatchObject({ ok: false, status: "invalid_input" });
+    if (!r.ok) expect(r.motivo).toContain("32,767");
+  });
+
+  it("celdas largas dentro del tope se clasifican en tiempo lineal y con el mismo resultado", async () => {
+    const larga = "a".repeat(32_000);
+    await rapido(async () => {
+      const r = await analizarAdjunto("x.csv", enc(`nota,otra\n${`${larga},b${" ".repeat(32_000)}c\n`.repeat(70)}`));
+      expect(filas(r).map((f) => f.tipo)).toEqual(["texto", "texto"]);
+    });
+    expect(filas(await analizarAdjunto("x.csv", enc(`nota,otra\n${larga}@ejemplo.com,1`)))[0]!.tipo).toBe("personal");
+  });
+
+  it("numeroDe: el porcentaje con espacios sigue entendiendose y un texto largo no es numero", async () => {
+    expect(numeroDe("15 %")).toBe(15);
+    await rapido(() => expect(numeroDe(`1${" ".repeat(2_000_000)}2`)).toBeNull());
+  });
+
+  it("el identificador de la hoja se compara como texto, no como patron", async () => {
+    const zip = new JSZip();
+    zip.file("xl/workbook.xml", `<workbook><sheets><sheet name="V" r:id="r.d1"/></sheets></workbook>`);
+    zip.file("xl/_rels/workbook.xml.rels", `<Relationships><Relationship Id="rXd1" Target="worksheets/otra.xml"/></Relationships>`);
+    zip.file("xl/worksheets/otra.xml", `<worksheet><sheetData><row r="1"><c r="A1"><v>9</v></c></row></sheetData></worksheet>`);
+    zip.file("xl/worksheets/sheet1.xml", `<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>`);
+    expect(await parsearXlsx(await zip.generateAsync({ type: "uint8array" }))).toEqual([["1"]]);
+  });
+
+  it("XML con etiquetas sin cerrar no se recorre una vez por etiqueta", async () => {
+    await rapido(async () => parsearXlsx(await xlsx("<row ".repeat(1_000_000))));
+    await rapido(async () => parsearXlsx(await xlsx("<row>".repeat(1_000_000))));
+    await rapido(async () => parsearXlsx(await xlsx(`<row>${"<c>".repeat(1_000_000)}</row>`)));
+  });
+
+  it("un texto compartido repetido en muchas celdas cuenta contra un total", async () => {
+    const bytes = await xlsx(Array.from({ length: 2_000 }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="s"><v>0</v></c></row>`).join(""), ["x".repeat(32_000)]);
+    await expect(parsearXlsx(bytes)).rejects.toThrow(/demasiado grande/);
+    const enorme = await xlsx(`<row r="1"><c r="A1" t="s"><v>0</v></c></row>`, ["x".repeat(40_000)]);
+    await expect(parsearXlsx(enorme)).rejects.toThrow(/32,767/);
+  });
+
+  it("filas y celdas vacias autocerradas no descuadran las columnas", async () => {
+    const bytes = await xlsx(`<cols><col min="1"/></cols><row r="1"><c r="A1" t="s"><v>1</v></c></row><row r="2"/><row r="3"><c r="A3"/><c r="B3"><v>7</v></c></row>`, ["a", "b"]);
+    expect(await parsearXlsx(bytes)).toEqual([["b"], ["", "7"]]);
+  });
+});

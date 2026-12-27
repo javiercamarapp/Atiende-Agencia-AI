@@ -49,6 +49,7 @@ import {
   notify,
   type CentroNotificacionItem,
 } from "@atiende/ui";
+import { CatalogoPase } from "./CatalogoPase.tsx";
 
 const ITEMS: readonly CentroNotificacionItem[] = [
   { id: "1", titulo: "Pedido nuevo por aprobar", cuerpo: "Marisol Pech · 3 productos · $245.00", cuando: "hace 2 min", severidad: "atencion", sinLeer: true, enlace: "/dev/catalogo" },
@@ -104,6 +105,7 @@ export function CatalogoOverlaysPage() {
       <main className="mx-auto grid max-w-5xl gap-4 p-4">
         <h1 className="font-display text-xl font-semibold">Catálogo de overlays</h1>
         <p className="text-ui text-muted-foreground">Ruta de desarrollo: cada primitivo y estado de la familia única de pop-ups, listas, toasts y estados.</p>
+        <CatalogoPase />
 
         <Seccion titulo="Modales">
           {(["sm", "md", "lg", "xl"] as const).map((s) => (

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { totpAt } from "@atiende/core-auth";
 import type { MfaRepository } from "@atiende/db";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 import { SENSITIVE_ROUTES, isSensitiveRoute } from "../src/superadmin-seguridad/step-up.ts";
 
 afterEach(() => vi.useRealTimers());
@@ -25,7 +25,7 @@ async function post(app: { request: (u: string, i?: RequestInit) => Response | P
 
 /** Enrola y activa el factor de `sa`; devuelve el secreto y el instante del ultimo paso usado. */
 async function enrolarYActivar(s: Awaited<ReturnType<typeof seguridadSetup>>, sa: { token: string }) {
-  const enr = await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+  const enr = await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
   expect(enr.status).toBe(201);
   const { secreto, otpauthUri } = (await enr.json()) as { secreto: string; otpauthUri: string };
   const ver = await post(s.app, "/superadmin/mfa/verificar", { codigo: totpAt(secreto, Date.now()) }, bearer(sa.token));
@@ -60,7 +60,7 @@ describe("MFA del superadmin -- gateo y estado", () => {
     const s = await seguridadSetup({ sinRepos: true });
     const sa = await s.superadmin();
     expect(await (await s.app.request("/superadmin/mfa/estado", { headers: bearer(sa.token) })).json()).toMatchObject({ disponible: false });
-    expect((await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token))).status).toBe(503);
+    expect((await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token))).status).toBe(503);
     expect((await post(s.app, "/superadmin/mfa/verificar", { codigo: "123456" }, bearer(sa.token))).status).toBe(503);
   });
 });
@@ -83,7 +83,7 @@ describe("MFA del superadmin -- enrolar y verificar", () => {
   it("el secreto se guarda CIFRADO (el ciphertext no contiene el secreto en claro)", async () => {
     const s = await seguridadSetup();
     const sa = await s.superadmin();
-    const enr = await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+    const enr = await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
     const { secreto } = (await enr.json()) as { secreto: string };
     const { factor } = await s.mfa.getFactor(sa.id);
     expect(factor!.secretCiphertext.startsWith("v1.")).toBe(true);
@@ -94,14 +94,14 @@ describe("MFA del superadmin -- enrolar y verificar", () => {
     const s = await seguridadSetup();
     const sa = await s.superadmin();
     await enrolarYActivar(s, sa);
-    expect((await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token))).status).toBe(409);
+    expect((await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token))).status).toBe(409);
   });
 
   it("verificar sin factor -> 409; codigo mal formado -> 400; codigo incorrecto -> 401 mfa_codigo_invalido", async () => {
     const s = await seguridadSetup();
     const sa = await s.superadmin();
     expect((await post(s.app, "/superadmin/mfa/verificar", { codigo: "123456" }, bearer(sa.token))).status).toBe(409);
-    await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+    await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
     for (const codigo of ["", "12345", "1234567", "abcdef", 123456]) {
       expect((await post(s.app, "/superadmin/mfa/verificar", { codigo }, bearer(sa.token))).status, String(codigo)).toBe(400);
     }
@@ -114,7 +114,7 @@ describe("MFA del superadmin -- enrolar y verificar", () => {
     fakeTime(T0);
     const s = await seguridadSetup();
     const sa = await s.superadmin();
-    const enr = await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+    const enr = await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
     const { secreto } = (await enr.json()) as { secreto: string };
     const statuses: number[] = [];
     for (let i = 0; i < 5; i++) statuses.push((await post(s.app, "/superadmin/mfa/verificar", { codigo: "000000" }, bearer(sa.token))).status);
@@ -136,7 +136,7 @@ describe("MFA del superadmin -- enrolar y verificar", () => {
   it("los intentos fallidos se CONFIRMAN (commit) antes de responder el 401: con una sola transaccion por request se revertirian y el bloqueo no existiria", async () => {
     const s = await seguridadSetup();
     const sa = await s.superadmin();
-    await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+    await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
     const { buildApp } = await import("../src/app.ts");
     let commits = 0;
     let rollbacks = 0;
@@ -179,7 +179,7 @@ describe("MFA del superadmin -- enrolar y verificar", () => {
   it("si el secreto no se puede descifrar con la llave actual del servidor -> 409 accionable (no 500)", async () => {
     const s = await seguridadSetup();
     const sa = await s.superadmin();
-    await post(s.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+    await post(s.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
     // misma base, pero se roto JWT_SECRET sin definir SUPERADMIN_MFA_ENCRYPTION_KEY
     const { buildApp } = await import("../src/app.ts");
     const { signAccessToken } = await import("@atiende/core-auth");
@@ -307,7 +307,7 @@ describe("step-up de acciones sensibles", () => {
     const res = await blando.app.request("/superadmin/organizaciones/acciones/no-existe/confirmar", jsonRequestInit({}, bearer(sa.token)));
     expect([404, 409]).toContain(res.status);
     expect(await (await blando.app.request("/superadmin/mfa/estado", { headers: bearer(sa.token) })).json()).toMatchObject({ disponible: false });
-    expect((await post(blando.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token))).status).toBe(503);
+    expect((await post(blando.app, "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token))).status).toBe(503);
 
     const duro = await seguridadSetup({ mfaRepo: () => notMigrated, env: { superadminMfaRequired: true } });
     const sa2 = await duro.superadmin();

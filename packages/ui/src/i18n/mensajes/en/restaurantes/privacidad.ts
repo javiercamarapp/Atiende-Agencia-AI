@@ -41,4 +41,6 @@ export const restaurantesPrivacidadEn: Traduccion<typeof restaurantesPrivacidad>
   "restaurantes.privacidad.region.aria": "ARCO requests",
   "restaurantes.privacidad.conteo": "{n} of {total}",
   "restaurantes.privacidad.cargarMas": "Load more",
+  "restaurantes.privacidad.vacio.titulo": "No requests",
+  "restaurantes.privacidad.vacio.mensaje": "When a customer asks to see, correct or delete their data, it will show up here with the days left to answer.",
 };

@@ -1,7 +1,9 @@
 // PM-C5 (recomendacion 17): espera de rafagas. Dos fases con espera entre ellas: lo que llega durante la espera se agrega al historial y
 // se contesta en UN solo turno; nada se pierde ni se contesta dos veces. Repositorio en memoria (mismo contrato de lease/append/dedupe).
 import { describe, expect, it } from "vitest";
-import { analizarHistorial, mensajesSinResponder, recibirMensajeConEspera, responderTrasEspera, handleInboundWhatsAppMessage, usuariosRespondidos, MAX_PASADAS_RAFAGA, PASADA_ESTIMADA_MS } from "../src/whatsapp/inbound.ts";
+import { analizarHistorial, mensajesSinResponder, handleInboundWhatsAppMessage, usuariosRespondidos, MAX_PASADAS_RAFAGA, PASADA_ESTIMADA_MS } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
+import type { ArgsRespuesta } from "./support/rafaga.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
 import type { ConversationMessage } from "../src/repository.ts";
 import type { HandoffAgentGate } from "../src/conversaciones/repository.ts";
@@ -24,7 +26,7 @@ function montar(turnos: Array<(historial: readonly ConversationMessage[]) => voi
     },
   };
   const argsFase1 = (messageId: string, body: string) => ({ organizationId: f.organizationId, messageId, phone: TELEFONO, body });
-  const argsFase2 = (messageId: string, extra: Partial<Parameters<typeof responderTrasEspera>[2]> = {}) => ({ organizationId: f.organizationId, messageId, phone: TELEFONO, phoneNumberId: PN, ...extra });
+  const argsFase2 = (messageId: string, extra: Partial<ArgsRespuesta> = {}) => ({ organizationId: f.organizationId, messageId, phone: TELEFONO, phoneNumberId: PN, ...extra });
   const salida = () => f.repo.getOutbox().map((o) => (o.payload as { body: string }).body);
   const historial = () => f.repo.whatsappAppendTurn(f.organizationId, TELEFONO, [], null, null, null);
   return { f, handler, vistos, argsFase1, argsFase2, salida, historial };
@@ -66,7 +68,7 @@ describe("analizarHistorial: lo pendiente se cuenta por mensaje del cliente, no 
 describe("recibirMensajeConEspera (fase A)", () => {
   it("el primer mensaje agrega al historial y toma el turno de responder; el segundo queda absorbido (su texto ya esta en el historial)", async () => {
     const { f, argsFase1, historial } = montar();
-    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.1", "Hola"))).toEqual({ estado: "responder" });
+    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.1", "Hola"))).toMatchObject({ estado: "responder" });
     expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.2", "Quiero 2 tacos"))).toEqual({ estado: "absorbido" });
     expect((await historial()).map((m) => m.content)).toEqual(["Hola", "Quiero 2 tacos"]);
   });
@@ -93,7 +95,7 @@ describe("recibirMensajeConEspera (fase A)", () => {
     expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.1", "Hola"))).toEqual({ estado: "fallo", retryable: true });
     // el turno quedo libre: otro mensaje puede tomarlo
     f.repo.appendWhatsAppUserMessageOnce = Object.getPrototypeOf(f.repo).appendWhatsAppUserMessageOnce.bind(f.repo);
-    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.2", "Hola otra vez"))).toEqual({ estado: "responder" });
+    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.2", "Hola otra vez"))).toMatchObject({ estado: "responder" });
     void argsFase2;
     void handler;
   });
@@ -102,7 +104,7 @@ describe("recibirMensajeConEspera (fase A)", () => {
 describe("responderTrasEspera (fase B)", () => {
   it("una rafaga de 3 mensajes se contesta con UNA respuesta que ve los 3 (no 3 respuestas parciales)", async () => {
     const { f, handler, vistos, argsFase1, argsFase2, salida, historial } = montar();
-    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.1", "Hola"))).toEqual({ estado: "responder" });
+    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.1", "Hola"))).toMatchObject({ estado: "responder" });
     // -- durante la espera llegan dos mensajes mas (otras peticiones del webhook): quedan absorbidos
     expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.2", "Quiero 1/4 de bistec"))).toEqual({ estado: "absorbido" });
     expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.3", "con tortilla de maiz"))).toEqual({ estado: "absorbido" });
@@ -118,7 +120,7 @@ describe("responderTrasEspera (fase B)", () => {
     const { f, handler, argsFase1, argsFase2 } = montar();
     await recibirMensajeConEspera(f.repo, argsFase1("wamid.1", "Hola"));
     await responderTrasEspera(f.repo, handler, argsFase2("wamid.1"));
-    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.2", "Otro pedido"))).toEqual({ estado: "responder" });
+    expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.2", "Otro pedido"))).toMatchObject({ estado: "responder" });
     // el mensaje ya procesado no se vuelve a reclamar
     expect(await recibirMensajeConEspera(f.repo, argsFase1("wamid.1", "Hola"))).toEqual({ estado: "duplicado" });
   });

@@ -4,8 +4,9 @@
 // Nunca hay respuestas simuladas: sin agente (o sin demo cargada) el estado es honesto y el chat no se muestra.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { MessageCircle, RotateCcw, Send } from "lucide-react";
-import { Button, Callout, EstadoCargando, EstadoError, Input, NativeSelect } from "@atiende/ui";
+import { RotateCcw, Send } from "lucide-react";
+import { AtiendeWordmark, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, Input, NativeSelect, useT } from "@atiende/ui";
+import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { crearClienteDemo, DemoError, nuevaSesionDemo, type EstadoDemo } from "./demo-client.ts";
 import { useMetaPublica } from "../../../lib/meta-publica.ts";
 
@@ -14,9 +15,14 @@ interface Burbuja {
   readonly de: "cliente" | "agente";
   readonly texto: string;
   readonly hora: string;
-  /** Aviso del sistema bajo la burbuja del agente (pedido tomado, handoff abierto). */
-  readonly nota?: string;
+  /** Se aviso a una persona del equipo (handoff abierto). */
+  readonly escalado?: boolean;
+  /** Total del pedido que registro el servidor: es lo unico que manda, asi que el ticket no lleva renglones. */
+  readonly total?: number;
 }
+
+// Lo que un comensal diria en WhatsApp: llenan el cuadro, no se envian. En espanol, como el resto de la conversacion con el agente.
+const EJEMPLOS = ["Hola, ¿qué me recomienda?", "¿Me comparte el menú?", "Quiero hacer un pedido para recoger"] as const; // i18n-ignorar: mensaje al agente
 
 const pesos = (n: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
 /** Hasta dos iniciales de las palabras significativas del nombre ("Los Taquitos de PM" -> "TP"). */
@@ -27,9 +33,10 @@ export function iniciales(nombre: string): string {
 const hora = () => new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Merida" }).format(new Date());
 
 export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; orgSlug: string }) {
+  const t = useT(restaurantesPublicas);
   useMetaPublica({ titulo: "Demo de WhatsApp", descripcion: "Conversación de demostración con el agente de WhatsApp.", indexable: false });
   const cliente = useMemo(() => crearClienteDemo(apiBaseUrl, orgSlug), [apiBaseUrl, orgSlug]);
-  const [estado, setEstado] = useState<EstadoDemo | "cargando" | { error: string }>("cargando");
+  const [estado, setEstado] = useState<EstadoDemo | "cargando" | "error">("cargando");
   const [sesion, setSesion] = useState(() => nuevaSesionDemo());
   const [sucursal, setSucursal] = useState("");
   const [burbujas, setBurbujas] = useState<readonly Burbuja[]>([]);
@@ -39,6 +46,7 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
   const [enviados, setEnviados] = useState(0);
   const siguienteId = useRef(1);
   const fin = useRef<HTMLDivElement | null>(null);
+  const campo = useRef<HTMLInputElement | null>(null);
 
   const cargar = useCallback(() => {
     setEstado("cargando");
@@ -50,7 +58,7 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
         const predeterminada = e.sucursales.find((s) => s.slug === e.sucursal_predeterminada)?.slug;
         if (predeterminada) setSucursal((actual) => actual || predeterminada);
       })
-      .catch((e: unknown) => setEstado({ error: e instanceof Error ? e.message : "No pudimos consultar la demo." }));
+      .catch(() => setEstado("error"));
   }, [cliente]);
   useEffect(cargar, [cargar]);
 
@@ -68,7 +76,7 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     const mensaje = texto.trim();
-    if (!mensaje || enviando || typeof estado !== "object" || !("disponible" in estado)) return;
+    if (!mensaje || enviando || typeof estado !== "object") return;
     setAviso(null);
     setEnviando(true);
     setTexto("");
@@ -76,12 +84,10 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
     try {
       const r = await cliente.enviar({ sessionId: sesion, mensaje, sucursal: sucursal || undefined });
       setEnviados((n) => n + 1);
-      const notas: string[] = [];
-      if (r.pedido) notas.push(`Pedido registrado por ${pesos(r.pedido.total)}: ya aparece en el panel de pedidos y en el ticket de cocina.`);
-      if (r.escalado) notas.push("Se avisó a una persona del equipo: la conversación aparece en Conversaciones del panel.");
-      setBurbujas((b) => [...b, { id: siguienteId.current++, de: "agente", texto: r.respuesta, hora: hora(), ...(notas.length > 0 ? { nota: notas.join(" ") } : {}) }]);
+      setBurbujas((b) => [...b, { id: siguienteId.current++, de: "agente", texto: r.respuesta, hora: hora(), escalado: r.escalado, total: r.pedido?.total }]);
     } catch (err) {
-      setAviso(err instanceof DemoError || err instanceof Error ? err.message : "No pudimos enviar su mensaje.");
+      // Solo los topes traen un mensaje escrito para quien usa la demo; lo demas puede ser tecnico y se dice en claro.
+      setAviso(err instanceof DemoError && err.status === 429 ? err.message : t("restaurantes.publicas.demo.errorEnvio"));
       // El mensaje no se perdio: vuelve al cuadro para reenviarlo.
       setTexto(mensaje);
       setBurbujas((b) => b.slice(0, -1));
@@ -90,44 +96,41 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
     }
   };
 
-  const disponible = typeof estado === "object" && "disponible" in estado && estado.disponible ? estado : null;
+  const disponible = typeof estado === "object" && estado.disponible ? estado : null;
   const restante = disponible ? Math.max(0, disponible.limites.mensajes_por_sesion - enviados) : null;
-  const nombre = typeof estado === "object" && "restaurante" in estado ? estado.restaurante?.nombre : undefined;
+  const nombre = typeof estado === "object" ? estado.restaurante?.nombre : undefined;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3 sm:px-6">
-          <MessageCircle className="size-4 text-muted-foreground" aria-hidden="true" />
-          <h1 className="text-sm font-semibold tracking-tight">Demo de WhatsApp{nombre ? ` · ${nombre}` : ""}</h1>
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <AtiendeWordmark markClassName="h-5 w-auto" className="shrink-0 [&>span]:text-lg [&>span]:leading-5" />
+          <h1 className="min-w-0 truncate text-sm font-semibold tracking-tight">{[t("restaurantes.publicas.demo.titulo"), nombre].filter(Boolean).join(" · ")}</h1>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-4 sm:px-6">
         {estado === "cargando" && <EstadoCargando />}
-        {typeof estado === "object" && "error" in estado && <EstadoError mensaje={estado.error} onReintentar={cargar} />}
-        {typeof estado === "object" && "disponible" in estado && !estado.disponible && (
-          <Callout tone="warning" titulo="Demo no disponible">
-            {estado.mensaje}
-          </Callout>
-        )}
+        {estado === "error" && <EstadoError mensaje={t("restaurantes.publicas.demo.errorCarga")} onReintentar={cargar} />}
+        {/* `estado.mensaje` no se pinta: lo escribe el servidor y puede traer texto tecnico. */}
+        {typeof estado === "object" && !estado.disponible && <EstadoVacio imagen="conversacion" titulo={t("restaurantes.publicas.demo.noDisponible")} mensaje={t("restaurantes.publicas.demo.noDisponibleNota")} />}
         {disponible && (
-          <section aria-label="Conversación de demostración" className="flex h-[calc(100vh-7.5rem)] min-h-[28rem] flex-col overflow-hidden card">
+          <section aria-label={t("restaurantes.publicas.demo.conversacion")} className="flex h-[calc(100vh-7.5rem)] min-h-[28rem] flex-col overflow-hidden card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
               <div className="flex items-center gap-2">
                 <span className="grid size-8 place-items-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">
                   {iniciales(disponible.restaurante?.nombre ?? "")}
                 </span>
                 <div>
-                  <p className="text-sm font-medium leading-tight">{disponible.restaurante?.nombre ?? "Restaurante"}</p>
-                  <p className="text-xs text-muted-foreground">Asistente virtual</p>
+                  <p className="text-sm font-medium leading-tight">{disponible.restaurante?.nombre ?? t("restaurantes.publicas.demo.restaurante")}</p>
+                  <p className="text-xs text-muted-foreground">{t("restaurantes.publicas.demo.asistente")}</p>
                 </div>
               </div>
               <div className="flex min-w-0 items-center gap-2">
                 <label className="sr-only" htmlFor="demo-sucursal">
-                  Sucursal del chat
+                  {t("restaurantes.publicas.demo.sucursal")}
                 </label>
                 <NativeSelect id="demo-sucursal" className="min-w-0" value={sucursal} onChange={(e) => setSucursal(e.target.value)} disabled={burbujas.length > 0}>
-                  <option value="">Número general</option>
+                  <option value="">{t("restaurantes.publicas.demo.general")}</option>
                   {disponible.sucursales.map((s) => (
                     <option key={s.slug} value={s.slug}>
                       {s.nombre}
@@ -136,23 +139,52 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
                 </NativeSelect>
                 <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={nueva} disabled={enviando}>
                   <RotateCcw className="size-3.5" aria-hidden="true" />
-                  Nueva conversación
+                  {t("restaurantes.publicas.demo.nueva")}
                 </Button>
               </div>
             </div>
 
-            <div className="flex-1 space-y-2 overflow-y-auto bg-muted/40 p-3" aria-live="polite" aria-label="Mensajes">
-              {burbujas.length === 0 && <p className="mx-auto max-w-sm pt-6 text-center text-sm text-muted-foreground">Escriba «Hola» para empezar. El agente toma pedidos reales contra el menú real de la sucursal.</p>}
-              {burbujas.map((b) => (
-                <div key={b.id} className={b.de === "cliente" ? "flex justify-end" : "flex justify-start"}>
-                  <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${b.de === "cliente" ? "bg-primary text-primary-foreground" : "border border-border bg-card"}`}>
-                    <p className="whitespace-pre-wrap break-words">{b.texto}</p>
-                    {b.nota && <p className="mt-1.5 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">{b.nota}</p>}
-                    <p className={`mt-1 text-right text-2xs ${b.de === "cliente" ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{b.hora}</p>
+            <div className="flex-1 space-y-2 overflow-y-auto bg-muted/40 p-3" aria-live="polite" aria-label={t("restaurantes.publicas.demo.mensajes")}>
+              {burbujas.length === 0 && (
+                <div className="mx-auto grid max-w-sm justify-items-center gap-4 pt-6 text-center">
+                  <p className="text-sm text-muted-foreground">{t("restaurantes.publicas.demo.empieza")}</p>
+                  <div role="group" aria-label={t("restaurantes.publicas.demo.ejemplos")} className="flex flex-wrap justify-center gap-2">
+                    {EJEMPLOS.map((ej) => (
+                      <button
+                        key={ej}
+                        type="button"
+                        className="chip min-h-11"
+                        onClick={() => {
+                          setTexto(ej);
+                          campo.current?.focus();
+                        }}
+                      >
+                        {ej}
+                      </button>
+                    ))}
                   </div>
                 </div>
+              )}
+              {burbujas.map((b) => (
+                <div key={b.id} className={b.de === "cliente" ? "flex flex-col items-end" : "flex flex-col items-start gap-2"}>
+                  <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${b.de === "cliente" ? "bg-primary text-primary-foreground" : "border border-border bg-card"}`}>
+                    <p className="whitespace-pre-wrap break-words">{b.texto}</p>
+                    <p className={`mt-1 text-right text-xs ${b.de === "cliente" ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{b.hora}</p>
+                  </div>
+                  {typeof b.total === "number" && (
+                    <dl data-testid="ticket-demo" className="w-full max-w-[280px] rounded-xl border border-border bg-card p-4 text-sm">
+                      <dt className="font-semibold text-foreground">{t("restaurantes.publicas.demo.ticket")}</dt>
+                      <dd className="mt-2 flex items-baseline justify-between gap-3 border-t border-dashed border-line2 pt-2">
+                        <span className="text-muted-foreground">{t("restaurantes.publicas.demo.ticketTotal")}</span>
+                        <span className="text-lg font-semibold tabular-nums text-foreground">{pesos(b.total)}</span>
+                      </dd>
+                      <dd className="mt-2 text-xs text-muted-foreground">{t("restaurantes.publicas.demo.ticketNota")}</dd>
+                    </dl>
+                  )}
+                  {b.escalado && <p className="max-w-[85%] text-xs text-muted-foreground">{t("restaurantes.publicas.demo.escalado")}</p>}
+                </div>
               ))}
-              {enviando && <p className="text-xs text-muted-foreground">El asistente está escribiendo…</p>}
+              {enviando && <p className="text-xs text-muted-foreground">{t("restaurantes.publicas.demo.escribiendo")}</p>}
               <div ref={fin} />
             </div>
 
@@ -165,16 +197,16 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
             )}
             <form onSubmit={enviar} className="flex items-center gap-2 border-t border-border p-3">
               <label className="sr-only" htmlFor="demo-mensaje">
-                Mensaje
+                {t("restaurantes.publicas.demo.mensaje")}
               </label>
-              <Input id="demo-mensaje" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={disponible.limites.caracteres_por_mensaje} placeholder="Escriba un mensaje" autoComplete="off" readOnly={enviando} disabled={restante === 0} />
+              <Input id="demo-mensaje" ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={disponible.limites.caracteres_por_mensaje} placeholder={t("restaurantes.publicas.demo.escriba")} autoComplete="off" readOnly={enviando} disabled={restante === 0} />
               <Button type="submit" size="sm" disabled={enviando || !texto.trim() || restante === 0}>
                 <Send className="size-3.5" aria-hidden="true" />
-                Enviar
+                {t("restaurantes.publicas.demo.enviar")}
               </Button>
             </form>
             <p className="px-3 pb-2 text-xs text-muted-foreground">
-              {restante === 0 ? "Esta conversación alcanzó su tope de mensajes: inicie una nueva." : `Mensajes restantes en esta conversación: ${restante}.`} Nada de esto se envía a WhatsApp.
+              {restante === 0 ? t("restaurantes.publicas.demo.tope") : t("restaurantes.publicas.demo.restantes", { n: restante ?? 0 })} {t("restaurantes.publicas.demo.noSale")}
             </p>
           </section>
         )}

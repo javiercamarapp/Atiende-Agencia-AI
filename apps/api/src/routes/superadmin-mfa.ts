@@ -29,7 +29,8 @@ import { SuperadminSeguridadError } from "@atiende/db";
 import type { MfaRepository, PersonaPlataforma, SecurityEventRow } from "@atiende/db";
 import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
 import { Errors } from "../errors.ts";
-import { requestActor } from "../http-security.ts";
+import { readJsonCapped, requestActor } from "../http-security.ts";
+import { exigirContrasenaActual } from "../reautenticacion.ts";
 import type { AppDeps } from "../deps.ts";
 
 const ISSUER = "Atiende";
@@ -91,6 +92,8 @@ export function superadminMfaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.post("/superadmin/mfa/enrolar", async (c) => {
     if (!mfaRepo) throw Errors.serviceUnavailable(NO_DISPONIBLE);
     const callerId = c.get("userId");
+    // El factor autoriza las acciones sensibles de la consola: para darlo de alta hay que probar otra vez quién es, no solo traer una sesión.
+    await exigirContrasenaActual(deps, c, (await readJsonCapped<{ readonly password?: unknown }>(c.req.raw, 2 * 1024)).password);
     const secret = generateTotpSecret();
     const ciphertext = encryptTotpSecret(secret, mfaKeyMaterial(deps), callerId);
     try {

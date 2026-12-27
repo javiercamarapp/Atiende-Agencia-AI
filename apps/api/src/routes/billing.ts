@@ -16,6 +16,7 @@
 // Patrón "sin credenciales reales -> 503 honesto": nunca se simula
 // una URL de checkout ni se procesa un webhook sin poder verificar su firma.
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { authMiddleware } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
@@ -287,7 +288,15 @@ async function activarOrganizacionPagada(deps: AppDeps, organizationId: string):
  * (owner/admin de la organización, o superadmin de plataforma) — el back office
  * de superadmin pasa el id del propio superadmin, que esa función ya acepta.
  */
-export async function crearCheckoutDeOrganizacion(deps: AppDeps, callerId: string, organizationId: string, priceId: string, seats: number): Promise<{ url: string }> {
+export async function crearCheckoutDeOrganizacion(
+  deps: AppDeps,
+  callerId: string,
+  organizationId: string,
+  priceId: string,
+  seats: number,
+  /** Comprobación propia de la ruta sobre la facturación ya leída; lanza si no procede. */
+  exigir?: (billing: OrganizationBillingRow) => void,
+): Promise<{ url: string }> {
   if (!deps.saasBillingStripeClient) {
     throw Errors.serviceUnavailable(
       "El checkout de suscripción no está disponible en este entorno: no hay STRIPE_SECRET_KEY configurada. Esto es esperado sin credenciales reales de Stripe -- configúrala para habilitarlo.",
@@ -302,6 +311,7 @@ export async function crearCheckoutDeOrganizacion(deps: AppDeps, callerId: strin
     if (err instanceof OrganizationBillingAccessDeniedError) throw Errors.forbidden(err.message);
     throw err;
   }
+  exigir?.(billing);
 
   const appBaseUrl = deps.env.appBaseUrl;
   // URLs de regreso de Stripe: `apps/web` las sirve (`/billing/success`, `/billing/cancel`, shell/BillingRegreso.tsx). Llevan la vertical
@@ -319,6 +329,19 @@ export async function crearCheckoutDeOrganizacion(deps: AppDeps, callerId: strin
   });
 }
 
+/** ¿Es owner o admin de ESA organización? Las rutas `/billing/*` son del cliente: un superadmin opera la facturación desde `/superadmin/*`, donde se
+ *  le piden su rol completo, la verificación reciente y la bitácora. */
+async function administraLaCuenta(deps: AppDeps, userId: string, organizationId: string): Promise<boolean> {
+  const m = (await deps.coreRepo.findMembershipsByUserId(userId)).find((x) => x.organizationId === organizationId);
+  return m?.platformRole === "owner" || m?.platformRole === "admin";
+}
+
+/** Cada petición es una llamada real a Stripe con la llave de la plataforma. */
+async function limitarStripe(c: Context<CoreAuthHonoEnv>): Promise<void> {
+  if (await rateLimit(`billing:stripe:${requestActor(c.req.raw, c.get("userId"))}`, 10, 5 * 60_000, { category: "billing:charge" })) return;
+  throw Errors.tooManyRequests("Demasiados intentos en poco tiempo. Intenta de nuevo en unos minutos.");
+}
+
 /** Por que el portal de Stripe no se puede abrir para esta organizacion (estado honesto, nunca una URL inventada). */
 export type MotivoPortalNoDisponible = "sin_llave_stripe" | "sin_cliente_stripe" | "solo_administradores";
 
@@ -326,6 +349,7 @@ export type MotivoPortalNoDisponible = "sin_llave_stripe" | "sin_cliente_stripe"
  *  `getOrganizationBillingForCheckout` en la base, no esta capa. */
 async function estadoPortal(deps: AppDeps, callerId: string, organizationId: string): Promise<{ disponible: true; customerId: string; vertical: string } | { disponible: false; motivo: MotivoPortalNoDisponible }> {
   if (!deps.saasBillingPortalClient) return { disponible: false, motivo: "sin_llave_stripe" };
+  if (!(await administraLaCuenta(deps, callerId, organizationId))) return { disponible: false, motivo: "solo_administradores" };
   let billing: OrganizationBillingRow;
   try {
     billing = await deps.coreRepo.getOrganizationBillingForCheckout(callerId, organizationId);
@@ -357,7 +381,15 @@ export function billingRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const priceId = requireString(raw.priceId, "priceId");
     const seats = requirePositiveInt(raw.seats, "seats");
 
-    const { url } = await crearCheckoutDeOrganizacion(deps, c.get("userId"), organizationId, priceId, seats);
+    await limitarStripe(c);
+    const administra = await administraLaCuenta(deps, c.get("userId"), organizationId);
+    const { url } = await crearCheckoutDeOrganizacion(deps, c.get("userId"), organizationId, priceId, seats, (billing) => {
+      if (!administra) throw Errors.forbidden("Solo el propietario o un administrador de la organización puede pagar su suscripción.");
+      // El plan lo fija Atiende (el enlace de pago sale de la consola): quien paga solo puede renovar el suyo, no elegir otro precio ni menos asientos.
+      if (billing.priceId === null || billing.priceId !== priceId || seats < billing.seats) {
+        throw Errors.forbidden("Ese plan no corresponde a tu cuenta. Escríbenos y te mandamos tu enlace de pago.");
+      }
+    });
 
     return c.json({ url });
   });
@@ -397,6 +429,7 @@ export function billingRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const organizationId = typeof raw.organizationId === "string" ? raw.organizationId : c.get("organizationId");
     if (!organizationId || !UUID_RE.test(organizationId)) throw Errors.validation("organizationId: se esperaba un UUID.");
 
+    await limitarStripe(c);
     const estado = await estadoPortal(deps, callerId, organizationId);
     if (!estado.disponible) {
       if (estado.motivo === "solo_administradores") throw Errors.forbidden(MENSAJE_PORTAL[estado.motivo]);

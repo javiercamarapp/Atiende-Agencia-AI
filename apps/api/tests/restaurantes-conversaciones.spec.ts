@@ -39,7 +39,10 @@ describe("bandeja y detalle", () => {
     expect(r.status).toBe(200);
     const body = await r.json();
     expect(body).toMatchObject({ disponible: true, total: 1, cobertura: { sinCobertura: true } });
-    expect(body.items[0]).toMatchObject({ canal: "whatsapp", estado: "agente", telefono: "+5219990000001", escalacion: null });
+    expect(body.items[0]).toMatchObject({ canal: "whatsapp", estado: "agente", telefono: "*********0001", escalacion: null });
+    // El dueño lo ve completo; el mostrador, solo mientras la conversacion espera o tiene a una persona.
+    const dueno = (await (await app.request(`${base}/conversaciones`, authedGet(ctx.staff.owner.token))).json()) as { items: { telefono: string }[] };
+    expect(dueno.items[0]!.telefono).toBe("+5219990000001");
   });
 
   it("el repartidor y otra organizacion no entran; una sucursal fuera del alcance del staff tampoco", async () => {
@@ -215,6 +218,23 @@ describe("callbacks", () => {
     expect((await app.request(url, authedJson(ctx.staff.owner.token, { resultado: "buzon", proximoIntentoEn: "no-fecha" }, "POST"))).status).toBe(400);
     expect((await app.request(url, authedJson(ctx.staff.repartidor.token, { resultado: "buzon" }, "POST"))).status).toBe(403);
     expect((await app.request(`${base}/callbacks/${randomUUID()}/intentos`, authedJson(ctx.staff.owner.token, { resultado: "buzon" }, "POST"))).status).toBe(403);
+  });
+});
+
+describe("teléfono de una llamada pendiente", () => {
+  it("el mostrador lo ve completo mientras está abierta y enmascarado al resolverse; el dueño, siempre", async () => {
+    const { ctx, app, base, store } = await construir();
+    const cb = { organizationId: ctx.organizationId, propertyId: ctx.propertyIdA, customerName: "Cliente", customerPhone: "+529991234567", reason: "queja", message: null, source: "voice" as const, createdAt: new Date().toISOString(), intentos: [] };
+    store.callbacks.push({ ...cb, id: randomUUID(), resolved: false }, { ...cb, id: randomUUID(), resolved: true });
+    const telefonos = async (token: string) => {
+      const { items } = (await (await app.request(`${base}/callbacks`, authedGet(token))).json()) as { items: { resuelto: boolean; telefono: string }[] };
+      return Object.fromEntries(items.map((i) => [i.resuelto ? "resuelta" : "abierta", i.telefono]));
+    };
+    const mostrador = await telefonos(ctx.staff.staffSucursalA.token);
+    expect(mostrador.abierta).toBe("+529991234567");
+    expect(mostrador.resuelta).not.toContain("999123");
+    expect(mostrador.resuelta).toMatch(/4567$/);
+    expect((await telefonos(ctx.staff.owner.token)).resuelta).toBe("+529991234567");
   });
 });
 

@@ -22,6 +22,7 @@
 // se protege de forma ESTRUCTURAL (idempotencyKey + dedupeFingerprint de 5
 // min en `createOrder`, ver orders.ts), no dependiendo de que el LLM relea su
 // propio historial de tool_calls.
+import { consultaExterna } from "@atiende/db";
 import { lineasCliente360 } from "../cliente-360/prompt.ts";
 import { randomUUID } from "node:crypto";
 import { MODELO_PREDETERMINADO_ID, idModeloDeListaCerrada, modeloAdmiteRespaldoPorTope, modeloAlternoParaTope } from "../ajustes-agente/modelos.ts";
@@ -773,7 +774,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
   }
 
   async function ejecutarTurno(
-    { organizationId, phone, messages, customer, propertyId: entryPropertyId, messageId, finTurnoMs, turnoAsincrono, modo, previewCustomerId, configBorrador }: Entrada,
+    { organizationId, phone, messages, customer, propertyId: entryPropertyId, messageId, finTurnoMs, turnoAsincrono, telefonoDictado, modo, previewCustomerId, configBorrador }: Entrada,
     tele: Telemetria,
     cierre: EstadoCierreTurno = estadoCierreInicial(),
   ): Promise<Salida> {
@@ -791,7 +792,12 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             if (!pendiente) {
               const plazoMs = plazoClasificadorPedidoAparte(deadline - Date.now());
               const clasificar = clasificadorApartePorGateway(gateway, { organizationId, role: options.clasificadorRole! });
-              pendiente = plazoMs > 0 ? clasificar(entrada, { llave: "gateway", plazoMs }).catch(() => null) : Promise.resolve(null);
+              // Lo pide crear_pedido a la mitad de su transaccion: el modelo se consulta fuera de ella (ver `consultaExterna`).
+              pendiente = plazoMs > 0 ? consultaExterna(`aparte:${clave}`, () => clasificar(entrada, { llave: "gateway", plazoMs }).catch(() => null), null) : Promise.resolve(null);
+              pendiente.then(
+                () => undefined,
+                () => intencionesDelTurno.delete(clave), // aun no hay respuesta: la siguiente corrida de la herramienta la vuelve a pedir
+              );
               intencionesDelTurno.set(clave, pendiente);
             }
             return pendiente;
@@ -804,7 +810,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // Preview sin efectos: los contadores del agente viven en la conversacion real de la base, asi que en preview no se leen ni se escriben
       // (devuelven `null` = "no hay donde contar" y se usa la cuenta local del turno).
       const contar: typeof contarAgente = async (...a) => (preview ? null : contarAgente(...a));
-      const modoCtx = preview ? { modo: "preview" as const, previewCustomerId: previewCustomerId ?? null } : {};
+      const modoCtx = preview ? { modo: "preview" as const, previewCustomerId: previewCustomerId ?? null } : telefonoDictado ? { phoneDeclared: true as const } : {};
       // Modelo y temperatura que eligio la organizacion (ajustes del agente). Si falla la lectura, el turno sigue con los de siempre.
       const ajustes = options.leerAjustes ? await options.leerAjustes(organizationId).catch(() => null) : null;
       // Cerebro v2: reglas medidas del repo suelto + Luna -> Haiku 5.5 con retencion cero. Nunca en la vista previa del panel (sin efectos ni costo extra).
@@ -1124,7 +1130,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         // Autopiloto: con la bandera de la organizacion encendida, una cancelacion con pedido activo se resuelve con una solicitud de aprobacion (o la
         // cancelacion automatica que la sucursal haya permitido); si no aplica, `null` y todo sigue por el camino de siempre.
         // `modificacion_pedido` (cambiar el pedido) tiene motivo `cancelacion_modificacion` para el equipo, pero NO es una cancelacion: no pasa por el autopiloto.
-        if (riesgo.intent === "cancelacion_modificacion" && options.autopiloto) {
+        if (riesgo.intent === "cancelacion_modificacion" && options.autopiloto && !telefonoDictado) {
           const resuelta = await intentarCancelacionConAutopiloto(repo, options.autopiloto, { organizationId, phone, ahora: now(), texto: riesgo.text });
           if (resuelta) return { reply: resuelta.reply, orderId: null, propertyId, accionMutante: true as const };
         }
@@ -1147,7 +1153,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         // Queja sin detalle: el aviso ya quedo registrado, pero NO se abre la toma (el agente sigue y recibe el detalle en el siguiente mensaje).
         if (!quejaSinDetalle) escalarMotivo = riesgo.motivo;
         // Autopiloto: la queja queda ligada al ultimo pedido del telefono (solicitud de compensacion, decide una persona); no cambia la respuesta.
-        if (riesgo.motivo === "queja" && options.autopiloto && !quejaSinDetalle) {
+        if (riesgo.motivo === "queja" && options.autopiloto && !telefonoDictado && !quejaSinDetalle) {
           await registrarQuejaConAutopiloto(repo, options.autopiloto, { organizationId, phone, texto: riesgo.text, ahora: now() });
           mutoEnTurno = true;
         }

@@ -6,19 +6,22 @@
 //      numero puente / de la sucursal / del desvio (el desvio condicional puede re-originar la llamada) NO es del cliente. Entonces no se emite token todavia: el
 //      agente PIDE el telefono al cliente y lo confirma, y solo con `confirmar_telefono_llamante` (herramienta del worker, una vez por llamada) se emite el token
 //      con ESE telefono; mientras tanto ninguna otra herramienta corre.
+//      Un telefono confiable pero que la red no CERTIFICO (`tel.numeroCertificado`) sirve para pedir, no para abrir la ficha: el agente ofrece `confirmar_dato_cliente` y,
+//      si el dato coincide, la API devuelve un token identificado y las herramientas siguen con el.
 //   3. Contexto de la API (instruccion, interruptor de la sucursal, gasto del mes), token de llamada, conversacion registrada con su modo de entrada.
 //   4. `evaluarInicioLlamada` (dentro de `controlador.iniciar`) con el interruptor y el tope mensual: si no pasa, NO se abre sesion con el proveedor: pregrabado + callback.
 //   5. Escalera, puente de audio, controlador. Al terminar: se vacia la despedida, se cuelga, se registran turnos, costo por escalon y cierre.
 //
 // El worker nunca contesta a medias: sin contexto de la API (o sin token) dice el pregrabado de falla y cuelga, sin abrir sesion con el proveedor.
-import { ControladorLlamada, afirmaPedidoRegistrado, canonicalizeMexicanPhone, consultasDeProductoDelMensaje, crearEjecutorTools, crearGuardiaPersonaVoz, evaluarPersonaVoz, transporteHttp, LIMITES_VOZ_PM } from "@atiende/domain-restaurantes";
+import { createHmac } from "node:crypto";
+import { ControladorLlamada, afirmaPedidoRegistrado, canonicalizeMexicanPhone, consultasDeProductoDelMensaje, crearEjecutorTools, crearGuardiaPersonaVoz, evaluarPersonaVoz, transporteHttp, LIMITES_VOZ_PM, MAX_DATO_CHARS } from "@atiende/domain-restaurantes";
 import type { AbrirSesionLlamada, EjecutorTools, MensajeId, SumideroLog, TransporteTools, VozResultado } from "@atiende/domain-restaurantes";
 import { MezcladorSalida, conAvisosDeHerramienta, esAfirmacion, costoTotalMicroUsd, eventoSinPII, eventosCostoLlamada, referenciaLlamada } from "@atiende/voice-core";
 import type { EscaleraLlamada, LimitesLlamada, VozSesionLlamada } from "@atiende/voice-core";
 import { ErrorApi } from "./api-cliente.ts";
 import type { AperturaPrivacidad, ClienteApi, ContextoLlamada, TurnoRegistro } from "./api-cliente.ts";
 import { franjaDeHora, modoEntradaDeLlamada, normalizarNumero, resolverTopeMensualMicroUsd } from "./config.ts";
-import { DEFINICION_CONFIRMAR_TELEFONO, INSTRUCCION_TELEFONO_NO_CONFIABLE, TOOL_CONFIRMAR_TELEFONO, resolverTelefonoLlamante } from "./telefono-llamante.ts";
+import { DEFINICION_CONFIRMAR_DATO, DEFINICION_CONFIRMAR_TELEFONO, INSTRUCCION_NUMERO_SIN_CERTIFICAR, INSTRUCCION_TELEFONO_NO_CONFIABLE, TOOL_CONFIRMAR_DATO, TOOL_CONFIRMAR_TELEFONO, resolverTelefonoLlamante } from "./telefono-llamante.ts";
 import type { ConfigWorker, EntradaDnis } from "./config.ts";
 import { PuenteAudio } from "./puente-audio.ts";
 import type { AudioWav } from "./audio/pcm.ts";
@@ -122,19 +125,22 @@ export function semillaDeLlamada(callId: string): number {
 }
 
 /** Herramientas durante las cuales NO suena el tecleo. */
-export const HERRAMIENTAS_SIN_TECLEO: ReadonlySet<string> = new Set(["escalar_a_humano", TOOL_CONFIRMAR_TELEFONO]);
+export const HERRAMIENTAS_SIN_TECLEO: ReadonlySet<string> = new Set(["escalar_a_humano", TOOL_CONFIRMAR_TELEFONO, TOOL_CONFIRMAR_DATO]);
 
 /** Tope (ms) de espera a que la despedida termine de sonar antes de colgar. Pasado el tope se corta y se cuelga: la llamada nunca espera para siempre. */
 export const TOPE_VACIAR_SALIDA_MS = 20_000;
 
 const CALL_ID_INVALIDO = /[^A-Za-z0-9._:-]/g;
 const sanearCallId = (id: string): string => id.replace(CALL_ID_INVALIDO, "-").slice(0, 128) || "llamada";
+/** Id de la llamada hacia la API y los logs. El nombre de la sala lo arma LiveKit y puede llevar el telefono de quien llama: aqui solo sale su HMAC con la llave
+ * del worker (estable por sala, asi que los reintentos siguen siendo la misma llamada). */
+export const idDeLlamada = (sala: string, llave: string): string => sanearCallId(`voz-${createHmac("sha256", llave).update(sala).digest("hex").slice(0, 40)}`);
 
 /** Atiende la llamada hasta que termina. `senal` aborta (apagado del worker): se cuelga y la conversacion se cierra como `abandonado`. */
 export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion, senal?: AbortSignal): Promise<ResumenAtencion> {
   const ahora = deps.ahora ?? (() => Date.now());
   const programar = deps.programar ?? programarPorDefecto;
-  const callId = sanearCallId(tel.id);
+  const callId = deps.config.internalSecret ? idDeLlamada(tel.id, deps.config.internalSecret) : sanearCallId(tel.id);
   const ref = referenciaLlamada(callId);
   const log = (evento: string, campos: Record<string, unknown> = {}): void => eventoSinPII(deps.log, evento, { callRef: ref, ...campos });
   const iniciadaEn = ahora();
@@ -152,6 +158,7 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
   // Solo un telefono confiable viaja a la API (contexto, privacidad, token). Sin el, el agente lo pide y lo confirma (ver `confirmarTelefono` abajo).
   const telefono = origen.telefono;
   const telefonoPendiente = !origen.confiable;
+  const certificado = !telefonoPendiente && tel.numeroCertificado;
   if (telefonoPendiente) log("telefono_no_confiable", { motivo: origen.motivo, desviada: origen.desviada });
 
   // Cuelgue del cliente: se aplica al controlador cuando exista y se recuerda para el cierre.
@@ -174,7 +181,7 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
   // 1) Contexto. Sin el no se sabe si la sucursal esta habilitada ni con que instruccion atender: se dice el pregrabado de falla y se cuelga.
   let contexto: ContextoLlamada;
   try {
-    contexto = await deps.api.contexto({ organizationId, propertyId, callerPhone: telefono });
+    contexto = await deps.api.contexto({ organizationId, propertyId, callerPhone: telefono, ...(certificado ? { telefonoVerificado: true } : {}) });
   } catch (err) {
     log("contexto_fallo", { codigo: err instanceof ErrorApi ? String(err.estado ?? "red") : "error" });
     await reproducirSolo("proveedor_caido");
@@ -189,7 +196,7 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
   //    antes: si el contexto falla no se deja evidencia de un aviso que no se dijo.
   let callToken: string | null = null;
   const emitirToken = async (callerPhone: string, telefonoDeclarado = false): Promise<void> => {
-    callToken = await deps.api.pedirToken({ orgSlug: entrada.orgSlug, secreto: entrada.secreto, callId, callerPhone, branchSlug: entrada.branchSlug, ...(telefonoDeclarado ? { telefonoDeclarado: true } : {}) });
+    callToken = await deps.api.pedirToken({ orgSlug: entrada.orgSlug, secreto: entrada.secreto, callId, callerPhone, branchSlug: entrada.branchSlug, ...(telefonoDeclarado ? { telefonoDeclarado: true } : {}), ...(certificado ? { telefonoVerificado: true } : {}) });
   };
   const codigoDe = (err: unknown): string => (err instanceof ErrorApi ? String(err.estado ?? "red") : "error");
   const [convR, avisoR, tokenR] = await Promise.allSettled([
@@ -379,13 +386,39 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
     return { ok: true, mensaje: "Teléfono registrado." };
   };
   const ejecutorBase = crearEjecutorTools({ transporte, timeoutMs: limites.toolTimeoutMs });
-  const ejecutorSinSonido: EjecutorTools = telefonoPendiente
+  // Numero de la linea sin certificar: el cliente dice un dato suyo y la API lo compara (con intentos limitados). El token nuevo se queda en el worker.
+  let datoConfirmado = false;
+  const confirmarDato = async (args: Readonly<Record<string, unknown>>): Promise<unknown> => {
+    if (datoConfirmado) return { ok: true, mensaje: "La identidad ya quedó confirmada; continúe." };
+    const dato = typeof args.dato === "string" ? args.dato.trim() : "";
+    if (dato === "" || dato.length > MAX_DATO_CHARS || callToken === null) return { error: "dato_invalido", mensaje: "Pídale al cliente el número de un pedido reciente o su colonia." };
+    let token: string | null;
+    try {
+      token = await deps.api.confirmarDato({ orgSlug: entrada.orgSlug, callToken, dato });
+    } catch (err) {
+      log("dato_no_comprobado", { codigo: codigoDe(err) });
+      return { error: "no_se_pudo_comprobar", mensaje: "No se pudo comprobar. Tome el pedido con los datos que le dicte el cliente." };
+    }
+    if (token === null) return { error: "no_coincide", mensaje: "No se pudo confirmar. No dé pistas: tome el pedido con los datos que le dicte el cliente o pase con una persona." };
+    callToken = token;
+    datoConfirmado = true;
+    armarTransporte();
+    log("cliente_confirmado");
+    return { ok: true, mensaje: "Identidad confirmada. Llame buscar_cliente para consultar sus datos." };
+  };
+  // Herramienta propia del worker para esta llamada (una u otra, nunca las dos): registrar el telefono dictado, o confirmar un dato si la red no certifico el numero.
+  const propia = telefonoPendiente
+    ? { definicion: DEFINICION_CONFIRMAR_TELEFONO, ejecutar: confirmarTelefono, anexo: INSTRUCCION_TELEFONO_NO_CONFIABLE }
+    : certificado
+      ? null
+      : { definicion: DEFINICION_CONFIRMAR_DATO, ejecutar: confirmarDato, anexo: INSTRUCCION_NUMERO_SIN_CERTIFICAR };
+  const ejecutorSinSonido: EjecutorTools = propia
     ? {
-        definiciones: () => [...ejecutorBase.definiciones(), DEFINICION_CONFIRMAR_TELEFONO as unknown as ReturnType<EjecutorTools["definiciones"]>[number]],
+        definiciones: () => [...ejecutorBase.definiciones(), propia.definicion as unknown as ReturnType<EjecutorTools["definiciones"]>[number]],
         async ejecutar(nombre, args, contexto) {
-          if (nombre !== TOOL_CONFIRMAR_TELEFONO) return ejecutorBase.ejecutar(nombre, args, contexto);
+          if (nombre !== propia.definicion.name) return ejecutorBase.ejecutar(nombre, args, contexto);
           const t0 = ahora();
-          const resultado = await confirmarTelefono(args !== null && typeof args === "object" ? (args as Record<string, unknown>) : {});
+          const resultado = await propia.ejecutar(args !== null && typeof args === "object" ? (args as Record<string, unknown>) : {});
           const ok = typeof resultado === "object" && resultado !== null && !("error" in resultado);
           return { resultado, ok, timeout: false, orderId: null, latenciaMs: Math.max(0, ahora() - t0) };
         },
@@ -406,7 +439,7 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
     organizationId,
     abrirSesion,
     ejecutor,
-    instruccion: telefonoPendiente ? `${contexto.instruccion}\n\n${INSTRUCCION_TELEFONO_NO_CONFIABLE}` : contexto.instruccion,
+    instruccion: propia ? `${contexto.instruccion}\n\n${propia.anexo}` : contexto.instruccion,
     voiceId: contexto.voiceId,
     // Cascada v2: nombres del menu como keyterms del STT, modelo de los ajustes del agente y voz telefonica de la sucursal (la API vieja no los manda: valores de la plataforma).
     vocabulario: contexto.vocabulario,
@@ -455,7 +488,8 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
     // Sin consentimiento claro la base no guarda turnos (migracion 030): no se intenta, para no marcarlos como enviados y perderlos.
     if (pideConsentimiento && consentimiento !== "otorgado") return;
     const turnos = controlador.transcripcion;
-    const limite = final ? turnos.length : Math.max(0, turnos.length - 1);
+    // Lo ultimo que dijo el cliente se guarda cuando ya no puede cambiar (un numero dictado en partes se redacta al completarse).
+    const limite = final ? turnos.length : Math.min(Math.max(0, turnos.length - 1), controlador.turnosEstables());
     while (enviados < limite) {
       const t = turnos[enviados]!;
       const esRespuesta = t.rol === "agente" && previoRol === "cliente";

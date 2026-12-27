@@ -9,6 +9,7 @@ import type { AlertaSaliente } from "./tipos.ts";
 export const TAREAS: Readonly<Record<string, { readonly nombre: string; readonly accion: string }>> = {
   "/internal/restaurantes/email-dispatch": { nombre: "Envío de correos", accion: "el envío de correos" },
   "/internal/whatsapp/dispatch": { nombre: "Envío de WhatsApp", accion: "el envío de mensajes de WhatsApp" },
+  "/internal/whatsapp/plantillas": { nombre: "Aprobación de mensajes en Meta", accion: "la consulta a Meta de los mensajes en revisión" },
   "/internal/superadmin/resumen-diario": { nombre: "Parte diario", accion: "el parte diario" },
   "/internal/superadmin/mantenimiento": { nombre: "Limpieza y mantenimiento", accion: "la limpieza y el mantenimiento" },
   "/internal/superadmin/alertas-cfo": { nombre: "Alertas de costos e ingresos", accion: "la revisión de costos e ingresos" },

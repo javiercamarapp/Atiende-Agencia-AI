@@ -4,10 +4,11 @@
 // Las tres rutas exigen step-up con factor MFA activo (fetchConStepUp pide el codigo y reintenta). Cada bloque maneja cargando, error,
 // "no disponible aun" (base sin la migracion 0047) y vacio de verdad; nunca muestra cifras inventadas.
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, Input, Label, NativeSelect, cn, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Input, Label, NativeSelect, Plegado, cn, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { nombreRol, paginacionSi } from "../lib/nombres-plataforma.ts";
 
@@ -153,21 +154,20 @@ export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: 
   return (
     <>
       <Card>
-        <CardHeader>
-          <CardTitle>{t("superadmin.costos.rol.titulo")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {errorPorRol ? (
-            <EstadoError compacto mensaje={errorPorRol} onReintentar={() => void cargarPorRol()} />
-          ) : !porRol ? (
-            <EstadoCargando etiqueta="Cargando gasto por rol…" />
-          ) : !porRol.disponible ? (
-            <p className="text-sm text-muted-foreground">{t("superadmin.costos.rol.noDisponible")}</p>
-          ) : porRol.filas.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("superadmin.costos.gasto.sinLlamadas")}</p>
-          ) : (
-            <DataTable etiqueta={t("superadmin.costos.rol.titulo")} columnas={columnas} filas={porRol.filas} obtenerId={(f) => `${f.month}|${f.organizationId}|${f.role}`} paginacion={paginacionSi(porRol.filas, 15)} />
-          )}
+        <CardContent className="py-1.5">
+          <Plegado titulo={t("superadmin.costos.rol.titulo")} cuenta={porRol?.disponible ? porRol.filas.length : undefined} abierto={errorPorRol !== null}>
+            {errorPorRol ? (
+              <EstadoError compacto mensaje={errorPorRol} onReintentar={() => void cargarPorRol()} />
+            ) : !porRol ? (
+              <EstadoCargando etiqueta="Cargando gasto por rol…" />
+            ) : !porRol.disponible ? (
+              <p className="text-sm text-muted-foreground">{t("superadmin.costos.rol.noDisponible")}</p>
+            ) : porRol.filas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("superadmin.costos.gasto.sinLlamadas")}</p>
+            ) : (
+              <TablaConsola telefono={(f) => ({ titulo: f.organizationName, sub: `${nombreRol(t, f.role)} · ${f.month} · ${t("superadmin.costos.gasto.kpi.llamadas")}: ${f.callCount}`, fin: usd(f.costMicroUsd) })} etiqueta={t("superadmin.costos.rol.titulo")} columnas={columnas} filas={porRol.filas} obtenerId={(f) => `${f.month}|${f.organizationId}|${f.role}`} paginacion={paginacionSi(porRol.filas, 15)} />
+            )}
+          </Plegado>
         </CardContent>
       </Card>
 

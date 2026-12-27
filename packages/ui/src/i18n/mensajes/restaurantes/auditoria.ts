@@ -47,6 +47,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.accion.configuracion.conocimiento_eliminado": "Conocimiento eliminado",
   "restaurantes.auditoria.accion.pedido.marcado_falso": "Pedido marcado como falso",
   "restaurantes.auditoria.accion.pedido.desmarcado_falso": "Se quitó la marca de pedido falso",
+  "restaurantes.auditoria.accion.pedido.envio_revisado": "Envío revisado",
   "restaurantes.auditoria.accion.pedido.pago_transferencia_verificado": "Transferencia verificada",
   "restaurantes.auditoria.accion.pedido.pago_transferencia_no_llego": "Transferencia que no llegó",
   "restaurantes.auditoria.accion.pedido.cancelado": "Pedido cancelado",
@@ -124,6 +125,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.accion.staff.invitado": "Persona invitada",
   "restaurantes.auditoria.accion.staff.perfil_operativo_actualizado": "Perfil de la persona actualizado",
   "restaurantes.auditoria.accion.staff.rol_actualizado": "Rol actualizado",
+  "restaurantes.auditoria.accion.staff.telefono_acceso_pausa_quitada": "Pausa del celular de acceso quitada",
   "restaurantes.auditoria.accion.staff.telefono_acceso_quitado": "Celular de acceso quitado",
   "restaurantes.auditoria.accion.staff.telefono_acceso_registrado": "Celular de acceso registrado",
   "restaurantes.auditoria.accion.sucursal.actualizada": "Sucursal actualizada",
@@ -214,4 +216,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.valor.rol.staff": "Personal",
   "restaurantes.auditoria.valor.rol.repartidor": "Repartidor",
   "restaurantes.auditoria.error.fechas": "La fecha final debe ser igual o posterior a la inicial.",
+  "restaurantes.auditoria.hoy": "Hoy, {fecha}",
+  "restaurantes.auditoria.quitarFiltros": "Quitar filtros",
+  "restaurantes.auditoria.sinResultados": "Ningún cambio con estos filtros.",
 } as const satisfies ModuloEs;

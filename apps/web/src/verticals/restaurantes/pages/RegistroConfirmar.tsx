@@ -4,8 +4,10 @@
 // sesion que magic link y Google (/restaurantes/auth/google/callback?code=...).
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, Callout } from "@atiende/ui";
+import { Button, Callout, useT } from "@atiende/ui";
+import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
 import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
+import { marcarEntradaPedida } from "../../../lib/auth-client.ts";
 import { confirmarRegistro, RegistroError, tokenDelFragmento } from "../lib/registro-client.ts";
 
 export interface RestaurantesRegistroConfirmarPageProps {
@@ -16,10 +18,11 @@ export interface RestaurantesRegistroConfirmarPageProps {
 }
 
 export function RestaurantesRegistroConfirmarPage({ apiBaseUrl, fetchImpl = fetch, hash }: RestaurantesRegistroConfirmarPageProps) {
+  const t = useT(restaurantesPublicas);
   const navigate = useNavigate();
   const token = tokenDelFragmento(hash ?? (typeof window !== "undefined" ? window.location.hash : ""));
   const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<string | null>(token ? null : "El enlace está incompleto. Ábrelo directo desde tu correo o vuelve a registrarte.");
+  const [error, setError] = useState<string | null>(token ? null : t("restaurantes.publicas.reg.confIncompleto"));
 
   async function crear() {
     if (!token) return;
@@ -27,17 +30,18 @@ export function RestaurantesRegistroConfirmarPage({ apiBaseUrl, fetchImpl = fetc
     setError(null);
     try {
       const { code } = await confirmarRegistro(fetchImpl, apiBaseUrl, token);
+      marcarEntradaPedida(window.localStorage); // la persona acaba de confirmar aquí con un clic
       navigate(`/restaurantes/auth/google/callback?code=${encodeURIComponent(code)}`, { replace: true });
     } catch (err) {
-      setError(err instanceof RegistroError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo.");
+      setError(err instanceof RegistroError ? err.message : t("restaurantes.publicas.errorInesperado"));
       setEnviando(false);
     }
   }
 
-  const volver = "Volver al registro";
+  const volver = t("restaurantes.publicas.reg.confVolver");
 
   return (
-    <MarcoPublico titulo="Crea tu restaurante" descripcion={token && !error ? "Tu correo quedó confirmado. Toca el botón para crear tu restaurante con 14 días de prueba y tu primera sucursal." : undefined}>
+    <MarcoPublico titulo={t("restaurantes.publicas.reg.confTitulo")} descripcion={token && !error ? t("restaurantes.publicas.reg.confNota") : undefined}>
           {error ? (
             <Callout tone="danger" role="alert">
               {error}
@@ -46,7 +50,7 @@ export function RestaurantesRegistroConfirmarPage({ apiBaseUrl, fetchImpl = fetc
           {token ? (
             <>
               <Button type="button" onClick={() => void crear()} disabled={enviando} className="w-full">
-                {enviando ? "Creando tu restaurante…" : "Crear mi restaurante"}
+                {t(enviando ? "restaurantes.publicas.reg.confCreando" : "restaurantes.publicas.reg.confCrear")}
               </Button>
               <Link to="/restaurantes/registro" className="text-center text-sm text-primary">
                 {volver}

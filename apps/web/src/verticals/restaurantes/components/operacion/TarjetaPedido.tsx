@@ -4,7 +4,7 @@ import { Button, Card, CardContent, StatusBadge, cn, formatMoney, useT } from "@
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { TarjetaPedido as TarjetaPedidoDato } from "@atiende/domain-restaurantes/operacion";
-import { BellOff, Home, MessageSquareOff, Store } from "lucide-react";
+import { Home, MessageSquareOff, Store } from "lucide-react";
 import { Link } from "react-router-dom";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";
 import { ETIQUETA_ACCION, accionPrincipal, etiquetaOrigen } from "../../lib/operacion-presentacion.ts";
@@ -18,15 +18,13 @@ export interface TarjetaPedidoProps {
   readonly ocupado: boolean;
   /** Pedido nuevo que aun no se ha tocado (suena la alerta): borde fijo, sin parpadeo. */
   readonly sinReconocer: boolean;
-  /** El aviso esta sonando de verdad (sonido encendido y sin silencio): solo entonces se dice como detenerlo. */
-  readonly sonando: boolean;
   readonly alAccion: (pedido: TarjetaPedidoDato, accion: "aceptar" | "listo" | "entregar") => void;
   readonly alReconocer: (pedido: TarjetaPedidoDato) => void;
   /** Ruta de Viajes para los domicilios listos (el despacho se hace alli, con chofer). */
   readonly rutaViajes: string;
 }
 
-export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, sonando, alAccion, alReconocer, rutaViajes }: TarjetaPedidoProps) {
+export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, alAccion, alReconocer, rutaViajes }: TarjetaPedidoProps) {
   const t = useT(restaurantesComun, restaurantesOperacion);
   const semaforo = semaforoPedido(pedido.estado, pedido.canal, minutos);
   const accion = accionPrincipal(pedido);
@@ -42,7 +40,7 @@ export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, sonando,
     >
       <CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xl font-bold text-foreground">#{pedido.numero}</h3>
+          <h3 className="text-2xl font-bold tabular-nums text-foreground">#{pedido.numero}</h3>
           <span className="text-sm text-muted-foreground">{horaEsMx(pedido.creadoEn)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -61,11 +59,11 @@ export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, sonando,
           )}
         </div>
         <div className="space-y-0.5">
-          <p className="text-base font-medium text-foreground">{pedido.clienteNombre}</p>
-          <p className="text-base text-muted-foreground">{pedido.resumenItems}</p>
+          <p className="text-lg font-semibold leading-snug text-foreground">{pedido.resumenItems}</p>
+          <p className="text-base text-muted-foreground">{pedido.clienteNombre}</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xl font-bold text-foreground">${formatMoney(pedido.total)}</p>
+          <p className="text-base tabular-nums text-foreground">${formatMoney(pedido.total)}</p>
           <SemaforoMinutos semaforo={semaforo} minutos={minutos} prefijo={pedido.estado === "pending" ? t("restaurantes.operacion.tarjeta.esperando") : pedido.estado === "en_camino" ? t("restaurantes.operacion.tarjeta.enCamino") : undefined} />
         </div>
         {accion && accion !== "salio" && (
@@ -89,13 +87,6 @@ export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, sonando,
               {t("restaurantes.operacion.tarjeta.despachar")}
             </Link>
           </Button>
-        )}
-        {sinReconocer && sonando && (
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <BellOff className="size-4" aria-hidden="true" />
-            {t("restaurantes.operacion.tarjeta.tocaParaDetener")}
-
-          </p>
         )}
       </CardContent>
     </Card>

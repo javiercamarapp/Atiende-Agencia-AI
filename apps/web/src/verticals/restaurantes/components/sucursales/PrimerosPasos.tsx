@@ -1,8 +1,7 @@
 // Donde aterriza el dueño de un restaurante que todavía no abre: qué le falta, en orden, con un botón para resolver cada cosa. Sustituye al Inicio
 // (que saldría vacío) hasta que activa su sucursal. `PrimeraSucursal` es el caso de una cuenta que aún no tiene ninguna.
 import { useEffect, useState } from "react";
-import { Store } from "lucide-react";
-import { Button, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, useT } from "@atiende/ui";
+import { Button, EscenaPase, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, useT } from "@atiende/ui";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { primerNombreOCorreo } from "../../../../lib/greeting.ts";
 import { fetchBranchDetail } from "../../lib/branches-client.ts";
@@ -30,7 +29,8 @@ export function PrimerosPasos({ apiBaseUrl, token, propertyId, orgSlug, staffFul
   return (
     <PageContainer>
       <PageHeader titulo={t("restaurantes.alta.inicio.hola", { nombre: primerNombreOCorreo(staffFullName, staffEmail) })} descripcion={t("restaurantes.alta.inicio.texto", { sucursal: nombreSucursal })} />
-      <Tarjeta className="max-w-[820px]" etiqueta={t("restaurantes.alta.falta.titulo")}>
+      <div className="grid items-start gap-[var(--gap)] min-[700px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Tarjeta etiqueta={t("restaurantes.alta.falta.titulo")}>
         {lectura.fase === "cargando" ? (
           <EstadoCargando etiqueta={t("restaurantes.alta.cargando")} />
         ) : lectura.fase === "error" ? (
@@ -55,6 +55,8 @@ export function PrimerosPasos({ apiBaseUrl, token, propertyId, orgSlug, staffFul
           <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.alta.falta.sinLectura")}</p>
         )}
       </Tarjeta>
+      <EscenaPase />
+      </div>
     </PageContainer>
   );
 }
@@ -67,7 +69,7 @@ export function PrimeraSucursal({ apiBaseUrl, token, orgSlug, onLista }: { reado
     <main className="flex min-h-screen items-center justify-center bg-background p-6">
       <div className="w-full max-w-md">
         <EstadoVacio
-          icon={Store}
+          imagen="fachada"
           variante="centrado"
           tituloNivel1
           titulo={t("restaurantes.alta.primera.titulo")}

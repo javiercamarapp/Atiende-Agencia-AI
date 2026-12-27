@@ -53,7 +53,7 @@ export const restaurantesCfoAnalisis = {
   "restaurantes.cfoAnalisis.primeros": "Primeros {n} %",
   "restaurantes.cfoAnalisis.b.reactivacion": "Clientes por recuperar",
   "restaurantes.cfoAnalisis.b.reactivacionSub": "Ya tardan más de lo habitual en volver",
-  "restaurantes.cfoAnalisis.resumenReactivacion": "{elegibles} clientes · {venta} de venta en juego · {dormidos} ya dejaron de venir. Permiso para mensajes: {otorgado} sí, {revocado} no, {sinRegistro} sin registro.",
+  "restaurantes.cfoAnalisis.resumenReactivacion": "{dormidos} ya dejaron de venir. Permiso para mensajes: {otorgado} sí, {revocado} no, {sinRegistro} sin registro.",
   "restaurantes.cfoAnalisis.porMostrar": "Clientes por mostrar",
   "restaurantes.cfoAnalisis.nClientes": "{n} clientes",
   "restaurantes.cfoAnalisis.nadie": "Nadie por recuperar",
@@ -115,4 +115,9 @@ export const restaurantesCfoAnalisis = {
   "restaurantes.cfoAnalisis.col.p75": "3 de cada 4 en",
   "restaurantes.cfoAnalisis.col.p90": "9 de cada 10 en",
   "restaurantes.cfoAnalisis.col.lift": "Veces lo esperado",
+  "restaurantes.cfoAnalisis.titularReactivacion": "{n} clientes, {venta} en juego; {otorgado} aceptan mensajes",
+  "restaurantes.cfoAnalisis.titularUno": "1 cliente, {venta} en juego; {otorgado} acepta mensajes",
+  "restaurantes.cfoAnalisis.puntoCurva": "{clientes} de los clientes: {venta} de la venta",
+  "restaurantes.cfoAnalisis.ejeClientes": "Clientes, del que más compra al que menos",
+  "restaurantes.cfoAnalisis.sinPedirDesde": "{dias} sin pedir, desde el {fecha}",
 } as const satisfies ModuloEs;

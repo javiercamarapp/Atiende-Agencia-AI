@@ -806,6 +806,26 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
     await this.db.query(`select core.revoke_refresh_token($1, $2, $3);`, [input.jti, input.userId, input.expiresAt]);
   }
 
+  async consumirRefreshToken(input: RevokeRefreshTokenInput & { readonly familia: string | null }): Promise<"ok" | "reciente" | "repetido"> {
+    return runWithSavepointFallback<"ok" | "reciente" | "repetido">({
+      session: this.db,
+      savepointName: "sp_consumir_refresh_token",
+      primary: async () => {
+        const { rows } = await this.db.query<{ resultado: string }>(`select core.consumir_refresh_token($1, $2, $3, $4) as resultado;`, [input.jti, input.userId, input.expiresAt, input.familia]);
+        const r = rows[0]?.resultado;
+        return r === "ok" || r === "reciente" ? r : "repetido";
+      },
+      isRecoverable: (err) => (err as { code?: string } | null)?.code === "42883",
+      fallback: async () => {
+        // Sin la 0120, el bloqueo por token evita que dos peticiones simultáneas pasen las dos.
+        await this.db.query(`select pg_advisory_xact_lock(hashtextextended($1, 0));`, [`refresh:${input.jti}`]);
+        if ((await this.isRefreshTokenRevoked(input.jti)) || (input.familia !== null && (await this.isRefreshTokenRevoked(input.familia)))) return "repetido";
+        await this.revokeRefreshToken(input);
+        return "ok";
+      },
+    });
+  }
+
   async isRefreshTokenRevoked(jti: string): Promise<boolean> {
     const { rows } = await this.db.query<{ revoked: boolean }>(`select core.is_refresh_token_revoked($1) as revoked;`, [jti]);
     return rows[0]?.revoked ?? false;

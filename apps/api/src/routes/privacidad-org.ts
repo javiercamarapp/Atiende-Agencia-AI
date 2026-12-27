@@ -20,6 +20,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { authMiddleware, dbSession } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
+import { requireOrganizationMembership } from "@atiende/core-authz";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { PlataformaPrivacidadError } from "@atiende/db";
 import { Errors } from "../errors.ts";
@@ -53,16 +54,22 @@ function texto(valor: unknown, campo: string, max: number): string {
 
 export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
-  app.use("/v1/privacidad/*", authMiddleware(deps.env), dbSession(deps.engine));
+  // `requireOrganizationMembership` corta también a una organización suspendida, igual que en el resto del panel.
+  app.use("/v1/privacidad/*", authMiddleware(deps.env), dbSession(deps.engine), requireOrganizationMembership());
 
   function repoDe(c: Context<CoreAuthHonoEnv>) {
     if (!deps.privacidadPlataformaRepo) throw Errors.serviceUnavailable(PRIVACIDAD_NO_DISPONIBLE);
     return deps.privacidadPlataformaRepo(c.get("db"));
   }
 
-  async function limitar(c: Context<CoreAuthHonoEnv>): Promise<void> {
+  /** Primer paso de TODA escritura: tope por persona y alcance. Retención, bloqueos y aviso son de la organización completa, así que un administrador
+   *  limitado a algunas sucursales puede consultarlos pero no cambiarlos. */
+  async function autorizarCambio(c: Context<CoreAuthHonoEnv>): Promise<void> {
     const permitido = await rateLimit(`privacidad:org:${requestActor(c.req.raw, c.get("userId"))}`, MUTACION_RATE_LIMIT.max, MUTACION_RATE_LIMIT.windowMs, { category: "admin" });
     if (!permitido) throw Errors.tooManyRequests("Demasiados cambios de privacidad en poco tiempo.");
+    const membresia = (await deps.coreRepo.findMembershipsByUserId(c.get("userId"))).find((m) => m.organizationId === c.get("organizationId"));
+    if (!membresia) throw Errors.forbidden("Solo el owner o un admin de la organización puede administrar la privacidad.");
+    if (membresia.propertyIds !== null) throw Errors.forbidden("Tu acceso está limitado a algunas sucursales: la privacidad de toda la organización la cambia el dueño o un administrador con acceso a todas.");
   }
 
   app.get("/v1/privacidad/resumen", async (c) => {
@@ -134,7 +141,7 @@ export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   app.put("/v1/privacidad/retencion/:claseDato", async (c) => {
-    await limitar(c);
+    await autorizarCambio(c);
     const clase = c.req.param("claseDato");
     if (!CLASE_RE.test(clase)) throw Errors.validation("claseDato inválida.");
     const body = await readJsonCapped<{ dias?: unknown }>(c.req.raw, BODY_MAX);
@@ -149,7 +156,7 @@ export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   app.delete("/v1/privacidad/retencion/:claseDato", async (c) => {
-    await limitar(c);
+    await autorizarCambio(c);
     const clase = c.req.param("claseDato");
     if (!CLASE_RE.test(clase)) throw Errors.validation("claseDato inválida.");
     try {
@@ -162,7 +169,7 @@ export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   app.post("/v1/privacidad/bloqueos", async (c) => {
-    await limitar(c);
+    await autorizarCambio(c);
     const body = await readJsonCapped<{ claseDato?: unknown; motivo?: unknown }>(c.req.raw, BODY_MAX);
     const clase = body.claseDato === undefined || body.claseDato === null ? null : texto(body.claseDato, "claseDato", 80);
     if (clase !== null && !CLASE_RE.test(clase)) throw Errors.validation("claseDato inválida.");
@@ -178,7 +185,7 @@ export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   app.post("/v1/privacidad/bloqueos/:id/liberar", async (c) => {
-    await limitar(c);
+    await autorizarCambio(c);
     const id = c.req.param("id");
     if (!UUID_RE.test(id)) throw Errors.validation("id inválido.");
     const body = await readJsonCapped<{ nota?: unknown }>(c.req.raw, BODY_MAX);
@@ -194,7 +201,7 @@ export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   app.post("/v1/privacidad/avisos", async (c) => {
-    await limitar(c);
+    await autorizarCambio(c);
     const body = await readJsonCapped<{ titulo?: unknown; resumen?: unknown; url?: unknown }>(c.req.raw, BODY_MAX);
     const titulo = texto(body.titulo, "titulo", 200);
     const resumen = texto(body.resumen, "resumen", 2000);
@@ -209,7 +216,7 @@ export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   app.post("/v1/privacidad/avisos/:version/aceptar", async (c) => {
-    await limitar(c);
+    await autorizarCambio(c);
     const raw = c.req.param("version");
     if (!/^\d{1,6}$/u.test(raw)) throw Errors.validation("version inválida.");
     try {

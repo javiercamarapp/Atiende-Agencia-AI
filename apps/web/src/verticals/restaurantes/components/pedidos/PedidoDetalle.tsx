@@ -4,19 +4,20 @@
 // asignado, la propina, la hora de recogida / programacion y el boton «Historial» (bitacora de transiciones). Reparto fase 1: mensaje para el grupo y
 // repartidor externo (RepartoExterno) en pedidos que no son para recoger. Entrega a domicilio: mapa real de origen, destino y repartidor (MapaEntrega).
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Banknote, Bike, ChefHat, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Navigation, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
-import { Button, DataTable, RegionCargando, StatusBadge, cn, formatMoney, statusTone, useT } from "@atiende/ui";
+import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Navigation, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
+import { Button, Callout, DataTable, RegionCargando, RielPedido, StatusBadge, cn, formatMoney, notify, statusTone, useT } from "@atiende/ui";
 import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import { fechaAnioHoraEsMx, fechaCortaHoraEsMx, hora24EsMx } from "../../../../lib/formato-fecha.ts";
-import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
+import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, marcarEnvioRevisado, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
 import type { OrderItem, OrderSummary, OrigenPedidoWire } from "../../lib/orders-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { RepartoExterno } from "./RepartoExterno.tsx";
 import { MapaEntrega } from "./MapaEntrega.tsx";
 import { RecuadroTransferencia, useRevisarTransferencia } from "./Transferencia.tsx";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
+import { hitosDePedido } from "./riel.ts";
 
 const dinero = (n: number): string => `$${formatMoney(n)}`;
 
@@ -82,9 +83,10 @@ export interface PedidoDetalleProps {
   readonly onHistorial: (order: OrderSummary) => void;
   /** Se verificó o se rechazó la transferencia: la lista de atrás se vuelve a pedir. */
   readonly onTransferencia?: () => void;
+  readonly onEnvioRevisado?: () => void;
 }
 
-export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartidores, onVolver, onSelect, onHistorial, onTransferencia }: PedidoDetalleProps) {
+export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartidores, onVolver, onSelect, onHistorial, onTransferencia, onEnvioRevisado }: PedidoDetalleProps) {
   const t = useT(restaurantesComun, restaurantesPedidos);
   const [detalle, setDetalle] = useState<OrderSummary | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -149,6 +151,20 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
     onTransferencia?.();
   });
 
+  const [guardandoEnvio, setGuardandoEnvio] = useState(false);
+  async function envioRevisado(order: OrderSummary) {
+    setGuardandoEnvio(true);
+    try {
+      await marcarEnvioRevisado(fetch, apiBaseUrl, token, propertyId, order.id);
+      setDetalle((d) => (d && d.id === order.id && d.envio ? { ...d, envio: { ...d.envio, porRevisar: false } } : d));
+      onEnvioRevisado?.();
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : t("restaurantes.pedidos.detalle.envioRevisadoError"));
+    } finally {
+      setGuardandoEnvio(false);
+    }
+  }
+
   const repartidor = detalle?.assignedRepartidorId ? repartidores?.find((r) => r.id === detalle.assignedRepartidorId) : undefined;
 
   return (
@@ -188,6 +204,11 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 {detalle.branch ? ` · ${detalle.branch}` : ""}
               </p>
             </div>
+
+            <RielPedido
+              aria={t("restaurantes.riel.aria")}
+              hitos={hitosDePedido(detalle, hora24EsMx, (e) => ORDER_STATUS_LABELS[e as OrderSummary["status"]])}
+            />
 
             <div className="grid grid-cols-2 gap-4 text-ui sm:grid-cols-3">
               <Dato icono={<User className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.cliente")}>
@@ -237,22 +258,8 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                   {repartidor?.fullName || repartidor?.email || t("restaurantes.repartidorAsignado")}
                 </Dato>
               )}
-              {detalle.listoAt && (
-                <Dato icono={<ChefHat className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.listoALas")}>
-                  {hora24EsMx(detalle.listoAt)}
-                </Dato>
-              )}
-              {detalle.salioAt && (
-                <Dato icono={<Truck className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.salioALas")}>
-                  {hora24EsMx(detalle.salioAt)}
-                </Dato>
-              )}
-              {detalle.estimatedDeliveryAt && (
-                <Dato icono={<Clock className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.llegadaEstimada")}>
-                  {hora24EsMx(detalle.estimatedDeliveryAt)}
-                </Dato>
-              )}
-              {detalle.horaRecogida && (
+              {/* La hora prometida va hueca en el riel; ya recogido o detenido, aquí queda el dato. */}
+              {detalle.horaRecogida && (detalle.deliveredAt || ["entregado", "completado", "cancelado", "problema", "no_recogido"].includes(detalle.status)) && (
                 <Dato icono={<Clock className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.recogeA")}>
                   {hora24EsMx(detalle.horaRecogida)}
                 </Dato>
@@ -309,6 +316,15 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 </div>
               </div>
             </div>
+
+            {detalle.envio?.porRevisar && (
+              <Callout tone="warning" titulo={t("restaurantes.pedidos.detalle.envioPorRevisar")}>
+                <p className="m-0">{t("restaurantes.pedidos.detalle.envioPorRevisarAyuda")}</p>
+                <Button type="button" size="sm" variant="outline" className="mt-2" loading={guardandoEnvio} onClick={() => void envioRevisado(detalle)}>
+                  {t("restaurantes.pedidos.detalle.envioRevisado")}
+                </Button>
+              </Callout>
+            )}
 
             {detalle.notes && (
               <div className="flex items-start gap-2 sub">

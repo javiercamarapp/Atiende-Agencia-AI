@@ -31,12 +31,13 @@
 // de colgar), los 3 vía x-atiende-tool-secret, está probado explícitamente en
 // apps/api/tests/voice-order-closed-loop.spec.ts.
 import { Hono } from "hono";
+import { sesionConConsultasExternas } from "@atiende/db";
 import type { Context } from "hono";
-import { atiendeClientes, canonicalizeMexicanPhone, consumeRateLimit, crearHookAgregados, invokeAgentTool, OrderValidationError } from "@atiende/domain-restaurantes";
+import { atiendeClientes, canonicalizeMexicanPhone, confirmaDatoDelCliente, consumeRateLimit, crearHookAgregados, INTENTOS_DATO_POR_LLAMADA, INTENTOS_DATO_POR_TELEFONO_AL_DIA, invokeAgentTool, MAX_DATO_CHARS, OrderValidationError } from "@atiende/domain-restaurantes";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import type { AgentToolContext, RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
-import { readJsonCapped, requestActor } from "../../../http-security.ts";
+import { readJsonCapped, requestActor, secretMatches } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { CALL_ID_RE, signVoiceCallToken, VOICE_CALL_TOKEN_DEFAULT_TTL_SECONDS, VOICE_CALL_TOKEN_MAX_TTL_SECONDS, voiceCallTokenKey } from "../../../voice-call-token.ts";
 import { auditVoice, authenticateVoiceTool, enforceVoiceLimits, hasVoiceCredentials, type VoiceCaller } from "./voice-auth.ts";
@@ -90,7 +91,8 @@ export async function runVoiceToolRoute(
   options: VoiceToolRouteOptions,
   exec: (args: { repo: RestaurantesRepository; db: TenantDbSession; org: { id: string }; caller: VoiceCaller; toolCtx: AgentToolContext }) => Promise<Response>,
 ): Promise<Response> {
-  return deps.engine.withAppSession({ userId: null }, async (db) => {
+  // Cotizar a domicilio puede medir la ruta con un servicio externo: la peticion se revierte, mide SIN conexion y se repite con el dato.
+  return sesionConConsultasExternas(deps.engine, { userId: null }, async (db) => {
     const repo = deps.restaurantesRepo(db);
     const org = await resolveOrganizationOrNotFound(repo, orgSlug);
     const auth = await authenticateVoiceTool(deps, c, repo, org, { tool: options.tool, accept: options.accept });
@@ -276,12 +278,36 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
     });
   });
 
+  // POST /v1/restaurantes/:orgSlug/customers/verify — el cliente confirma un dato suyo (numero de un pedido reciente o su colonia) y la llamada pasa a identificada.
+  // Solo para un telefono que reporto la linea (`nv`): uno dictado no identifica a nadie. La respuesta es la misma si el numero no es de ningun cliente, si el dato no
+  // coincide o si se acabaron los intentos, y los intentos cuentan antes de comparar. El token nuevo es para el worker; el modelo solo ve si coincidio.
+  app.post("/v1/restaurantes/:orgSlug/customers/verify", async (c) => {
+    if (!hasVoiceCredentials(c)) throw Errors.unauthorized();
+    const { dato } = await readJsonCapped<{ dato?: unknown }>(c.req.raw, 2 * 1024);
+    if (typeof dato !== "string" || !dato.trim() || dato.length > MAX_DATO_CHARS) throw Errors.validation(`dato es requerido (hasta ${MAX_DATO_CHARS} caracteres)`);
+    return runVoiceToolRoute(deps, c, c.req.param("orgSlug"), { tool: "confirmar_dato_cliente", accept: "required" }, async ({ repo, org, caller }) => {
+      const claims = caller.claims!;
+      if (!caller.phoneDeclared) return c.json({ verificado: true });
+      if (claims.nv !== true || claims.decl === true) return c.json({ verificado: false });
+      const porLlamada = await consumeRateLimit(repo, "voz-dato-llamada", `${org.id}:${claims.call}`, INTENTOS_DATO_POR_LLAMADA, VOICE_CALL_TOKEN_MAX_TTL_SECONDS);
+      const porTelefono = porLlamada.allowed && (await consumeRateLimit(repo, "voz-dato-telefono", `${org.id}:${claims.ph}`, INTENTOS_DATO_POR_TELEFONO_AL_DIA, 24 * 60 * 60)).allowed;
+      const coincide = porTelefono && (await confirmaDatoDelCliente(repo, org.id, claims.ph, dato));
+      if (!coincide) {
+        await auditVoice(repo, org, caller, "confirmar_dato_cliente", porTelefono ? "denied" : "rate_limited", porTelefono ? "dato_no_coincide" : "sin_intentos");
+        return c.json({ verificado: false });
+      }
+      const { nv: _nv, ...identificada } = claims;
+      void _nv;
+      return c.json({ verificado: true, call_token: signVoiceCallToken(voiceCallTokenKey(deps.env.internalSecret), identificada) });
+    });
+  });
+
   // POST /v1/restaurantes/:orgSlug/voice/call-token — alta de llamada. Lo invoca la telefonia/puente de voz
   // (servidor de confianza) con el secreto de la sucursal y el telefono que reporta la linea (caller ID);
   // devuelve el token por llamada que las herramientas presentan despues. El telefono NUNCA lo decide el modelo.
   app.post("/v1/restaurantes/:orgSlug/voice/call-token", async (c) => {
     if (!hasVoiceCredentials(c)) throw Errors.unauthorized();
-    const body = await readJsonCapped<{ call_id?: unknown; caller_phone?: unknown; telefono_declarado?: unknown; branch_slug?: unknown; ttl_seconds?: unknown }>(c.req.raw, 2 * 1024);
+    const body = await readJsonCapped<{ call_id?: unknown; caller_phone?: unknown; telefono_declarado?: unknown; telefono_verificado?: unknown; branch_slug?: unknown; ttl_seconds?: unknown }>(c.req.raw, 2 * 1024);
     if (typeof body.call_id !== "string" || !CALL_ID_RE.test(body.call_id)) throw Errors.validation("call_id es requerido (1-128 caracteres: letras, números, . _ : -)");
     const phone = typeof body.caller_phone === "string" ? canonicalizeMexicanPhone(body.caller_phone) : null;
     if (!phone) throw Errors.validation("caller_phone inválido: se esperan 10 dígitos (con o sin +52/521)");
@@ -290,7 +316,7 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
       Math.max(60, typeof body.ttl_seconds === "number" && Number.isFinite(body.ttl_seconds) ? Math.floor(body.ttl_seconds) : VOICE_CALL_TOKEN_DEFAULT_TTL_SECONDS),
     );
     if (body.telefono_declarado !== undefined && typeof body.telefono_declarado !== "boolean") throw Errors.validation("telefono_declarado debe ser booleano");
-    const declarado = body.telefono_declarado === true;
+    if (body.telefono_verificado !== undefined && typeof body.telefono_verificado !== "boolean") throw Errors.validation("telefono_verificado debe ser booleano");
     const callId = body.call_id;
 
     return deps.engine.withAppSession({ userId: null }, async (db) => {
@@ -322,8 +348,15 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
         return c.json({ code: "forbidden", message: "El secreto presentado no pertenece a esa sucursal." }, 403);
       }
 
+      // El número solo cuenta como «lo dio la línea» si lo afirma el servicio de voz, que además del secreto de la sucursal manda el interno. El secreto de una
+      // sucursal lo conoce quien la administra: por sí solo toma pedidos, pero no abre la ficha del titular de un teléfono.
+      const deLaLinea = caller.kind === "legacy_secret" || secretMatches(c.req.raw, "x-atiende-internal-secret", deps.env.internalSecret);
+      const declarado = body.telefono_declarado === true || !deLaLinea;
+      // Y el que dio la línea identifica solo si la red lo certificó: el número de origen lo escribe quien llama. Sin certificar, la llamada pide y cotiza igual,
+      // pero la ficha se abre hasta que el cliente confirme un dato suyo (customers/verify).
+      const sinVerificar = !declarado && body.telefono_verificado !== true;
       const nowSec = Math.floor(Date.now() / 1000);
-      const token = signVoiceCallToken(voiceCallTokenKey(deps.env.internalSecret), { org: org.id, prop: branch.propertyId, call: callId, ph: phone, ...(declarado ? { decl: true } : {}), iat: nowSec, exp: nowSec + ttl });
+      const token = signVoiceCallToken(voiceCallTokenKey(deps.env.internalSecret), { org: org.id, prop: branch.propertyId, call: callId, ph: phone, ...(declarado ? { decl: true } : {}), ...(sinVerificar ? { nv: true } : {}), iat: nowSec, exp: nowSec + ttl });
       await auditVoice(repo, org, { propertyId: branch.propertyId, callId, phone }, "emitir_token_de_llamada", "token_issued", null);
       return c.json({ call_token: token, expires_at: new Date((nowSec + ttl) * 1000).toISOString(), branch_slug: branch.slug, call_id: callId });
     });

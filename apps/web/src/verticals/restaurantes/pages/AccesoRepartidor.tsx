@@ -168,6 +168,7 @@ export function AccesoRepartidorPage({ apiBaseUrl, onLoggedIn, fetchImpl, storag
     return (
       <MarcoPublico titulo={t("restaurantes.accesoChofer.titulo")}>
         <EstadoVacio
+          imagen="moto"
           titulo={t("restaurantes.accesoChofer.noDisponibleTitulo")}
           mensaje={t("restaurantes.accesoChofer.noDisponibleTexto")}
           accion={

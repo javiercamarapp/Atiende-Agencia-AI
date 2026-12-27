@@ -2,11 +2,13 @@
 // "Agregar no contactar" (step-up MFA). Backend real: apps/api/src/routes/superadmin-supresion.ts
 // (ver docs/SUPRESION.md). Base sin migrar: aviso honesto y sin controles que no funcionarian.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { BellOff, FileText, MailX, MessageSquareWarning, UserX } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, StatCard, useT } from "@atiende/ui";
+import { BellOff } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, localeActivo, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
+import { CifraConsola } from "../components/CifraConsola.tsx";
+import { TablaConsola } from "../components/TablaConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -32,8 +34,6 @@ interface Respuesta {
   readonly grupos: readonly Grupo[];
 }
 
-const ICONO_MOTIVO: Readonly<Record<string, typeof BellOff>> = { queja: MessageSquareWarning, rebote: MailX, solicitud_arco: FileText };
-
 /** Texto de una clave de la API (`motivo` u `origen`); una sin texto propio se muestra tal cual. */
 function texto(t: Traductor, grupo: "motivo" | "origen", valor: string): string {
   if (grupo === "origen" && valor.split(".")[0] === "whatsapp") return "WhatsApp";
@@ -54,7 +54,7 @@ async function llamar<T>(apiBaseUrl: string, token: string, path: string, init?:
 }
 
 function fecha(ms: number | null): string {
-  return ms === null ? "—" : new Date(ms).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  return ms === null ? "—" : new Date(ms).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
@@ -151,10 +151,10 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
           <EstadoVacio icon={BellOff} titulo={t("superadmin.seguridad.sup.vacioTitulo")} mensaje={t("superadmin.seguridad.sup.vacio")} />
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatCard icon={BellOff} label={t("superadmin.seguridad.sup.total")} value={String(datos.total)} />
+            <div className="kpis">
+              <CifraConsola etiqueta={t("superadmin.seguridad.sup.total")} valor={String(datos.total)} />
               {datos.porMotivo.slice(0, 3).map((m) => (
-                <StatCard key={m.clave} icon={ICONO_MOTIVO[m.clave] ?? UserX} label={texto(t, "motivo", m.clave)} value={String(m.total)} />
+                <CifraConsola key={m.clave} etiqueta={texto(t, "motivo", m.clave)} valor={String(m.total)} />
               ))}
             </div>
             <Card>
@@ -162,7 +162,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
                 <CardTitle>{t("superadmin.seguridad.sup.detalle")}</CardTitle>
               </CardHeader>
               <CardContent>
-                <DataTable etiqueta={t("superadmin.seguridad.sup.detalle")} columnas={columnas} filas={datos.grupos} obtenerId={(g) => `${g.tipo}:${g.motivo}:${g.origen}`} paginacion={paginacionSi(datos.grupos, 20)} />
+                <TablaConsola telefono={(g) => ({ titulo: texto(t, "motivo", g.motivo), sub: `${t(g.tipo === "telefono" ? "superadmin.seguridad.sup.telefono" : "superadmin.seguridad.sup.correo")} · ${texto(t, "origen", g.origen)} · ${fecha(g.ultimoEnMs)}`, fin: g.total })} etiqueta={t("superadmin.seguridad.sup.detalle")} columnas={columnas} filas={datos.grupos} obtenerId={(g) => `${g.tipo}:${g.motivo}:${g.origen}`} paginacion={paginacionSi(datos.grupos, 20)} />
               </CardContent>
             </Card>
           </>

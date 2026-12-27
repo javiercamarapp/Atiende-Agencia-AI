@@ -47,8 +47,9 @@ describe("Historial: paridad con el original", () => {
     rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperar();
     const cabeceras = [...rendered.container.querySelectorAll("th")].map((th) => th.textContent?.trim());
-    expect(cabeceras.slice(0, 6)).toEqual(["Cliente", "N° de pedido", "Sucursal", "Monto", "Estado", "Fecha"]);
-    expect(texto()).toContain("+529990000000");
+    expect(cabeceras.slice(0, 6)).toEqual(["Hora", "Cliente", "N° de pedido", "Sucursal", "Monto", "Estado"]);
+    expect(texto()).toContain("Viernes, 23 de octubre de 2026"); // la fecha separa los renglones
+    expect(texto()).toContain("999 000 0000");
     expect(texto()).toContain("Mostrando 1");
     expect(texto()).toContain("$286");
 

@@ -161,9 +161,9 @@ export interface CatalogoPlantillas {
 /** Motivo con que un mensaje suprimido se marca no enviado (`error_class` del outbox). Sin reintento. */
 export const SUPPRESSED_ERROR_CLASS = "suprimido";
 
-/** SA-L-46: decide si un telefono esta en la lista de supresion de plataforma (`true` = NO contactar). FAIL-CLOSED: si no
+/** SA-L-46: decide si un telefono esta en la lista de supresion de plataforma o en la de la organizacion que envia (`true` = NO contactar). FAIL-CLOSED: si no
  *  puede verificarlo debe LANZAR; el dispatcher entonces no envia y deja el mensaje para la siguiente corrida. */
-export type SuppressionGuard = (phone: string) => Promise<boolean>;
+export type SuppressionGuard = (phone: string, organizationId?: string) => Promise<boolean>;
 
 /** Contexto de un mensaje para el medidor mensual de mensajes por plan (PL-16). */
 export interface ContextoMedicion {
@@ -198,6 +198,8 @@ export interface DispatchPendingOptions {
   readonly suppression?: SuppressionGuard;
   /** Sin catalogo (`undefined`) decide solo la lista global de plantillas aprobadas del entorno (comportamiento anterior a PL-31). */
   readonly plantillas?: CatalogoPlantillas;
+  /** Corre justo antes de llamar a Meta: quien trae una sesion por tramos la suelta aqui, para no retener una conexion de base mientras Meta contesta. */
+  readonly antesDeEnviar?: () => Promise<void>;
 }
 
 export interface DispatchItemResult {
@@ -270,14 +272,14 @@ export class WhatsAppOutboundDispatcher {
 
     let proveedorColgado = false;
     for (const item of claimed) {
-      // Meta ya agoto el tope de tiempo en este lote: no se gastan otros N topes (el drenado inline corre dentro de la transaccion del turno). El resto queda
+      // Meta ya agoto el tope de tiempo en este lote: no se gastan otros N topes (quien despacha en linea tiene el tiempo contado). El resto queda
       // reclamado y el lease vencido lo vuelve a ofrecer, igual que con el breaker abierto; no cuenta como intento.
       if (proveedorColgado) {
         items.push({ id: item.id, outcome: "skipped_circuit_open" });
         skipped++;
         continue;
       }
-      const result = await this.dispatchOne(port, item, opts.suppression, opts.medidor, opts.plantillas);
+      const result = await this.dispatchOne(port, item, opts);
       items.push(result);
       if (result.incierto) proveedorColgado = true;
       switch (result.outcome) {
@@ -309,9 +311,7 @@ export class WhatsAppOutboundDispatcher {
   private async dispatchOne(
     port: MessagingOutboxPort,
     item: MessagingOutboxItem,
-    suppression: SuppressionGuard | undefined,
-    medidor: MedidorMensajes | undefined,
-    plantillas: CatalogoPlantillas | undefined,
+    { suppression, medidor, plantillas, antesDeEnviar }: DispatchPendingOptions,
   ): Promise<DispatchItemResult> {
     let payload: ValidWhatsAppOutboxPayload;
     try {
@@ -326,7 +326,7 @@ export class WhatsAppOutboundDispatcher {
     if (suppression && !payload.transaccional) {
       let suprimido: boolean;
       try {
-        suprimido = await suppression(payload.to);
+        suprimido = await suppression(payload.to, item.organizationId);
       } catch (supErr) {
         // Diagnostico sin PII: solo SQLSTATE y clase del error (nunca el destino).
         console.error("whatsapp-dispatcher: lectura de la lista de supresion fallo (fail-closed)", (supErr as { code?: unknown })?.code ?? null, supErr instanceof Error ? supErr.name : typeof supErr);
@@ -381,6 +381,8 @@ export class WhatsAppOutboundDispatcher {
       }
     }
 
+    // Fuera del `try`: si la sesion no se pudo confirmar no se envia nada, y el mensaje queda reclamado hasta que venza su lease.
+    await antesDeEnviar?.();
     try {
       const enviado = await this.graphClient.sendMessage({ to: payload.to, phoneNumberId: payload.phone_number_id, body: payload.body, buttons: payload.buttons, ...(payload.template ? { template: payload.template } : {}), ...(templateApproved ? { templateApproved: true } : {}), ...(payload.solicitar_ubicacion ? { solicitarUbicacion: true } : {}), ...(payload.documento ? { documento: payload.documento } : {}), ...(payload.solo_plantilla ? { soloPlantilla: true } : {}) });
       await this.breaker?.reportSuccess(payload.phone_number_id);

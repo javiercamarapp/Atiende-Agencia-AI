@@ -2,7 +2,9 @@
 // `apps/voice-worker/src/cerebro-voz-turno.ts`) manda lo que dijo el cliente y habla el `texto` que regresa. Mismo contrato que la Edge Function
 // `voz-turno` del repo suelto:
 //
-//   POST {call_id, telefono, texto, seq, aviso_dado?} + header x-voz-turno-secret
+//   POST {call_id, telefono, texto, seq, aviso_dado?, telefono_de_linea?, telefono_verificado?} + header x-voz-turno-secret
+//   telefono_de_linea: true SOLO si el numero lo dio la linea; telefono_verificado: true SOLO si ademas la red lo certifico. Hacen falta los dos, y el header
+//   x-atiende-internal-secret (el secreto de sucursal lo conoce quien la administra), para abrir la ficha: sin eso el numero cuenta como dictado
 //   apertura = seq 0 con texto vacio; turnos = seq 1..n; `[silencio]` cuando el cliente no habla
 //   200 {texto, pedido_id, fin, turno, seq_ultimo?}  (seq_ultimo solo en una apertura repetida)
 //   409 {error: "...en proceso..." | "...se adelantó..."} = reintentar el MISMO seq; otro 409 = bug del worker (no reintenta)
@@ -16,7 +18,7 @@ import { Hono } from "hono";
 import { TEXTO_APAGADO_VOZ, turnoVoz, VozTurnoConflictoError, VozTurnoInvalidoError, VozTurnoLimiteError, VozTurnoNoDisponibleError } from "@atiende/domain-restaurantes/voz-turno";
 import type { TransaccionVoz } from "@atiende/domain-restaurantes/voz-turno";
 import type { AppDeps } from "../../../deps.ts";
-import { readJsonCapped } from "../../../http-security.ts";
+import { readJsonCapped, secretMatches } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { hashVoiceSecret } from "./voice-auth.ts";
 
@@ -59,7 +61,8 @@ export function restaurantesVozTurnoRoutes(deps: AppDeps): Hono {
     if (auth.estado === "no_coincide") return c.json({ error: "No autorizado" }, 401);
     if (!auth.cerebroV2) return c.json(apagadoJson, 503);
 
-    const entrada = await readJsonCapped<Record<string, unknown>>(c.req.raw, 8 * 1024);
+    const cuerpo = await readJsonCapped<Record<string, unknown>>(c.req.raw, 8 * 1024);
+    const entrada = cuerpo.telefono_verificado === true && !secretMatches(c.req.raw, "x-atiende-internal-secret", deps.env.internalSecret) ? { ...cuerpo, telefono_verificado: false } : cuerpo;
     const llamada = { organizationId: auth.organizationId, propertyId: auth.propertyId };
     try {
       const respuesta = await turnoVoz(entrada, { ...llamada, enTransaccion: (fn) => puertos.enTransaccion(llamada, fn) });

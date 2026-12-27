@@ -18,8 +18,7 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     const rotulos = ["Hoy", "7 d", "30 d", "3 m", "6 m", "1 año", "Todo"];
     for (const r of rotulos) await expect(main(page).getByText(r, { exact: true }).first()).toBeVisible();
     const graficas = main(page).locator("svg.chart");
-    await expect(graficas).toHaveCount(2);
-    await expect(graficas.locator("circle")).not.toHaveCount(0);
+    await expect(graficas).toHaveCount(1); // las columnas de ventas son la única gráfica
     await expect(graficas.locator("rect")).not.toHaveCount(0);
     await afirmarPantallaSana(page, "resumen");
 
@@ -34,10 +33,10 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await ir(page, "/historial");
     const cabeceras = main(page).getByRole("columnheader");
     if ((await cabeceras.count()) > 0) {
-      await expect(cabeceras.nth(0)).toHaveText("Cliente");
-      await expect(cabeceras.nth(1)).toHaveText("N° de pedido");
-      await expect(cabeceras.nth(3)).toHaveText("Monto");
-      await expect(cabeceras.nth(5)).toHaveText("Fecha");
+      await expect(cabeceras.nth(0)).toHaveText("Hora");
+      await expect(cabeceras.nth(1)).toHaveText("Cliente");
+      await expect(cabeceras.nth(4)).toHaveText("Monto");
+      await expect(cabeceras.nth(5)).toHaveText("Estado");
     }
     await expect(main(page).getByTestId("historial-conteo")).toContainText("Mostrando");
 

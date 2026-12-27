@@ -72,6 +72,15 @@ export function etiquetaRango(desde: string, hasta: string): string {
   return desde === hasta ? etiquetaFecha(desde) : tr("restaurantes.cfo.rango.entre", { desde: etiquetaFecha(desde, false), hasta: etiquetaFecha(hasta) });
 }
 
+/** Rango en corto para una línea: «21 al 27 sep», «28 sep al 4 oct»; el año solo si no es el de `hoy`. */
+export function etiquetaRangoCorto(desde: string, hasta: string, hoy: string): string {
+  const conAnio = hasta.slice(0, 4) !== hoy.slice(0, 4) || desde.slice(0, 4) !== hasta.slice(0, 4);
+  if (desde === hasta) return etiquetaFecha(desde, conAnio);
+  const mismoMes = desde.slice(0, 7) === hasta.slice(0, 7);
+  const en = idiomaActivo() === "en";
+  return tr("restaurantes.cfo.rango.entre", { desde: mismoMes && !en ? String(Number(desde.slice(8))) : etiquetaFecha(desde, false), hasta: mismoMes && en && !conAnio ? String(Number(hasta.slice(8))) : etiquetaFecha(hasta, conAnio) });
+}
+
 const primeroDelMes = (f: string): string => `${f.slice(0, 7)}-01`;
 const mesAnterior = (f: string): { desde: string; hasta: string } => {
   const ultimo = sumarDias(primeroDelMes(f), -1);

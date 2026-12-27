@@ -10,6 +10,7 @@
 import { Hono, type Context } from "hono";
 import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
+import { motorPorTramos } from "@atiende/db";
 import { DEFAULT_DATA_CHAT_TIMEZONE, runDataChatTurn } from "@atiende/agent-core/data-chat";
 import { buildRestaurantesDataChatCatalog, descripcionSeguraDeError, rolesParaAccion } from "@atiende/domain-restaurantes";
 import type { AppDeps } from "../../../deps.ts";
@@ -21,7 +22,7 @@ import { mountReporteRoutes, type ReporteRoutesConfig } from "../../../data-chat
 import { mountExcelRoutes } from "../../../data-chat/excel-routes.ts";
 import { mountAdjuntosRoutes } from "../../../data-chat/adjuntos-routes.ts";
 import { buildDataChatEstado } from "../../../data-chat/estado.ts";
-import { DATA_CHAT_NOT_ACTIVATED, respondDataChat, respondDataChatStatic } from "../../../data-chat/ndjson.ts";
+import { DATA_CHAT_NOT_ACTIVATED, respondDataChat, respondDataChatStatic, sinRetenerSesion } from "../../../data-chat/ndjson.ts";
 import { DATA_CHAT_RETRY_SUFFIX } from "../../../production/llm-models.ts";
 import { RESTAURANTES_DATA_CHAT_ROLE } from "../../../production/llm-gateway.ts";
 import { logUsoDataChat } from "../../../data-chat/uso-log.ts";
@@ -34,7 +35,7 @@ export function restaurantesAdminDataChatRoutes(deps: AppDeps): Hono<CoreAuthHon
   const app = new Hono<CoreAuthHonoEnv>();
   const base = "/v1/restaurantes/:propertyId/admin/chat-datos";
   for (const path of [base, `${base}/*`]) {
-    app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+    app.use(path, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
   }
 
   // La UI lo consulta para mostrar "Pronto" mientras no haya proveedor de IA configurado.
@@ -82,7 +83,7 @@ export function restaurantesAdminDataChatRoutes(deps: AppDeps): Hono<CoreAuthHon
 
     const userId = c.get("userId");
     // Con `conversationId` el historial sale de la base y el turno se guarda (data-chat/conversaciones.ts); sin el, todo igual.
-    const persist = await beginTurnPersistence(deps, db, { conversationId, history, tool, signal: c.req.raw.signal, scope: { organizationId, userId, vertical: "restaurantes" }, propertyId: c.req.param("propertyId") ?? null });
+    const persist = await beginTurnPersistence(deps, db, { conversationId, history, tool, pregunta: question, signal: c.req.raw.signal, scope: { organizationId, userId, vertical: "restaurantes" }, propertyId: c.req.param("propertyId") ?? null });
     return respondDataChat(c, deps, async (turnDb, onEvento, signal) =>
       persist.finish(turnDb, label ?? question, tool, await runDataChatTurn({
         catalog: turn.catalogFor(turnDb)!,
@@ -90,9 +91,9 @@ export function restaurantesAdminDataChatRoutes(deps: AppDeps): Hono<CoreAuthHon
         question,
         history: persist.history,
         ...directTurnOptions(dataChat, tool, toolArgs),
-        complete: completion ? completion(organizationId) : NO_LLM_COMPLETION,
-        ...(completion ? { completeRetry: completion(organizationId, `restaurantes:${DATA_CHAT_RETRY_SUFFIX}`) } : {}),
-        ...auxiliaryTurnOptions(dataChat, organizationId),
+        complete: completion ? sinRetenerSesion(turnDb, completion(organizationId)) : NO_LLM_COMPLETION,
+        ...(completion ? { completeRetry: sinRetenerSesion(turnDb, completion(organizationId, `restaurantes:${DATA_CHAT_RETRY_SUFFIX}`)) } : {}),
+        ...auxiliaryTurnOptions(dataChat, organizationId, turnDb),
         ...(persist.resumen ? { summary: persist.resumen } : {}),
         rateLimiter: dataChat.rateLimiter,
         audit: persist.audit(dataChat.audit(turnDb)),

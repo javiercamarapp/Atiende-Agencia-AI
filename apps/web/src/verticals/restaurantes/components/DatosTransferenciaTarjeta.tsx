@@ -2,7 +2,7 @@
 // Backend real: GET/PUT .../admin/whatsapp/datos-transferencia. Solo el dueño edita (el servidor re-valida); los demás lo ven en lectura.
 import { useEffect, useState } from "react";
 import { Landmark } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, FormField, NativeSelect, Textarea, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, FormField, NativeSelect, Plegado, Textarea, useConfirm, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { DATOS_TRANSFERENCIA_MAX, fetchDatosTransferencia, guardarDatosTransferencia } from "../lib/config-client.ts";
@@ -94,15 +94,18 @@ export function DatosTransferenciaTarjeta({ apiBaseUrl, token, propertyId, puede
   const vacio = alcance === "sucursal" && datos?.cuenta.configurado ? "restaurantes.configuracion.transferencia.vacio.usaCuenta" : "restaurantes.configuracion.transferencia.vacio";
 
   return (
-    <Card data-testid="datos-transferencia">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Landmark className="h-4 w-4" strokeWidth={1.75} />
-          {t("restaurantes.configuracion.transferencia.titulo")}
-        </CardTitle>
-        <CardDescription>{t("restaurantes.configuracion.transferencia.descripcion")}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <Plegado
+      titulo={t("restaurantes.configuracion.transferencia.titulo")}
+      icono={Landmark}
+      abierto={errorCarga !== null}
+      {...(errorCarga
+        ? { falta: t("restaurantes.configuracion.noSeCargo") }
+        : datos?.disponible && !datos.cuenta.configurado && !datos.sucursal.configurado
+          ? { falta: t("restaurantes.configuracion.transferencia.falta") }
+          : { valor: !datos ? "" : !datos.disponible ? t("restaurantes.configuracion.noActivo") : t(datos.sucursal.configurado ? "restaurantes.configuracion.transferencia.soloEsta" : "restaurantes.configuracion.transferencia.todas") })}
+    >
+      <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.transferencia.descripcion")}</p>
+      <div className="flex flex-col gap-3" data-testid="datos-transferencia">
         {errorCarga && <EstadoError mensaje={errorCarga} onReintentar={() => setVersion((n) => n + 1)} compacto />}
         {!datos && !errorCarga && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
         {datos && !datos.disponible && <Callout tone="info">{t("restaurantes.configuracion.transferencia.noDisponible")}</Callout>}
@@ -155,7 +158,7 @@ export function DatosTransferenciaTarjeta({ apiBaseUrl, token, propertyId, puede
           </>
         )}
         {dialogo}
-      </CardContent>
-    </Card>
+      </div>
+    </Plegado>
   );
 }

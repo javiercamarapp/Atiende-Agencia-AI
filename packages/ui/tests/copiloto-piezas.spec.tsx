@@ -36,7 +36,6 @@ describe("temas sugeridos", () => {
     const temas = montado.container.querySelector("[data-testid=copiloto-temas]") as HTMLElement;
     const botones = Array.from(temas.querySelectorAll<HTMLButtonElement>("button[aria-pressed]"));
     expect(botones.map((b) => b.textContent)).toEqual(["Ventas", "Operación", "Clientes"]);
-    expect(botones.map((b) => b.dataset.serie)).toEqual(["1", "2", "3"]);
     expect(botones[0]?.getAttribute("aria-pressed")).toBe("true");
     clic(botones[1] as HTMLButtonElement);
     expect(botones[1]?.getAttribute("aria-pressed")).toBe("true");

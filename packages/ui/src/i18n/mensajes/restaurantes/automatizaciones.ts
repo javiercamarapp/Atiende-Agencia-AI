@@ -55,4 +55,5 @@ export const restaurantesAutomatizaciones = {
   "restaurantes.automatizaciones.col.propuesta": "Propuesta",
   "restaurantes.automatizaciones.col.estado": "Estado",
   "restaurantes.automatizaciones.col.detalle": "Detalle",
+  "restaurantes.automatizaciones.siVence": "Si nadie decide, vence el {fecha}",
 } as const satisfies ModuloEs;

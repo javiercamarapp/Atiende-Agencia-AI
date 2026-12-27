@@ -52,6 +52,17 @@ export function cifrasDeResumen(t: T, r: ResumenMapas, filtro: FiltroEnVivo | nu
   ];
 }
 
+/** Repartidores, en camino, pendientes y con problema ya van con su cuenta en los filtros del mapa. Con «Todas mis sucursales» no: ahí el mapa es de una
+ * sola sucursal, así que la barra es el único lugar que da el total. */
+const EN_LOS_FILTROS = new Set(["repartidores", "en-camino", "pendientes", "problema"]);
+/** Primero lo que contesta la pantalla: cuántas van y cuánto tardan. */
+const ORDEN = ["entregadas", "tiempo", "venta-entregada", "venta-camino"];
+
+export function cifrasDeLaBarra(cifras: readonly CifraEnVivo[], alcance: "sucursal" | "cuenta"): readonly CifraEnVivo[] {
+  if (alcance === "cuenta") return cifras;
+  return cifras.filter((c) => !EN_LOS_FILTROS.has(c.id)).sort((a, b) => ORDEN.indexOf(a.id) - ORDEN.indexOf(b.id));
+}
+
 export function BarraEnVivoRestaurantes({ apiBaseUrl, token, propertyId, alcance, filtro, onFiltro }: Props) {
   const t = useT(restaurantesEnVivo);
   const { estado } = useLecturaViva((senal) => fetchResumenMapas(fetch, apiBaseUrl, token, propertyId, alcance, senal), `${propertyId}:${alcance}`, SONDEO_RESUMEN_MS);
@@ -59,13 +70,13 @@ export function BarraEnVivoRestaurantes({ apiBaseUrl, token, propertyId, alcance
   if (estado.fase === "no_disponible") return <EstadoVacio variante="fila" compacto titulo={t("restaurantes.enVivo.titulo")} mensaje={t("restaurantes.enVivo.noDisponible")} />;
   if (estado.fase === "error") return <EstadoVacio variante="fila" compacto titulo={t("restaurantes.enVivo.titulo")} mensaje={t("restaurantes.enVivo.error")} />;
   if (estado.fase === "cargando") {
-    const vacias: CifraEnVivo[] = ["repartidores", "entregadas", "en-camino", "pendientes"].map((id) => ({ id, etiqueta: t(`restaurantes.enVivo.cifra.${id === "en-camino" ? "enCamino" : id}` as "restaurantes.enVivo.cifra.repartidores"), valor: "…" }));
+    const vacias: CifraEnVivo[] = (["entregadas", "tiempoEntrega"] as const).map((id) => ({ id, etiqueta: t(`restaurantes.enVivo.cifra.${id}`), valor: "…" }));
     return <BarraEnVivo cifras={vacias} actualizadoHaceS={null} etiqueta={t("restaurantes.enVivo.titulo")} />;
   }
   return (
     <BarraEnVivo
       etiqueta={t("restaurantes.enVivo.titulo")}
-      cifras={cifrasDeResumen(t as T, estado.datos, filtro, onFiltro)}
+      cifras={cifrasDeLaBarra(cifrasDeResumen(t as T, estado.datos, filtro, onFiltro), alcance)}
       actualizadoHaceS={hace}
       desactualizado={estado.fallo || (hace !== null && hace > (SONDEO_RESUMEN_MS * 2) / 1000)}
       className="at-aparecer"

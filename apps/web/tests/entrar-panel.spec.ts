@@ -29,7 +29,7 @@ describe("entrarAlPanel", () => {
     const sesion = await entrarAlPanel(f as unknown as typeof fetch, "https://api/", s, "grupo");
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api/auth/select-org");
-    expect(JSON.parse(String(init.body))).toEqual({ organizationId: "org-1" });
+    expect(JSON.parse(String(init.body))).toEqual({ organizationId: "org-1", refreshToken: "ref-plataforma" });
     expect(sesion?.token).toBe("t2");
     expect(readPersistedSession(s)).toMatchObject({ token: "t2", refreshToken: "r2" });
     expect(readPersistedSuperadminSession(s)?.refreshToken).toBe("ref-plataforma");

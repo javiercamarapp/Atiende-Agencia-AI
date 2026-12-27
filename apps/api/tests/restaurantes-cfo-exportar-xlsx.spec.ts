@@ -43,7 +43,8 @@ describe("libro de Excel del CFO", () => {
     const bytes = construirLibroCfo(vistas, alcance, GENERADO);
     const filas = await parsearXlsx(bytes);
     expect(filas[0]).toEqual(["Reporte de estadísticas"]);
-    expect(filas.some((f) => f[0] === "Periodo" && f[1] === "2026-08-31 a 2026-09-27")).toBe(true);
+    expect(filas.some((f) => f[0] === "Periodo" && f[1] === "31 de agosto al 27 de septiembre de 2026")).toBe(true);
+    expect(filas.find((f) => f[0] === "Generado")?.[1]).toContain("28 de septiembre de 2026");
     expect(filas.flat().join(" ")).toContain("no sustituye a su contabilidad");
     const { nombres } = await abrir(bytes);
     expect(nombres.map((n) => n.nombre)).toEqual(["Portada", "Resumen", "Estado de resultados", "Ventas por día", "Sucursales", "Clientes", "Platillos", "Operación", "SoftRestaurant", ...vistas.estadoResultados!.sucursales.map((s) => `Suc ${s.nombre}`)]);

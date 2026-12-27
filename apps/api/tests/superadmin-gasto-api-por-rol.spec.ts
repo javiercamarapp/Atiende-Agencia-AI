@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { InMemoryLlmUsageRepository } from "@atiende/db";
 import { totpAt } from "@atiende/core-auth";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 const hoy = new Date().toISOString().slice(0, 10);
 const mes = hoy.slice(0, 7);
@@ -105,7 +105,7 @@ describe("topes diarios por rol de una organizacion", () => {
 describe("step-up: el reporte y los topes por rol lo exigen con factor MFA activo", () => {
   it("sin x-stepup-token 403 stepup_required; con el token, 200", async () => {
     const { s, sa } = await setup();
-    const enr = await req(s.app, "POST", "/superadmin/mfa/enrolar", {}, bearer(sa.token));
+    const enr = await req(s.app, "POST", "/superadmin/mfa/enrolar", { password: CLAVE_SUPERADMIN }, bearer(sa.token));
     const { secreto } = (await enr.json()) as { secreto: string };
     const ver = await req(s.app, "POST", "/superadmin/mfa/verificar", { codigo: totpAt(secreto, Date.now()) }, bearer(sa.token));
     const { stepUpToken } = (await ver.json()) as { stepUpToken: string };

@@ -6,7 +6,7 @@ import { InMemoryCoreRepository, InMemoryOrgEquipoRepository } from "@atiende/db
 import { hashInviteToken, totpAt } from "@atiende/core-auth";
 import { buildApp } from "../src/app.ts";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 import { conEmisiones } from "./support/emisiones.ts";
 import { tokenDelCorreo } from "./support/token-invitacion.ts";
 
@@ -189,7 +189,7 @@ describe("alta de equipo -- step-up (sensible)", () => {
   it("con MFA activa: invitar, reenviar y revocar exigen step-up (403 stepup_required) y no cambian nada; con el token pasan", async () => {
     const c = await setup();
     const sa = await c.superadmin();
-    const enr = (await (await c.app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)))).json()) as { secreto: string };
+    const enr = (await (await c.app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(sa.token)))).json()) as { secreto: string };
     const ver = (await (await c.app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(enr.secreto, Date.now()) }, bearer(sa.token)))).json()) as { stepUpToken: string };
     const stepUp = { "x-stepup-token": ver.stepUpToken };
 
@@ -381,7 +381,7 @@ describe("quitar la verificacion en dos pasos a una persona (0117)", () => {
     c.equipo!.seedMiembro(c.org, { userId: SIN_FACTOR, email: "otra@example.com", rol: "staff" });
     let headers = bearer(sa.token);
     if (conVerificacion) {
-      const enr = (await (await app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)))).json()) as { secreto: string };
+      const enr = (await (await app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(sa.token)))).json()) as { secreto: string };
       const ver = (await (await app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(enr.secreto, Date.now()) }, bearer(sa.token)))).json()) as { stepUpToken: string };
       headers = bearer(sa.token, { "x-stepup-token": ver.stepUpToken });
       correos.length = 0;

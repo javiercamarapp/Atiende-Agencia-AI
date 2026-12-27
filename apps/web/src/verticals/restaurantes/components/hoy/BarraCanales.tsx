@@ -1,10 +1,11 @@
-// Barra apilada «por canal» con etiquetas y conteos (el color nunca es la unica señal: cada tramo lleva su texto).
+// Barra apilada «por canal» con etiquetas y conteos (el color nunca es la unica señal: cada tramo lleva su texto). Tonos de serie: verde y ambar son de
+// estados, y un canal no es bueno ni malo.
 import { Card, CardContent, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { CanalTurno } from "../../lib/turno-hoy.ts";
 
-const TRAMOS = ["bg-primary", "bg-info", "bg-success", "bg-warning", "bg-muted-foreground"] as const;
-const RELLENOS = ["fill-primary", "fill-info", "fill-success", "fill-warning", "fill-muted-foreground"] as const;
+const TRAMOS = ["bg-[var(--serie-1)]", "bg-[var(--serie-2)]", "bg-[var(--serie-4)]", "bg-[var(--serie-3)]", "bg-[var(--serie-5)]"] as const;
+const RELLENOS = ["fill-[var(--serie-1)]", "fill-[var(--serie-2)]", "fill-[var(--serie-4)]", "fill-[var(--serie-3)]", "fill-[var(--serie-5)]"] as const;
 
 export function BarraCanales({ canales }: { readonly canales: readonly CanalTurno[] }) {
   const t = useT(restaurantesOperacion);

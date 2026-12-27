@@ -63,11 +63,11 @@ describe("domicilios guardados", () => {
   it("guarda etiqueta, referencias y colonia al confirmar el pedido y el ultimo usado va primero", async () => {
     const w = nuevoMundo();
     await w.pedir({ customerAddress: "Calle Uno 10, Col. Centro", addressLabel: "casa", accessNotes: "porton verde", colonia: "Centro" });
-    await w.pedir({ customerAddress: "Av. Dos 20, Col. Norte", addressLabel: "oficina", mapsUrl: "https://maps.example.com/o" });
+    await w.pedir({ customerAddress: "Av. Dos 20, Col. Norte", addressLabel: "oficina", mapsUrl: "https://maps.app.goo.gl/o" });
     const r = conocido(await lookupCustomer(w.repo, w.organizationId, PHONE));
     expect(r.domicilios?.map((d) => d.label)).toEqual(["oficina", "casa"]);
     expect(r.domicilios?.[1]).toMatchObject({ accessNotes: "porton verde", colonia: "Centro", branchSlug: "fco-montejo", timesUsed: 1 });
-    expect(r.domicilios?.[0]?.mapsUrl).toBe("https://maps.example.com/o");
+    expect(r.domicilios?.[0]?.mapsUrl).toBe("https://maps.app.goo.gl/o");
 
     // Volver a pedir a la casa: el uso suma y vuelve a ir primero (sin duplicar el domicilio).
     await w.pedir({ customerAddress: "Calle Uno 10, Col. Centro", items: [{ productId: w.products.cocaCola, requestedQuantity: 3 }] });

@@ -80,7 +80,7 @@ describe("SuperAdminAgentesPage", () => {
     expect(t).toContain("Agente de WhatsApp de restaurantes");
     expect(t).not.toContain("restaurantes:whatsapp_agent"); // la clave interna solo va en el title
     expect(t).toContain("deepseek/deepseek-v4.1-flash");
-    expect(t).toMatch(/66[.,]7 %/);
+    expect(rendered.container.querySelector('[title="66.7 %"]')?.textContent).toBe("2 de 3"); // el exito se dice con su base
     expect(t).toMatch(/US\$0[.,]02/);
     expect(t).toMatch(/US\$5[.,]00/);
     expect(t).toContain("Sin ejecuciones"); // el agente sin corridas NO muestra 0 %

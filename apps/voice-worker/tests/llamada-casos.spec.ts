@@ -317,7 +317,7 @@ describe("caida de escalon a mitad de llamada", () => {
     const api = await crearMundoApi();
     const gemini = new AgenteGuionado([{ cliente: "Hola, quiero hacer un pedido", agente: [{ dice: "Claro, con gusto. ¿Recoger o domicilio?" }] }]);
     const cascada = new AgenteGuionado([{ cliente: "A domicilio, por favor", agente: [{ dice: "Perfecto, ¿en qué colonia?" }] }]);
-    const t = await escenario(api, () => [gemini.escalon("gemini-3.8-live"), cascada.escalon("cascada-openrouter")]);
+    const t = await escenario(api, () => [gemini.escalon("gemini-3.8-live"), cascada.escalon("cascada-v2")]);
     const llamada = t.telefonia.llamar({ id: "llamada-cae", dnis: NUMERO_SUCURSAL, desde: SIP });
     await vi.waitFor(() => expect(gemini.saludos).toBe(1), { timeout: 5_000, interval: 5 });
     // El saludo no tiene consentimiento pendiente que responder: el primer turno ya es el pedido (no se pide consentimiento a mano aqui).
@@ -340,7 +340,7 @@ describe("caida de escalon a mitad de llamada", () => {
     await t.esperarFin();
 
     expect(t.worker.resumenes[0]?.resultado).toBe("abandonado");
-    expect(api.llamadaRepo.eventos.map((e) => e.proveedor)).toEqual(["gemini-3.8-live", "cascada-openrouter"]);
+    expect(api.llamadaRepo.eventos.map((e) => e.proveedor)).toEqual(["gemini-3.8-live", "cascada-v2"]);
     expect(api.llamadaRepo.eventos.every((e) => e.costoMicroUsd > 0)).toBe(true);
     // El error de proveedor quedo registrado como metrica operativa.
     expect(api.kpi.eventos.some((e) => e.tipo === "error_proveedor" && e.proveedor === "gemini")).toBe(true);

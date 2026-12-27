@@ -148,17 +148,27 @@ describe("SeleccionarOrganizacionPage", () => {
       <MemoryRouter initialEntries={[{ pathname: "/elegir", state }]}>
         <Ubicacion />
         <Routes>
-          <Route path="/elegir" element={<SeleccionarOrganizacionPage />} />
+          <Route path="/elegir" element={<SeleccionarOrganizacionPage apiBaseUrl="http://api.test" />} />
           <Route path="*" element={null} />
         </Routes>
       </MemoryRouter>,
     );
   }
 
+  it("dice con qué correo se entró y deja cerrar la sesión para usar otro", async () => {
+    const llamadas = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    persistSession(window.localStorage, session);
+    rendered = montar({ session, vertical: "restaurantes" });
+    expect(rendered!.container.textContent).toContain("ana@example.com");
+    await act(async () => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent === "Cerrar sesión y usar otro correo")!.click());
+    expect(readPersistedSession(window.localStorage)).toBeNull();
+    expect(String(llamadas.mock.calls[0]![0])).toBe("http://api.test/auth/logout");
+  });
+
   it("lista solo las organizaciones de la vertical y navega a la elegida", () => {
     rendered = montar({ session, vertical: "restaurantes" });
     const botones = [...rendered.container.querySelectorAll("button")];
-    expect(botones.map((b) => b.textContent)).toEqual(["Restaurante UnoPropietario", "Restaurante DosRepartidor"]);
+    expect(botones.map((b) => b.textContent)).toEqual(["Restaurante UnoPropietario", "Restaurante DosRepartidor", "Cerrar sesión y usar otro correo"]);
     act(() => botones[1]!.click());
     expect(rendered.container.querySelector('[data-testid="ruta"]')?.textContent).toBe("/restaurantes/dos/repartidor");
   });
@@ -167,7 +177,7 @@ describe("SeleccionarOrganizacionPage", () => {
     window.localStorage.setItem("atiende.restaurantes.session", JSON.stringify(session));
     try {
       rendered = montar(null);
-      expect(rendered.container.querySelectorAll("button")).toHaveLength(2);
+      expect(rendered.container.querySelectorAll("button")).toHaveLength(3);
     } finally {
       window.localStorage.removeItem("atiende.restaurantes.session");
     }

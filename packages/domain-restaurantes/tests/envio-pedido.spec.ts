@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { createOrder, prepareCreateOrder, quoteOrder } from "../src/orders.ts";
 import { OrderValidationError } from "../src/errors.ts";
-import { ENVIO_POR_CONFIRMAR_MENSAJE, FACTOR_CALLES, resolverDistanciaEnvio } from "../src/envio-pedido.ts";
+import { ENVIO_POR_CONFIRMAR_MENSAJE, FACTOR_CALLES, resolverDistanciaEnvio, ubicacionConcuerda } from "../src/envio-pedido.ts";
 import { quoteToWire } from "../src/agent-tools/registry.ts";
 import { resumenCanonico } from "../src/agent-tools/cierre-maquina.ts";
 import { knownAmountsOfQuote } from "../src/whatsapp/guards.ts";
@@ -105,6 +105,50 @@ describe("cotizacion de una sucursal CON tarifa", () => {
     const quote = await quoteOrder(fx.repo, { organizationId: fx.organizationId, branchSlug: "fco-montejo", items: cocas(fx), canal: "domicilio", ubicacion: alNorte(4.6) });
     expect(quote.envio).toMatchObject({ estado: "cobrado", monto: 57, conLluvia: true });
     expect(quote.total).toBe(147);
+  });
+
+  it("si la ubicacion compartida no concuerda con la colonia o la direccion escrita, el envio queda por confirmar y no se cobra", async () => {
+    const fx = await conTarifa();
+    fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "Altabrisa", ...alNorte(9) });
+    fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "Montebello", ...alNorte(1) });
+    const base = { organizationId: fx.organizationId, branchSlug: "fco-montejo", items: cocas(fx), canal: "domicilio" as const };
+    const junto = alNorte(1);
+    expect((await quoteOrder(fx.repo, { ...base, ubicacion: junto, colonia: "Altabrisa" })).envio).toEqual({ estado: "por_confirmar", concepto: "Envío" });
+    expect((await quoteOrder(fx.repo, { ...base, ubicacion: junto, colonia: "Montebello" })).envio).toMatchObject({ estado: "cobrado", monto: 40 });
+    // Una colonia que no esta en el catalogo no contradice a la ubicacion.
+    expect((await quoteOrder(fx.repo, { ...base, ubicacion: junto, colonia: "Colonia sin registrar" })).envio).toMatchObject({ estado: "cobrado", monto: 40 });
+    // La captura del equipo no se contrasta: el punto lo puso una persona.
+    expect((await quoteOrder(fx.repo, { ...base, source: "admin", ubicacion: junto, colonia: "Altabrisa" })).envio).toMatchObject({ estado: "cobrado", monto: 40 });
+    // Al registrar tambien cuenta la direccion escrita, aunque la colonia diga otra cosa.
+    const pedido = await prepareCreateOrder(fx.repo, { ...base, customerName: "Ana", customerPhone: "9990000001", customerAddress: "Calle 7 #210, Altabrisa", colonia: "Montebello", ubicacion: junto, source: "whatsapp", paymentMethod: "efectivo" });
+    expect(pedido.envio).toEqual({ estado: "por_confirmar", concepto: "Envío" });
+    const zonas = (await fx.repo.listColoniasReferencia(fx.organizationId)).zonas;
+    expect(ubicacionConcuerda({ ubicacion: junto, direccion: "Calle 7 #210, Montebello, frente a Plaza Altabrisa", zonas })).toBe("si");
+    expect(ubicacionConcuerda({ ubicacion: junto, colonia: "Montebello", direccion: "Calle 7 #210, cerca de Altabrisa", zonas })).toBe("si");
+  });
+
+  it("«Mérida, Yucatán, México» al final de la direccion es el pais, no la colonia México", async () => {
+    const fx = await conTarifa();
+    fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "México", ...alNorte(1) });
+    fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "Altabrisa", ...alNorte(9) });
+    const zonas = (await fx.repo.listColoniasReferencia(fx.organizationId)).zonas;
+    const con = (ubicacion: { lat: number; lng: number }, direccion: string) => ubicacionConcuerda({ ubicacion, direccion, zonas });
+    // No contradice a un pin lejano en una colonia sin registrar, ni respalda uno que no concuerda con la colonia escrita.
+    expect(con(alNorte(9), "Calle 10 #5, Residencial sin registrar, 97000 Mérida, Yuc., México")).toBe("sin_dato");
+    expect(con(alNorte(1), "Calle 10 #5, Altabrisa, Mérida, Yucatán, México")).toBe("no");
+    // La colonia México sigue contando.
+    expect(con(alNorte(1), "Calle 10 #5, Col. México, Mérida, Yucatán, México")).toBe("si");
+    expect(con(alNorte(9), "Calle 10 #5, Colonia México")).toBe("no");
+  });
+
+  it("la ubicacion de un pedido anterior solo mide si concuerda; si no, manda la colonia", async () => {
+    const fx = await conTarifa();
+    fx.repo.seedKnownZone({ organizationId: fx.organizationId, name: "Altabrisa", ...alNorte(7.3) });
+    const vieja = { ...alNorte(1), dePedidoAnterior: true };
+    const cotizar = async (extra: object) => (await quoteOrder(fx.repo, { organizationId: fx.organizationId, branchSlug: "fco-montejo", items: cocas(fx), canal: "domicilio", ...extra })).envio;
+    expect(await cotizar({ ubicacion: vieja, colonia: "Altabrisa" })).toMatchObject({ estado: "cobrado", monto: 68, fuenteDistancia: "colonia_coordenadas" });
+    expect(await cotizar({ ubicacion: vieja, colonia: "Colonia sin registrar" })).toEqual({ estado: "por_confirmar", concepto: "Envío" });
+    expect(await cotizar({ ubicacion: { ...alNorte(7), dePedidoAnterior: true }, colonia: "Altabrisa" })).toMatchObject({ estado: "cobrado", fuenteDistancia: "pin_cliente" });
   });
 
   it("para recoger no hay envio", async () => {

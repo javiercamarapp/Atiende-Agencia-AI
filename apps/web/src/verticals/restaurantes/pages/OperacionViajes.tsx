@@ -2,26 +2,27 @@
 // «Salió» con confirmacion que llama a `POST admin/orders/dispatch` (despacho atomico en el servidor: nunca dos PATCH). Lista de «en camino»
 // con tiempo transcurrido y rojo + alerta a los 90 min. Sin datos de ejemplo: lee `GET admin/operacion/viajes`.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, Selector, StatusBadge, formatMoney, notify, useT } from "@atiende/ui";
+import { Button, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, Progreso, RadioSegmentado, Selector, StatusBadge, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import { restaurantesViajes } from "@atiende/ui/i18n/restaurantes/viajes";
 import type { TarjetaPedido, ViajesSalida } from "@atiende/domain-restaurantes/operacion";
 import { AlertTriangle, Hourglass, MessageSquareOff, Square, SquareCheckBig, WifiOff } from "lucide-react";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { SemaforoMinutos } from "../components/operacion/SemaforoMinutos.tsx";
+import { useEscritorio } from "../components/operacion/useEscritorio.ts";
 import { despacharPedidos, ErrorOperacion, fetchViajes, nuevaLlave } from "../lib/operacion-client.ts";
 import { minutosVivos } from "../lib/operacion-presentacion.ts";
 import { etiquetaActualizado } from "../lib/sondeo-pedidos.ts";
 import { EN_CAMINO_ROJO_MIN, semaforoPedido } from "../lib/semaforo.ts";
-import { aplicarTemaAutomatico } from "../lib/tema-nocturno.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 import { puedeEn } from "../lib/permisos.ts";
-import { ETA_POR_OMISION_MIN, MAX_LOTE, alternarSeleccion, choferInicial, depurarSeleccion, desdeEstadoDe, etiquetaChofer, mensajesLote, resumirLote, textoBotonSalio, textoEstadoCambio } from "../lib/viajes.ts";
+import { ETA_POR_OMISION_MIN, MAX_CHOFERES_A_LA_VISTA, MAX_LOTE, alternarSeleccion, cargaChofer, choferInicial, depurarSeleccion, desdeEstadoDe, etiquetaChofer, mensajesLote, resumirLote, textoBotonSalio, textoEstadoCambio } from "../lib/viajes.ts";
 
 const SONDEO_VIAJES_MS = 15_000;
 
 export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   const t = useT(restaurantesOperacion, restaurantesViajes);
+  const enDosColumnas = useEscritorio();
   const [datos, setDatos] = useState<ViajesSalida | null>(null);
   const [consultadoEnMs, setConsultadoEnMs] = useState<number>(() => Date.now());
   const [ultimaOk, setUltimaOk] = useState<number | null>(null);
@@ -38,7 +39,6 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
   const intento = useRef<{ clave: string; llave: string } | null>(null);
   const fetchImpl = useMemo<typeof fetch>(() => (input, init) => globalThis.fetch(input, init), []);
 
-  useEffect(() => aplicarTemaAutomatico(), []);
   useEffect(() => {
     const id = window.setInterval(() => setAhoraMs(Date.now()), 30_000);
     return () => window.clearInterval(id);
@@ -136,11 +136,12 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
   const nombreChofer = (id: string | null) => datos?.repartidores.find((c) => c.id === id)?.nombre ?? t("restaurantes.viajes.choferSinNombre");
   const minutos = (p: TarjetaPedido) => minutosVivos(p, consultadoEnMs, ahoraMs);
   const largos = enCamino.filter((p) => minutos(p) >= EN_CAMINO_ROJO_MIN);
+  const choferes = datos?.repartidores ?? [];
 
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.viajes.titulo")} meta={<span>{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
-      <div className="mx-auto w-full max-w-3xl space-y-4 pb-6">
+      <div className={enDosColumnas ? "w-full space-y-4 pb-6" : "mx-auto w-full max-w-3xl space-y-4 pb-6"}>
         {sinConexion && (
           <div role="status" className="flex items-center gap-2 rounded-[18px] bg-warning-tint px-4 py-3 text-ui text-warning">
             <WifiOff className="size-5 shrink-0" aria-hidden="true" />
@@ -149,11 +150,12 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
         )}
         {error && datos !== null && !sinConexion && <EstadoError compacto mensaje={error.message} onReintentar={() => void cargar().catch(() => undefined)} />}
 
-        <section aria-label={t("restaurantes.viajes.porSalirAria")} className="space-y-3">
+        <div className={enDosColumnas ? "grid grid-cols-2 items-start gap-6" : "space-y-4"}>
+        <section aria-label={t("restaurantes.viajes.porSalirAria")} className="min-w-0 space-y-3">
           <h2 className="sec-t">{t("restaurantes.viajes.porSalir", { n: porSalir.length })}</h2>
           {!puedeDespachar && <p role="status" className="card p-3 text-base text-muted-foreground">{t("restaurantes.viajes.soloConsulta")}</p>}
           {porSalir.length === 0 ? (
-            <EstadoVacio icon={Hourglass} titulo={t("restaurantes.viajes.nadaPorSalir")} mensaje={t("restaurantes.viajes.nadaPorSalirTexto")} />
+            <EstadoVacio imagen="bolsa" titulo={t("restaurantes.viajes.nadaPorSalir")} mensaje={t("restaurantes.viajes.nadaPorSalirTexto")} />
           ) : (
             <ul className="space-y-2" aria-label={t("restaurantes.viajes.listaPorSalir")}>
               {porSalir.map((p) => {
@@ -202,16 +204,41 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
 
           {porSalir.length > 0 && puedeDespachar && (
             <div className="space-y-3 card p-3">
-              <FormField label={t("restaurantes.viajes.choferCampo")} required>
-                <Selector value={choferId} onChange={(e) => setChoferId(e.target.value)} className="h-14 text-base">
-                  <option value="">{t("restaurantes.viajes.eligeChofer")}</option>
-                  {(datos?.repartidores ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {etiquetaChofer(c)}
-                    </option>
-                  ))}
-                </Selector>
-              </FormField>
+              {choferes.length > 0 && choferes.length <= MAX_CHOFERES_A_LA_VISTA ? (
+                <div className="space-y-1.5">
+                  <p className="text-ui font-semibold text-foreground" aria-hidden="true">
+                    {t("restaurantes.viajes.choferCampo")}
+                  </p>
+                  {/* Pocos choferes: se ven todos con su carga, para no abrir una lista solo para comparar. */}
+                  <RadioSegmentado
+                    name="viaje-chofer"
+                    label={t("restaurantes.viajes.choferCampo")}
+                    className={`!grid w-full grid-cols-2 gap-1 !rounded-2xl ${choferes.length > 2 ? "sm:grid-cols-3" : ""} [&>label]:!h-14 [&>label]:justify-center [&>label]:!rounded-xl`}
+                    value={choferId}
+                    onChange={setChoferId}
+                    opciones={choferes.map((c) => ({
+                      id: c.id,
+                      rotulo: (
+                        <span className="min-w-0 text-center leading-tight">
+                          <span className="block truncate text-base">{c.nombre}</span>
+                          <span className="block truncate text-xs font-medium">{cargaChofer(c)}</span>
+                        </span>
+                      ),
+                    }))}
+                  />
+                </div>
+              ) : (
+                <FormField label={t("restaurantes.viajes.choferCampo")} required>
+                  <Selector value={choferId} onChange={(e) => setChoferId(e.target.value)} className="h-14 text-base">
+                    <option value="">{t("restaurantes.viajes.eligeChofer")}</option>
+                    {choferes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {etiquetaChofer(c)}
+                      </option>
+                    ))}
+                  </Selector>
+                </FormField>
+              )}
               <FormField label={t("restaurantes.viajes.eta")} error={etaValida ? undefined : t("restaurantes.viajes.etaError")}>
                 <Input type="number" inputMode="numeric" min={5} max={240} className="h-14 text-lg" value={eta} onChange={(e) => setEta(e.target.value)} />
               </FormField>
@@ -225,29 +252,40 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
           )}
         </section>
 
+        <div className="min-w-0 space-y-4">
         <section aria-label={t("restaurantes.viajes.enCaminoAria")} className="space-y-3">
           <h2 className="sec-t">{t("restaurantes.viajes.enCamino", { n: enCamino.length })}</h2>
-          {largos.length > 0 && (
+          {largos.length > 1 && (
             <div role="alert" className="flex items-center gap-2 rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
               <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
               {t("restaurantes.viajes.largos", { count: largos.length, numero: String(largos[0]!.numero), min: EN_CAMINO_ROJO_MIN })}
             </div>
           )}
           {enCamino.length === 0 ? (
-            <EstadoVacio icon={Hourglass} titulo={t("restaurantes.viajes.nadieEnCamino")} mensaje={t("restaurantes.viajes.nadieEnCaminoTexto")} />
+            <EstadoVacio imagen="moto" titulo={t("restaurantes.viajes.nadieEnCamino")} mensaje={t("restaurantes.viajes.nadieEnCaminoTexto")} />
           ) : (
             <ul className="space-y-2" aria-label={t("restaurantes.viajes.listaEnCamino")}>
               {enCamino.map((p) => {
                 const m = minutos(p);
                 return (
-                  <li key={p.id} data-testid={`en-camino-${p.numero}`} data-semaforo={semaforoPedido("en_camino", p.canal, m)} className="space-y-1 card p-3">
-                    <p className="text-lg font-bold text-foreground">
-                      #{p.numero} · {p.clienteNombre}
-                    </p>
+                  <li key={p.id} data-testid={`en-camino-${p.numero}`} data-semaforo={semaforoPedido("en_camino", p.canal, m)} className="space-y-2 card p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-lg font-bold text-foreground">
+                        #{p.numero} · {p.clienteNombre}
+                      </p>
+                      <SemaforoMinutos semaforo={semaforoPedido("en_camino", p.canal, m)} minutos={m} />
+                    </div>
                     <p className="text-base text-muted-foreground">
                       {t("restaurantes.viajes.choferLinea", { chofer: nombreChofer(p.repartidorId), total: formatMoney(p.total) })}
                     </p>
-                    <SemaforoMinutos semaforo={semaforoPedido("en_camino", p.canal, m)} minutos={m} prefijo={t("restaurantes.operacion.tarjeta.enCamino")} />
+                    <Progreso valor={(m / EN_CAMINO_ROJO_MIN) * 100} etiqueta={t("restaurantes.viajes.avance", { min: m, tope: EN_CAMINO_ROJO_MIN })} />
+                    {m >= EN_CAMINO_ROJO_MIN ? (
+                      // Con dos o más, la banda de arriba ya lo anuncia; aquí queda qué hacer con este.
+                      <p role={largos.length === 1 ? "alert" : undefined} className="flex items-center gap-1.5 text-base font-semibold text-destructive">
+                        <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                        {t("restaurantes.viajes.llamaAlChofer", { min: EN_CAMINO_ROJO_MIN })}
+                      </p>
+                    ) : null}
                   </li>
                 );
               })}
@@ -270,6 +308,8 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
             </ul>
           </section>
         )}
+        </div>
+        </div>
       </div>
 
       <ConfirmDialog

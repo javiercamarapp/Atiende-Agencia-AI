@@ -3,7 +3,7 @@
 // (plazo de 10 min), banner persistente + sonido de dos tonos cada 60 s mientras haya pendientes, titulo de la pestana parpadeante. Sondeo cada 15 s.
 // Sin datos de ejemplo: lee `GET admin/agregados`; sin la actualizacion de base de datos lo dice con claridad y no pinta nada falso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AvisoFila, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
+import { AvisoFila, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tabs, TabsList, TabsTrigger, formatMoney, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesAgregados } from "@atiende/ui/i18n/restaurantes/agregados";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { ListaAgregados, RechazarAgregadoEntrada, ResolverAgregadoSalida, TarjetaAgregado as TarjetaAgregadoDato } from "@atiende/domain-restaurantes/operacion";
@@ -135,6 +135,7 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
   function avisarResultado(r: ResolverAgregadoSalida, accion: "aceptar" | "rechazar") {
     if (r.resultado === "ya_resuelto") notify.info(tr("restaurantes.agregados.yaResuelto", { quien: r.agregado.resueltoPor ?? tr("restaurantes.agregados.otraPersona") }));
     else if (r.resultado === "no_aplicable") notify.warning(tr("restaurantes.agregados.noAplicable"));
+    else if (accion === "aceptar" && r.transferenciaPorRevisar) notify.warning(tr("restaurantes.agregados.aceptadoTransferencia", { total: `$${formatMoney(r.agregado.agregado.nuevoTotal)}` }));
     else if (accion === "aceptar") notify.success(tr("restaurantes.agregados.aceptado"));
     else notify.success(tr("restaurantes.agregados.rechazado"));
   }
@@ -229,13 +230,15 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
           <EstadoVacio icon={Hourglass} titulo={tr("restaurantes.agregados.titulo")} mensaje={tr("restaurantes.agregados.noDisponible")} />
         ) : (
           <>
-            {pendientes.length > 0 && (
+            {/* La cuenta ya está en la pestaña: la banda solo sale cuando trae algo más, silenciar el aviso. */}
+            {pendientes.length > 0 && !sonido ? <p role="alert" className="sr-only">{textoPendientes(pendientes.length)}</p> : null}
+            {pendientes.length > 0 && sonido && (
               <AvisoFila
                 role="alert"
                 data-testid="banner-agregados"
                 icono={ListChecks}
                 accion={
-                  sonido && silenciadaHasta <= ahoraMs ? (
+                  silenciadaHasta <= ahoraMs ? (
                     <Button
                       type="button"
                       size="sm"
@@ -247,9 +250,9 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
                     >
                       {tr("restaurantes.agregados.silenciar")}
                     </Button>
-                  ) : sonido ? (
+                  ) : (
                     <span className="muted sm">{tr("restaurantes.agregados.silenciado")}</span>
-                  ) : null
+                  )
                 }
               >
                 {textoPendientes(pendientes.length)}
@@ -269,7 +272,7 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
             </Tabs>
 
             {tarjetas.length === 0 ? (
-              <EstadoVacio icon={ListChecks} titulo={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidar" : "restaurantes.agregados.sinRecientes")} mensaje={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidarTexto" : "restaurantes.agregados.sinRecientesTexto")} />
+              <EstadoVacio icon={ListChecks} imagen={pestana === "pendientes" ? "campana" : undefined} titulo={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidar" : "restaurantes.agregados.sinRecientes")} mensaje={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidarTexto" : "restaurantes.agregados.sinRecientesTexto")} />
             ) : (
               <ul className="grid g3 items-start" aria-label={tr(pestana === "pendientes" ? "restaurantes.agregados.titulo" : "restaurantes.agregados.listaRecientes")}>
                 {tarjetas.map((t) => (

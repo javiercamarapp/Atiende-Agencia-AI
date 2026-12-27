@@ -58,17 +58,27 @@ mensual sobre un respaldo real (sección 5).
   `pg_export_snapshot`. Se pone solo en la variable de entorno, nunca en un archivo del repo ni
   pegada en un chat.
 
+- Llave de autenticación: `openssl rand -hex 32 > ~/.llaves/atiende-respaldo.hmac` (permiso 600), **fuera**
+  de `BACKUP_DEST`. Restaurar ejecuta el SQL del respaldo, así que `restore.sh` y `drill.sh` solo aceptan
+  uno autenticado con esa llave. Para respaldos anteriores a este cambio: `RESTORE_ALLOW_UNSIGNED=1` (y
+  `RESTORE_ALLOW_PLAINTEXT=1` si no están cifrados), solo si te consta que son tuyos.
+- TLS: una base remota siempre va cifrada (`sslmode=require` como mínimo; `disable`, `allow` y `prefer` se
+  rechazan). Un origen de Supabase se comprueba siempre (`verify-full`) con `scripts/respaldo/supabase-ca.crt`; para otro
+  proveedor exporta `PGSSLROOTCERT=/ruta/certificado.crt`. Detalle y emergencia: `docs/runbooks/CERTIFICADO-DE-LA-BASE.md`.
+
 ### 4.2 Correr un respaldo
 
 ```bash
 export BACKUP_DATABASE_URL='postgresql://...'      # no se imprime en ningún log
 export BACKUP_DEST="$HOME/respaldos-atiende"       # disco externo, carpeta sincronizada, etc.
 export BACKUP_ENCRYPT=age BACKUP_AGE_RECIPIENT='age1...'
+export BACKUP_HMAC_KEY_FILE="$HOME/.llaves/atiende-respaldo.hmac"
 export BACKUP_PRUNE=1                              # opcional: aplica retención
 bash scripts/respaldo/backup.sh
 ```
 
-Genera `atiende-<UTC>/` con `dump.pgdump.age`, `catalog.json` y `manifest.json`. La sesión es de
+Con cifrado, el dump en claro se arma en un directorio temporal local (`BACKUP_STAGING_DIR`) y a
+`BACKUP_DEST` solo llega el archivo cifrado. Genera `atiende-<UTC>/` con `dump.pgdump.age`, `catalog.json` y `manifest.json`. La sesión es de
 solo lectura. Un origen remoto sin cifrar se rechaza salvo `BACKUP_ALLOW_PLAINTEXT=1` (el dump
 trae datos personales de todos los tenants). Si algún esquema de la lista aún no existe en la
 base (migraciones pendientes), se omite y queda anotado en `schemas_missing`.
@@ -100,7 +110,7 @@ Levanta un Postgres efímero (solo socket unix, sin puertos), restaura con
 
 | Check | Qué prueba |
 |---|---|
-| `checksums_del_respaldo` | sha256 de cada archivo contra `manifest.json` (respaldo íntegro) |
+| `checksums_del_respaldo` | `manifest.json` autenticado con `BACKUP_HMAC_KEY_FILE` y sha256 de cada archivo |
 | `restauracion_sin_errores` | `pg_restore` terminó sin errores (y revirtió todo si no) |
 | `conteos_por_tabla` | filas por tabla idénticas a las del origen **en el mismo snapshot** |
 | `rls_activo`, `politicas_rls` | `ENABLE/FORCE ROW LEVEL SECURITY` y número de políticas por tabla |
@@ -118,6 +128,7 @@ Frecuencia: mensual sobre un respaldo real, y tras aplicar migraciones grandes. 
 |---|---|---|
 | `backup.sh`: no conecta | URL equivocada, pooler en modo transacción, IP bloqueada | Usar conexión directa o pooler en sesión; comprobar con `psql` |
 | `backup.sh`: `pg_dump: server version mismatch` | cliente más viejo que el servidor | Instalar el `postgresql@N` correcto y ponerlo primero en `PATH` |
+| `restore.sh`/drill: respaldo sin autenticar | falta `BACKUP_HMAC_KEY_FILE`, o el respaldo no es de esa llave | Exportar la llave; si no es tuyo, descartarlo |
 | `backup.sh`: se niega por cifrado | origen remoto sin `BACKUP_ENCRYPT` | Configurar age/gpg |
 | Drill: `checksums_del_respaldo` FAIL | archivo truncado, alterado o copia incompleta | Descartar ese respaldo, usar el anterior y revisar el destino (espacio, sincronización) |
 | Drill: `restauracion_sin_errores` FAIL | rol o extensión que el dump necesita y la base efímera no tiene (p. ej. una extensión nueva) | Leer el error de `pg_restore`; agregar la extensión/rol a `scripts/respaldo/platform-bootstrap.sql` si es solo de entorno |

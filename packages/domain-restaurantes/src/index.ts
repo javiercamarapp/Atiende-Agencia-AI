@@ -101,7 +101,8 @@ export type { ReglasSucursalArgs, ReglasSucursalResultado } from "./reglas-pedid
 
 export { normalizePromotionCode, assertPromotionApplicable, computePromotionDiscount, applyPromotionToOrderTotal, applyPromotionToOrder, computeBogoDiscount, computeCortesiaDiscount, selectAutomaticPromotion, PROMOTION_CODE_PATTERN } from "./promotions.ts";
 
-export { normalizePhone, canonicalizeMexicanPhone, toWhatsAppRecipient, maskPhone } from "./phone.ts";
+export { normalizePhone, mismoTelefono, canonicalizeMexicanPhone, toWhatsAppRecipient, maskPhone } from "./phone.ts";
+export { ESTADOS_PEDIDO_TERMINADO, enmascararTelefonosEnTexto, telefonoAlternoDeNotas } from "./telefono-minimo.ts";
 export { prepararImportacionClientes, IMPORTACION_MAX_FILAS } from "./clientes-importacion.ts";
 export type { ErrorRenglonImportacion, PreparacionImportacion } from "./clientes-importacion.ts";
 
@@ -135,7 +136,7 @@ export { RestaurantesConfigUnavailableError } from "./repository.ts";
 export { InMemoryRestaurantesRepository } from "./in-memory-repository.ts";
 export { PostgresRestaurantesRepository } from "./postgres-repository.ts";
 
-export { lookupCustomer, lookupCustomerConPedidoReciente, getCustomerDetailById, vipNote } from "./customers.ts";
+export { lookupCustomer, lookupCustomerConPedidoReciente, getCustomerDetailById, listarCarteraMinima, vipNote } from "./customers.ts";
 export { buscarPedidoReciente, estadoParaCliente, VENTANA_PEDIDO_RECIENTE_MIN } from "./pedido-reciente.ts";
 export type { EstadoPedidoParaCliente, PedidoReciente } from "./pedido-reciente.ts";
 
@@ -278,6 +279,8 @@ export type { EcoDeApp, ExtraccionDeEcos, ResultadoEco } from "./whatsapp/eco-ap
 export type { MetaChannelBatch } from "./whatsapp/batch-routing.ts";
 export { redactSensitiveInfo, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera, mensajesSinResponder, usuariosRespondidos, analizarHistorial, MAX_PASADAS_RAFAGA, esperaEfectivaMs, FUNCION_MAX_MS, FUNCION_ASINCRONA_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, liberarTurnoTrasFalloDeFaseB } from "./whatsapp/inbound.ts";
 export type { RecepcionConEspera } from "./whatsapp/inbound.ts";
+export { ArrendamientoDeTurno, TurnoPerdidoError } from "./whatsapp/turno-por-tramos.ts";
+export type { PuertosDeTramo, TramosDeTurno } from "./whatsapp/turno-por-tramos.ts";
 export { reclamarTurnosHuerfanos, retomarTurnoHuerfano, HUERFANOS_POR_BARRIDO, CLASE_HUERFANO_SIN_CONVERSACION, CLASE_HUERFANO_TURNO_OCUPADO } from "./whatsapp/turnos-huerfanos.ts";
 export type { TurnoHuerfano } from "./whatsapp/turnos-huerfanos.ts";
 export type { InboundMessageOutcome } from "./whatsapp/inbound.ts";
@@ -491,6 +494,7 @@ export {
   listarCampanas,
   consintioMercadotecnia,
   registrarConsentimientoMarketing,
+  revocarAvisosPorTelefono,
   revocarMarketingPorTelefono,
 } from "./marketing/campanas.ts";
 export type {
@@ -533,7 +537,7 @@ export { afirmaPedidoRegistrado } from "./whatsapp/guards.ts";
 // Migracion 115 -- costo de envio por distancia (tabulador por sucursal, lluvia y envio del pedido).
 export { calcularCargoEnvio, kmCobrables, tabuladorEnvio, tarifaEnvioValida, type CargoEnvio, type ConfigEnvioSucursal, type EnvioDePedido, type LluviaSucursal, type OrderEnvioInfo, type RenglonTabulador, type TarifaEnvio } from "./tarifa-envio.ts";
 export { crearMedidorRutaGoogle, type MedirRutaKm } from "./ruta-google.ts";
-export { cotizarEnvio, ENVIO_POR_CONFIRMAR_MENSAJE, FACTOR_CALLES, mensajeFueraDeCobertura, montoEnvio, notaEnvio, resolverDistanciaEnvio, type DistanciaEnvio, type EnvioCotizado, type FuenteDistanciaEnvio } from "./envio-pedido.ts";
+export { cotizarEnvio, mismaDireccion, ubicacionConcuerda, ENVIO_POR_CONFIRMAR_MENSAJE, FACTOR_CALLES, mensajeFueraDeCobertura, montoEnvio, notaEnvio, resolverDistanciaEnvio, type DistanciaEnvio, type EnvioCotizado, type FuenteDistanciaEnvio } from "./envio-pedido.ts";
 export * from "./cobros/index.ts";
 export * from "./propuestas/index.ts";
 export * from "./clientes-procedencia.ts";

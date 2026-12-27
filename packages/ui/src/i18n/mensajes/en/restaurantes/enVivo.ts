@@ -62,11 +62,6 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.linea.cargando": "Loading the timeline…",
   "restaurantes.enVivo.linea.error": "Couldn't load the timeline.",
   "restaurantes.enVivo.linea.noDisponible": "The timeline isn't active on your account yet; Atiende turns it on.",
-  "restaurantes.enVivo.linea.creado": "Received",
-  "restaurantes.enVivo.linea.listo": "Ready",
-  "restaurantes.enVivo.linea.salio": "Left",
-  "restaurantes.enVivo.linea.entregado": "Delivered",
-  "restaurantes.enVivo.linea.estimado": "Estimated delivery",
   "restaurantes.enVivo.linea.hitos": "Milestones",
   "restaurantes.enVivo.linea.eventos": "Status changes",
   "restaurantes.enVivo.linea.sinEventos": "No status changes recorded.",
@@ -121,4 +116,6 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.lluvia.noDisponible": "Rain: not available on your account yet.",
   "restaurantes.enVivo.horarios.cerrarEdicion": "Finish editing",
   "restaurantes.enVivo.horarios.cruza": "Closes the next day",
+  "restaurantes.enVivo.llega": "Arrives {hora}",
+  "restaurantes.enVivo.demorado": "Delayed",
 };

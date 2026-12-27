@@ -182,19 +182,26 @@ export class ClienteApi {
   }
 
   /** Alta de llamada: el token por llamada. `callerPhone` sale del SIP From (nunca del modelo). */
-  async pedirToken(e: { orgSlug: string; secreto: string; callId: string; callerPhone: string; branchSlug: string; telefonoDeclarado?: boolean }): Promise<string> {
+  async pedirToken(e: { orgSlug: string; secreto: string; callId: string; callerPhone: string; branchSlug: string; telefonoDeclarado?: boolean; telefonoVerificado?: boolean }): Promise<string> {
     const r = await this.post<{ call_token?: unknown }>(
       "call_token",
       `/v1/restaurantes/${encodeURIComponent(e.orgSlug)}/voice/call-token`,
-      { call_id: e.callId, caller_phone: e.callerPhone, branch_slug: e.branchSlug, ...(e.telefonoDeclarado ? { telefono_declarado: true } : {}) },
-      { "x-atiende-tool-secret": e.secreto },
+      { call_id: e.callId, caller_phone: e.callerPhone, branch_slug: e.branchSlug, ...(e.telefonoDeclarado ? { telefono_declarado: true } : {}), ...(e.telefonoVerificado ? { telefono_verificado: true } : {}) },
+      { ...this.servicio(), "x-atiende-tool-secret": e.secreto },
       2,
     );
     if (typeof r.call_token !== "string" || r.call_token.length === 0) throw new ErrorApi("call_token", 502);
     return r.call_token;
   }
 
-  async contexto(e: { organizationId: string; propertyId: string; callerPhone: string | null }): Promise<ContextoLlamada> {
+  /** El cliente dice un dato suyo; si coincide, la API devuelve un token con el que la llamada queda identificada. `null` = no coincidio (sin decir por que). */
+  async confirmarDato(e: { orgSlug: string; callToken: string; dato: string }): Promise<string | null> {
+    const r = await this.post<{ verificado?: unknown; call_token?: unknown }>("confirmar_dato", `/v1/restaurantes/${encodeURIComponent(e.orgSlug)}/customers/verify`, { dato: e.dato }, { "x-atiende-call-token": e.callToken });
+    if (r.verificado !== true) return null;
+    return typeof r.call_token === "string" && r.call_token.length > 0 ? r.call_token : e.callToken;
+  }
+
+  async contexto(e: { organizationId: string; propertyId: string; callerPhone: string | null; telefonoVerificado?: boolean }): Promise<ContextoLlamada> {
     const r = await this.post<Partial<ContextoLlamada>>("contexto", "/internal/restaurantes/voz/llamada/contexto", e, this.servicio(), 2);
     if (typeof r.instruccion !== "string" || typeof r.habilitado !== "boolean" || typeof r.voiceId !== "string" || typeof r.horaLocal !== "number") throw new ErrorApi("contexto", 502);
     return {

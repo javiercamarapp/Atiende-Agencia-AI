@@ -54,6 +54,30 @@ async function setup(esperaSegundos: number | null) {
 const textoSalida = (repo: Awaited<ReturnType<typeof setup>>["restaurantesRepo"]) => repo.getOutbox().map((o) => (o.payload as { body: string }).body);
 
 describe("webhook de WhatsApp de restaurantes con espera de rafagas", () => {
+  it("un solo numero nunca ocupa las 5 sesiones de base de la instancia, sumando lo que recibe y lo que responde", async () => {
+    const base = await buildTestDeps();
+    base.restaurantesRepo.seedWhatsAppBranchChannel(base.organizationId, base.propertyId, "pn-t7");
+    await base.restaurantesRepo.upsertWhatsAppAgentConfig(base.organizationId, null, { ...PM, replyDebounceSeconds: 3 });
+    let abiertas = 0;
+    let maximo = 0;
+    const engine: typeof base.deps.engine = {
+      withAppSession: async (claims, fn) => {
+        maximo = Math.max(maximo, (abiertas += 1));
+        try {
+          await new Promise((r) => setTimeout(r, 15));
+          return await base.deps.engine.withAppSession(claims, fn);
+        } finally {
+          abiertas -= 1;
+        }
+      },
+    };
+    const turnHandler: WhatsAppTurnHandler = { handleInboundMessage: async () => ({ reply: "ok", orderId: null, propertyId: null }) };
+    const app = buildApp({ ...base.deps, engine, turnHandler, esperarRafaga: async () => undefined });
+    const res = await Promise.all(Array.from({ length: 14 }, (_, i) => app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload(`wamid.${i}`, "Hola", `52199911110${String(i).padStart(2, "0")}`)))));
+    expect(res.every((r) => r.status === 200)).toBe(true);
+    expect(maximo).toBe(4);
+  });
+
   it("dos mensajes seguidos del mismo telefono: UNA respuesta, que ve los dos, tras esperar el tiempo configurado", async () => {
     const { app, vistos, esperas, liberar, enEspera, restaurantesRepo } = await setup(6);
     const primero = app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload("wamid.1", "Hola")));
@@ -160,28 +184,24 @@ describe("webhook de WhatsApp de restaurantes con espera de rafagas", () => {
     base.restaurantesRepo.seedWhatsAppBranchChannel(base.organizationId, base.propertyId, "pn-t7");
     await base.restaurantesRepo.upsertWhatsAppAgentConfig(base.organizationId, null, { ...PM, replyDebounceSeconds: 5 });
     const vistos: string[][] = [];
+    let caidas = 0;
     const handler: WhatsAppTurnHandler = {
       async handleInboundMessage({ messages }) {
         vistos.push(messages.map((m) => m.content));
+        if (vistos.length === 1) caidas = 2;
         return { reply: "ok", orderId: null, propertyId: null };
       },
     };
-    // Simula el ROLLBACK real de la fase B: el repo en memoria no revierte, asi que al fallar el commit se REPONE el estado que la fase A dejo confirmado
-    // (turno tomado por wamid.1). Sin liberarTurnoTrasFalloDeFaseB ese turno seguiria tomado y wamid.2 se absorberia sin respuesta.
+    // La base deja de responder justo despues del modelo: ni se guarda la respuesta ni se puede marcar el fallo. Sin liberarTurnoTrasFalloDeFaseB el turno seguiria tomado y wamid.2 se
+    // absorberia sin respuesta.
     const motor = base.deps.engine;
-    let sesiones = 0;
     const engine = Object.create(motor) as typeof motor;
-    engine.withAppSession = (async (ctx: unknown, fn: unknown) => {
-      sesiones += 1;
-      const fallaElCommit = sesiones === 2;
-      return await (motor.withAppSession as (c: unknown, f: unknown) => Promise<unknown>).call(motor, ctx, async (db: unknown) => {
-        const out = await (fn as (d: unknown) => Promise<unknown>)(db);
-        if (fallaElCommit) {
-          await base.restaurantesRepo.claimWhatsAppConversation(base.organizationId, actorHash("+5219991234567"), "wamid.1", 45);
-          throw new Error("COMMIT devolvio ROLLBACK");
-        }
-        return out;
-      });
+    engine.withAppSession = ((...a: Parameters<typeof motor.withAppSession>) => {
+      if (caidas > 0) {
+        caidas -= 1;
+        return Promise.reject(new Error("la base no responde"));
+      }
+      return motor.withAppSession(...a);
     }) as typeof motor.withAppSession;
     const app = buildApp({ ...base.deps, engine, turnHandler: handler, esperarRafaga: async () => undefined });
 
@@ -191,7 +211,6 @@ describe("webhook de WhatsApp de restaurantes con espera de rafagas", () => {
     await expect(base.restaurantesRepo.claimWhatsAppConversation(base.organizationId, actorHash("+5219991234567"), "wamid.probe", 45)).resolves.toBe(true);
     await base.restaurantesRepo.finishWhatsAppMessage(base.organizationId, "wamid.probe", actorHash("+5219991234567"), "processed", null);
 
-    sesiones = 10; // el resto de peticiones ya no simulan fallos
     const r2 = await app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload("wamid.2", "Quiero un pedido")));
     expect(r2.status).toBe(200);
     expect(vistos.at(-1)?.at(-1)).toBe("Quiero un pedido");

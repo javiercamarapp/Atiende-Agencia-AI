@@ -267,15 +267,15 @@ export class PostgresAgregadosRepository implements AgregadosRepository {
         [id, organizationId, actorUserId, actual.version],
       );
       if (!rows[0]) return perdida();
-      const aplicado = await this.db.query<{ id: string }>(
+      const aplicado = await this.db.query<{ id: string; por_transferencia: boolean | null }>(
         `update restaurantes.orders set items = coalesce(items, '[]'::jsonb) || $3::jsonb, total = total + $4
-         where id = $1 and organization_id = $2 and status = any($5::text[]) returning id;`,
+         where id = $1 and organization_id = $2 and status = any($5::text[]) returning id, payment_method = 'transferencia' as por_transferencia;`,
         [actual.orderId, organizationId, JSON.stringify(actual.itemsAdded), actual.totalAdded, [...ESTADOS_PEDIDO_AGREGABLES]],
       );
       // El pedido esta bloqueado y su estado se verifico arriba: no aplicar es una inconsistencia; el error revierte TODA la transaccion (solicitud incluida).
       if (!aplicado.rows[0]) throw new Error("agregados: no se pudo aplicar el agregado al pedido (se revierte la aceptacion)");
       await this.registrarEvento({ amendmentId: id, organizationId, propertyId: actual.propertyId, tipoEvento: "aceptado", actor, detalle: { totalAgregado: actual.totalAdded, version: actual.version } });
-      return { resultado: "aplicado", agregado: await releer() };
+      return { resultado: "aplicado", agregado: await releer(), ...(aplicado.rows[0].por_transferencia === true ? { transferenciaPorRevisar: true } : {}) };
     });
   }
 

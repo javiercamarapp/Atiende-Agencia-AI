@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { OrgAdminRepository } from "@atiende/db";
 import { jsonRequestInit } from "./fixtures.ts";
-import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
+import { CLAVE_SUPERADMIN, bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 
 const MOTIVO = "Cliente en mora de 90 dias, se suspende previa confirmacion del director.";
 type App = { request: (u: string, i?: RequestInit) => Response | Promise<Response> };
@@ -161,7 +161,7 @@ describe("gestion de organizaciones -- ciclo de vida", () => {
     const s = await seguridadSetup();
     const sa = await s.superadmin();
     const org = s.base.organizationId;
-    const enr = (await (await s.app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)))).json()) as { secreto: string };
+    const enr = (await (await s.app.request("/superadmin/mfa/enrolar", jsonRequestInit({ password: CLAVE_SUPERADMIN }, bearer(sa.token)))).json()) as { secreto: string };
     const ver = (await (await s.app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(enr.secreto, Date.now()) }, bearer(sa.token)))).json()) as { stepUpToken: string };
     const { accion } = (await (await solicitar(s.app, { tipo: "suspender", organizationId: org, motivo: MOTIVO }, bearer(sa.token))).json()) as { accion: Accion };
 
