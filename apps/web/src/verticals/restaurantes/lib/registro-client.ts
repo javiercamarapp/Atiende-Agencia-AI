@@ -1,4 +1,7 @@
 // Cliente del registro autoservicio de restaurantes (apps/api/src/routes/registro-restaurantes.ts, migracion 0077). Sin sesion.
+import { resolverReto } from "./reto-registro.ts";
+import type { RetoRegistro, RetoResuelto } from "./reto-registro.ts";
+
 export interface RegistroEstado {
   readonly disponible: boolean;
   readonly google: boolean;
@@ -27,6 +30,7 @@ export class RegistroError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code: string | null = null,
   ) {
     super(message);
     this.name = "RegistroError";
@@ -34,9 +38,9 @@ export class RegistroError extends Error {
 }
 
 async function mensajeDeError(res: Response, porOmision: string): Promise<RegistroError> {
-  const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
+  const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
   const message = body && typeof body.message === "string" && body.message ? body.message : porOmision;
-  return new RegistroError(res.status, message);
+  return new RegistroError(res.status, message, body && typeof body.code === "string" ? body.code : null);
 }
 
 export async function fetchRegistroEstado(fetchImpl: typeof fetch, apiBaseUrl: string): Promise<RegistroEstado> {
@@ -45,8 +49,26 @@ export async function fetchRegistroEstado(fetchImpl: typeof fetch, apiBaseUrl: s
   return (await res.json()) as RegistroEstado;
 }
 
+/** Pide el reto del registro y lo resuelve. La pantalla lo adelanta mientras la persona escribe; cada uno sirve para un envío. */
+export async function prepararReto(fetchImpl: typeof fetch, apiBaseUrl: string): Promise<RetoResuelto> {
+  const res = await fetchImpl(`${apiBaseUrl}/auth/registro/restaurantes/reto`);
+  if (!res.ok) throw await mensajeDeError(res, "No se pudo iniciar el registro. Intenta de nuevo.");
+  return resolverReto((await res.json()) as RetoRegistro);
+}
+
+/** Envía con el reto adelantado; si ya no sirve (venció o se usó) prepara otro y repite una sola vez. */
+export async function iniciarRegistroConReto(fetchImpl: typeof fetch, apiBaseUrl: string, input: RegistroInput, adelantado: Promise<RetoResuelto> | null): Promise<{ readonly url: string | null }> {
+  const listo = await (adelantado ?? prepararReto(fetchImpl, apiBaseUrl)).catch(() => prepararReto(fetchImpl, apiBaseUrl));
+  try {
+    return await iniciarRegistro(fetchImpl, apiBaseUrl, { ...input, reto: listo });
+  } catch (err) {
+    if (!(err instanceof RegistroError) || err.code !== "reto_invalido") throw err;
+    return iniciarRegistro(fetchImpl, apiBaseUrl, { ...input, reto: await prepararReto(fetchImpl, apiBaseUrl) });
+  }
+}
+
 /** metodo 'correo': resuelve `{ url: null }` (revisa tu correo). metodo 'google': `{ url }` a la que hay que navegar. */
-export async function iniciarRegistro(fetchImpl: typeof fetch, apiBaseUrl: string, input: RegistroInput): Promise<{ readonly url: string | null }> {
+async function iniciarRegistro(fetchImpl: typeof fetch, apiBaseUrl: string, input: RegistroInput & { readonly reto: RetoResuelto }): Promise<{ readonly url: string | null }> {
   const res = await fetchImpl(`${apiBaseUrl}/auth/registro/restaurantes/iniciar`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
