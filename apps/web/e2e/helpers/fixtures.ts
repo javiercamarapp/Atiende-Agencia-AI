@@ -26,6 +26,8 @@ function escenarioUnico(info: TestInfo): string {
   return `w${info.workerIndex}${info.testId.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 12)}${azar}`;
 }
 
+export const MARCA_DE_ENTRADA = `if (location.pathname.endsWith("/auth/google/callback")) localStorage.setItem("atiende.entrada.pedida", String(Date.now() + 1_800_000));`;
+
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern -- Playwright exige la forma desestructurada aunque no se use ninguna fixture
   mock: async ({}, use, info) => {
@@ -50,6 +52,8 @@ export const test = base.extend<Fixtures>({
       const persona = objetivo === "superadmin" ? SUPERADMIN : personaDe(objetivo, rol);
       // Cualquier vertical valida sirve de puente para el superadmin: la SPA lo manda a /superadmin.
       const puente = objetivo === "superadmin" ? "restaurantes" : objetivo;
+      // Como si el acceso se hubiera pedido en este navegador: sin la marca la pantalla pregunta antes de abrir la cuenta.
+      await page.addInitScript(MARCA_DE_ENTRADA);
       await page.goto(`/${puente}/auth/google/callback?code=${encodeURIComponent(mock.codigoLogin(persona.id))}`);
       await page.waitForURL((url) => !url.pathname.includes("/auth/google/callback"), { timeout: 15_000 });
       // Hasta que el shell REAL pinto (menu lateral en escritorio, barra inferior en movil; sesion y sucursales ya cargadas): si no, una falla

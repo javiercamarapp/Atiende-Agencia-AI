@@ -1,7 +1,7 @@
 // Viaje completo ENCADENADO de un dia de restaurante, con DOS sesiones (owner y repartidor) contra el mismo escenario del mock:
 // owner crea un producto -> toma el pedido nuevo (preparando) -> asigna repartidor -> el repartidor (otra
 // sesion) lo marca en camino y entregado -> el owner lo ve en Historial -> consulta el Copiloto -> cierra sesion.
-import { expect, test } from "../../helpers/fixtures.ts";
+import { expect, MARCA_DE_ENTRADA, test } from "../../helpers/fixtures.ts";
 import type { Page } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir, BASE } from "../../helpers/recorrido.ts";
 import { personaDe } from "../../mock-api/personas.ts";
@@ -48,6 +48,7 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
     try {
       const otra = await contexto.newPage();
       const persona = personaDe("restaurantes", "repartidor");
+      await otra.addInitScript(MARCA_DE_ENTRADA);
       await otra.goto(`/restaurantes/auth/google/callback?code=${encodeURIComponent(mock.codigoLogin(persona.id))}`);
       await expect(otra.getByRole("heading", { name: "Mis entregas" })).toBeVisible();
       await expect(otra).toHaveURL(new RegExp(`${BASE}/repartidor$`));
