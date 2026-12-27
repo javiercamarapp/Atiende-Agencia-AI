@@ -74,7 +74,9 @@ describe("<CfoResumen /> · con datos", () => {
     for (const k of kpis) {
       const sem = k.querySelector("[data-testid=semaforo]");
       if (sem) expect(sem.textContent!.length, k.getAttribute("data-kpi")!).toBeGreaterThan(0);
-      expect(k.querySelector("[data-testid=kpi-variacion]")!.textContent!.length).toBeGreaterThan(0);
+      // El margen no trae comparación aquí (vive en Estado de resultados): no dice «sin comparación».
+      if (k.getAttribute("data-kpi") === "margen_contribucion") expect(k.querySelector("[data-testid=kpi-variacion]")).toBeNull();
+      else expect(k.querySelector("[data-testid=kpi-variacion]")!.textContent!.length).toBeGreaterThan(0);
     }
     const chips = qa("[data-testid=chip-confianza]");
     expect(chips.length).toBeGreaterThan(0);

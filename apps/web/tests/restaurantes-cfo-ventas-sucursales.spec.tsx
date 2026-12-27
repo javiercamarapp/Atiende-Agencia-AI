@@ -141,7 +141,7 @@ describe("<CfoVentas />", () => {
     await pintar(CfoVentas, crearApiCfo(), { abrirPedidos: abrir });
     await listo();
     click(boton("Ver los pedidos del periodo"));
-    expect(abrir).toHaveBeenLastCalledWith({});
+    expect(abrir).toHaveBeenLastCalledWith({ es_venta: true });
     click(boton("Ver pedidos con descuento"));
     expect(abrir).toHaveBeenLastCalledWith({ con_descuento: true });
     click(boton("Ver pedidos de compensación"));
@@ -152,12 +152,12 @@ describe("<CfoVentas />", () => {
     expect(abrir).toHaveBeenLastCalledWith({ status: "no_recogido" });
     const canal = base.porCanal[0]!;
     click(boton(`Ver pedidos de ${canal.canal === "domicilio" ? "Domicilio" : "Para recoger"} · ${{ web: "En línea", voice: "Voz", whatsapp: "WhatsApp", admin: "Equipo", llamada: "Teléfono (equipo)", mostrador: "Mostrador", whatsapp_manual: "WhatsApp (equipo)", importado: "Antes de Atiende" }[canal.source]}`));
-    expect(abrir).toHaveBeenLastCalledWith({ canal: canal.canal, source: canal.source });
+    expect(abrir).toHaveBeenLastCalledWith({ es_venta: true, canal: canal.canal, source: canal.source });
     const pico = base.heatmap.reduce((m, c) => (c.netaCentavos > m.netaCentavos ? c : m));
     click(qa("button").find((b) => b.getAttribute("aria-label")?.startsWith("Ver pedidos de la hora pico"))!);
-    expect(abrir).toHaveBeenLastCalledWith({ dow_negocio: pico.dow, hora_local: pico.hora });
+    expect(abrir).toHaveBeenLastCalledWith({ es_venta: true, dow_negocio: pico.dow, hora_local: pico.hora });
     click(boton("Ver pedidos pagados con tarjeta"));
-    expect(abrir).toHaveBeenLastCalledWith({ payment_method: "tarjeta" });
+    expect(abrir).toHaveBeenLastCalledWith({ es_venta: true, payment_method: "tarjeta" });
   });
 
   it("vista «Por sucursal»: barras agrupadas neta/bruta y cascada por sucursal con total, null como «—»", async () => {

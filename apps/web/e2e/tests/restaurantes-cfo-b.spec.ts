@@ -90,7 +90,7 @@ test.describe("restaurantes CFO B @humo", () => {
     await dialogo.getByRole("button", { name: "Revisar vista previa" }).click();
     const previa = dialogo.getByTestId("sr-vista-previa");
     await expect(previa).toContainText("renglones aceptados y 0 rechazados");
-    await expect(previa).toContainText("Alias de columnas inferidos");
+    await expect(previa).toContainText("Revisa que cada columna corresponda");
     // La vista previa no escribe: solo existe la petición de vista previa, ninguna de importación.
     const peticiones = await mock.buscar({ metodo: "POST", ruta: "/softrestaurant/importar" });
     expect(peticiones.filter((r) => !r.ruta.includes("vista-previa"))).toHaveLength(0);

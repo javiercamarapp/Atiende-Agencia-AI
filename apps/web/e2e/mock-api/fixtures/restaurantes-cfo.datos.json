@@ -11988,6 +11988,21 @@
           "valor": 6.3,
           "confianza": "medido",
           "fuente": "cfo_ventas_diarias"
+        },
+        "entregaPromedioMin": {
+          "valor": 44.9,
+          "confianza": "medido",
+          "fuente": "cfo_ventas_diarias"
+        },
+        "entregaP90Min": {
+          "valor": 58,
+          "confianza": "medido",
+          "fuente": "cfo_entregas_percentiles"
+        },
+        "costoPorPedidoAgente": {
+          "valor": 483,
+          "confianza": "medido",
+          "fuente": "formula:costo_agente/pedidos_agente"
         }
       },
       "noAsignado": {
@@ -12189,6 +12204,21 @@
           "valor": 6.9,
           "confianza": "medido",
           "fuente": "cfo_ventas_diarias"
+        },
+        "entregaPromedioMin": {
+          "valor": 44.5,
+          "confianza": "medido",
+          "fuente": "cfo_ventas_diarias"
+        },
+        "entregaP90Min": {
+          "valor": 58,
+          "confianza": "medido",
+          "fuente": "cfo_entregas_percentiles"
+        },
+        "costoPorPedidoAgente": {
+          "valor": 470,
+          "confianza": "medido",
+          "fuente": "formula:costo_agente/pedidos_agente"
         }
       },
       "noAsignado": null,
@@ -12329,6 +12359,21 @@
           "valor": 5.6,
           "confianza": "medido",
           "fuente": "cfo_ventas_diarias"
+        },
+        "entregaPromedioMin": {
+          "valor": 45.1,
+          "confianza": "medido",
+          "fuente": "cfo_ventas_diarias"
+        },
+        "entregaP90Min": {
+          "valor": 58,
+          "confianza": "medido",
+          "fuente": "cfo_entregas_percentiles"
+        },
+        "costoPorPedidoAgente": {
+          "valor": 488,
+          "confianza": "medido",
+          "fuente": "formula:costo_agente/pedidos_agente"
         }
       },
       "noAsignado": null,
@@ -12469,6 +12514,21 @@
           "valor": 10,
           "confianza": "medido",
           "fuente": "cfo_ventas_diarias"
+        },
+        "entregaPromedioMin": {
+          "valor": null,
+          "confianza": "sin_dato",
+          "fuente": "cfo_ventas_diarias"
+        },
+        "entregaP90Min": {
+          "valor": 58,
+          "confianza": "medido",
+          "fuente": "cfo_entregas_percentiles"
+        },
+        "costoPorPedidoAgente": {
+          "valor": 451,
+          "confianza": "medido",
+          "fuente": "formula:costo_agente/pedidos_agente"
         }
       },
       "noAsignado": null,
@@ -12664,6 +12724,21 @@
           "valor": 6.8,
           "confianza": "medido",
           "fuente": "cfo_ventas_diarias"
+        },
+        "entregaPromedioMin": {
+          "valor": 44.6,
+          "confianza": "medido",
+          "fuente": "cfo_ventas_diarias"
+        },
+        "entregaP90Min": {
+          "valor": 58,
+          "confianza": "medido",
+          "fuente": "cfo_entregas_percentiles"
+        },
+        "costoPorPedidoAgente": {
+          "valor": 476,
+          "confianza": "medido",
+          "fuente": "formula:costo_agente/pedidos_agente"
         }
       },
       "noAsignado": null,

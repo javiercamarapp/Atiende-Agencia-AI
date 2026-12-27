@@ -45,6 +45,16 @@ describe("<CfoClientes />", () => {
     expect(b.qa("details[data-testid=tabla-datos-grafica]").length).toBeGreaterThanOrEqual(3);
   });
 
+  it("la recompra acumulada solo suma meses con la ventana cumplida: nunca supera a los meses que la forman", async () => {
+    const base = await respuestaBase<ClientesVista>("/clientes");
+    const v = (con: number, observables: number) => ({ con, observables, pct: { ...base.cohortes[0]!.recompra90.pct, valor: observables === 0 ? null : Math.round((con / observables) * 1000) / 10 } });
+    const mes = (mesCohorte: string, clientes: number, r90: ReturnType<typeof v>) => ({ propertyId: null, mesCohorte, clientes, recompra30: v(0, clientes), recompra60: v(0, clientes), recompra90: r90 });
+    const cohortes = [mes("2026-05-01", 1193, v(1118, 1193)), mes("2026-06-01", 222, v(178, 222)), mes("2026-07-01", 107, v(103, 0))];
+    await b.pintar(CfoClientes, crearApiCfo({ "GET /clientes": { status: 200, cuerpo: { ...base, cohortes } } }));
+    await listo();
+    expect(b.q("[data-testid=recompra-acumulada]")!.textContent).toContain("91.6 %");
+  });
+
   it("churn sin base de activos al inicio se dice «—» con su razón, no 0 %", async () => {
     await b.pintar(CfoClientes, crearApiCfo());
     await listo();

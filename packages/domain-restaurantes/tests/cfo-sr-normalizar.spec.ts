@@ -12,8 +12,7 @@ const T2 = SUCURSALES_PM_SINTETICAS[1]!;
 describe("los alias están marcados como INFERIDOS", () => {
   it("la constante exportada lo declara", () => {
     expect(ALIAS_SR_INFERIDOS.inferidos).toBe(true);
-    expect(ALIAS_SR_INFERIDOS.aviso).toContain("inferidos");
-    expect(ALIAS_SR_INFERIDOS.aviso).toContain("export real");
+    expect(ALIAS_SR_INFERIDOS.aviso).toContain("Revisa que cada columna corresponda");
   });
   it("cubre los alias pedidos: folio/cuenta/ticket, fechas, servicio, total/importe, subtotal, descuento, propina, forma de pago, cancelada/estatus, impuesto/IVA", () => {
     const c = ALIAS_SR_INFERIDOS.cuentas;

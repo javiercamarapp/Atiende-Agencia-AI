@@ -125,7 +125,8 @@ describe("registro de pestañas y enlaces de «Lo más importante»", () => {
     expect(PAGINAS_CFO.map((p) => p.slug)).toEqual(["resumen", "ventas", "sucursales", "estado-resultados", "clientes", "analisis-clientes", "platillos", "patrones", "operacion", "softrestaurant"]);
     expect(new Set(PAGINAS_CFO.map((p) => p.slug)).size).toBe(PAGINAS_CFO.length);
     // Análisis de clientes (Fase A) todavía no exporta: la vista `analisis_clientes` del exportador queda para una fase posterior (se oculta el botón).
-    for (const p of PAGINAS_CFO) if (p.slug === "analisis-clientes") expect(p.vistaExportacion, p.slug).toBeNull();
+    // Patrones no está en ningún formato del reporte.
+    for (const p of PAGINAS_CFO) if (p.slug === "analisis-clientes" || p.slug === "patrones") expect(p.vistaExportacion, p.slug).toBeNull();
     else expect(p.vistaExportacion, p.slug).not.toBeNull();
   });
   it("enlaza a una pestaña existente con la sucursal, el rango y el filtro de pedidos de la acción", () => {
