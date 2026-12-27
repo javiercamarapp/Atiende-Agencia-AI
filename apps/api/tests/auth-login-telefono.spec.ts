@@ -446,7 +446,10 @@ describe("alta del telefono por el encargado/admin", () => {
 
   it("el encargado (staff) tambien puede registrar; un repartidor NO (403)", async () => {
     const { ctx, app } = await ctxAdmin();
-    const chofer = ctx.staff.repartidor.id;
+    const chofer = randomUUID();
+    const core = ctx.deps.coreRepo as unknown as import("@atiende/db").InMemoryCoreRepository;
+    core.addStaff({ id: chofer, email: "chofer-a@correo.mx", fullName: "Chofer A", passwordHash: null, createdVia: "seed", emailVerifiedAt: null });
+    core.addMembership({ userId: chofer, organizationId: ctx.organizationId, platformRole: "member", verticalRole: "repartidor", propertyIds: [ctx.propertyIdA] });
     const ok = await app.request(url(ctx.propertyIdA, `miembros/${chofer}/telefono-acceso`), authedJson(ctx.staff.staffSucursalA.token, { telefono: "9997778899" }, "PUT"));
     expect(ok.status).toBe(200);
     const no = await app.request(url(ctx.propertyIdA, `miembros/${chofer}/telefono-acceso`), authedJson(ctx.staff.repartidor.token, { telefono: "9997778898" }, "PUT"));

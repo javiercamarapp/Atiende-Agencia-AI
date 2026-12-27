@@ -39,7 +39,10 @@ describe("bandeja y detalle", () => {
     expect(r.status).toBe(200);
     const body = await r.json();
     expect(body).toMatchObject({ disponible: true, total: 1, cobertura: { sinCobertura: true } });
-    expect(body.items[0]).toMatchObject({ canal: "whatsapp", estado: "agente", telefono: "+5219990000001", escalacion: null });
+    expect(body.items[0]).toMatchObject({ canal: "whatsapp", estado: "agente", telefono: "*********0001", escalacion: null });
+    // El dueño lo ve completo; el mostrador, solo mientras la conversacion espera o tiene a una persona.
+    const dueno = (await (await app.request(`${base}/conversaciones`, authedGet(ctx.staff.owner.token))).json()) as { items: { telefono: string }[] };
+    expect(dueno.items[0]!.telefono).toBe("+5219990000001");
   });
 
   it("el repartidor y otra organizacion no entran; una sucursal fuera del alcance del staff tampoco", async () => {

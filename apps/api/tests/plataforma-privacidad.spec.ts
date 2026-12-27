@@ -5,7 +5,7 @@
 // (disponible:false / 503, nunca un 500).
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { InMemoryPlataformaPrivacidadRepository, PostgresPlataformaPrivacidadRepository } from "@atiende/db";
+import { InMemoryCoreRepository, InMemoryPlataformaPrivacidadRepository, PostgresPlataformaPrivacidadRepository } from "@atiende/db";
 import type { ArcoRequestRow } from "@atiende/db";
 import { signAccessToken } from "@atiende/core-auth";
 import { buildApp } from "../src/app.ts";
@@ -51,6 +51,9 @@ async function construir(opciones: { migrado?: boolean; sinRepo?: boolean } = {}
   const admin = randomUUID();
   const member = randomUUID();
   repo.seedOrgAdmin(orgA, admin);
+  const core = deps.coreRepo as InMemoryCoreRepository;
+  core.addMembership({ userId: admin, organizationId: orgA, platformRole: "admin", verticalRole: "admin", propertyIds: null });
+  core.addMembership({ userId: member, organizationId: orgA, platformRole: "member", verticalRole: "staff", propertyIds: null });
   const adminB = randomUUID();
   repo.seedOrgAdmin(ORG_B, adminB);
   const adminToken = await tokenOrg(admin);
@@ -328,6 +331,7 @@ describe("aviso de privacidad versionado", () => {
     const t = await construir();
     const admin2 = randomUUID();
     t.repo.seedOrgAdmin(t.orgA, admin2);
+    (t.deps.coreRepo as InMemoryCoreRepository).addMembership({ userId: admin2, organizationId: t.orgA, platformRole: "admin", verticalRole: "admin", propertyIds: null });
     const token2 = await t.tokenOrg(admin2);
     await t.send("POST", "/v1/privacidad/avisos", t.adminToken, t.admin, aviso);
     await t.send("POST", "/v1/privacidad/avisos", t.adminToken, t.admin, aviso);
