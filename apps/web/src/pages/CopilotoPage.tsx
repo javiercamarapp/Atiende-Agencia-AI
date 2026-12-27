@@ -4,7 +4,7 @@
 // El nombre de la pagina lo pinta la barra superior del shell; el h1 visible ("Pregúntale a tus datos") es el de la portada.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Lock, Sparkles } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Callout, ChatDatosShell, EstadoCargando, EstadoError, EstadoVacio, useBarraDeConsola, useIdiomaCopiloto } from "@atiende/ui";
 import type { CopilotoTransporte } from "@atiende/ui";
 import { configEnIdioma } from "../lib/copiloto/config/idioma.ts";
@@ -120,7 +120,7 @@ export function CopilotoPage({ config: configEs, transporte, consultarEstado, pr
     return (
       <div className="p-4">
         <EstadoVacio
-          icon={Sparkles}
+          imagen="conversacion"
           titulo={t("paginaProntoTitulo")}
           mensaje={t("paginaProntoMensaje")}
         />
