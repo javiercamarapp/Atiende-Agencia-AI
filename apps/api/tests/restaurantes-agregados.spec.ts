@@ -51,7 +51,7 @@ describe("GET .../admin/agregados", () => {
     expect(body.agregados[0]).toMatchObject({
       id: s.id, estado: "pendiente", estadoEfectivo: "pendiente", canal: "whatsapp", sla: { nivel: "en_tiempo" },
       pedido: { numero: 101, estado: "preparando", yaEnCocina: true, total: 100, renglones: [{ nombre: "Taco de pastor", cantidad: 4 }] },
-      agregado: { total: 90, nuevoTotal: 190, nota: "bien fría", renglones: [{ nombre: "Coca-Cola", cantidad: 2, precio: 45, subtotal: 90 }] },
+      agregado: { total: 90, nuevoTotal: 190, nota: "bien fría", renglones: [{ productoId: expect.any(String), nombre: "Coca-Cola", cantidad: 2, precio: 45, subtotal: 90 }] },
       cliente: { nombre: "Ana Pech", telefono: "9995550101" },
     });
   });

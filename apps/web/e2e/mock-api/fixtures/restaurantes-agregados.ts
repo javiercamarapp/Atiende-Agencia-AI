@@ -19,7 +19,7 @@ function tarjeta(n: number, extra: Partial<TarjetaAgregado> & { pedidoEstado?: s
   return {
     id: uuid(n), propertyId: uuid(0), sucursal: "Centro", canal: "whatsapp", estado: "pendiente", estadoEfectivo: "pendiente", sla: { segundosEspera: 0, nivel: "en_tiempo", segundosParaSiguienteUmbral: 600 },
     pedido: { id: uuid(100 + n), numero: 200 + n, estado: extra.pedidoEstado ?? "preparando", yaEnCocina: extra.yaEnCocina ?? true, creadoEn: new Date(ahora - 12 * MIN).toISOString(), renglones: [{ nombre: "Taco de pastor", cantidad: 4 }], total: 100 },
-    agregado: { renglones: [{ nombre: "Coca-Cola", cantidad: 2, precio: 45, subtotal: 90 }], total: 90, nuevoTotal: 190, nota: null, version: 1 },
+    agregado: { renglones: [{ productoId: "p-2", nombre: "Coca-Cola", cantidad: 2, precio: 45, subtotal: 90 }], total: 90, nuevoTotal: 190, nota: null, version: 1 },
     cliente: { nombre: "Ana R.", telefono: "9995550101" }, solicitadoEn: new Date(ahora).toISOString(), vistoEn: null, resueltoEn: null, resueltoPor: null, motivoRechazo: null, notaRechazo: null, escalamiento: 0,
     ...extra,
   } as TarjetaAgregado;

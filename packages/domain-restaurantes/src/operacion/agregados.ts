@@ -8,6 +8,8 @@ export type MotivoRechazoAgregadoWire = "ya_salio_de_cocina" | "producto_agotado
 export const MOTIVOS_RECHAZO_AGREGADO_WIRE: readonly MotivoRechazoAgregadoWire[] = ["ya_salio_de_cocina", "producto_agotado", "pedido_en_reparto", "fuera_de_horario", "otro"];
 
 export interface RenglonAgregadoWire {
+  /** Id del producto del catálogo, para poner su foto. Ausente en respuestas de un servidor anterior. */
+  readonly productoId?: string;
   readonly nombre: string;
   readonly cantidad: number;
   readonly precio: number;
