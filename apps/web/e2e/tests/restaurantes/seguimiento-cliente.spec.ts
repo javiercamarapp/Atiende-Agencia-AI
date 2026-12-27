@@ -52,6 +52,7 @@ test.describe("página del cliente", () => {
     { momento: "camino", titulo: "Ramón lleva tu pedido", texto: "Ubicación de hace", actual: "En camino" },
     { momento: "preparando", titulo: "Estamos preparando tu pedido", texto: "cuando salga del restaurante", actual: "Preparando" },
     { momento: "singps", titulo: "Ramón lleva tu pedido", texto: "Su ubicación no está disponible", actual: "En camino" },
+    { momento: "otra", titulo: "Ramón lleva tu pedido", texto: "Tu repartidor está haciendo otra entrega", actual: "En camino" },
     { momento: "retraso", titulo: "Ramón lleva tu pedido", texto: "Va con retraso", actual: "En camino" },
     { momento: "problema", titulo: "Estamos revisando tu entrega", texto: "el restaurante ya lo está viendo", actual: "En camino" },
     { momento: "demo", titulo: "Ramón lleva tu pedido", texto: "Recorrido de demostración", actual: "En camino" },

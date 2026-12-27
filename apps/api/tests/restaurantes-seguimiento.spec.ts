@@ -21,7 +21,7 @@ const CRUDO: SeguimientoCrudo = {
   venceAt: "2026-12-28T00:00:00Z",
   sucursal: { lat: 20.97, lng: -89.62 },
   destino: { lat: 20.98, lng: -89.61, aproximado: false },
-  viajeDirecto: true,
+  otraEntrega: false,
   repartidor: { nombre: "Ramiro", ubicacion: { lat: 20.975, lng: -89.615, rumbo: 45, recordedAt: "2026-12-27T18:25:00Z", antiguedadS: 12 } },
 };
 
@@ -95,7 +95,7 @@ describe("lectura publica", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     expect(r.headers.get("x-robots-tag")).toContain("noindex");
     const cuerpo = (await r.json()) as Record<string, unknown>;
-    expect(Object.keys(cuerpo).sort()).toEqual(["conProblema", "demostracion", "destino", "llegadaEstimadaAt", "paso", "recibidoAt", "repartidor", "restaurante", "salioAt", "sucursal", "sucursalNombre", "venceAt", "viajeDirecto"]);
+    expect(Object.keys(cuerpo).sort()).toEqual(["conProblema", "demostracion", "destino", "llegadaEstimadaAt", "otraEntrega", "paso", "recibidoAt", "repartidor", "restaurante", "salioAt", "sucursal", "sucursalNombre", "venceAt"]);
     expect(cuerpo.repartidor).toEqual({ nombre: "Ramiro", ubicacion: { lat: 20.975, lng: -89.615, rumbo: 45, recordedAt: "2026-12-27T18:25:00Z", antiguedadS: 12 } });
     expect(cuerpo.demostracion).toBe(false);
     expect(JSON.stringify(cuerpo)).not.toMatch(new RegExp(`${PEDIDO}|Privada|9991234567`));
@@ -107,6 +107,19 @@ describe("lectura publica", () => {
     expect(((await (await abrir(CODIGO)).json()) as { repartidor: unknown }).repartidor).toBeNull();
     mapas.seguimientos.set(huellaSeguimiento(CODIGO), { ...CRUDO, conProblema: true });
     expect(((await (await abrir(CODIGO)).json()) as { repartidor: unknown }).repartidor).toBeNull();
+  });
+
+  it("mientras hace otra entrega: conserva paso, hora y nombre, y no sale nada de la posicion aunque la base la mandara", async () => {
+    const { mapas, abrir } = await montar();
+    const hora = "2026-12-27T18:45:00Z";
+    mapas.seguimientos.set(huellaSeguimiento(CODIGO), { ...CRUDO, llegadaEstimadaAt: hora, otraEntrega: true });
+    const texto = await (await abrir(CODIGO)).text();
+    expect(JSON.parse(texto)).toMatchObject({ paso: "en_camino", llegadaEstimadaAt: hora, otraEntrega: true, repartidor: { nombre: "Ramiro", ubicacion: null }, demostracion: false });
+    expect(texto).not.toMatch(/20\.975|89\.615|rumbo|recordedAt|antiguedad/);
+    // Falla cerrada: sin el dato expreso de la base tampoco sale.
+    const { otraEntrega: _, ...sinDato } = CRUDO;
+    mapas.seguimientos.set(huellaSeguimiento(CODIGO), sinDato as SeguimientoCrudo);
+    expect(await (await abrir(CODIGO)).json()).toMatchObject({ otraEntrega: true, repartidor: { ubicacion: null } });
   });
 
   it("mal formado, inexistente y vencido o revocado responden byte por byte lo mismo", async () => {
@@ -169,6 +182,21 @@ describe("recorridos de demostracion", () => {
     expect(await (await app.request(`${base}/en-vivo`, authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: true, ...mapas.enVivo });
     expect(mapas.ubicaciones).toHaveLength(0);
     expect(new Set(mapas.llamadas.map((l) => l.metodo))).toEqual(new Set(["operacionEnVivo", "pedidosDeDemostracion", "resumenEnVivo"]));
+  });
+});
+
+describe("cuenta de demostracion con varias entregas", () => {
+  const CODIGO = "D".repeat(32);
+  const demo = { ...CRUDO, interno: { orderId: PEDIDO, esDemo: true }, llegadaEstimadaAt: "2026-12-27T18:45:00Z", repartidor: { nombre: "Ramiro", ubicacion: null } };
+
+  it("la siguiente parada ve la moto calculada; la que espera, no: ni posicion ni horas del recorrido", async () => {
+    const { mapas, abrir } = await montar({ demo: true });
+    mapas.seguimientos.set(huellaSeguimiento(CODIGO), demo);
+    const siguiente = (await (await abrir(CODIGO)).json()) as { repartidor: { ubicacion: unknown } };
+    expect(siguiente).toMatchObject({ demostracion: true, otraEntrega: false });
+    expect(siguiente.repartidor.ubicacion).not.toBeNull();
+    mapas.seguimientos.set(huellaSeguimiento(CODIGO), { ...demo, otraEntrega: true });
+    expect(await (await abrir(CODIGO)).json()).toMatchObject({ demostracion: true, otraEntrega: true, salioAt: CRUDO.salioAt, llegadaEstimadaAt: demo.llegadaEstimadaAt, repartidor: { nombre: "Ramiro", ubicacion: null } });
   });
 });
 

@@ -5,7 +5,7 @@ import { errorApi } from "./operacion-comun.ts";
 const EQUIPO = "/v1/restaurantes/:id/admin/mapas/pedidos/:orderId/seguimiento";
 const GESTION = ["owner", "admin", "staff"] as const;
 const enMinutos = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
-export const codigoDePrueba = (momento: "recibido" | "preparando" | "camino" | "singps" | "retraso" | "problema" | "demo"): string => momento.padEnd(32, "0");
+export const codigoDePrueba = (momento: "recibido" | "preparando" | "camino" | "singps" | "retraso" | "problema" | "demo" | "otra"): string => momento.padEnd(32, "0");
 export const CODIGO_NUEVO = codigoDePrueba("camino");
 
 function publico(momento: string) {
@@ -21,8 +21,8 @@ function publico(momento: string) {
     venceAt: enMinutos(300),
     sucursal: { lat: 20.9671, lng: -89.6237 },
     destino: { lat: 20.9815, lng: -89.6071, aproximado: false },
-    viajeDirecto: momento !== "retraso",
-    repartidor: enCamino ? { nombre: "Ramón", ubicacion: momento === "singps" ? null : { lat: 20.9742, lng: -89.6155, rumbo: 40, recordedAt: enMinutos(-0.2), antiguedadS: 12 } } : null,
+    otraEntrega: momento === "otra",
+    repartidor: enCamino ? { nombre: "Ramón", ubicacion: ["singps", "otra"].includes(momento) ? null : { lat: 20.9742, lng: -89.6155, rumbo: 40, recordedAt: enMinutos(-0.2), antiguedadS: 12 } } : null,
     demostracion: momento === "demo",
   };
 }
@@ -30,7 +30,7 @@ function publico(momento: string) {
 export const rutasSeguimiento: readonly Ruta[] = [
   { metodo: "POST", patron: "/v1/seguimiento", publica: true, manejador: (p) => {
       const momento = String((p.cuerpo as { codigo?: unknown } | null)?.codigo ?? "").replace(/0+$/, "");
-      if (!["recibido", "preparando", "camino", "singps", "retraso", "problema", "demo"].includes(momento)) return errorApi(404, "not_found", "Este enlace de seguimiento no está disponible.");
+      if (!["recibido", "preparando", "camino", "singps", "retraso", "problema", "demo", "otra"].includes(momento)) return errorApi(404, "not_found", "Este enlace de seguimiento no está disponible.");
       return publico(momento);
     } },
   { metodo: "GET", patron: EQUIPO, roles: GESTION, manejador: (p) => {

@@ -13,12 +13,12 @@ import { geometria } from "../src/verticals/restaurantes/pages/EnVivo.tsx";
 const AHORA = Date.parse("2026-12-27T20:00:00Z");
 const S: Seguimiento = {
   restaurante: "Prueba", sucursalNombre: null, paso: "en_camino", conProblema: false, recibidoAt: "2026-12-27T19:20:00Z", salioAt: "2026-12-27T19:50:00Z", llegadaEstimadaAt: null, venceAt: "2026-12-28T01:00:00Z",
-  sucursal: { lat: 20.97, lng: -89.62 }, destino: { lat: 20.98, lng: -89.61, aproximado: true }, viajeDirecto: true,
+  sucursal: { lat: 20.97, lng: -89.62 }, destino: { lat: 20.98, lng: -89.61, aproximado: true }, otraEntrega: false,
   repartidor: { nombre: "Ramiro", ubicacion: { lat: 20.975, lng: -89.615, rumbo: 40, recordedAt: "2026-12-27T19:59:50Z", antiguedadS: 10 } }, demostracion: false,
 };
 
 describe("llegada", () => {
-  it("por la ruta solo con viaje directo y posición reciente", () => {
+  it("por la ruta solo con posición reciente", () => {
     const exacto = { ...S, destino: { lat: 20.98, lng: -89.61, aproximado: false } };
     expect(llegadaDe(exacto, 290, AHORA)).toEqual({ tipo: "minutos", minutos: 5 });
     // Los segundos se cuentan desde el aviso del GPS, no desde que se abre la página.
@@ -28,7 +28,10 @@ describe("llegada", () => {
     expect(geometriaSeguimiento(exacto, { domicilio: "", repartidor: "" }, true).puntos.at(-1)).toMatchObject({ id: "repartidor", desactualizado: true });
     // El centro de la colonia no es su puerta.
     expect(llegadaDe(S, 290, AHORA)).toEqual({ tipo: "sin_dato" });
-    expect(llegadaDe({ ...exacto, viajeDirecto: false }, 290, AHORA)).toEqual({ tipo: "sin_dato" });
+    // Mientras hace otra entrega no llega posición: queda la hora prometida.
+    const otra = { ...exacto, otraEntrega: true, llegadaEstimadaAt: "2026-12-27T20:10:00Z", repartidor: { nombre: "R", ubicacion: null } };
+    expect(llegadaDe(otra, 290, AHORA).tipo).toBe("hora");
+    expect(geometriaSeguimiento(otra, { domicilio: "", repartidor: "" })).toMatchObject({ puntos: [{ id: "restaurante" }, { id: "domicilio" }], lineas: [] });
     const vieja = { ...exacto, repartidor: { nombre: "R", ubicacion: { ...S.repartidor!.ubicacion!, antiguedadS: 400 } } };
     expect(llegadaDe(vieja, 290, AHORA)).toEqual({ tipo: "sin_dato" });
   });
