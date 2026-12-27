@@ -114,6 +114,8 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.lluvia.sinTarifa": "No delivery fee: nothing changes.",
   "restaurantes.enVivo.lluvia.encendida": "Rain on: the delivery fee carries the surcharge.",
   "restaurantes.enVivo.lluvia.apagada": "Rain off: the delivery fee is back to its normal price.",
+  "restaurantes.enVivo.lluvia.encendidaSinCambio": "Rain on. The delivery fee doesn't change.",
+  "restaurantes.enVivo.lluvia.apagadaSinCambio": "Rain off.",
   "restaurantes.enVivo.lluvia.error": "Couldn't read or change the rain setting.",
   "restaurantes.enVivo.lluvia.cargando": "Reading the rain setting…",
   "restaurantes.enVivo.lluvia.noDisponible": "Rain: not available on your account yet.",

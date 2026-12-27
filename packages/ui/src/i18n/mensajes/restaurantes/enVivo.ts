@@ -114,6 +114,8 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.lluvia.sinTarifa": "Sin cobro de envío: no cambia nada.",
   "restaurantes.enVivo.lluvia.encendida": "Lluvia encendida: el envío lleva el recargo.",
   "restaurantes.enVivo.lluvia.apagada": "Lluvia apagada: el envío vuelve a su precio normal.",
+  "restaurantes.enVivo.lluvia.encendidaSinCambio": "Lluvia encendida. No cambia el cobro de envío.",
+  "restaurantes.enVivo.lluvia.apagadaSinCambio": "Lluvia apagada.",
   "restaurantes.enVivo.lluvia.error": "No se pudo leer ni cambiar la lluvia.",
   "restaurantes.enVivo.lluvia.cargando": "Leyendo la lluvia…",
   "restaurantes.enVivo.lluvia.noDisponible": "Lluvia: no disponible aún en tu cuenta.",
