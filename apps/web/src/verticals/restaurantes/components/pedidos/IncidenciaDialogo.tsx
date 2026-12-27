@@ -1,12 +1,11 @@
 // «Reportar incidencia» (repo suelto: ModalFormularioLateral -> aqui FormDialog): la nota es OBLIGATORIA. El pedido pasa a «Incidencia»
 // con esa nota (PATCH .../status con status:"problema" e incidentNote); el servidor avisa al staff igual que con una cancelacion.
 import { useEffect, useState } from "react";
-import { Button, FormDialog, FormField, Textarea, cn, useT } from "@atiende/ui";
+import { Button, FormDialog, FormField, Textarea, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import type { OrderSummary } from "../../lib/orders-client.ts";
 import { etiquetaFolio } from "../../lib/orders-client.ts";
-import "./mapa-entrega.css";
 
 export function IncidenciaDialogo({
   order,
@@ -53,7 +52,7 @@ export function IncidenciaDialogo({
           <Button type="button" variant="outline" className="flex-1 rounded-full" onClick={onCerrar} disabled={enCurso}>
             {t("restaurantes.cancelar")}
           </Button>
-          <Button type="button" className={cn("pedido-incidencia-confirmar flex-1 rounded-full")} onClick={enviar} loading={enCurso} disabled={enCurso}>
+          <Button type="button" variant="danger" className="flex-1 rounded-full" onClick={enviar} loading={enCurso} disabled={enCurso}>
             {t(enCurso ? "restaurantes.pedidos.incidencia.reportando" : "restaurantes.pedidos.incidencia.titulo")}
           </Button>
         </div>
