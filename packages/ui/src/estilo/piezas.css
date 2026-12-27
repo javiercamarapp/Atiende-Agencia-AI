@@ -315,7 +315,7 @@ body:has(.barra-guardar) [data-sonner-toaster][data-y-position=bottom]{margin-bo
 
 /* Con el dedo: lo que se ve no crece, pero el área que responde mide 44 px como mínimo. Quien ya trae su ::after (interruptor) queda fuera. */
 @media (pointer:coarse){
-  .btn{overflow:visible} .tab{min-width:44px;justify-content:center} .sk-user>button{min-width:44px;justify-content:center}
+  .btn{overflow:visible} .tab{flex:none;min-width:44px;justify-content:center} label:has(>.at-check){min-height:44px;align-items:center} .sk-app textarea{min-height:44px} .sk-user>button{min-width:44px;justify-content:center}
   :where(.sk-app button,.capa button,.chip,.btn,.toque,a.ph-migas,.ph-migas a){position:relative}
   :is(.sk-app button,.capa button,.chip,.btn,.toque,a.ph-migas,.ph-migas a):not([role=switch],[data-tip],.sw,.maplibregl-map *,.at-mapa *)::after{content:"";position:absolute;top:50%;left:50%;width:100%;height:100%;min-width:44px;min-height:44px;transform:translate(-50%,-50%);border-radius:inherit}
   .at-check-input::after{content:"";position:absolute;inset:-13px}
