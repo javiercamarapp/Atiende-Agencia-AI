@@ -22,6 +22,7 @@ import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import { checkSecondFactor, leerSegundoFactor, orUnavailable, requireSecurityRepo, throwForSecondFactor } from "../second-factor.ts";
 import type { AppDeps } from "../deps.ts";
+import { logosDe, sucursalesPorOrganizacion } from "../sucursales-de-organizacion.ts";
 import { enmascararCorreoInvitado, sucursalesDeInvitacion } from "./verticals/restaurantes/admin-staff.ts";
 
 // Hallazgo de auditoría (rubro 2, autenticación y sesión, severidad ALTA: "sin
@@ -186,9 +187,29 @@ async function disenosBestEffort(deps: AppDeps, memberships: readonly Membership
   }
 }
 
-/** Forma publica de cada organizacion en la sesion (login/refresh/accept-invite y GET /auth/me). */
-export function organizacionesDeSesion(memberships: readonly MembershipRow[], disenos: ReadonlyMap<string, string>) {
+interface MarcaDeSesion {
+  readonly logoUrl: string | null;
+  readonly sucursales: number;
+}
+
+/** Logo y numero de sucursales a las que la persona tiene acceso, por cuenta. Solo con dos o mas cuentas: es lo que usa la pantalla de elegir negocio. */
+async function marcasBestEffort(deps: AppDeps, memberships: readonly MembershipRow[]): Promise<ReadonlyMap<string, MarcaDeSesion>> {
+  if (memberships.length < 2) return new Map();
+  const leidas = await sucursalesPorOrganizacion(deps, memberships.map((m) => m.organizationId));
+  return new Map(
+    memberships.flatMap((m) => {
+      const todas = leidas.get(m.organizationId);
+      if (!todas) return [];
+      const suyas = m.propertyIds === null ? todas : todas.filter((s) => m.propertyIds!.includes(s.propertyId));
+      return [[m.organizationId, { logoUrl: logosDe(suyas)[0] ?? null, sucursales: suyas.length }] as const];
+    }),
+  );
+}
+
+/** Forma publica de cada organizacion en la sesion (login/refresh/accept-invite y GET /auth/me). `logoUrl` y `sucursales` son opcionales. */
+export function organizacionesDeSesion(memberships: readonly MembershipRow[], disenos: ReadonlyMap<string, string>, marcas: ReadonlyMap<string, MarcaDeSesion> = new Map()) {
   return memberships.map((m) => ({
+    ...marcas.get(m.organizationId),
     id: m.organizationId,
     slug: m.organizationSlug,
     nombre: m.organizationName,
@@ -230,7 +251,7 @@ export async function issueSession(deps: AppDeps, staffId: string, email: string
     // saludo real ("Buenos días, {nombre}") de cada Dashboard tenga algo mejor que el
     // correo, sin depender de una llamada aparte.
     fullName,
-    organizations: organizacionesDeSesion(memberships, disenos),
+    organizations: organizacionesDeSesion(memberships, disenos, await marcasBestEffort(deps, memberships)),
   };
 }
 
@@ -494,7 +515,7 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       id: userId,
       email: c.get("userEmail"),
       fullName: staff?.fullName ?? "",
-      organizations: organizacionesDeSesion(memberships, await disenosBestEffort(deps, memberships)),
+      organizations: organizacionesDeSesion(memberships, await disenosBestEffort(deps, memberships), await marcasBestEffort(deps, memberships)),
       // Back office de plataforma (`apps/web/src/superadmin/**`) -- el puente
       // de login compartido (`shell/GoogleCallback.tsx`) redirige aquí en vez
       // del landing normal de una vertical cuando esto es `true`.
