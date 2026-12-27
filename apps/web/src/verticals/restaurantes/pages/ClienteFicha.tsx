@@ -30,6 +30,7 @@ import {
 } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesClienteFicha } from "@atiende/ui/i18n/restaurantes/clienteFicha";
+import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { ArrowLeft } from "lucide-react";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import {
@@ -50,6 +51,11 @@ import {
 } from "../lib/customers-client.ts";
 import type { CustomerDetail, DomicilioFicha, FichaCliente, GustoFicha, MetricasCliente, PoliticaReincidencia, TipoGusto } from "../lib/customers-client.ts";
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, ORDER_STATUS_TONES, tierBadgeClase } from "../lib/status-tones.ts";
+import { fetchBranches } from "../dashboard-client.ts";
+import { ORDER_STATUS_LABELS } from "../lib/orders-client.ts";
+import type { OrderStatus } from "../lib/orders-client.ts";
+import type { ResultadoConversacion } from "../lib/voz-client.ts";
+import { etiquetaResultado } from "../voz/formato-voz.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 export interface ClienteFichaPageProps extends RestaurantesShellContext {
@@ -100,6 +106,19 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
   const [ocupado, setOcupado] = useState(false);
   const enCursoRef = useRef(false);
   const puedeAdministrar = role === "owner" || role === "admin";
+
+  const [sucursales, setSucursales] = useState<ReadonlyMap<string, string>>(new Map());
+  const usaSucursales = ficha?.addresses.some((d) => d.branchSlug) === true;
+  useEffect(() => {
+    if (!usaSucursales) return;
+    let cancelado = false;
+    fetchBranches(fetch, apiBaseUrl, token, orgSlug)
+      .then((b) => !cancelado && setSucursales(new Map(b.map((s) => [s.slug, s.name]))))
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, [apiBaseUrl, token, orgSlug, usaSucursales]);
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
   // QA-restaurantes-R2-botones-05: la falla de carga ofrece Reintentar (limpia el error y vuelve a pedir la ficha).
@@ -190,12 +209,14 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
       )}
       {ficha && (
         <OcupadoContext.Provider value={ocupado}>
-          <FichaCompleta
-            ficha={ficha}
-            puedeAdministrar={puedeAdministrar}
-            ejecutar={ejecutar}
-            api={{ apiBaseUrl, token, propertyId, customerId }}
-          />
+          <SucursalesContext.Provider value={sucursales}>
+            <FichaCompleta
+              ficha={ficha}
+              puedeAdministrar={puedeAdministrar}
+              ejecutar={ejecutar}
+              api={{ apiBaseUrl, token, propertyId, customerId }}
+            />
+          </SucursalesContext.Provider>
         </OcupadoContext.Provider>
       )}
     </PageContainer>
@@ -206,6 +227,8 @@ type Api = { readonly apiBaseUrl: string; readonly token: string; readonly prope
 type Ejecutar = (tarea: () => Promise<unknown>, exito: string, alFallar?: (mensaje: string) => void) => Promise<boolean>;
 /** true mientras una escritura de la ficha esta en curso: los botones que escriben se deshabilitan (anti doble clic). */
 const OcupadoContext = createContext(false);
+/** slug -> nombre de las sucursales de la cuenta; vacio si no se pudieron leer (entonces se ve el slug). */
+const SucursalesContext = createContext<ReadonlyMap<string, string>>(new Map());
 
 /** Ficha de siempre (nivel, direcciones, lo que mas pide): es la que se muestra mientras la migracion 049 no esta aplicada. */
 function FichaBasica({ detalle }: { readonly detalle: CustomerDetail }) {
@@ -355,7 +378,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
           <ul className="mt-2 list-disc pl-5 text-ui text-foreground">
             {ficha.llamadas.map((l) => (
               <li key={l.id}>
-                {fechaHoraEsMx(l.startedAt)} · {l.durationS === null ? t("restaurantes.clienteFicha.enCurso") : t("restaurantes.clienteFicha.minutos", { min: Math.max(1, Math.round(l.durationS / 60)) })} · {l.resultado ?? t("restaurantes.clienteFicha.sinResultado")}
+                {fechaHoraEsMx(l.startedAt)} · {l.durationS === null ? t("restaurantes.clienteFicha.enCurso") : t("restaurantes.clienteFicha.minutos", { min: Math.max(1, Math.round(l.durationS / 60)) })} · {l.resultado ? (etiquetaResultado(l.resultado as ResultadoConversacion) ?? l.resultado) : t("restaurantes.clienteFicha.sinResultado")}
               </li>
             ))}
           </ul>
@@ -523,6 +546,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
   const [form, setForm] = useState({ address: "", label: "", access: "", maps: "", colonia: "" });
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const ocupado = useContext(OcupadoContext);
+  const sucursales = useContext(SucursalesContext);
   const t = useT(restaurantesClienteFicha);
 
   const abrir = (id: string | "nuevo", d: DomicilioFicha | null) => {
@@ -566,7 +590,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-foreground">{d.label ?? t("restaurantes.clienteFicha.sinEtiqueta")}</span>
               {d.isDefault && <StatusBadge tone="info">{t("restaurantes.clienteFicha.principal")}</StatusBadge>}
-              {d.branchSlug && <span className="text-muted-foreground">{t("restaurantes.clienteFicha.sucursalSlug", { slug: d.branchSlug })}</span>}
+              {d.branchSlug && <span className="text-muted-foreground">{sucursales.get(d.branchSlug) ?? t("restaurantes.clienteFicha.sucursalSlug", { slug: d.branchSlug })}</span>}
             </div>
             <p className="m-0 mt-1 text-foreground">{d.address}</p>
             {d.colonia && <p className="m-0 text-muted-foreground">{t("restaurantes.clienteFicha.coloniaValor", { colonia: d.colonia })}</p>}
@@ -715,9 +739,16 @@ function Gustos({ gustos, ejecutar, api, confirmar }: { readonly gustos: readonl
   );
 }
 
+const ETIQUETA_FUENTE: Readonly<Record<string, Clave>> = {
+  voice: "restaurantes.fuente.voice",
+  whatsapp: "restaurantes.fuente.whatsapp",
+  web: "restaurantes.fuente.web",
+  admin: "restaurantes.fuente.admin",
+};
+
 function Pedidos({ pedidos, ejecutar, api }: { readonly pedidos: FichaCliente["orders"]; readonly ejecutar: Ejecutar; readonly api: Api }) {
   const ocupado = useContext(OcupadoContext);
-  const t = useT(restaurantesClienteFicha);
+  const t = useT(restaurantesClienteFicha, restaurantesComun);
   return (
     <Seccion titulo={t("restaurantes.clienteFicha.historialPedidos")}>
       {pedidos.length === 0 ? (
@@ -728,12 +759,12 @@ function Pedidos({ pedidos, ejecutar, api }: { readonly pedidos: FichaCliente["o
             <li key={p.id} className="sub text-ui">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-foreground">{p.orderNumber === null ? t("restaurantes.clienteFicha.pedido") : t("restaurantes.clienteFicha.pedidoNum", { n: p.orderNumber })}</span>
-                <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.status)}>{p.status.replace(/_/g, " ")}</StatusBadge>
+                <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.status)}>{ORDER_STATUS_LABELS[p.status as OrderStatus] ?? p.status.replace(/_/g, " ")}</StatusBadge>
                 {p.pedidoFalso && <StatusBadge tone="danger">{t("restaurantes.clienteFicha.marcadoFalso")}</StatusBadge>}
-                <span className="ml-auto text-foreground">{formatMoney(p.total)}</span>
+                <span className="ml-auto text-foreground">${formatMoney(p.total)}</span>
               </div>
               <p className="m-0 mt-1 text-muted-foreground">
-                {fechaHoraEsMx(p.createdAt)} · {p.branch ?? t("restaurantes.clienteFicha.sinSucursal")} · {p.source}
+                {fechaHoraEsMx(p.createdAt)} · {p.branch ?? t("restaurantes.clienteFicha.sinSucursal")} · {ETIQUETA_FUENTE[p.source] ? t(ETIQUETA_FUENTE[p.source]!) : p.source}
               </p>
               {p.items.length > 0 && <p className="m-0 text-foreground">{p.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</p>}
               <Button
