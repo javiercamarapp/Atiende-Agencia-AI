@@ -12,6 +12,7 @@ import {
   defaultBrowserStorage,
   SESSION_EXPIRED_EVENT,
   SessionExpiredError,
+  SessionRefreshUnavailableError,
   withAuthRefresh,
 } from "../src/lib/authed-fetch.ts";
 import type { AuthedFetchContext, AuthedSession, AuthedSessionStore } from "../src/lib/authed-fetch.ts";
@@ -104,18 +105,52 @@ describe("withAuthRefresh", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it("401 + POST /auth/refresh revienta de red -> tratado igual que un refresh no-ok (limpia sesión y lanza SessionExpiredError)", async () => {
+  it.each([["sin red", null], ["429", 429], ["503", 503]])("401 + la renovación no se pudo pedir (%s) -> conserva la sesión: un parpadeo de internet no saca a nadie", async (_caso, status) => {
+    const evento = vi.fn();
+    vi.stubGlobal("dispatchEvent", evento);
     const fetchImpl = vi.fn(async (url: string) => {
-      if (url === "http://api.local/auth/refresh") throw new TypeError("Failed to fetch");
-      return new Response(JSON.stringify({ message: "expirado" }), { status: 401 });
+      if (url !== "http://api.local/auth/refresh") return new Response("{}", { status: 401 });
+      if (status === null) throw new TypeError("Failed to fetch");
+      return new Response("{}", { status });
     }) as unknown as typeof fetch;
+    const { ctx, store } = fakeCtx("restaurantes", { token: "tok-parpadeo", refreshToken: `r-${status}`, email: "a@b.com" });
 
-    const { ctx, store } = fakeCtx("restaurantes", { token: "tok-viejo", refreshToken: "r", email: "a@b.com" });
+    await expect(withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-parpadeo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }))).rejects.toThrow(SessionRefreshUnavailableError);
+    expect(store.calls.cleared).toBe(0);
+    expect(evento).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 
-    await expect(withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }))).rejects.toThrow(
-      SessionExpiredError,
-    );
-    expect(store.calls.cleared).toBe(1);
+  it("varias consultas que vencen a la vez piden UNA sola renovación, y las siguientes ya no mandan el token vencido", async () => {
+    const vistos: string[] = [];
+    let renovaciones = 0;
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "http://api.local/auth/refresh") {
+        renovaciones += 1;
+        await new Promise((r) => setTimeout(r, 5));
+        return new Response(JSON.stringify({ token: "tok-vigente", refreshToken: "r2", email: "a@b.com" }), { status: 200 });
+      }
+      const tok = String((init?.headers as Record<string, string>).authorization).slice(7);
+      vistos.push(tok);
+      return new Response("{}", { status: tok === "tok-vigente" ? 200 : 401 });
+    }) as unknown as typeof fetch;
+    const { ctx } = fakeCtx("restaurantes", { token: "tok-quince-min", refreshToken: "r1", email: "a@b.com" });
+    const pedir = () => withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-quince-min", (t) => fetchImpl("http://api.local/x", { headers: { authorization: `Bearer ${t}` } }));
+
+    expect((await Promise.all([pedir(), pedir(), pedir(), pedir()])).map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(renovaciones).toBe(1);
+    vistos.length = 0;
+    expect((await pedir()).status).toBe(200);
+    expect(vistos).toEqual(["tok-vigente"]);
+    expect(renovaciones).toBe(1);
+  });
+
+  it("si otra pestaña ya renovó, usa ese token sin pedir otra renovación", async () => {
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => new Response("{}", { status: String((init?.headers as Record<string, string>).authorization) === "Bearer tok-otra-pestana" ? 200 : 401 })) as unknown as typeof fetch;
+    const { ctx } = fakeCtx("restaurantes", { token: "tok-otra-pestana", refreshToken: "r", email: "a@b.com" });
+    const res = await withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-de-esta", (t) => fetchImpl("http://api.local/x", { headers: { authorization: `Bearer ${t}` } }));
+    expect(res.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("401 + refresh responde 200 pero sin token/refreshToken válidos -> tratado como refresh fallido", async () => {
