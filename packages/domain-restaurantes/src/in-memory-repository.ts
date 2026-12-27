@@ -2236,6 +2236,11 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return entry ? { propertyId: entry.propertyId, productId: entry.productId, price: entry.price, isAvailable: entry.isAvailable, ...(entry.agotadoHasta !== undefined ? { agotadoHasta: entry.agotadoHasta } : {}) } : null;
   }
 
+  async listBranchProductStates(propertyId: string): Promise<readonly BranchProductState[]> {
+    const estados = await Promise.all(this.branchProducts.filter((bp) => bp.propertyId === propertyId).map((bp) => this.getBranchProductState(propertyId, bp.productId)));
+    return estados.filter((e): e is BranchProductState => e !== null);
+  }
+
   async limpiarAgotadoHasta(propertyId: string, productId: string): Promise<void> {
     const entry = this.branchProducts.find((bp) => bp.propertyId === propertyId && bp.productId === productId);
     if (entry) entry.agotadoHasta = null;

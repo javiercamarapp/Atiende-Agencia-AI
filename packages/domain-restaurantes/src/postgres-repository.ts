@@ -2822,6 +2822,15 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return rows[0] ? mapBranchProductState(rows[0]) : null;
   }
 
+  async listBranchProductStates(propertyId: string): Promise<readonly BranchProductState[]> {
+    const { rows } = await this.db.query<BranchProductRow>(
+      `select bp.property_id, bp.product_id, bp.price, bp.is_available, to_jsonb(bp)->>'agotado_hasta' as agotado_hasta
+       from restaurantes.branch_products bp where bp.property_id = $1;`,
+      [propertyId],
+    );
+    return rows.map(mapBranchProductState);
+  }
+
   async limpiarAgotadoHasta(propertyId: string, productId: string): Promise<void> {
     // `authenticated` NO puede escribir `agotado_hasta` (migración 065: solo `grant update (price, is_available, updated_at)`; un
     // `set agotado_hasta = null` da 42501). El trigger de la 050 (`branch_products_limpiar_agotado_hasta`) borra la fecha en CUALQUIER cambio de
