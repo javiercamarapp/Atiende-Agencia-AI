@@ -145,7 +145,7 @@ describe("topes y baja del cliente", () => {
 
   it("un pedido real no se captura con un telefono del rango de la demo, que los cierres excluyen", async () => {
     const creados = vi.spyOn(ctx.restaurantesRepo, "createOrderIdempotent");
-    const r = await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ cliente: { telefono: "0009123456", nombre: "Ana" } }), llave: randomUUID() });
+    const r = await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ cliente: { telefono: "+520009123456", nombre: "Ana" } }), llave: randomUUID() });
     expect(r.status).toBe(400);
     expect(JSON.stringify(r.body)).toContain("Ese teléfono no existe");
     expect(creados).not.toHaveBeenCalled();
