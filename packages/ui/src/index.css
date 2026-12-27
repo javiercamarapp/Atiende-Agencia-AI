@@ -29,7 +29,7 @@
     --oscuro-1: #2857e0;
     --oscuro: #13297a;
     --on-oscuro: #ffffff;
-    --on-oscuro-2: #d3e0ff;
+    --on-oscuro-2: #d5e2ff;
     --oscuro-line: rgba(255, 255, 255, 0.22);
     --ok: #16784a;
     --ok-bg: #e9f8f0;
@@ -146,8 +146,8 @@
     --font-body: var(--font-sans);
     --font-display: var(--font-sans);
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-    --text-2xs: 0.6875rem; --text-2xs-lh: 1rem;
-    --text-eyebrow: 0.6875rem; --text-eyebrow-lh: 1rem;
+    --text-2xs: 0.75rem; --text-2xs-lh: 1rem;
+    --text-eyebrow: 0.75rem; --text-eyebrow-lh: 1rem;
     --text-pill: 0.78125rem; --text-pill-lh: 1.15rem;
     --text-ui: 0.84375rem; --text-ui-lh: 1.25rem;
     --text-widget: 1.0625rem; --text-widget-lh: 1.5rem;

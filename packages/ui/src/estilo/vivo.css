@@ -287,8 +287,9 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 .riel.at-linea-tiempo li[data-estado="hecho"]:has(+ li:is([data-estado="hecho"], [data-estado="detenido"]))::after { background-color: hsl(var(--action)); }
 .riel li:is([data-estado="falta"], [data-estado="estimado"]) b { color: hsl(var(--muted-foreground)); }
 .riel li[data-estado="detenido"] b { color: hsl(var(--destructive)); }
+.riel.at-linea-tiempo li:last-child { padding-bottom: 0; }
 .riel-hora { font-size: 12px; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
-@container (min-width: 460px) {
+@container (min-width: 420px) {
   .riel-h.at-linea-tiempo { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .riel-h.at-linea-tiempo li { display: flex; flex-direction: column; gap: 1px; padding: 24px 14px 0 0; }
   .riel-h.at-linea-tiempo li::before { position: absolute; top: 0; left: 0; }
