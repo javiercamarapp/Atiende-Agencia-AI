@@ -10,6 +10,7 @@
 //  - Las cifras `null` (sin dato) se escriben como el texto «—», NUNCA como 0. `estimado` y `capturado` llevan fondo suave (leyenda en la portada).
 //  - Determinista: la fecha de generación es un parámetro; mismos datos + mismo `generadoEn` = mismos bytes.
 //  - Sin PII: las vistas del CFO no traen datos personales de clientes (el contrato de CFO-05 lo garantiza).
+import { fechaHoraLegible, rangoLegible } from "../../../pdf/encabezado.ts";
 import { crearZipStored, nombreHojaSeguro, XLSX_CONTENT_TYPE } from "./xlsx-zip.ts";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
 import type {
@@ -53,6 +54,18 @@ export interface AlcanceExportacion {
   readonly desde: string;
   readonly hasta: string;
   readonly alcance: AlcanceApi;
+  /** Zona del negocio para la hora de generación; sin ella, la del centro de México (y se dice). */
+  readonly zonaHoraria?: string;
+}
+
+/** Texto de la narrativa para quien lee: sin marcas internas y con el periodo escrito.
+ *
+ * La narrativa cita cada cifra con una marca interna `[ref]` (la guarda de números del dominio). Es para el sistema, no para quien lee el
+ * reporte: se quitan SOLO las marcas que la propia oración declara en `refs`; cualquier otro corchete es texto y se respeta.
+ */
+export function narrativaSinMarcas(n: { readonly texto: string; readonly oraciones: readonly { readonly refs: readonly string[] }[] }): string {
+  const refs = new Set(n.oraciones.flatMap((o) => o.refs));
+  return n.texto.replace(/ ?\[([a-z0-9_]+)\]/g, (marca, ref: string) => (refs.has(ref) ? "" : marca)).replace(/\b(\d{4}-\d{2}-\d{2}) al (\d{4}-\d{2}-\d{2})\b/g, (_, a: string, b: string) => rangoLegible(a, b));
 }
 
 const ENC = new TextEncoder();
@@ -421,22 +434,17 @@ const LEYENDA_CONFIANZA = [
   "«—»: sin dato. Nunca se rellena con 0.",
 ];
 
-function fechaSerial(d: Date): number {
-  return d.getTime() / 86_400_000 + 25_569;
-}
-
 function hojaPortada(est: Estilos, usados: Set<string>, v: VistasCfo, a: AlcanceExportacion, generadoEn: Date): Hoja {
   const h = new Hoja(nombreHojaSeguro("Portada", usados), est).ancho([34, 90]);
   const cab = cabeceraDe(v);
   h.titulo("Reporte de estadísticas");
   h.par("Organización", a.organizacion);
-  h.par("Periodo", `${a.desde} a ${a.hasta}`);
+  h.par("Periodo", rangoLegible(a.desde, a.hasta));
   h.par("Alcance", a.alcance.etiqueta);
   h.par("Sucursales", cab && cab.sucursales.length > 0 ? cab.sucursales.map((s) => s.nombre + (s.activa === false ? " (inactiva)" : "")).join(", ") : "—");
   h.par("Contenido", a.vista === "completo" ? "Completo" : a.vista === "resumen" ? "Resumen" : a.vista === "estado-resultados" ? "Estado de resultados" : "Sucursales");
-  h.texto(h.r, 0, "Generado (UTC)", { bold: true });
-  h.numero(h.r, 1, fechaSerial(generadoEn), "fecha");
-  h.r += 2;
+  h.par("Generado", fechaHoraLegible(generadoEn, a.zonaHoraria));
+  h.r += 1;
   h.subtitulo("Aviso");
   h.parrafo("Este reporte organiza los datos operativos de su restaurante para que tome decisiones: no sustituye a su contabilidad ni a sus estados financieros dictaminados, ni da asesoría fiscal o financiera.");
   h.parrafo(cab?.avisoLegal ?? AVISO_CFO);
@@ -481,7 +489,7 @@ function hojaResumen(est: Estilos, usados: Set<string>, r: ResumenVista): Hoja {
   h.ancho([34, 18, 22, 24, 24, 24, 24, ...suc.map(() => 18)].slice(0, Math.max(8, 3 + suc.length)));
   h.titulo("Resumen");
   h.subtitulo("Resumen narrado");
-  h.parrafo(r.narrativa.texto || "Sin datos suficientes para narrar el periodo.");
+  h.parrafo(narrativaSinMarcas(r.narrativa) || "Sin datos suficientes para narrar el periodo.");
   h.r += 1;
   h.subtitulo("Indicadores");
   h.encabezados(h.r, ["Indicador", "Total", "Variación vs comparativo", ...suc.map((s) => s.nombre)]);
