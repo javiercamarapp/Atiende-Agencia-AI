@@ -15,6 +15,24 @@ export function numeroEsMx(v: number, decimales: number): string {
   return crearFormatos(idiomaActivo()).numero(v, { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
 
+/** Un número ya escrito, con su signo de porcentaje: «8 %» en español (como Estadísticas y casi todo el panel) y «8%» en inglés. */
+export function conPct(texto: string | number): string {
+  return `${texto}${idiomaActivo() === "en" ? "%" : " %"}`;
+}
+
+/**
+ * Hora de reloj en 12 horas, como el resto del panel: «1 p.m.», «1:30 p.m.» («1 PM» en inglés). Acepta la hora del día (13, 24) o «HH:MM»; otro
+ * texto se deja como llegó.
+ */
+export function horaReloj(valor: number | string): string {
+  const m = /^(\d{1,2})(?::(\d{2}))?/.exec(String(valor));
+  if (!m || Number(m[1]) > 24) return String(valor);
+  const h = Number(m[1]) % 24;
+  const minutos = m[2] && m[2] !== "00" ? `:${m[2]}` : "";
+  const mitad = idiomaActivo() === "en" ? (h < 12 ? "AM" : "PM") : h < 12 ? "a.m." : "p.m.";
+  return `${h % 12 || 12}${minutos} ${mitad}`;
+}
+
 function miles(v: number, decimales: 0 | 2 | 4): string {
   return numeroEsMx(v, decimales);
 }
@@ -29,10 +47,10 @@ export function resolverFormato(preset: FormatoPreset = "numero"): (v: number) =
     case "usd4":
       return (v) => `US$${miles(v, 4)}`;
     case "porcentaje":
-      return (v) => `${Math.round(v)}%`;
-    // Con signo explicito en positivos: "+22%" / "-8%", nunca "22%" ambiguo.
+      return (v) => conPct(Math.round(v));
+    // Con signo explicito en positivos: "+22 %" / "-8 %", nunca "22 %" ambiguo.
     case "porcentajeSigno":
-      return (v) => `${v >= 0 ? "+" : ""}${Math.round(v)}%`;
+      return (v) => conPct(`${v >= 0 ? "+" : ""}${Math.round(v)}`);
     case "entero":
       return (v) => miles(Math.round(v), 0);
     case "numero":

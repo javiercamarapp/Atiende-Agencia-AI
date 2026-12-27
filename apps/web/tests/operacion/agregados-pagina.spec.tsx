@@ -52,13 +52,32 @@ afterEach(() => {
 });
 
 describe("Agregados por validar", () => {
+  it("se decide de arriba abajo: si ya está en cocina, qué quiere (con la foto de ese producto), el nuevo total y los botones; lo que ya tenía va después", async () => {
+    const base = tarjeta();
+    const t = tarjeta({ pedido: { ...base.pedido, yaEnCocina: true }, agregado: { ...base.agregado, renglones: [{ productoId: "p-9", nombre: "Coca-Cola", cantidad: 2, precio: 45, subtotal: 90 }] } });
+    const f = vi.fn(async (url: string) => (String(url).includes("/products/fotos") ? json(200, { subida: true, fotos: { "p-9": "https://cdn.test/coca.webp" } }) : json(200, lista([t]))));
+    await montar(f);
+    const texto = document.querySelector(`[data-testid="tarjeta-agregado-${ID}"]`)!.textContent!;
+    const lugares = ["Ya está en cocina", "+2 Coca-Cola", "$190.00", "Aceptar agregado", "4× Taco de pastor"].map((x) => texto.indexOf(x));
+    expect(lugares.every((n) => n >= 0)).toBe(true);
+    expect([...lugares].sort((a, b) => a - b)).toEqual(lugares);
+    expect(document.querySelector('[data-testid="foto-platillo"] img')?.getAttribute("src")).toBe("https://cdn.test/coca.webp");
+  });
+
+  it("la línea de arriba se consume hasta los 20 min y se pone ámbar a los 10", async () => {
+    await montar(vi.fn(async () => json(200, lista([tarjeta({ sla: { segundosEspera: 900, nivel: "sin_respuesta", segundosParaSiguienteUmbral: 300 } })]))));
+    const barra = document.querySelector('[data-testid="plazo-agregado"] rect')!;
+    expect(Number(barra.getAttribute("width"))).toBeCloseTo(25, 0);
+    expect(barra.getAttribute("class")).toContain("warning");
+  });
+
   it("pide la lista del contrato y pinta pedido original, lo agregado, nuevo total, cronometro y banner", async () => {
     const f = vi.fn(async () => json(200, lista([tarjeta()])));
     await montar(f);
-    expect((f.mock.calls[0] as unknown as [string])[0]).toBe("https://api.test/v1/restaurantes/prop-1/admin/agregados?estado=pendientes");
+    expect(f.mock.calls.map((c) => (c as unknown as [string])[0])).toContain("https://api.test/v1/restaurantes/prop-1/admin/agregados?estado=pendientes");
     expect(textos()).toContain("Pedido #201");
     expect(textos()).toContain("4× Taco de pastor");
-    expect(textos()).toContain("2× Coca-Cola");
+    expect(textos()).toContain("+2 Coca-Cola");
     expect(document.querySelector('[data-testid="cambio-total"]')?.textContent).toContain("El total pasa de $100.00 a $190.00");
     expect(textos()).toContain("Hace 2 min");
     // Sin sonido no hay nada que silenciar: la cuenta va en la pestaña y se anuncia, sin repetir la banda.

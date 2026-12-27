@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Callout, EstadoCargando, FormField, Input, useT } from "@atiende/ui";
+import type { NombreImagenPase } from "@atiende/ui";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import {
@@ -23,11 +24,31 @@ import {
   readPersistedSession,
 } from "../lib/auth-client.ts";
 import type { InvitacionConsultada, LoginSession } from "../lib/auth-client.ts";
+import { etiquetaRol } from "../lib/roles.ts";
 import { SegundoFactorRequerido } from "../lib/segundo-factor.ts";
 import { SegundoFactorPantalla } from "./SegundoFactorPantalla.tsx";
 import { clearSuperadminSession, persistSuperadminSession, readPersistedSuperadminSession } from "../superadmin/lib/auth-client.ts";
 
 const LOGIN = "/restaurantes/login";
+
+const ROLES_INVITADOS = ["owner", "admin", "staff", "repartidor"] as const;
+type RolInvitado = (typeof ROLES_INVITADOS)[number];
+const IMAGEN_ROL: Readonly<Record<RolInvitado, NombreImagenPase>> = { owner: "equipo", admin: "equipo", staff: "comanda", repartidor: "moto" };
+const rolDe = (i: InvitacionConsultada): RolInvitado | undefined => ROLES_INVITADOS.find((r) => r === i.rol);
+
+/** A qué se está diciendo que sí: rol, sucursal y qué se podrá hacer. */
+function DetalleInvitacion({ invitacion }: { readonly invitacion: InvitacionConsultada }) {
+  const t = useT(cuenta);
+  const rol = rolDe(invitacion);
+  if (!rol) return null;
+  const sucursales = invitacion.sucursales === null ? t("cuenta.invitacion.todas") : (invitacion.sucursales ?? []).join(", ");
+  return (
+    <div data-testid="detalle-invitacion" className="grid gap-1 rounded-lg bg-sunken p-4 text-ui">
+      <p className="m-0 font-semibold text-foreground">{[etiquetaRol(rol, t), sucursales].filter(Boolean).join(" · ")}</p>
+      <p className="m-0 text-muted-foreground">{t(`cuenta.invitacion.puede.${rol}`)}</p>
+    </div>
+  );
+}
 
 export interface AceptarInvitacionPageProps {
   readonly apiBaseUrl: string;
@@ -164,10 +185,11 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
   if (invitacion.cuenta === "existente")
     return (
       <MarcoPublico
-        imagen="equipo"
+        imagen={IMAGEN_ROL[rolDe(invitacion) ?? "owner"]}
         titulo={t("cuenta.invitacion.unirte", { negocio: invitacion.organizacion })}
         descripcion={t(sesion ? "cuenta.invitacion.conSesion" : "cuenta.invitacion.sinSesion", { correo: invitacion.correo, sesion: sesion?.email ?? "" })}
       >
+        <DetalleInvitacion invitacion={invitacion} />
         {aviso}
         {yaMiembro && sesion ? (
           <Button type="button" onClick={() => navigate(decideLandingPath(sesion))}>
@@ -189,7 +211,8 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
     );
 
   return (
-    <MarcoPublico imagen="equipo" titulo={t("cuenta.invitacion.unirte", { negocio: invitacion.organizacion })} descripcion={t("cuenta.invitacion.nueva", { correo: invitacion.correo })}>
+    <MarcoPublico imagen={IMAGEN_ROL[rolDe(invitacion) ?? "owner"]} titulo={t("cuenta.invitacion.unirte", { negocio: invitacion.organizacion })} descripcion={t("cuenta.invitacion.nueva", { correo: invitacion.correo })}>
+      <DetalleInvitacion invitacion={invitacion} />
       <form onSubmit={crearCuenta} className="flex flex-col gap-3" noValidate>
         <FormField label={t("cuenta.invitacion.nombre")} required>
           <Input type="text" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />

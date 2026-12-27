@@ -4,7 +4,7 @@
 // orders-client.ts/staff-client.ts/branches-client.ts (nunca se mockea el modulo completo); reloj fijo (solo `Date`) para las horas, el ETA y
 // «Demorado». Se afirma la peticion exacta (metodo, ruta, cuerpo) y el efecto en pantalla.
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
-import { opcionDeFila } from "./test-utils/fila-pedido.ts";
+import { filtroDePedidos, opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PedidosPage } from "../src/verticals/restaurantes/pages/Pedidos.tsx";
@@ -128,12 +128,12 @@ describe("PedidosPage: marco y estados", () => {
     rendered = renderPage();
     await esperarCarga();
     expect([...rendered.container.querySelectorAll("a")].find((a) => a.textContent === "Cola")?.getAttribute("href")).toBe(`/restaurantes/${CTX.orgSlug}/operacion`);
-    expect(boton("Transferencia por verificar")).toBeDefined();
+    expect(filtroDePedidos("Transferencia por verificar")).toBeDefined();
     rendered.unmount();
     fetchMock.mockClear();
     rendered = renderPage({ ...CTX, capacidades: { transferencias: false } });
     await esperarCarga();
-    expect(boton("Transferencia por verificar")).toBeUndefined();
+    expect(filtroDePedidos("Transferencia por verificar")).toBeUndefined();
     expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("transferencia"))).toEqual([]);
   });
 
@@ -195,7 +195,7 @@ describe("PedidosPage: fila de pedido", () => {
     expect(texto).toContain("3× Tacos al pastor");
     // La fecha completa queda al señalar. 19:30 UTC = 13:30 en America/Mexico_City.
     expect(fila.querySelector('[data-testid^="hace-"]')!.textContent).toMatch(/^Hace /);
-    expect(fila.querySelector('[data-testid^="hace-"]')!.getAttribute("title")).toBe("8 oct 2026, 13:30");
+    expect(fila.querySelector('[data-testid^="hace-"]')!.getAttribute("title")).toBe("8 oct 2026, 1:30 p.m.");
     expect(rendered.container.querySelector('[data-testid="total-pedidos"]')?.textContent).toBe("1 en total");
   });
 
@@ -240,14 +240,42 @@ describe("PedidosPage: fila de pedido", () => {
     rendered = renderPage();
     await esperarCarga();
     fetchMock.mockClear();
-    click(boton("Preparando")!);
+    expect([...rendered.container.querySelectorAll(".chips button")].map((b) => b.textContent)).toEqual(["Todos2", "Recibido1", "Preparando1"]);
+    click(filtroDePedidos("Preparando")!);
     await esperarCarga();
     expect(rendered.container.textContent).toContain("Ana Prep");
     expect(rendered.container.textContent).not.toContain("Juan Pérez");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("status=preparando"))).toBe(true);
-    click(boton("No recogido")!);
+    click(filtroDePedidos("No recogido")!);
     await esperarCarga();
     expect(rendered.container.textContent).toContain("No hay pedidos en este filtro");
+  });
+});
+
+describe("PedidosPage: la comida primero", () => {
+  it("lo de otros días va al final, en su grupo y con su fecha en gris; lo de hoy conserva su alarma", async () => {
+    const viejo: OrderSummary = { ...PEDIDO_PENDING, id: "ord-viejo", customerName: "Vera Vieja", createdAt: new Date(AHORA.getTime() - 3 * 86_400_000).toISOString() };
+    const hoy: OrderSummary = { ...PEDIDO_PENDING, id: "ord-hoy", customerName: "Hugo Hoy", createdAt: new Date(AHORA.getTime() - 8 * 60_000).toISOString() };
+    stubFetch({ byStatus: { pending: [viejo, hoy] } });
+    rendered = renderPage();
+    await esperarCarga();
+    const t = rendered.container.textContent!;
+    expect(t.indexOf("Hugo Hoy")).toBeLessThan(t.indexOf("De otros días (1)"));
+    expect(t.indexOf("De otros días (1)")).toBeLessThan(t.indexOf("Vera Vieja"));
+    expect(rendered.container.querySelector('[data-testid="hace-ord-hoy"]')!.getAttribute("data-semaforo")).toBe("rojo");
+    const hace = rendered.container.querySelector('[data-testid="hace-ord-viejo"]')!;
+    expect(hace.getAttribute("data-semaforo")).toBeNull();
+    expect(hace.textContent).not.toContain("Hace");
+  });
+
+  it("un filtro sin pedidos se guarda en «Más filtros»; al elegirlo se ve", async () => {
+    stubFetch({ byStatus: { pending: [PEDIDO_PENDING] } });
+    rendered = renderPage();
+    await esperarCarga();
+    expect([...rendered.container.querySelectorAll(".chips button")].map((b) => b.textContent)).toEqual(["Todos1", "Recibido1"]);
+    click(filtroDePedidos("Incidencia")!);
+    await esperarCarga();
+    expect(rendered.container.querySelector('.chips [aria-pressed="true"]')?.textContent).toBe("Incidencia");
   });
 });
 
@@ -440,7 +468,7 @@ describe("PedidosPage: enviadas", () => {
     await esperarCarga();
     const t = rendered.container.textContent!;
     expect(t).toContain("Repartidor Uno");
-    expect(rendered.container.querySelector('[data-testid="eta-ord-7"]')?.textContent).toBe("Llega 14:25");
+    expect(rendered.container.querySelector('[data-testid="eta-ord-7"]')?.textContent).toBe("Llega 2:25 p.m.");
     expect(boton("Marcar entregado")).toBeDefined();
     expect(botonFila("ord-7", "Incidencia")).toBeDefined();
     expect(boton("Asignar repartidor")).toBeUndefined();
@@ -453,7 +481,7 @@ describe("PedidosPage: enviadas", () => {
     click(pestana("Enviadas"));
     await esperarCarga();
     const eta = rendered.container.querySelector('[data-testid="eta-ord-7"]')!;
-    expect(eta.textContent).toBe("Demorado — debía llegar 13:50");
+    expect(eta.textContent).toBe("Demorado — debía llegar 1:50 p.m.");
     expect(eta.className).toContain("text-destructive");
   });
 
@@ -511,7 +539,7 @@ describe("PedidosPage: programadas", () => {
     const t = rendered.container.textContent!;
     expect(t).toContain("Pasan solas a Recibidas 30 min antes de su hora");
     expect(rendered.container.querySelector('[data-testid="mapa-entrega"]')).toBeNull();
-    expect(rendered.container.querySelector('[data-testid="programado-para-ord-p1"]')?.textContent).toBe("8 oct, 17:00");
+    expect(rendered.container.querySelector('[data-testid="programado-para-ord-p1"]')?.textContent).toBe("Para las 5:00 p.m.");
     expect(t).toContain("en 3 h");
     expect(t.indexOf("Pía Programada")).toBeLessThan(t.indexOf("Zoe Tarde"));
     expect(rendered.container.querySelector('[data-testid="total-pedidos"]')?.textContent).toBe("2 en total");

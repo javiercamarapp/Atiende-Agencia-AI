@@ -5,6 +5,7 @@
 import { conStatus, fallo } from "../respuestas.ts";
 import { organizacionesDe, resolverPersona } from "../personas.ts";
 import type { Persona, Ruta } from "../tipos.ts";
+import { sembrarCuentaGrande } from "./cuentas-grandes.ts";
 import { leerToken } from "../tokens.ts";
 
 function sesionDe(persona: Persona, escenario: string, n: number) {
@@ -62,6 +63,7 @@ export const rutasAuth: readonly Ruta[] = [
     patron: "/auth/me",
     manejador: (p) => {
       const persona = p.persona!;
+      sembrarCuentaGrande(p.estado, persona);
       return {
         email: persona.email,
         fullName: persona.fullName,
@@ -90,7 +92,7 @@ export const rutasAuth: readonly Ruta[] = [
     manejador: (p) => {
       const [cuenta, personaId] = String(((p.cuerpo ?? {}) as { token?: unknown }).token ?? "").split("~");
       const persona = personaId ? resolverPersona(personaId) : null;
-      return persona ? { cuenta, correo: `${persona.email[0]}***@example.test`, organizacion: "Negocio de prueba" } : conStatus(400, { code: "staff_invite_token_invalido", message: "La invitación es inválida, ya fue usada/revocada, o expiró. Pide que te reenvíen la invitación." });
+      return persona ? { cuenta, correo: `${persona.email[0]}***@example.test`, organizacion: "Negocio de prueba", rol: persona.rol, sucursales: ["Centro"] } : conStatus(400, { code: "staff_invite_token_invalido", message: "La invitación es inválida, ya fue usada/revocada, o expiró. Pide que te reenvíen la invitación." });
     },
   },
   {

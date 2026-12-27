@@ -47,7 +47,7 @@ class Base implements TenantDbSession {
 describe("consultarInvitacionPendiente", () => {
   it("correo sin cuenta: lo dice y deja la base como estaba", async () => {
     const db = new Base(null, false);
-    expect(await new PostgresCoreRepository(db).consultarInvitacionPendiente("h")).toEqual({ email: FILA.email, organizationId: ORG, organizationName: "Los Taquitos", verticalRole: "admin", cuentaId: null, yaMiembro: false });
+    expect(await new PostgresCoreRepository(db).consultarInvitacionPendiente("h")).toEqual({ email: FILA.email, organizationId: ORG, organizationName: "Los Taquitos", verticalRole: "admin", propertyIds: null, cuentaId: null, yaMiembro: false });
     expect(db).toMatchObject({ cuenta: null, miembro: false, pasos: ["aceptar", "deshacer"] });
   });
 

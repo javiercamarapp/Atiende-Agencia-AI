@@ -9,7 +9,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ["**/node_modules/**", "**/dist/**", "**/.claude/**"],
+    ignores: ["**/node_modules/**", "**/dist/**", "**/dist-e2e/**", "**/.claude/**"],
   },
   {
     rules: {

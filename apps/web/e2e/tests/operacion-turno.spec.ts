@@ -21,7 +21,7 @@ test.describe("Turno de hoy", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: /Turno de hoy/ })).toBeVisible();
     await expect(page.getByText("$16,300.00")).toBeVisible();
-    await expect(page.getByText("91%")).toBeVisible();
+    await expect(page.getByText("91 %")).toBeVisible();
     await expect(page.getByText("#141 lleva 104 min en camino")).toBeVisible();
     await expect(page.locator('[data-alerta="roja"]')).toHaveCount(1);
     await expect(page.getByText("Chofer de prueba").first()).toBeVisible();

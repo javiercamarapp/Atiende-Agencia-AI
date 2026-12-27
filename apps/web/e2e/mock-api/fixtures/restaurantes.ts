@@ -48,7 +48,7 @@ function vistaResumenConfig(config: ResumenConfigMock) {
   };
 }
 
-const kpisVentas = { revenue: 18450, orders: 96, customers: 61, averageOrder: 192.2, revenueChangePct: 8.4, ordersChangePct: 5.1, customersChangePct: 2.3, avgOrderChangePct: 3.2, periodLabel: "Ultimos 7 dias" };
+const kpisVentas = { revenue: 18450, orders: 96, customers: 61, averageOrder: 192.2, revenueChangePct: 8.4, ordersChangePct: 5.1, customersChangePct: 2.3, avgOrderChangePct: 3.2, periodLabel: "Últimos 7 días" };
 const canales = {
   totalOrders: 96,
   totalRevenue: 18450,
@@ -219,7 +219,7 @@ export const rutasRestaurantes: readonly Ruta[] = [
   // Lista en el estado del escenario: una prueba puede sembrar una segunda sucursal con `mock.agregarAEstado("rest.branches", ...)` y recargar.
   { metodo: "GET", patron: "/v1/restaurantes/:org/admin/branches", manejador: (p) => ({ branches: p.estado.obtener("rest.branches", () => [{ propertyId: PROP.id, name: PROP.nombre, slug: "centro" }]) }) },
   { metodo: "GET", patron: `${B}/kpis/sales`, roles: ["owner", "admin"], manejador: () => kpisVentas },
-  { metodo: "GET", patron: `${B}/kpis/sales/trend`, roles: ["owner", "admin"], manejador: () => ({ buckets: ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"].map((label, i) => ({ label, revenue: 2100 + i * 310, orders: 11 + i })) }) },
+  { metodo: "GET", patron: `${B}/kpis/sales/trend`, roles: ["owner", "admin"], manejador: () => ({ buckets: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((label, i) => ({ label, revenue: 2100 + i * 310, orders: 11 + i })) }) },
   { metodo: "GET", patron: `${B}/kpis/channels`, roles: ["owner", "admin"], manejador: () => canales },
   { metodo: "GET", patron: `${B}/kpis/customers`, roles: ["owner", "admin"], manejador: () => clientesKpis },
 

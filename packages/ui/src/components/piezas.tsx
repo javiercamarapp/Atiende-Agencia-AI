@@ -7,6 +7,7 @@ import { cn } from "../lib/utils";
 import { CifraTexto } from "./Cifra";
 import { useT } from "../i18n/proveedor";
 import { datos } from "../i18n/mensajes/datos.ts";
+import { conPct } from "../lib/formato-preset";
 
 type IconType = React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
 
@@ -66,7 +67,7 @@ export function CifraKpi({ etiqueta, valor, sub, tono, to, delta }: {
             <>
               <span className={cn("delta", delta.pct !== 0 && (delta.bueno ? "up" : "down"))}>
                 {delta.pct > 0 ? "↑ " : delta.pct < 0 ? "↓ " : ""}
-                {Math.abs(delta.pct)}%
+                {conPct(Math.abs(delta.pct))}
               </span>
               {sub ? " · " : ""}
             </>

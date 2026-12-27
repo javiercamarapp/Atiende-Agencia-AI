@@ -1,5 +1,6 @@
 // QA adversarial ronda 2 (lente botones) -- verificacion con evidencia de los defectos de la ronda 1 en Historial (R1-06/07) y en Reglas de
 // pedido de la sucursal (R1-12..16), mas el cierre administrativo de un pedido entregado desde Historial. Contra la API simulada.
+import { elegirFechas } from "../../helpers/fechas.ts";
 import type { Page } from "@playwright/test";
 import { dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
@@ -87,18 +88,16 @@ test.describe("restaurantes R2 botones: Historial y Reglas de pedido @recorrido"
     vigilante.verificar();
   });
 
-  test("R1-botones-14/15 (verifica cierre): puente con Hasta < Desde no se manda; Quitar pide confirmacion y Cancelar no borra", async ({ page, mock, vigilante }) => {
+  test("R1-botones-14/15 (verifica cierre): puente sin fechas no se manda; Quitar pide confirmacion y Cancelar no borra", async ({ page, mock, vigilante }) => {
     await abrirReglas(page);
     await mock.limpiarRegistro();
-    await main(page).getByLabel("Desde").last().fill("2026-11-16");
-    await main(page).getByLabel("Hasta").last().fill("2026-11-14");
     await main(page).getByLabel("Turno 1 (abre / cierra)").fill("08:00");
     await main(page).getByLabel("Cierre del turno 1").fill("23:00");
     await main(page).getByRole("button", { name: "Agregar fecha" }).click();
-    await expect(main(page).getByText(/no puede ser anterior a la inicial/)).toBeVisible();
-    await afirmarSinEscrituras(mock, "puente con fechas invertidas");
+    await afirmarSinEscrituras(mock, "puente sin fechas");
 
-    await main(page).getByLabel("Hasta").last().fill("2026-11-17");
+    // El rango siempre queda en orden, aunque se toque primero el último día.
+    await elegirFechas(page, main(page).getByRole("button", { name: /^Fechas:/ }), "2026-11-17", "2026-11-16");
     await main(page).getByRole("button", { name: "Agregar fecha" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/config/puentes" }, 1);
     const quitar = main(page).getByTestId(`puentes-${PROP.id}`).getByRole("button", { name: "Quitar", exact: true });

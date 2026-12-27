@@ -10,10 +10,11 @@
 // documento lanza `CfoPdfDemasiadasPaginas` en vez de producir un PDF gigante). Determinista: `generadoEn` inyectado, no el reloj del proceso.
 // Pie en CADA hoja: «Página i de n», fecha, alcance y «cifras de la base; estimadas y capturadas rotuladas».
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import type { PDFFont, PDFPage } from "pdf-lib";
+import type { PDFFont, PDFImage, PDFPage } from "pdf-lib";
 import { AVISO_CFO, formatoEntero, formatoMinutos, formatoPct, formatoPesos } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, ColumnaPyl, KpiTarjeta, LineaId } from "@atiende/domain-restaurantes/cfo";
-import { ALTO_BARRA_H, ALTO_ENCABEZADO, AZUL_MARCA, AZUL_SUAVE, dibujarBarrasH, dibujarEncabezado, diaCorto, fechaHoraLegible, FONDO_TABLA, GRIS_TEXTO, LETRA_GRAFICA, LINEA, rangoLegible, TINTA } from "../../../pdf/encabezado.ts";
+import { ALTO_BARRA_H, ALTO_ENCABEZADO, AZUL_MARCA, AZUL_SUAVE, dibujarBarrasH, dibujarEncabezado, dibujarFirma, diaCorto, fechaHoraLegible, FONDO_TABLA, GRIS_TEXTO, LETRA_GRAFICA, LINEA, rangoLegible, TINTA } from "../../../pdf/encabezado.ts";
+import { incrustarLogo } from "../../../pdf/logo.ts";
 import { cabeceraDe, narrativaSinMarcas } from "./cfo-exportar-xlsx.ts";
 import type { AlcanceExportacion, VistasCfo } from "./cfo-exportar-xlsx.ts";
 
@@ -113,6 +114,7 @@ class Pdf {
     readonly regular: PDFFont,
     readonly negrita: PDFFont,
     private readonly organizacion: string,
+    private readonly logo: PDFImage | null = null,
   ) {
     this.permitidos = new Set(regular.getCharacterSet());
     this.nuevaPagina();
@@ -122,7 +124,7 @@ class Pdf {
     if (this.paginas.length >= CFO_PDF_MAX_PAGINAS) throw new CfoPdfDemasiadasPaginas();
     this.page = this.doc.addPage([PAGE_W, PAGE_H]);
     this.paginas.push(this.page);
-    dibujarEncabezado(this.page, { margen: MARGIN, organizacion: this.organizacion, documento: "Reporte de estadísticas", regular: this.regular, negrita: this.negrita, limpiar: (t) => this.limpiar(t) });
+    dibujarEncabezado(this.page, { margen: MARGIN, organizacion: this.organizacion, logo: this.logo, documento: "Reporte de estadísticas", regular: this.regular, negrita: this.negrita, limpiar: (t) => this.limpiar(t) });
     this.y = PAGE_H - MARGIN - ALTO_ENCABEZADO;
   }
 
@@ -327,8 +329,8 @@ function graficaTendencia(p: Pdf, puntos: ReadonlyArray<{ clave: string; netaCen
 }
 
 /** Barras horizontales de mayor a menor (sucursales, canales): la etiqueta y la cifra completas caben fuera de la barra. */
-function graficaBarrasH(p: Pdf, titulo: string, sub: string, items: ReadonlyArray<{ etiqueta: string; centavos: number }>, conParte: boolean): void {
-  const alto = Math.max(1, items.length) * ALTO_BARRA_H;
+function graficaBarrasH(p: Pdf, titulo: string, sub: string, items: ReadonlyArray<{ etiqueta: string; centavos: number }>, conParte: boolean, renglon = ALTO_BARRA_H): void {
+  const alto = Math.max(1, items.length) * renglon;
   tituloGrafica(p, titulo, sub, alto);
   const total = items.reduce((a, b) => a + Math.max(0, b.centavos), 0);
   if (items.length === 0 || total <= 0) {
@@ -343,8 +345,9 @@ function graficaBarrasH(p: Pdf, titulo: string, sub: string, items: ReadonlyArra
     regular: p.regular,
     negrita: p.negrita,
     limpiar: (t) => p.limpiar(t),
+    alto: renglon,
   });
-  p.y -= alto + 14;
+  p.y -= alto + (renglon < ALTO_BARRA_H ? 6 : 14);
 }
 
 /** Cascada: cada paso es un total (barra desde 0) o un descuento (barra flotante que baja). */
@@ -574,6 +577,46 @@ function portadaCifras(p: Pdf, kpis: readonly KpiTarjeta[]): void {
   p.y -= alto + 10;
 }
 
+const MAX_BARRAS_PORTADA = 7;
+/** Más juntas que en el resto del reporte: la primera hoja lleva todo lo que contesta, con su aviso al final. */
+const RENGLON_PORTADA = 16;
+/** Lo que ocupan el recuadro y la leyenda que cierran la primera hoja. */
+const CIERRE_PORTADA = 84;
+
+/** Los principales, uno junto a otro: qué pasa, su cifra en grande, la comparación y qué hacer. */
+function fichasHallazgos(p: Pdf, hallazgos: NonNullable<VistasCfo["resumen"]>["hallazgos"]): void {
+  if (hallazgos.length === 0) return;
+  const gap = 8;
+  const w = (CONTENT_W - gap * (hallazgos.length - 1)) / hallazgos.length;
+  const util = w - 20;
+  const fichas = hallazgos.map((h, i) => ({
+    titulo: p.ajustar(`${i + 1}. ${h.titulo}`, util, p.negrita, 9.5).slice(0, 3),
+    cifra: p.recortar(h.cifraTexto, util, p.negrita, 14),
+    comparacion: p.ajustar(`${h.comparacion} ${h.porQueImporta}`, util, p.regular, 8).slice(0, 8),
+    accion: p.ajustar(`Qué hacer: ${h.accion.texto}`, util, p.regular, 8).slice(0, 4),
+    urgencia: p.recortar([`Urgencia ${h.urgencia}`, h.impactoCentavos === null ? null : `en juego ${formatoPesos(h.impactoCentavos)}`].filter(Boolean).join(" · "), util, p.negrita, 8),
+  }));
+  const alto = Math.max(...fichas.map((f) => 12 + f.titulo.length * 12 + 22 + (f.comparacion.length + f.accion.length) * 10.5 + 4 + 16));
+  p.espacio(alto + 8);
+  fichas.forEach((f, i) => {
+    const x = MARGIN + i * (w + gap);
+    p.page.drawRectangle({ x, y: p.y - alto, width: w, height: alto, color: CARD_BG, borderColor: RULE, borderWidth: 0.5 });
+    let y = p.y - 8;
+    const linea = (t: string, size: number, salto: number, font: PDFFont, color = TEXT): void => {
+      p.page.drawText(p.limpiar(t), { x: x + 10, y: y - size, size, font, color });
+      y -= salto;
+    };
+    for (const t of f.titulo) linea(t, 9.5, 12, p.negrita);
+    y -= 3;
+    linea(f.cifra, 14, 19, p.negrita, BLUE);
+    for (const t of f.comparacion) linea(t, 8, 10.5, p.regular, MUTED);
+    y -= 4;
+    for (const t of f.accion) linea(t, 8, 10.5, p.regular);
+    p.page.drawText(p.limpiar(f.urgencia), { x: x + 10, y: p.y - alto + 7, size: 8, font: p.negrita, color: MUTED });
+  });
+  p.y -= alto + 10;
+}
+
 function listaHallazgos(p: Pdf, hallazgos: NonNullable<VistasCfo["resumen"]>["hallazgos"], desde: number): void {
   hallazgos.forEach((h, i) => {
     p.espacio(48);
@@ -588,7 +631,7 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
-  const p = new Pdf(doc, regular, negrita, alcance.organizacion);
+  const p = new Pdf(doc, regular, negrita, alcance.organizacion, await incrustarLogo(doc, alcance.logo));
   const cab = cabeceraDe(vistas);
 
   doc.setTitle(p.limpiar(`Reporte de estadísticas ${alcance.desde} a ${alcance.hasta}`));
@@ -605,17 +648,23 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
   p.texto(`Estadísticas del ${periodo}`, { size: 17, font: negrita, gap: 3 });
   p.texto([alcance.alcance.etiqueta, cab && cab.sucursales.length > 0 ? cab.sucursales.map((s) => s.nombre).join(", ") : null].filter(Boolean).join(": "), { size: 9, color: MUTED, gap: 10 });
   const r = vistas.resumen;
+  // Una barra por sucursal en la primera hoja; más abajo solo se repite la gráfica si aquí no cupieron todas.
+  const barrasSucursal = (vistas.ventas?.ventas.porSucursal ?? []).map((s) => ({ etiqueta: s.nombre, centavos: s.sumas.netaCentavos })).sort((a, b) => b.centavos - a.centavos);
+  let enPortada: typeof barrasSucursal = [];
   if (r) {
     portadaCifras(p, r.kpis.total.kpis);
     p.titulo("Resumen ejecutivo");
     p.texto(narrativaSinMarcas(r.narrativa) || "No hay datos suficientes en el periodo para narrar un resumen.", { size: 10, gap: 6 });
     p.titulo("Lo más importante");
     if (r.hallazgos.length === 0) p.texto("Sin hallazgos prioritarios en el periodo.", { size: 9, color: MUTED });
-    listaHallazgos(p, r.hallazgos.slice(0, 3), 1);
-    p.y -= 4;
+    fichasHallazgos(p, r.hallazgos.slice(0, 3));
+    // Caben las que caben sin empujar el aviso a otra hoja; si no están todas, se dice y la gráfica completa va en «Ventas».
+    const caben = Math.floor((p.y - MARGIN - FOOTER_H - CIERRE_PORTADA - 38) / RENGLON_PORTADA);
+    if (barrasSucursal.length > 1 && caben >= 2) enPortada = barrasSucursal.slice(0, Math.min(MAX_BARRAS_PORTADA, caben));
+    if (enPortada.length > 0) graficaBarrasH(p, "Ventas netas por sucursal", enPortada.length < barrasSucursal.length ? `Las ${enPortada.length} que más vendieron, de ${barrasSucursal.length}` : "Pesos, periodo completo", enPortada, false, RENGLON_PORTADA);
   }
   p.nota(AVISO_NO_SUSTITUCION);
-  p.texto(`${cab?.avisoLegal ?? AVISO_CFO} * cifra estimada (supuesto o prorrateo) · ° cifra capturada por el dueño · — sin dato (nunca se muestra como cero).`, { size: 8, color: MUTED });
+  p.texto(`${cab?.avisoLegal ?? AVISO_CFO} * cifra estimada (supuesto o prorrateo) · ° cifra capturada por el dueño · — sin dato (nunca se muestra como cero).`, { size: 7.5, color: MUTED });
 
   if (r) {
     if (r.hallazgos.length > 3) {
@@ -631,7 +680,7 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
     const v = vistas.ventas;
     p.titulo("Ventas");
     graficaTendencia(p, v.ventas.total.serie);
-    graficaBarrasH(p, "Ventas netas por sucursal", "Pesos, periodo completo", v.ventas.porSucursal.map((s) => ({ etiqueta: s.nombre, centavos: s.sumas.netaCentavos })), false);
+    if (enPortada.length < barrasSucursal.length) graficaBarrasH(p, "Ventas netas por sucursal", "Pesos, periodo completo", barrasSucursal, false);
     graficaBarrasH(p, "Mix de canal", "Ventas netas por canal y origen, con su participación", v.porCanal.map((c) => ({ etiqueta: `${enPalabras(c.canal)} · ${enPalabras(c.source)}`, centavos: c.netaCentavos })), true);
     const c = v.ventas.total.cascada;
     graficaCascada(p, [
@@ -658,6 +707,7 @@ export async function construirReporteCfoPdf(vistas: VistasCfo, alcance: Alcance
     page.drawText(p.recortar(pie1, CONTENT_W - 80, regular, 7.5), { x: MARGIN, y: MARGIN + 11, size: 7.5, font: regular, color: MUTED });
     page.drawText(p.limpiar(pie2), { x: MARGIN, y: MARGIN + 1, size: 7.5, font: regular, color: MUTED });
     const num = `Página ${i + 1} de ${total}`;
+    dibujarFirma(page, negrita, PAGE_W - MARGIN, MARGIN + 1);
     page.drawText(num, { x: PAGE_W - MARGIN - regular.widthOfTextAtSize(num, 7.5), y: MARGIN + 11, size: 7.5, font: regular, color: MUTED });
   });
 

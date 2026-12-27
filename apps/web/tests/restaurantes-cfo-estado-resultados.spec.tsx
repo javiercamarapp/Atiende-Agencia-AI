@@ -63,7 +63,7 @@ describe("<CfoEstadoResultados /> · captura pendiente", () => {
     await esperarHasta(() => doc("[data-testid=captura-costos]") !== null, "diálogo de captura");
     expect(valorDe(doc("[data-testid=captura-concepto]"))).toBe("nomina");
     expect(valorDe(doc("[data-testid=captura-ambito]"))).toBe(IDS.T3);
-    expect((doc("[data-testid=captura-mes]") as HTMLInputElement).value).toBe("2026-09");
+    expect(doc("[data-testid=captura-mes]")!.getAttribute("data-valor")).toBe("2026-09");
     await esperarHasta(() => doc("[data-testid=captura-historial]")!.textContent!.includes("Todavía no capturas"), "historial vacío");
 
     const guardar = botonEn(document.body, "Guardar costo")!;
@@ -168,12 +168,20 @@ describe("<CfoEstadoResultados /> · del ingreso al margen", () => {
     await pintar(crearApiCfo());
     await listo();
     const pasos = qa("[data-testid=cascada-paso]").map((p) => p.textContent);
-    expect(pasos).toHaveLength(5);
+    // Cinco pasos y, como falta la nómina de una sucursal, su hueco al final con el botón para capturarla.
+    expect(pasos).toHaveLength(6);
+    expect(pasos[5]).toMatch(/^NóminaFalta capturar/);
+    expect(q("[data-testid=cascada-hueco]")).not.toBeNull();
+    expect(q("[data-testid=cascada-lados]")!.textContent).toBe("pérdidaganancia");
+    expect(qa("[data-testid=cascada-conector]")).toHaveLength(4);
     expect(pasos[0]).toMatch(/^Ventas sin IVA\$/);
     expect(pasos[4]).toMatch(/^Margen de contribución−\$/);
     expect(q("[data-testid=cascada-cero]")).not.toBeNull();
     // Mismo monto que la tabla.
     const cifra = pasos[4]!.replace(/[^\d,]/g, "");
+    expect(q("[data-testid=pyl-titular]")!.textContent).toBe(`Tus costos superan tus ventas por $${cifra}`);
+    // Un solo signo menos en toda la pantalla.
+    expect(texto()).not.toMatch(/-\$/);
     expect(q('tr[data-linea="margen"]')!.textContent).toContain(cifra);
   });
 
@@ -217,6 +225,20 @@ describe("<CfoEstadoResultados /> · confianza, variación y avisos", () => {
     expect(qa("[data-testid=cfo-pyl] table thead th").map((t) => t.textContent?.trim())).not.toContain("Variación");
     expect(texto()).toContain("sin comparación para este periodo");
     expect(texto()).not.toContain("Falló");
+  });
+
+  it("en pérdida la variación se dice con palabras; una ganancia dice «Te quedaron»", async () => {
+    await pintar(crearApiCfo());
+    await listo();
+    expect(linea("margen").lastElementChild!.textContent).toMatch(/^la pérdida (creció|bajó) [\d.]+ %$/);
+    rendered?.unmount();
+    const base = await respuestaBase<EstadoResultadosVista>("/estado-resultados");
+    const v = structuredClone(base) as unknown as { estadoResultados: { acumulado: { columnas: { clave: string; margenContribucion: { cifra: { valor: number | null } } }[] } } };
+    v.estadoResultados.acumulado.columnas.find((c) => c.clave === "total")!.margenContribucion.cifra.valor = 1_234_500;
+    await pintar(crearApiCfo({ "GET /estado-resultados": (p) => (p.consulta.get("desde") === "2026-09-21" ? { status: 200, cuerpo: v } : undefined) }));
+    await listo();
+    expect(q("[data-testid=pyl-titular]")!.textContent).toBe("Te quedaron $12,345");
+    expect(linea("margen").lastElementChild!.textContent).toBe("salió de pérdida");
   });
 
   it("«mismo día de la semana (4 semanas)» no tiene un solo rango comparado: sin segunda petición", async () => {

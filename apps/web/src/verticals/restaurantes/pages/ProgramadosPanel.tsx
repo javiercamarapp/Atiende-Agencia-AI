@@ -2,16 +2,16 @@
 // suelto. Siguen fuera de cocina hasta que se promueven solos a «Recibido» ANTICIPACION_PROMOCION_MIN antes de su hora (la promocion la hace el
 // servidor al consultar; aqui, ademas, la fila sale de la vista en cuanto llega su hora de promocion, igual que el original). Desde aqui el
 // staff puede ADELANTAR el pedido a cocina o CANCELARLO (la cancelacion pide motivo en Pedidos.tsx).
-import { CalendarClock, MapPin, Store } from "lucide-react";
-import { Button, EstadoVacio, StatusBadge, cn, statusTone, useT } from "@atiende/ui";
+import { CalendarClock, ChefHat, Ellipsis, X } from "lucide-react";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoVacio, ListaPorDia, useT } from "@atiende/ui";
 import { restaurantesAutopiloto } from "@atiende/ui/i18n/restaurantes/autopiloto";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
-import { montoFila } from "../components/pedidos/formato.ts";
-import { fechaCortaHoraEsMx, hora24EsMx } from "../../../lib/formato-fecha.ts";
+import { FotoPedido } from "../components/pedidos/FotoPedido.tsx";
+import { diaDePedido, montoFila, resumenProductos, tituloDia } from "../components/pedidos/formato.ts";
+import { horaEsMx } from "../../../lib/formato-fecha.ts";
 import { faltaPara } from "../lib/sondeo-pedidos.ts";
-import { idCortoPedido, ORDER_STATUS_LABELS } from "../lib/orders-client.ts";
-import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
+import { idCortoPedido } from "../lib/orders-client.ts";
 import type { OrderSummary } from "../lib/orders-client.ts";
 
 /** Minutos antes de la hora en que el servidor lo promueve a cocina (espejo de ANTICIPACION_PROMOCION_MIN del dominio). */
@@ -28,6 +28,7 @@ export function ProgramadosPanel({
   orders,
   disponible,
   ahoraMs,
+  fotos,
   changingId,
   onAbrir,
   onAdelantar,
@@ -37,6 +38,7 @@ export function ProgramadosPanel({
   /** `false` = la base aun no tiene la migracion de pedidos programados. */
   readonly disponible: boolean;
   readonly ahoraMs: number;
+  readonly fotos: Readonly<Record<string, string>>;
   readonly changingId: string | null;
   readonly onAbrir: (order: OrderSummary) => void;
   readonly onAdelantar: (order: OrderSummary) => void;
@@ -62,75 +64,73 @@ export function ProgramadosPanel({
       ) : visibles.length === 0 ? (
         <EstadoVacio imagen="calendario" titulo={t("restaurantes.autopiloto.prog.vacio")} mensaje={t("restaurantes.autopiloto.prog.vacioAyuda")} />
       ) : (
-        <div className="border-t border-border">
-          {visibles.map((o) => (
-            // La fila entera abre el pedido con un <button> real (Tab, Enter y Espacio nativos, anillo de foco global de @atiende/ui).
-            // Las acciones «Enviar a cocina ahora» y «Cancelar pedido» quedan FUERA del boton: no se anidan controles (HTML valido, sin
-            // nested-interactive). Dentro del boton solo hay contenido de frase (span), por eso los bloques son <span className="block">.
-            <div key={o.id} data-testid={`programado-${o.id}`} className="border-b border-border px-[18px] py-3 transition-colors last:border-0 hover:bg-muted/40">
-              <button type="button" onClick={() => onAbrir(o)} className="block w-full cursor-pointer rounded-lg text-left" aria-label={t("restaurantes.pedidos.fila.abrir", { cliente: o.customerName })} data-testid={`programado-abrir-${o.id}`}>
-                <span className="flex items-start justify-between gap-3">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                      <CalendarClock className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+        <div className="border-t border-border px-[18px] max-[700px]:px-3.5">
+          <ListaPorDia
+            aria={t("restaurantes.pedidos.vista.programadas")}
+            filas={visibles}
+            idDe={(o) => o.id}
+            diaDe={(o) => (o.programadoPara ? diaDePedido(o.programadoPara) : "")}
+            tituloDia={(dia) => (dia ? tituloDia(dia) : t("restaurantes.autopiloto.prog.sinHora"))}
+            fila={(o) => {
+              const entra = o.programadoPara ? horaEsMx(new Date(Date.parse(o.programadoPara) - ANTICIPACION_PROMOCION_MIN * 60_000)) : null;
+              const productos = resumenProductos(o.items);
+              return (
+                // La fila entera abre el pedido con un <button> real; las acciones quedan FUERA de él (no se anidan controles).
+                <div data-testid={`programado-${o.id}`} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
+                  <button type="button" onClick={() => onAbrir(o)} className="flex min-w-0 flex-1 basis-72 cursor-pointer items-center gap-3.5 rounded-lg text-left min-[701px]:gap-4" aria-label={t("restaurantes.pedidos.fila.abrir", { cliente: o.customerName })} data-testid={`programado-abrir-${o.id}`}>
+                    {/* Lo primero es cuándo entra a cocina: es lo que organiza el turno. */}
+                    <span className="block w-[92px] shrink-0">
+                      <span className="block whitespace-nowrap font-display text-xl font-semibold leading-6 tabular-nums text-foreground">{entra ?? "—"}</span>
+                      <span className="block text-xs leading-4 text-muted-foreground">{t("restaurantes.autopiloto.prog.entraEtiqueta")}</span>
                     </span>
-                    <span className="block min-w-0 space-y-0.5">
-                      <span className="block max-w-full truncate text-ui font-medium text-foreground">{o.customerName}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {o.orderNumber != null ? (
-                          <>
-                            {t("restaurantes.pedidos.fila.venta")} <span className="tabular-nums">{String(o.orderNumber).padStart(4, "0")}</span>
-                          </>
-                        ) : (
-                          t("restaurantes.pedidos.fila.pedido", { id: idCortoPedido(o.id) })
-                        )}
+                    <FotoPedido items={o.items} canal={o.canal} fotos={fotos} />
+                    <span className="block min-w-0 flex-1 pl-1">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate text-ui font-semibold text-foreground">{o.customerName}</span>
+                        <span className="shrink-0 text-ui font-semibold tabular-nums text-foreground">{montoFila(o.total)}</span>
                       </span>
-                      {o.customerAddress && (
-                        <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                          <MapPin className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" /> <span className="truncate">{o.customerAddress}</span>
-                        </span>
-                      )}
-                      {o.branch && (
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Store className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" /> {o.branch}
-                        </span>
-                      )}
+                      {productos ? <span className="block truncate text-ui text-foreground">{productos}</span> : null}
+                      <span className="block text-xs text-muted-foreground">
+                        {o.programadoPara ? (
+                          <span className="font-semibold text-foreground" data-testid={`programado-para-${o.id}`}>
+                            {t("restaurantes.autopiloto.prog.para", { hora: horaEsMx(o.programadoPara) })}
+                          </span>
+                        ) : null}
+                        {[
+                          "",
+                          o.programadoPara ? faltaPara(o.programadoPara, ahoraMs) : null,
+                          o.orderNumber != null ? `${t("restaurantes.pedidos.fila.venta")} ${String(o.orderNumber).padStart(4, "0")}` : t("restaurantes.pedidos.fila.pedido", { id: idCortoPedido(o.id) }),
+                          o.canal ? t(o.canal === "recoger" ? "restaurantes.canal.recoger" : "restaurantes.canal.domicilio") : null,
+                          o.branch,
+                        ]
+                          .filter((x) => x !== null)
+                          .join(" · ")}
+                      </span>
+                      {o.customerAddress ? <span className="block truncate text-xs text-muted-foreground">{o.customerAddress}</span> : null}
                     </span>
+                  </button>
+                  <span className="flex items-center gap-1.5 max-[700px]:w-full">
+                    <Button type="button" size="sm" variant="outline" loading={changingId === o.id} disabled={changingId === o.id} onClick={() => onAdelantar(o)} iconLeft={<ChefHat aria-hidden="true" />}>
+                      {t("restaurantes.autopiloto.prog.enviarCocina")}
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button type="button" size="icon-sm" variant="outline" aria-label={t("restaurantes.pedidos.fila.mas", { cliente: o.customerName })}>
+                          <Ellipsis aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem disabled={changingId === o.id} className="text-destructive" onSelect={() => onCancelar(o)}>
+                          <X aria-hidden="true" />
+                          {t("restaurantes.pedidos.fila.cancelarPedido")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </span>
-                  <span className="block shrink-0 space-y-1 text-right">
-                    <span className="block font-display text-ui font-semibold tabular-nums text-foreground">{montoFila(o.total)}</span>
-                    {o.programadoPara && (
-                      <>
-                        <span className="block text-pill font-medium tabular-nums text-primary" data-testid={`programado-para-${o.id}`}>
-                          {fechaCortaHoraEsMx(o.programadoPara)}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">{faltaPara(o.programadoPara, ahoraMs)}</span>
-                        <span className="block text-xs text-muted-foreground">{t("restaurantes.autopiloto.prog.entraCocina", { hora: hora24EsMx(new Date(Date.parse(o.programadoPara) - ANTICIPACION_PROMOCION_MIN * 60_000)) })}</span>
-                      </>
-                    )}
-                  </span>
-                </span>
-                <span className="mt-2 flex flex-wrap items-center gap-1.5 sm:ml-[52px]">
-                  {o.canal && (
-                    <StatusBadge tone="neutral" dot={false} className="text-xs">
-                      {t(o.canal === "recoger" ? "restaurantes.canal.recoger" : "restaurantes.canal.domicilio")}
-                    </StatusBadge>
-                  )}
-                  <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)} className="text-xs">
-                    {ORDER_STATUS_LABELS[o.status]}
-                  </StatusBadge>
-                </span>
-              </button>
-              <div className={cn("mt-2.5 flex flex-wrap items-center gap-1.5 sm:ml-[52px]")}>
-                <Button type="button" size="sm" variant="outline" className="h-7 rounded-full px-3 text-xs" loading={changingId === o.id} disabled={changingId === o.id} onClick={() => onAdelantar(o)}>
-                  {t("restaurantes.autopiloto.prog.enviarCocina")}
-                </Button>
-                <Button type="button" size="sm" variant="outline" className="h-7 rounded-full px-3 text-xs" disabled={changingId === o.id} onClick={() => onCancelar(o)}>
-                  {t("restaurantes.pedidos.fila.cancelarPedido")}
-                </Button>
-              </div>
-            </div>
-          ))}
+                </div>
+              );
+            }}
+          />
         </div>
       )}
     </div>

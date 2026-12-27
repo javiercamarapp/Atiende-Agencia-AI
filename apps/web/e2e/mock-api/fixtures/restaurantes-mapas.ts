@@ -16,7 +16,7 @@ function enVivo() {
     nombre: "Ramon Uc",
     pedidosAbiertos: 1,
     estadoUbicacion: "reciente" as const,
-    ubicacion: { lat: 20.9742, lng: -89.6155, precisionM: 12, orderId: "ord-1003", recordedAt: hace(0.5), antiguedadS: 30 },
+    ubicacion: { lat: 20.9742, lng: -89.6155, precisionM: 12, rumbo: 62, velocidadMps: 7, orderId: "ord-1003", recordedAt: hace(0.5), antiguedadS: 30 },
   };
   return {
     disponible: true,

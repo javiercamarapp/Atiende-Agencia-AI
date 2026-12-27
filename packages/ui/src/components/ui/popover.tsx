@@ -20,6 +20,8 @@ const PopoverContent = React.forwardRef<
       ref={ref}
       align={align}
       sideOffset={sideOffset}
+      // Nunca pegado a la orilla del teléfono.
+      collisionPadding={8}
       className={cn(
         "z-50 w-72 max-w-[calc(100vw-2rem)] menu-flota p-3 text-sm outline-none data-[state=closed]:animate-overlay-out",
         className,

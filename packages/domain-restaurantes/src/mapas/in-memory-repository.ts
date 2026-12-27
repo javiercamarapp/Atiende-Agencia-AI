@@ -2,7 +2,7 @@
 // real): guarda lo que recibe, devuelve lo sembrado y permite simular la base sin la 112 (`disponible = false`) o un rechazo de la base.
 import type {
   CargaCocina, CeldaCalor, ConsultaCalor, Destino, LecturaMapas, LineaTiempoPedido, MapasRepository, OperacionEnVivo, ResultadoBusqueda, ResultadoUbicacion, ResumenEnVivo,
-  UbicacionNueva,
+  UbicacionNueva, EstadoSeguimiento, ParadaRepartidor, PedidoDemostracion, ResultadoCrearSeguimiento, SeguimientoCrudo,
 } from "./tipos.ts";
 import { INTERVALO_MIN_PING_S, RETENCION_UBICACION_DIAS } from "./tipos.ts";
 import type { MapasRechazadoError } from "./tipos.ts";
@@ -27,6 +27,13 @@ export class InMemoryMapasRepository implements MapasRepository {
   calor: readonly CeldaCalor[] = [];
   busqueda: ResultadoBusqueda = { clientes: [], pedidos: [], productos: [] };
   carga: CargaCocina | null = null;
+  paradas: readonly ParadaRepartidor[] = [];
+  demostracion: readonly PedidoDemostracion[] = [];
+  /** huella -> lo que veria el cliente; null = revocado. */
+  readonly seguimientos = new Map<string, SeguimientoCrudo | null>();
+  /** Lo que responde la siguiente alta de enlace si no es «creado». */
+  altaSeguimiento: "creado" | "no_aplica" | "tope" = "creado";
+  private readonly huellasDePedido = new Map<string, string[]>();
   private ultimoPing: number | null = null;
 
   constructor(private readonly reloj: () => number = () => Date.now()) {}
@@ -125,5 +132,42 @@ export class InMemoryMapasRepository implements MapasRepository {
       }
     }
     return n;
+  }
+
+  async paradasRepartidor(organizationId: string, repartidorId: string): Promise<LecturaMapas<readonly ParadaRepartidor[]>> {
+    this.registrar("paradasRepartidor", organizationId, [repartidorId]);
+    return this.lectura(this.paradas);
+  }
+
+  async pedidosDeDemostracion(organizationId: string, propertyId: string, limite: number): Promise<readonly PedidoDemostracion[]> {
+    this.registrar("pedidosDeDemostracion", organizationId, [propertyId, limite]);
+    return this.demostracion.slice(0, limite);
+  }
+
+  async crearSeguimiento(organizationId: string, orderId: string, huella: string): Promise<LecturaMapas<ResultadoCrearSeguimiento>> {
+    this.registrar("crearSeguimiento", organizationId, [orderId, huella]);
+    if (this.altaSeguimiento !== "creado") return this.lectura<ResultadoCrearSeguimiento>({ resultado: this.altaSeguimiento });
+    const huellas = [...(this.huellasDePedido.get(orderId) ?? []), huella];
+    this.huellasDePedido.set(orderId, huellas);
+    return this.lectura<ResultadoCrearSeguimiento>({ resultado: "creado", vigentes: huellas.length, venceAt: new Date(this.reloj() + 6 * 3_600_000).toISOString() });
+  }
+
+  async estadoSeguimiento(organizationId: string, orderId: string): Promise<LecturaMapas<EstadoSeguimiento>> {
+    this.registrar("estadoSeguimiento", organizationId, [orderId]);
+    const n = this.huellasDePedido.get(orderId)?.length ?? 0;
+    return this.lectura({ vigentes: n, venceAt: n > 0 ? new Date(this.reloj() + 6 * 3_600_000).toISOString() : null });
+  }
+
+  async revocarSeguimiento(organizationId: string, orderId: string): Promise<LecturaMapas<number>> {
+    this.registrar("revocarSeguimiento", organizationId, [orderId]);
+    const huellas = this.huellasDePedido.get(orderId) ?? [];
+    for (const h of huellas) this.seguimientos.set(h, null);
+    this.huellasDePedido.delete(orderId);
+    return this.lectura(huellas.length);
+  }
+
+  async seguimientoPublico(huella: string): Promise<LecturaMapas<SeguimientoCrudo | null>> {
+    this.registrar("seguimientoPublico", undefined, [huella]);
+    return this.lectura(this.seguimientos.get(huella) ?? null);
   }
 }

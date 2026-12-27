@@ -152,7 +152,7 @@ export function restaurantesAutopilotoRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
           // La comanda al POS solo la puede encolar la sesion de sistema: se hace DESPUES del commit y es idempotente por pedido.
           encolarComandas: async (orders) => {
             c.get("postCommitTasks").push(async () => {
-              await deps.engine.withAppSession({ userId: null }, (db) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, deps.restaurantesRepo(db)), orders));
+              await deps.engine.withAppSession({ userId: null }, (db) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), orders));
             });
           },
           // Cancelar/rechazar desde "Por aprobar" corta la comanda pendiente en el POS (igual que PATCH status -> cancelado): la funcion SQL exige un actor

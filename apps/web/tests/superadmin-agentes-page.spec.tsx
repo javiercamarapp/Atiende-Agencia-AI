@@ -71,11 +71,12 @@ async function montar(): Promise<RenderedComponent> {
 }
 
 describe("SuperAdminAgentesPage", () => {
-  it("muestra solo las columnas con dato y los datos reales de cada fila (sin sembrar nada en el cliente)", async () => {
+  it("una tarjeta por agente con sus datos reales (sin sembrar nada en el cliente)", async () => {
     stubFetch();
     rendered = await montar();
-    const encabezados = [...rendered.container.querySelectorAll("table")[0]!.querySelectorAll("th")].map((th) => th.textContent?.trim());
-    expect(encabezados).toEqual(["Agente", "Estado", "Cuándo actúa", "Última ejecución", "Modelo", "Éxito 30 d", "Costo 30 d", "Tope diario", "Interruptor"]);
+    const tarjetas = [...rendered.container.querySelectorAll("[data-agente]")];
+    expect(tarjetas).toHaveLength(2);
+    expect([...tarjetas[0]!.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["Éxito 30 d", "Costo 30 d", "Tope diario", "Última ejecución", "Modelo"]);
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Agente de WhatsApp de restaurantes");
     expect(t).not.toContain("restaurantes:whatsapp_agent"); // la clave interna solo va en el title
@@ -86,6 +87,18 @@ describe("SuperAdminAgentesPage", () => {
     expect(t).toContain("Sin ejecuciones"); // el agente sin corridas NO muestra 0 %
     expect(t).toContain("Sin tope");
     expect(t).not.toContain("fuera de alcance");
+  });
+
+  it("un cuadro por corrida reciente, de la más vieja a la más nueva; la fallida cambia de forma y filtrar la tabla no los toca", async () => {
+    const corrida = (id: string, estado: string) => ({ ...CORRIDAS.corridas[0]!, id, estado, agente: "restaurantes:whatsapp_agent" });
+    stubFetch({ corridas: { disponible: true, corridas: [corrida("nueva", "fallo"), corrida("media", "parcial"), corrida("vieja", "ok")] } });
+    rendered = await montar();
+    const tarjetas = rendered.container.querySelectorAll("[data-agente]");
+    const cuadros = [...tarjetas[0]!.querySelectorAll("[data-estado]")];
+    expect(cuadros.map((c) => c.getAttribute("data-estado"))).toEqual(["ok", "parcial", "fallo"]);
+    expect(cuadros[2]!.tagName.toLowerCase()).toBe("svg");
+    expect(tarjetas[0]!.textContent).toContain("Últimas 3: 1 correcta, 1 parcial, 1 falló");
+    expect(tarjetas[1]!.textContent).toContain("Sin ejecuciones recientes en el registro.");
   });
 
   it("la palanca refleja platform_switch: 'Detener' si trabaja, y Detenido con 'Reactivar'", async () => {

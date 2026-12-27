@@ -168,7 +168,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const agotado = await consumirTopesEnSesionDeSistema(deps, [
       { scope: `operacion-${accion}-persona`, actor: c.get("userId"), maxRequests: porPersona, windowSeconds: 600 },
       { scope: `operacion-${accion}-cuenta`, actor: c.get("organizationId"), maxRequests: porPersona * 6, windowSeconds: 600 },
-    ]);
+    ], c.get("db"));
     if (agotado !== null) throw Errors.tooManyRequests("Van muchas cotizaciones seguidas. Espera un momento e inténtalo de nuevo.");
   }
 
@@ -211,7 +211,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const { order: final, aviso } = await confirmarYAvisar(c, repo, order, confirmarYa, creada.avisoWhatsapp, creada.bloqueadoPorBaja);
     // La comanda al POS (si la cuenta lo usa) sale igual que la de un pedido del agente; idempotente por pedido y sin efecto en la respuesta.
     c.get("postCommitTasks").push(async () => {
-      await deps.engine.withAppSession({ userId: null }, (db) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, deps.restaurantesRepo(db)), [{ ...creada.order, status: final.status }], { cualquierEstadoVivo: true }));
+      await deps.engine.withAppSession({ userId: null }, (db) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), [{ ...creada.order, status: final.status }], { cualquierEstadoVivo: true }));
     });
     logEvent(c, "info", "restaurantes_pedido_capturado", { actorUserId: actor, organizationId: alcance.organizationId, orderId: order.id, canalCaptura: entrada.canalCaptura, aviso: aviso.estado });
     return c.json(

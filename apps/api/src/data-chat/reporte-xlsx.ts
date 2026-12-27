@@ -8,7 +8,8 @@
 //  - Los porcentajes del catálogo ya vienen en puntos (12.5 = 12.5 %): se escriben tal cual con el formato `0.0"%"`, sin dividir.
 //  - Determinista: la fecha de generación es un parámetro; mismas tablas + mismo `generadoEn` = mismos bytes.
 import type { ReporteTabla, ReporteTablaOmitida } from "@atiende/agent-core/data-chat";
-import { escXml, nombreColumna, textoSeguro } from "../routes/verticals/restaurantes/cfo-exportar-xlsx.ts";
+import { escXml, nombreColumna, nombresDefinidos, partesDeAyuda, textoSeguro } from "../routes/verticals/restaurantes/cfo-exportar-xlsx.ts";
+import type { AyudasHoja } from "../routes/verticals/restaurantes/cfo-exportar-xlsx.ts";
 import { crearZipStored, nombreHojaSeguro, XLSX_CONTENT_TYPE } from "../routes/verticals/restaurantes/xlsx-zip.ts";
 
 export { XLSX_CONTENT_TYPE };
@@ -32,8 +33,8 @@ const ESTILOS =
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
   `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
   `<numFmts count="3"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="0.0#"/><numFmt numFmtId="166" formatCode="0.0&quot;%&quot;"/></numFmts>` +
-  `<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>` +
-  `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EEF7"/></patternFill></fill></fills>` +
+  `<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>` +
+  `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F1F4B"/></patternFill></fill></fills>` +
   `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
   `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
   `<cellXfs count="7">` +
@@ -55,12 +56,13 @@ function celdaXml(ref: string, c: Celda): string {
   return `<c r="${ref}" t="inlineStr"${c.estilo ? ` s="${c.estilo}"` : ""}><is><t xml:space="preserve">${escXml(textoSeguro(c.texto))}</t></is></c>`;
 }
 
-function hojaXml(filas: readonly (readonly Celda[])[], anchos: readonly number[]): string {
+function hojaXml(filas: readonly (readonly Celda[])[], anchos: readonly number[], ayudas: AyudasHoja): string {
   const cols = anchos.length ? `<cols>${anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
   const cuerpo = filas.map((fila, r) => `<row r="${r + 1}">${fila.map((c, i) => celdaXml(`${nombreColumna(i)}${r + 1}`, c)).join("")}</row>`).join("");
+  const { antes, despues } = partesDeAyuda(ayudas);
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${cuerpo}</sheetData></worksheet>`
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${antes}${cols}<sheetData>${cuerpo}</sheetData>${despues}</worksheet>`
   );
 }
 
@@ -83,7 +85,7 @@ function fechaLocal(d: Date, zonaHoraria: string): string {
 /** Arma el libro: «Resumen» (de dónde sale cada cifra) + una hoja por tabla con sus columnas tal como las define el catálogo. */
 export function construirLibroCopiloto(e: LibroCopilotoEntrada): Uint8Array {
   const usados = new Set<string>();
-  const hojas: { nombre: string; xml: string }[] = [];
+  const hojas: { nombre: string; xml: string; ayudas: AyudasHoja }[] = [];
 
   const portada: Celda[][] = [
     [texto("Pregúntale a tus datos", ESTILO.titulo)],
@@ -98,13 +100,19 @@ export function construirLibroCopiloto(e: LibroCopilotoEntrada): Uint8Array {
     portada.push([texto(nombres[i]!), texto(t.periodLabel ?? SIN_DATO), texto(t.scopeLabel), texto(t.source), texto(t.truncated ? `Solo las primeras ${t.rows.length} filas.` : "")]);
   });
   for (const o of e.omitidas) portada.push([texto(o.title), texto(SIN_DATO), texto(SIN_DATO), texto(SIN_DATO), texto(o.motivo)]);
-  hojas.push({ nombre: nombreHojaSeguro("Resumen", usados), xml: hojaXml(portada, [28, 24, 28, 36, 30]) });
+  hojas.push({ nombre: nombreHojaSeguro("Resumen", usados), xml: hojaXml(portada, [28, 24, 28, 36, 30], {}), ayudas: {} });
 
   e.tablas.forEach((t, i) => {
     const filas: Celda[][] = [t.columns.map((c) => texto(c.label, ESTILO.encabezado))];
     for (const r of t.rows) filas.push(t.columns.map((c) => valor(c.kind, r[c.key])));
     if (t.summary) filas.push([], [texto(t.summary)]);
-    hojas.push({ nombre: nombres[i]!, xml: hojaXml(filas, t.columns.map((c) => (c.kind === "text" ? 32 : 16))) });
+    // Encabezado fijo y filtros sobre los datos; la barra va en la primera columna de dinero, si todos sus valores son positivos.
+    const dinero = t.columns.findIndex((c) => c.kind === "mxn");
+    const conBarra = dinero >= 0 && t.rows.length > 1 && t.rows.every((r) => typeof r[t.columns[dinero]!.key] === "number" && (r[t.columns[dinero]!.key] as number) >= 0);
+    const ultima = t.rows.length + 1;
+    const ayudas: AyudasHoja =
+      t.rows.length === 0 ? {} : { filaEncabezado: 1, filtros: `A1:${nombreColumna(t.columns.length - 1)}${ultima}`, barras: conBarra ? [`${nombreColumna(dinero)}2:${nombreColumna(dinero)}${ultima}`] : [] };
+    hojas.push({ nombre: nombres[i]!, xml: hojaXml(filas, t.columns.map((c) => (c.kind === "text" ? 32 : 16)), ayudas), ayudas });
   });
 
   const contentTypes =
@@ -123,7 +131,7 @@ export function construirLibroCopiloto(e: LibroCopilotoEntrada): Uint8Array {
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>` +
     hojas.map((h, i) => `<sheet name="${escXml(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") +
-    `</sheets></workbook>`;
+    `</sheets>${nombresDefinidos(hojas)}</workbook>`;
   const workbookRels =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +

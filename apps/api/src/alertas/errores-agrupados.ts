@@ -21,7 +21,7 @@ export interface AgrupadorErrores {
   registrar(e: ErrorAgrupable): Promise<void>;
 }
 
-const SEGMENTO_CON_ID = /^(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27}|(?=.*\d)[A-Za-z0-9_-]{16,}|.{33,})$/i;
+const SEGMENTO_CON_ID = /^(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27}|(?=.*\d)[A-Za-z0-9_-]{16,}|.{32,})$/i;
 
 /** `/v1/x/3f2a...-uuid/pedidos/12?tel=1` -> `/v1/x/:id/pedidos/:id`: agrupa y quita ids, tokens y la consulta. */
 export function rutaSinIds(ruta: string): string {

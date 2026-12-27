@@ -95,7 +95,7 @@ describe("PedidosPage -- pedidos para recoger", () => {
     await esperarCarga();
     const text = rendered.container.textContent!;
     expect(rendered.container.querySelector('[data-testid="canal-ord-r1"]')?.textContent).toBe("Recoger");
-    expect(rendered.container.querySelector('[data-testid="recoger-ord-r1"]')?.textContent).toBe("Recoge a las 20:30");
+    expect(rendered.container.querySelector('[data-testid="recoger-ord-r1"]')?.textContent).toBe("Recoge a las 8:30 p.m.");
     // La propina ya no va en la fila (como el original): vive en el detalle del pedido.
     expect(text).not.toContain("Propina");
     expect(botones(rendered.container)).not.toContain("Asignar repartidor");

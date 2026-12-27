@@ -36,6 +36,12 @@ interface RequestMem extends DataRightsRequestRow {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN_FOR_DEDUPE: readonly DataRightStatus[] = ["pendiente_confirmacion", ...DATA_RIGHT_OPEN_STATUSES];
 
+/** Mismo orden que Postgres: por el plazo vigente y, sin plazo, al final. */
+function plazoVigenteMs(r: { readonly status: string; readonly responseDueAt: string | null; readonly executionDueAt: string | null }): number {
+  const iso = r.status === "recibida" ? r.responseDueAt : r.status === "en_proceso" || r.status === "bloqueada" ? r.executionDueAt : null;
+  return iso === null ? Number.MAX_SAFE_INTEGER : Date.parse(iso);
+}
+
 export class InMemoryPrivacidadRepository implements PrivacidadRepository {
   /** `false` simula una base sin la migracion 030. */
   migrada = true;
@@ -175,7 +181,7 @@ export class InMemoryPrivacidadRepository implements PrivacidadRepository {
     const offset = Math.max(0, paginacion.offset ?? 0);
     const all = this.requests
       .filter((r) => r.organizationId === organizationId && (!filtro.status || r.status === filtro.status) && (!filtro.rightType || r.rightType === filtro.rightType))
-      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      .sort((a, b) => (plazoVigenteMs(a) === plazoVigenteMs(b) ? b.createdAtMs - a.createdAtMs : plazoVigenteMs(a) - plazoVigenteMs(b)));
     const items = all.slice(offset, offset + limit).map(({ organizationId: _o, createdAtMs: _c, ...row }) => row);
     return { disponible: true, items, total: all.length, nextOffset: offset + items.length < all.length ? offset + items.length : null };
   }

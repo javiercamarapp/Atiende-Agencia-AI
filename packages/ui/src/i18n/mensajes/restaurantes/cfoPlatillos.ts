@@ -91,4 +91,5 @@ export const restaurantesCfoPlatillos = {
   "restaurantes.cfoPlatillos.avisoAgotados": "{n} platillos agotados: {lista}.",
   "restaurantes.cfoPlatillos.avisoRiesgo": "Venta en riesgo por día: {monto} (estimado).",
   "restaurantes.cfoPlatillos.masDetalle": "Agotados, pares y promociones",
+  "restaurantes.cfoPlatillos.verEnMatriz": "Ver {nombre} en la matriz",
 } as const satisfies ModuloEs;

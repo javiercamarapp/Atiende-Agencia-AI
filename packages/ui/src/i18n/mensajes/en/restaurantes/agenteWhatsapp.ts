@@ -78,4 +78,13 @@ export const restaurantesAgenteWhatsappEn: Traduccion<typeof restaurantesAgenteW
   "restaurantes.agenteWhatsapp.usarVersion": "Use this version",
   "restaurantes.agenteWhatsapp.noSeCargo": "Couldn't load",
   "restaurantes.agenteWhatsapp.sinNombre": "No name of its own",
+  "restaurantes.agenteWhatsapp.grupo.presenta": "How it introduces itself",
+  "restaurantes.agenteWhatsapp.grupo.dice": "What it says",
+  "restaurantes.agenteWhatsapp.grupo.persona": "When it calls a person",
+  "restaurantes.agenteWhatsapp.vista.titulo": "How the greeting looks",
+  "restaurantes.agenteWhatsapp.vista.aria": "The greeting as the customer will see it",
+  "restaurantes.agenteWhatsapp.vista.sinSaludo": "No custom greeting: it says good morning, good afternoon or good evening by the time of day.",
+  "restaurantes.agenteWhatsapp.vista.saludoDelPerfil": "With this profile the greeting cannot be edited.",
+  "restaurantes.agenteWhatsapp.vista.sinGuardar": "You have unsaved changes",
+  "restaurantes.agenteWhatsapp.vista.probar": "Try it with the real agent",
 };

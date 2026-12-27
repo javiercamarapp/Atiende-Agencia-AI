@@ -2,6 +2,7 @@ export { cn } from "./lib/utils.js";
 export { useAnchoMedido } from "./lib/ancho-medido.js";
 export { GRAFICA_TEMA, duracionEntradaGrafica } from "./lib/graficas-tema.js";
 export { formatMoney } from "./lib/formatMoney.js";
+export { conPct, horaReloj } from "./lib/formato-preset.js";
 export { Cifra, CifraTexto, type CifraProps, type CifraTextoProps, type CifraTamano } from "./components/Cifra.js";
 export { CIFRA_CONTEO_MS, SIN_CIFRA, curvaRovaq, formatearCifra, partesCifra, partirTextoCifra, type CifraLocale, type CifraVariante, type OpcionesCifra, type PartesCifra } from "./lib/cifra.js";
 export { contraste, luminancia, parseHsl, type Hsl } from "./lib/contraste.js";
@@ -60,7 +61,10 @@ export { Plegado, type PlegadoProps } from "./components/Plegado.js";
 export { TarjetaDecision, type AccionDecision, type TarjetaDecisionProps } from "./components/TarjetaDecision.js";
 export { BarraGuardar, type BarraGuardarProps } from "./components/BarraGuardar.js";
 export { ListaPorDia, type ListaPorDiaProps } from "./components/ListaPorDia.js";
-export { FotoPlatillo } from "./components/FotoPlatillo.js";
+export { FotoPlatillo, iconoDePlatillo, type FotoPlatilloProps } from "./components/FotoPlatillo.js";
+export { EncuadreFoto } from "./components/EncuadreFoto.js";
+export { MotoCarga } from "./components/MotoCarga.js";
+export { ComandaPapel, type ComandaPapelProps, type RenglonComanda } from "./components/ComandaPapel.js";
 export { EstadoError } from "./components/EstadoError.js";
 export { EstadoCargando, type EstadoCargandoVariante } from "./components/EstadoCargando.js";
 export { CargandoLogo, type CargandoLogoTamano } from "./components/CargandoLogo.js";
@@ -281,7 +285,7 @@ export {
 } from "./components/voz/medidor-volumen.js";
 export { CampoPixeles } from "./components/voz/CampoPixeles.js";
 export { TextoEscribiendose } from "./components/voz/TextoEscribiendose.js";
-export { ETIQUETA_MODO_ORB, OrbeAgente, volumenObjetivo, type OrbeAgenteProps } from "./components/voz/OrbeAgente.js";
+export { OrbeAgente, volumenObjetivo, type OrbeAgenteProps } from "./components/voz/OrbeAgente.js";
 export { TranscripcionEnVivo, type TranscripcionEnVivoProps } from "./components/voz/TranscripcionEnVivo.js";
 export { VistaPreviaLlamada, type VistaPreviaLlamadaProps } from "./components/voz/VistaPreviaLlamada.js";
 export * from "./components/resumen-piezas.js";
@@ -290,7 +294,7 @@ export * from "./components/graficas-cfo.js";
 // i18n ES/EN: proveedor, `t()` con claves tipadas, plurales y formato es-MX / en-US. La preferencia vive en lib/idioma.
 export * from "./i18n/index.js";
 // Rediseño estilo Skipper (14-dic-2026): navegacion superior por grupos, riel de acciones rapidas y buscador Ctrl K.
-export { MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";
+export { LogoNegocio, MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";
 export {
   BuscadorGlobal,
   filtrarPantallas,

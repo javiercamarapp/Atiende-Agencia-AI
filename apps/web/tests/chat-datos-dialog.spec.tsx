@@ -119,7 +119,7 @@ describe("ChatDatosDialog", () => {
     click(boton);
     expect(onEnviar).toHaveBeenCalledWith("¿Cuánto vendí esta semana?");
     expect(formatChatCell("mxn", null)).toBe("—");
-    expect(formatChatCell("percent", 12.5)).toBe("12.5%");
+    expect(formatChatCell("percent", 12.5)).toBe("12.5 %");
   });
 });
 

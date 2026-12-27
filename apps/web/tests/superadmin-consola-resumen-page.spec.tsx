@@ -257,7 +257,7 @@ describe("cifras reales, nulos honestos", () => {
   it("delta 7d vs 7d: sube el costo = rojo; sin base de comparacion dice 'sin periodo comparable', nunca 0 %", async () => {
     stubApi();
     rendered = await montar();
-    expect(tarjeta("Gasto de IA").textContent).toContain("↑ 16.7%");
+    expect(tarjeta("Gasto de IA").textContent).toContain("↑ 16.7 %");
     expect(tarjeta("Gasto de IA").textContent).toContain("vs. 7 días previos");
     rendered.unmount();
 
@@ -321,15 +321,14 @@ describe("agentes y tareas automaticas", () => {
     expect(rendered.container.querySelector('a[href="/superadmin/copiloto"]')).toBeNull();
   });
 
-  it("cada tarea automatica es una linea con su nombre, fecha y resultado; las que fallaron van primero y hay un solo enlace a Salud", async () => {
+  it("la que fallo encabeza la pagina y no se repite; las que van bien quedan plegadas con su cuenta y hay un solo enlace a Salud", async () => {
     stubApi();
     rendered = await montar();
     const region = rendered.container.querySelector('[aria-labelledby="resumen-ultima-corrida"]')!;
-    const filas = [...region.querySelectorAll("li")].map((li) => li.textContent ?? "");
-    expect(filas).toHaveLength(3);
-    expect(filas[0]).toContain("Falló");
-    expect(filas[1]).toContain("Correcta");
-    expect(filas[2]).toContain("Sin ejecuciones."); // la tarea sin fecha nunca se ha ejecutado
+    expect(region.textContent).not.toContain("Falló");
+    expect(region.querySelectorAll("li")).toHaveLength(2);
+    expect(region.textContent).toContain("Sin ejecuciones."); // la tarea sin fecha nunca se ha ejecutado
+    expect(region.querySelector('[data-testid="plegado"]')!.textContent).toContain("Las demás, en orden");
     expect(region.textContent).not.toContain("no medido");
     expect([...region.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/superadmin/operacion?tab=salud"]);
   });

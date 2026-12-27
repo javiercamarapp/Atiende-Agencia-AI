@@ -7,6 +7,7 @@
 // 503 honesto sin credenciales de Stripe).
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renovacionesProximas } from "../src/superadmin/components/Renovaciones30Dias.tsx";
 import { SuperAdminFacturacionPage } from "../src/superadmin/pages/Facturacion.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -132,6 +133,12 @@ describe("SuperAdminFacturacionPage", () => {
     expect(rendered.container.textContent).toContain("890.00");
     expect(rendered.container.textContent).toContain("10 / 4");
     expect(rendered.container.textContent).toContain("+10 de diferencia");
+  });
+
+  it("renovaciones: solo de hoy a 30 días, cada una en su día y la más cercana primero", async () => {
+    const ahora = new Date(2026, 11, 27, 9);
+    const r = (id: string, cuando: Date) => ({ id, nombre: id, cuando: cuando.toISOString() });
+    expect(renovacionesProximas([r("lejos", new Date(2027, 1, 20)), r("ayer", new Date(2026, 11, 26, 23)), r("tres", new Date(2026, 11, 30, 1)), r("hoy", new Date(2026, 11, 27, 23)), r("borde", new Date(2027, 0, 26, 23))], ahora).map((x) => [x.id, x.dia])).toEqual([["hoy", 0], ["tres", 3], ["borde", 30]]);
   });
 
   it("cuando el MRR total es null (sin precio conocido), muestra 'No disponible' -- nunca $0 inventado", async () => {

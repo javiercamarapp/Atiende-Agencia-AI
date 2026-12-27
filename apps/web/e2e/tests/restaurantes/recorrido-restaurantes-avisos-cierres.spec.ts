@@ -6,8 +6,8 @@ import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
-/** El «Guardar» del renglón de minutos (la página tiene otro para WhatsApp en silencio). */
-const guardarMinutos = (page: Page) => main(page).getByLabel(/Minutos para avisar en/).locator("xpath=ancestor::*[.//button][1]").getByRole("button", { name: "Guardar", exact: true });
+/** La página tiene un solo «Guardar»: la barra que sale cuando algo cambió. */
+const guardar = (page: Page) => main(page).getByTestId("barra-guardar").getByRole("button", { name: "Guardar", exact: true });
 
 test.describe("restaurantes: avisos y cierres @recorrido", () => {
   test("Avisos (owner): apagar un aviso propio, apagar el de otra persona y guardar el tiempo de gracia", async ({ page, iniciarSesion, mock, vigilante }) => {
@@ -31,30 +31,30 @@ test.describe("restaurantes: avisos y cierres @recorrido", () => {
 
     await mock.limpiarRegistro();
     await main(page).getByLabel(/Minutos para avisar en/).fill("60");
-    await guardarMinutos(page).click();
+    await guardar(page).click();
     const [umbral] = await esperarEscrituras(mock, { metodo: "PUT", ruta: "/admin/avisos/umbral" });
     expect(cuerpoDe(umbral)).toMatchObject({ minutos: 60 });
-    await expect(main(page).getByText("60 min", { exact: true })).toBeVisible();
+    await expect(main(page).getByLabel(/Minutos para avisar en/)).toHaveValue("60");
     vigilante.verificar();
   });
 
   test("Avisos: un tiempo de gracia vacio se rechaza en la pantalla, sin escribir", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     await ir(page, "/avisos");
-    await expect(main(page).getByLabel(/Minutos para avisar en/)).toBeVisible();
+    await main(page).getByLabel(/Minutos para avisar en/).fill("");
     await mock.limpiarRegistro();
-    await guardarMinutos(page).click();
+    await guardar(page).click();
     await expect(main(page).getByText("Escribe los minutos como un número entero.")).toBeVisible();
     expect(await mock.escrituras(), "un valor invalido no llega al servidor").toEqual([]);
     vigilante.verificar();
   });
 
-  test("Avisos (staff): solo ve Mis avisos, sin matriz del equipo ni umbrales", async ({ page, iniciarSesion, mock, vigilante }) => {
+  test("Avisos (staff): solo ve lo que le llega, sin matriz del equipo ni umbrales", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("restaurantes", "staff");
     await ir(page, "/avisos");
     await expect(main(page).getByRole("switch", { name: "Avisarme: Pedido nuevo" })).toBeVisible();
     await expect(main(page).getByText("Avisos del equipo")).toHaveCount(0);
-    await expect(main(page).getByText("Entrega tardía por sucursal")).toHaveCount(0);
+    await expect(main(page).getByLabel(/Minutos para avisar en/)).toHaveCount(0);
     await mock.limpiarRegistro();
     await main(page).getByRole("switch", { name: "Avisarme: Pedido nuevo" }).click();
     const [propia] = await esperarEscrituras(mock, { metodo: "PUT", ruta: "/admin/avisos/preferencias" });

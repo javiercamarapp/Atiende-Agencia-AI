@@ -14,7 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HistorialPage } from "../src/verticals/restaurantes/pages/Historial.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
-import { changeValue, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { elegirDia } from "./test-utils/campo-fecha.ts";
+import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -34,6 +35,8 @@ const CTX: RestaurantesShellContext = {
 };
 
 beforeEach(() => {
+  // El calendario se abre en el mes de hoy.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-20T18:00:00Z") });
   fetchMock = vi.fn(async () => jsonResponse({ orders: [], nextCursor: null }));
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -42,6 +45,7 @@ prepararJsdomParaRadix();
 afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -65,8 +69,8 @@ describe("HistorialPage (restaurantes) -- filtro de fecha usa el día de calenda
     await esperarCarga();
 
     elegirFechas();
-    const desde = rendered.container.querySelector<HTMLInputElement>("#restaurantes-historial-desde")!;
-    changeValue(desde, "2026-08-15");
+    await esperarCarga();
+    await elegirDia(rendered.container.querySelector("#restaurantes-historial-desde"), "2026-08-15");
     await esperarCarga();
 
     const url = ultimaUrlLlamada();
@@ -80,8 +84,8 @@ describe("HistorialPage (restaurantes) -- filtro de fecha usa el día de calenda
     await esperarCarga();
 
     elegirFechas();
-    const hasta = rendered.container.querySelector<HTMLInputElement>("#restaurantes-historial-hasta")!;
-    changeValue(hasta, "2026-08-15");
+    await esperarCarga();
+    await elegirDia(rendered.container.querySelector("#restaurantes-historial-hasta"), "2026-08-15");
     await esperarCarga();
 
     const url = ultimaUrlLlamada();

@@ -18,18 +18,21 @@
 // inventar sin dirección explícita.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, EstadoCargando, EstadoError, Input, Label, Selector, notify, PageContainer, PageHeader, Plegado, Tarjeta, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
+import { Button, EstadoCargando, EstadoError, Input, Label, Selector, notify, PageContainer, PageHeader, Plegado, Tarjeta, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { createKnownZone, deleteKnownZone, fetchBranchTimezone, fetchKnownZones, fetchWhatsappConfig, updateBranchTimezone, updateWhatsappConfig } from "../lib/config-client.ts";
 import type { BranchTimezoneConfig, KnownZone, WhatsappChannelConfig } from "../lib/config-client.ts";
 import { AvisoEnCaminoTarjeta } from "../components/AvisoEnCaminoTarjeta.tsx";
-import { AvancePlantillasWhatsapp } from "../components/AvancePlantillasWhatsapp.tsx";
+import { ParadasWhatsapp, useAvancePlantillas } from "../components/AvancePlantillasWhatsapp.tsx";
 import { ConectarWhatsappMeta } from "../components/ConectarWhatsappMeta.tsx";
 import { DatosTransferenciaTarjeta } from "../components/DatosTransferenciaTarjeta.tsx";
 import { AgenteWhatsappSeccion } from "./AgenteWhatsappSeccion.tsx";
-import { validarPar } from "../lib/coordenadas.ts";
+import { ElegirPunto } from "../components/sucursales/ElegirPunto.tsx";
+import { esEnlaceCortoDeMaps, interpretarCoordenadasPegadas, urlVerEnMapa, validarPar } from "../lib/coordenadas.ts";
+import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const STAFF_INVITE_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -55,7 +58,7 @@ const ZONA_HORARIA_OPTIONS: readonly { readonly value: string; readonly clave: C
 const SIN_CONFIGURAR = "";
 
 export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreSucursal, capacidades }: RestaurantesShellContext) {
-  const t = useT(restaurantesConfiguracion);
+  const t = useT(restaurantesConfiguracion, restaurantesSucursales);
   const canManage = STAFF_INVITE_ROLES.has(role);
   const { confirmar, dialogo } = useConfirm();
 
@@ -64,12 +67,19 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [savingWhatsapp, setSavingWhatsapp] = useState(false);
   const [whatsappSaved, setWhatsappSaved] = useState(false);
   const [conexiones, setConexiones] = useState(0);
+  const avance = useAvancePlantillas(apiBaseUrl, token, propertyId, canManage, conexiones);
+  /** ¿Va primero y abierta? Se decide al cargar y no cambia al conectar: el PIN que entrega Meta se ve una sola vez y no puede irse con un cambio de lugar. */
+  const [conectarPrimero, setConectarPrimero] = useState<boolean | null>(null);
+  if (conectarPrimero === null && whatsapp !== null && avance !== undefined) setConectarPrimero(!whatsapp.phoneNumberId && avance?.conectada !== true);
 
   const [zonas, setZonas] = useState<readonly KnownZone[] | null>(null);
   const [zoneName, setZoneName] = useState("");
   const [zoneLat, setZoneLat] = useState("");
   const [zoneLng, setZoneLng] = useState("");
   const [erroresZona, setErroresZona] = useState<{ readonly nombre?: string | null; readonly lat?: string | null; readonly lng?: string | null }>({});
+  /** Lo que se pega de Google Maps; si trae un punto, llena la latitud y la longitud. */
+  const [zonePegado, setZonePegado] = useState("");
+  const [errorPegado, setErrorPegado] = useState<string | null>(null);
   const [creatingZone, setCreatingZone] = useState(false);
   const [deletingZoneId, setDeletingZoneId] = useState<string | null>(null);
 
@@ -134,6 +144,22 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     }
   }
 
+  function pegarPunto(texto: string) {
+    setZonePegado(texto);
+    const c = interpretarCoordenadasPegadas(texto);
+    setErrorPegado(!texto.trim() || c ? null : t(esEnlaceCortoDeMaps(texto) ? "restaurantes.sucursales.error.enlaceCorto" : "restaurantes.configuracion.zonas.pegadoError"));
+    if (c) ponerPunto(c.lat, c.lng);
+  }
+  function ponerPunto(lat: number, lng: number) {
+    setZoneLat(String(lat));
+    setZoneLng(String(lng));
+    setErroresZona((e) => ({ ...e, lat: null, lng: null }));
+  }
+  const puntoZona = (() => {
+    const { lat, lng, errorLat, errorLng } = validarPar(zoneLat, zoneLng);
+    return lat !== null && lng !== null && !errorLat && !errorLng ? { lat, lng } : null;
+  })();
+
   async function handleCreateZone(e: FormEvent) {
     e.preventDefault();
     const { lat, lng, errorLat, errorLng } = validarPar(zoneLat, zoneLng);
@@ -147,6 +173,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
       setZoneName("");
       setZoneLat("");
       setZoneLng("");
+      setZonePegado("");
     } catch (err) {
       notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.agregarZona"));
     } finally {
@@ -182,10 +209,48 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     return (
       <PageContainer padding="none">
         <PageHeader titulo={t("restaurantes.configuracion.titulo")} />
-        <Callout tone="info">{t("restaurantes.configuracion.soloAdmin")}</Callout>
+        <SinPermiso titulo={t("restaurantes.configuracion.sinAcceso")} mensaje={t("restaurantes.configuracion.soloAdmin")} />
       </PageContainer>
     );
   }
+
+  const conexion = (
+    <>
+      <ParadasWhatsapp conNumero={Boolean(whatsapp?.phoneNumberId) || avance?.conectada === true} avance={avance ?? null} />
+      <ConectarWhatsappMeta
+        apiBaseUrl={apiBaseUrl}
+        token={token}
+        propertyId={propertyId}
+        branchId={null}
+        onConectado={(numero) => {
+          setWhatsapp({ phoneNumberId: numero });
+          setPhoneNumberId(numero);
+          setConexiones((n) => n + 1);
+        }}
+      />
+      <Plegado titulo={t("restaurantes.configuracion.whatsapp.yaTengo")}>
+        <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.descripcion")}</p>
+        <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
+          <FormField label={t("restaurantes.configuracion.whatsapp.campo")} className="min-w-0 flex-1">
+            <Input
+              id="config-whatsapp-phone-number-id"
+              value={phoneNumberId}
+              onChange={(e) => {
+                setPhoneNumberId(e.target.value);
+                setWhatsappSaved(false);
+              }}
+              placeholder="109876543210123"
+              required
+            />
+          </FormField>
+          <Button type="submit" loading={savingWhatsapp}>
+            {t("restaurantes.configuracion.guardar")}
+          </Button>
+          {whatsappSaved && <StatusBadge tone="success" dot={false}>{t("restaurantes.configuracion.guardado")}</StatusBadge>}
+        </form>
+      </Plegado>
+    </>
+  );
 
   return (
     <PageContainer padding="none" className="pb-24">
@@ -193,51 +258,27 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
 
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
+      {conectarPrimero === null && !error ? <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} /> : null}
+      {conectarPrimero ? (
+        <Tarjeta titulo={t("restaurantes.configuracion.whatsapp.conecta")} etiqueta={t("restaurantes.configuracion.whatsapp.conecta")}>
+          <div className="flex flex-col gap-4">
+            <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.configuracion.whatsapp.conectaTexto")}</p>
+            {conexion}
+          </div>
+        </Tarjeta>
+      ) : null}
+
       <Tarjeta variante="flush" titulo={t("restaurantes.configuracion.grupo.negocio")}>
         <div>
-          <Plegado
-            titulo={t("restaurantes.configuracion.whatsapp.titulo")}
-            icono={MessageCircle}
-            {...(whatsapp && !whatsapp.phoneNumberId ? { falta: t("restaurantes.configuracion.whatsapp.falta") } : { valor: whatsapp ? t("restaurantes.configuracion.whatsapp.conectado") : "" })}
-          >
-            <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.descripcion")}</p>
-            <div className="flex flex-col gap-3">
-          <AvancePlantillasWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} version={conexiones} />
-          <ConectarWhatsappMeta
-            apiBaseUrl={apiBaseUrl}
-            token={token}
-            propertyId={propertyId}
-            branchId={null}
-            onConectado={(numero) => {
-              setWhatsapp({ phoneNumberId: numero });
-              setPhoneNumberId(numero);
-              setConexiones((n) => n + 1);
-            }}
-          />
-          {!whatsapp && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
-          {whatsapp && (
-            <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
-              <FormField label={t("restaurantes.configuracion.whatsapp.campo")} className="min-w-0 flex-1">
-                <Input
-                  id="config-whatsapp-phone-number-id"
-                  value={phoneNumberId}
-                  onChange={(e) => {
-                    setPhoneNumberId(e.target.value);
-                    setWhatsappSaved(false);
-                  }}
-                  placeholder="109876543210123"
-                  required
-                />
-              </FormField>
-              <Button type="submit" loading={savingWhatsapp}>
-                {t("restaurantes.configuracion.guardar")}
-              </Button>
-              {whatsappSaved && <StatusBadge tone="success" dot={false}>{t("restaurantes.configuracion.guardado")}</StatusBadge>}
-            </form>
-          )}
-          {whatsapp && !whatsapp.phoneNumberId && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.sinNumero")}</p>}
-            </div>
-          </Plegado>
+          {conectarPrimero === false ? (
+            <Plegado
+              titulo={t("restaurantes.configuracion.whatsapp.titulo")}
+              icono={MessageCircle}
+              valor={avance && avance.total > 0 ? t("restaurantes.configuracion.whatsapp.conectadoAvance", { n: avance.aprobados, total: avance.total }) : t("restaurantes.configuracion.whatsapp.conectado")}
+            >
+              <div className="flex flex-col gap-4">{conexion}</div>
+            </Plegado>
+          ) : null}
           {capacidades?.transferencias !== false && <DatosTransferenciaTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={role === "owner"} />}
           <Plegado titulo={t("restaurantes.configuracion.tz.titulo")} icono={Clock} valor={zonaHoraria ? textoZona(zonaHoraria.zonaHoraria) : ""}>
             <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.tz.descripcion")}</p>
@@ -280,12 +321,24 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
               {/* // i18n-ignorar: ejemplo de colonia (dato), igual en ingles */}
               <Input id="config-zona-nombre" value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Altabrisa" required />
             </FormField>
+            <FormField label={t("restaurantes.configuracion.zonas.pegado")} hint={t("restaurantes.configuracion.zonas.pegadoAyuda")} error={errorPegado} className="col-span-2">
+              <Input id="config-zona-pegado" value={zonePegado} onChange={(e) => pegarPunto(e.target.value)} />
+            </FormField>
+            <div className="col-span-2">
+              <ElegirPunto valor={puntoZona} nombre={zoneName} alElegir={(c) => ponerPunto(c.lat, c.lng)} centro={zonas?.flatMap((z) => (z.lat !== null && z.lng !== null ? [{ lat: z.lat, lng: z.lng }] : []))[0] ?? null} />
+            </div>
+            <div className="col-span-2">
+              <Plegado titulo={t("restaurantes.configuracion.zonas.escribir")} abierto={Boolean(erroresZona.lat || erroresZona.lng)}>
+                <div className="grid grid-cols-2 items-start gap-2">
             <FormField label={t("restaurantes.configuracion.zonas.latitud")} error={erroresZona.lat}>
               <Input id="config-zona-lat" value={zoneLat} onChange={(e) => setZoneLat(e.target.value)} placeholder="21.0619" required />
             </FormField>
             <FormField label={t("restaurantes.configuracion.zonas.longitud")} error={erroresZona.lng}>
               <Input id="config-zona-lng" value={zoneLng} onChange={(e) => setZoneLng(e.target.value)} placeholder="-89.6216" required />
             </FormField>
+                </div>
+              </Plegado>
+            </div>
             <Button type="submit" variant="outline" loading={creatingZone} className="col-span-2 justify-self-start">
               {t("restaurantes.configuracion.zonas.agregar")}
             </Button>
@@ -299,11 +352,15 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
                 <div key={z.id} className="flex items-center justify-between gap-3 py-2">
                   <div>
                     <p className="li-t">{z.name}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {z.lat === null || z.lng === null ? t("restaurantes.configuracion.zonas.sinCoordenadas") : `${z.lat}, ${z.lng}`}
-                    </p>
+                    {z.lat === null || z.lng === null ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t("restaurantes.configuracion.zonas.sinCoordenadas")}</p>
+                    ) : (
+                      <a href={urlVerEnMapa(z.lat, z.lng)!} target="_blank" rel="noopener noreferrer" title={`${z.lat}, ${z.lng}`} className="mt-0.5 inline-flex items-center text-xs text-primary underline max-md:min-h-11">
+                        {t("restaurantes.configuracion.zonas.verEnMapa")}
+                      </a>
+                    )}
                   </div>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={t("restaurantes.configuracion.zonas.quitarAria", { zona: z.name })} onClick={() => void handleDeleteZone(z)} disabled={deletingZoneId === z.id}>
+                  <Button type="button" variant="ghost" size="icon-sm" className="max-md:size-11" aria-label={t("restaurantes.configuracion.zonas.quitarAria", { zona: z.name })} onClick={() => void handleDeleteZone(z)} disabled={deletingZoneId === z.id}>
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                   </Button>
                 </div>

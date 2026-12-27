@@ -1,18 +1,21 @@
 // Mapas, rastreo de repartidores y buscador global (migracion 112; contratos completos en docs/MAPAS-Y-RASTREO.md).
 //   POST /v1/restaurantes/:propertyId/repartidor/ubicacion                               ping del GPS (solo repartidor; tope de 1 cada 10 s en la base)
+//   GET  /v1/restaurantes/:propertyId/repartidor/paradas                                 destino y sucursal de sus paradas abiertas (solo repartidor)
 //   GET  /v1/restaurantes/:propertyId/admin/mapas/en-vivo                                pedidos abiertos + repartidores con su ultima ubicacion
 //   GET  /v1/restaurantes/:propertyId/admin/mapas/resumen?alcance=sucursal|cuenta         resumen en vivo del dia de negocio
 //   GET  /v1/restaurantes/:propertyId/admin/mapas/pedidos/:orderId/linea-de-tiempo       marcas del pedido + historial de estados
 //   GET  /v1/restaurantes/:propertyId/admin/mapas/calor?desde&hasta&precision&alcance     entregas por celda, sin datos personales
 //   GET  /v1/restaurantes/:propertyId/admin/buscar?q=                                    Ctrl K: clientes (telefono enmascarado), pedidos y productos
-// La base es la autoridad (funciones definer y RLS con 42501); esta capa valida entradas, exige el rol y traduce. Base SIN la 112: las lecturas
-// responden `disponible: false` (200) y el ping 503 honesto. Un dato ausente viaja como null, nunca como 0 ni como un punto inventado.
+// La base es la autoridad (funciones definer y RLS con 42501); esta capa valida entradas, exige el rol y traduce.
+// Cuenta marcada como demo (037): en vivo, resumen y linea de tiempo suman recorridos calculados con la hora, siempre con `demostracion: true`
+// y solo si la pantalla los pide con `?demostracion=1` (la que pinta la etiqueta).
+// Base SIN la 112: las lecturas responden `disponible: false` (200) y el ping 503 honesto. Un dato ausente viaja como null, nunca como 0 ni como un punto inventado.
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { ApiError, assertVerticalRole, authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { BUSCAR_MAX_POR_TIPO, MANAGER_ROLES, MapasRechazadoError, REPARTIDOR_ROLES, puedeEjecutar, INTERVALO_MIN_PING_S } from "@atiende/domain-restaurantes";
-import type { LecturaMapas, MapasRepository, UbicacionNueva } from "@atiende/domain-restaurantes";
+import { BUSCAR_MAX_POR_TIPO, MANAGER_ROLES, MAX_RECORRIDOS_DEMO, MapasRechazadoError, REPARTIDOR_ROLES, conRecorridosDemo, esDemo, lineaConDemo, puedeEjecutar, resumenConDemo, INTERVALO_MIN_PING_S } from "@atiende/domain-restaurantes";
+import type { LecturaMapas, MapasRepository, OperacionEnVivo, UbicacionNueva } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
@@ -29,6 +32,24 @@ const CALOR_DIAS_MAX = 366;
 function repoMapas(deps: AppDeps, c: Context<CoreAuthHonoEnv>): MapasRepository {
   if (!deps.mapasRepo) throw Errors.serviceUnavailable("Mapas y rastreo no están disponibles en este despliegue.");
   return deps.mapasRepo(c.get("db"));
+}
+
+/** Operacion en vivo con las motos de demostracion; null si la cuenta NO es de demostracion (la lectura real se usa tal cual). Solo para la pantalla
+ *  que lo pide con `?demostracion=1`, que es la que pinta la etiqueta: una que no la conozca nunca recibe un recorrido sin decir que es de ejemplo. */
+async function vivoDemo(deps: AppDeps, c: Context<CoreAuthHonoEnv>, propertyId: string, lectura?: OperacionEnVivo): Promise<{ readonly vivo: OperacionEnVivo; readonly enCaminoReales: number } | null> {
+  const organizationId = c.get("organizationId");
+  if (c.req.query("demostracion") !== "1") return null;
+  if (!(await esDemo(deps.demoRepo?.(c.get("db")), organizationId))) return null;
+  const repo = repoMapas(deps, c);
+  let real = lectura;
+  if (!real) {
+    const l = await repo.operacionEnVivo(organizationId, propertyId);
+    if (!l.disponible) return null;
+    real = l.valor;
+  }
+  const enCaminoReales = real.pedidos.filter((p) => p.estado === "en_camino").length;
+  const relleno = enCaminoReales > 0 ? [] : await repo.pedidosDeDemostracion(organizationId, propertyId, MAX_RECORRIDOS_DEMO * 2);
+  return { vivo: conRecorridosDemo(real, relleno, Date.now()), enCaminoReales };
 }
 
 async function conRechazos<T>(fn: () => Promise<T>, sinAcceso: string): Promise<T> {
@@ -103,7 +124,8 @@ export function restaurantesMapasRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const ping = "/v1/restaurantes/:propertyId/repartidor/ubicacion";
   const base = "/v1/restaurantes/:propertyId/admin/mapas";
   const buscar = "/v1/restaurantes/:propertyId/admin/buscar";
-  for (const path of [ping, `${base}/en-vivo`, `${base}/resumen`, `${base}/pedidos/:orderId/linea-de-tiempo`, `${base}/calor`, `${base}/carga-cocina`, buscar]) {
+  const paradas = "/v1/restaurantes/:propertyId/repartidor/paradas";
+  for (const path of [ping, paradas, `${base}/en-vivo`, `${base}/resumen`, `${base}/pedidos/:orderId/linea-de-tiempo`, `${base}/calor`, `${base}/carga-cocina`, buscar]) {
     app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   }
 
@@ -121,17 +143,28 @@ export function restaurantesMapasRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     return c.json({ resultado, siguienteEnS: INTERVALO_MIN_PING_S }, 201);
   });
 
+  app.get(paradas, async (c) => {
+    assertVerticalRole(c, REPARTIDOR_ROLES);
+    c.header("Cache-Control", "no-store");
+    const lectura = await repoMapas(deps, c).paradasRepartidor(c.get("organizationId"), c.get("userId"));
+    return c.json(lectura.disponible ? { disponible: true, paradas: lectura.valor } : { disponible: false, motivo: NO_DISPONIBLE });
+  });
+
   app.get(`${base}/en-vivo`, async (c) => {
     assertVerticalRole(c, MANAGER_ROLES);
-    const lectura = await conRechazos(() => repoMapas(deps, c).operacionEnVivo(c.get("organizationId"), c.req.param("propertyId")), "Sin acceso a esta sucursal.");
-    return c.json(respuesta(lectura));
+    const propertyId = c.req.param("propertyId");
+    const lectura = await conRechazos(() => repoMapas(deps, c).operacionEnVivo(c.get("organizationId"), propertyId), "Sin acceso a esta sucursal.");
+    const demo = lectura.disponible ? await vivoDemo(deps, c, propertyId, lectura.valor) : null;
+    return c.json(respuesta(demo ? { disponible: true, valor: demo.vivo } : lectura));
   });
 
   app.get(`${base}/resumen`, async (c) => {
     assertVerticalRole(c, MANAGER_ROLES);
     const alcance = leerAlcance(c.req.query("alcance"));
     const propertyIds = alcance === "cuenta" ? null : [c.req.param("propertyId")];
-    const lectura = await conRechazos(() => repoMapas(deps, c).resumenEnVivo(c.get("organizationId"), propertyIds), "Sin acceso a esta sucursal.");
+    let lectura = await conRechazos(() => repoMapas(deps, c).resumenEnVivo(c.get("organizationId"), propertyIds), "Sin acceso a esta sucursal.");
+    const demo = lectura.disponible ? await vivoDemo(deps, c, c.req.param("propertyId")) : null;
+    if (demo && lectura.disponible) lectura = { disponible: true, valor: resumenConDemo(lectura.valor, demo.vivo, demo.enCaminoReales) };
     if (!lectura.disponible || puedeEjecutar(c.get("verticalRole"), "ventas.ver")) return c.json(respuesta(lectura));
     // El `staff` ve la operacion del momento sin la venta del dia.
     const { ventaEntregadaHoyCentavos: _entregada, ventaEnCaminoCentavos: _enCamino, ...sinVenta } = lectura.valor;
@@ -152,7 +185,9 @@ export function restaurantesMapasRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const lectura = await conRechazos(() => repoMapas(deps, c).lineaTiempo(c.get("organizationId"), orderId), "Sin acceso a la sucursal de este pedido.");
     if (!lectura.disponible) return c.json({ disponible: false, motivo: NO_DISPONIBLE });
     if (!lectura.valor) throw Errors.notFound("Pedido no encontrado.");
-    return c.json({ disponible: true, ...lectura.valor });
+    const linea = lectura.valor;
+    const demo = await vivoDemo(deps, c, linea.propertyId);
+    return c.json({ disponible: true, ...(demo ? lineaConDemo(linea, demo.vivo) : linea) });
   });
 
   app.get(`${base}/calor`, async (c) => {

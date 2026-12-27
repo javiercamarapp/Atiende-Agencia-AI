@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { destinoEsPin, urlDestinoMapa } from "../src/verticals/restaurantes/lib/destino-mapa.ts";
+import { destinoEsPin, enlacesDeNotas, urlDestinoMapa } from "../src/verticals/restaurantes/lib/destino-mapa.ts";
 
 describe("urlDestinoMapa (vista del repartidor)", () => {
   it("usa el pin del cliente si viene en las notas, aunque haya direccion", () => {
@@ -35,5 +35,21 @@ describe("un texto del cliente no puede fijar el destino", () => {
     const nota = "Ubicación de entrega (enlace corto de Maps): https://goo.gl/otra-cosa";
     expect(destinoEsPin(nota)).toBe(false);
     expect(urlDestinoMapa(nota, "Calle 5")).toContain("search");
+  });
+});
+
+describe("enlacesDeNotas (Google Maps y Waze con el mismo destino)", () => {
+  it("con el punto del cliente, los dos van al punto", () => {
+    expect(enlacesDeNotas("Ubicación de entrega (pin de WhatsApp): lat=21.012345 lng=-89.601234.", "Calle 5")).toEqual({
+      google: "https://www.google.com/maps/dir/?api=1&destination=21.012345,-89.601234",
+      waze: "https://waze.com/ul?ll=21.012345%2C-89.601234&navigate=yes",
+    });
+  });
+  it("con un enlace corto de Google, Waze no se ofrece: no lo abre", () => {
+    expect(enlacesDeNotas("Ubicación de entrega (enlace corto de Maps): https://maps.app.goo.gl/abc", "Calle 5")).toEqual({ google: "https://maps.app.goo.gl/abc", waze: null });
+  });
+  it("sin punto, los dos buscan la dirección; sin nada, no hay botones", () => {
+    expect(enlacesDeNotas(null, " Calle 5 #10 ")?.waze).toBe("https://waze.com/ul?q=Calle%205%20%2310&navigate=yes");
+    expect(enlacesDeNotas(null, null)).toBeNull();
   });
 });

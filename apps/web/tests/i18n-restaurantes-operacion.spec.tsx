@@ -84,7 +84,8 @@ describe("Cola del encargado ES/EN", () => {
     for (const en of ["New order #1150", "Customer not notified: call them", "Accept", "Turn on sound and keep the screen on", "New", "Preparing", "Ready", "On the way", "Delivery"]) expect(texto, en).toContain(en);
     for (const es of ["Pedido nuevo", "Sin aviso al cliente", "Aceptar", "Activar sonido", "En preparación", "Domicilio", "Esperando"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Cliente de prueba");
-    expect(texto).toContain("4 taquitos pastor");
+    // En la comanda la cantidad va en su propia columna.
+    expect(texto).toMatch(/4\s*taquitos pastor/);
     expect(c.innerHTML).not.toMatch(/\brestaurantes\.[a-z]+\.[A-Za-z0-9.]+/);
   });
 });

@@ -26,7 +26,7 @@ export function BillingRegresoPage({ resultado }: { readonly resultado: "exito" 
   const exito = resultado === "exito";
   return (
     <MarcoPublico
-      imagen="terminal"
+      imagen={exito ? "terminal" : undefined}
       titulo={t(exito ? "restaurantes.publicas.pago.gracias" : "restaurantes.publicas.pago.noCompleto")}
       descripcion={t(exito ? "restaurantes.publicas.pago.graciasNota" : "restaurantes.publicas.pago.canceladoNota")}
     >

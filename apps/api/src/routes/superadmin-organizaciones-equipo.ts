@@ -28,7 +28,8 @@ import { Hono } from "hono";
 import { ApiError, generateInviteToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
-import { EquipoInvitacionError, EquipoNoDisponibleError, QuitarSegundoFactorError, emitirNotificacion, esRolInvitableEnAlgunaVertical } from "@atiende/db";
+import type { TenantDbSession } from "@atiende/core-tenancy";
+import { runWithSavepointFallback, EquipoInvitacionError, EquipoNoDisponibleError, QuitarSegundoFactorError, emitirNotificacion, esRolInvitableEnAlgunaVertical } from "@atiende/db";
 import type { InvitacionEquipo, OrgEquipoRepository } from "@atiende/db";
 import { correoInvitacionStaff, isRestaurantesRole } from "@atiende/domain-restaurantes";
 import { Errors } from "../errors.ts";
@@ -37,7 +38,7 @@ import { exigirStepUp } from "../superadmin-seguridad/step-up.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import type { AppDeps } from "../deps.ts";
-import { enmascararCorreoInvitado, tryEnqueueStaffInviteEmail } from "./verticals/restaurantes/admin-staff.ts";
+import { enmascararCorreoInvitado, sucursalesDeInvitacion, tryEnqueueStaffInviteEmail } from "./verticals/restaurantes/admin-staff.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -89,9 +90,24 @@ interface CorreoArmado {
 }
 
 /** Plantilla del correo de invitacion de restaurantes (la misma que usa la invitacion de un owner/admin); el type guard solo estrecha el tipo. */
-export function correoInvitacionSuperadmin(c: { readonly email: string; readonly verticalRole: string; readonly acceptUrl: string; readonly expiresAtTexto: string }): CorreoArmado {
+export function correoInvitacionSuperadmin(c: { readonly email: string; readonly verticalRole: string; readonly acceptUrl: string; readonly expiresAtTexto: string; readonly restaurante?: string | null; readonly sucursales?: readonly string[] }): CorreoArmado {
   const { verticalRole: rol, ...resto } = c;
   return correoInvitacionStaff({ ...resto, verticalRole: isRestaurantesRole(rol) ? rol : "staff" });
+}
+
+/** Nombre del restaurante para el correo; sin poder leerlo, el correo lo omite. En su propio SAVEPOINT: nunca cuesta el envio. */
+async function nombreDeOrganizacion(db: TenantDbSession, organizationId: string): Promise<string | null> {
+  try {
+    return await runWithSavepointFallback<string | null>({
+      session: db,
+      savepointName: "sp_invitacion_restaurante",
+      primary: async () => (await db.query<{ name: string }>(`select name from core.organization where id = $1::uuid;`, [organizationId])).rows[0]?.name ?? null,
+      isRecoverable: () => true,
+      fallback: async () => null,
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** Vertical de la organizacion segun la lectura del equipo (misma sesion del caller); undefined si la base no la expone. */
@@ -141,14 +157,19 @@ export function superadminOrganizacionesEquipoRoutes(deps: AppDeps): Hono<CoreAu
     // Organizacion historica de una vertical retirada: no hay outbox donde encolar.
     if (vertical !== undefined && vertical !== "restaurantes") return false;
     try {
-      const correo = correoInvitacionSuperadmin({
-        email: invitacion.email,
-        verticalRole: invitacion.verticalRole,
-        acceptUrl,
-        expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(invitacion.expiresAt)),
-      });
       // restaurantes, o base sin la llave `vertical` (sin 0070): outbox de restaurantes, como antes.
-      const encolado = await deps.engine.withAppSession({ userId: null }, (db) => tryEnqueueStaffInviteEmail(deps.restaurantesRepo(db), organizationId, invitacion.id, invitacion.email, correo, token.tokenHash.slice(0, 16)));
+      const encolado = await deps.engine.withAppSession({ userId: null }, async (db) => {
+        const repoSistema = deps.restaurantesRepo(db);
+        const correo = correoInvitacionSuperadmin({
+          email: invitacion.email,
+          verticalRole: invitacion.verticalRole,
+          acceptUrl,
+          expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(invitacion.expiresAt)),
+          restaurante: await nombreDeOrganizacion(db, organizationId),
+          sucursales: await sucursalesDeInvitacion(repoSistema, organizationId, invitacion.propertyIds),
+        });
+        return tryEnqueueStaffInviteEmail(repoSistema, organizationId, invitacion.id, invitacion.email, correo, token.tokenHash.slice(0, 16));
+      });
       return encolado && deps.env.resend.apiKey !== null;
     } catch (err) {
       console.error("superadmin-organizaciones-equipo: no se pudo encolar el correo de invitacion:", err);

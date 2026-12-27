@@ -170,10 +170,13 @@ describe("datos sin inventar", () => {
     pintar(<RielPedido aria="Pedido" hitos={[
       { id: "1", etiqueta: "Listo", hora: null, estado: "hecho" },
       { id: "2", etiqueta: "Entrega", hora: "11:08", estado: "estimado" },
+      { id: "f", etiqueta: "Salió", hora: null, estado: "falta" },
       { id: "3", etiqueta: "Cancelado", hora: "11:20", iso: "2026-12-27T11:20:00Z", estado: "detenido" },
     ]} />);
-    const [a, b, c] = qa("li").map((l) => l.textContent);
-    expect(a).toBe("ListoSin hora");
+    const [a, b, falta, c] = qa("li").map((l) => l.textContent);
+    expect(a).toBe("Listo—Sin hora");
+    expect(falta).toBe("SalióFalta");
+    expect(qa(".riel-hora")).toHaveLength(3);
     expect(b).toBe("EntregaEstimada 11:08");
     expect(c).toContain("Aquí se detuvo el pedido");
     expect(q("time[datetime='2026-12-27T11:20:00Z']")).not.toBeNull();
@@ -248,5 +251,21 @@ describe("SolicitudesArcoPanel", () => {
     vi.useFakeTimers({ now: new Date("2026-12-27T12:00:00") });
     pintar(<SolicitudesArcoPanel solicitudes={[{ ...base, ...cambio }]} disponible puedeGestionar respuestaDias={20} ejecucionDias={15} onCambiarEstado={async () => {}} />);
     expect(caja.textContent).toContain(texto);
+  });
+
+  it("lo vencido va primero, lo cerrado al final, y solo la más urgente lleva el botón lleno", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-27T12:00:00") });
+    const lista: SolicitudArcoVista[] = [
+      { ...base, id: "c", folio: "CERRADA", estado: "resuelta", plazo: null },
+      { ...base, id: "l", folio: "LEJOS", solicitadaEn: "2026-12-10T18:00:00" },
+      { ...base, id: "v", folio: "VENCIDA", plazo: "vencida", solicitadaEn: "2026-12-04T18:00:00", respuestaVenceEn: "2026-12-24T18:00:00" },
+    ];
+    pintar(<SolicitudesArcoPanel solicitudes={lista} disponible puedeGestionar respuestaDias={20} ejecucionDias={15} onCambiarEstado={async () => {}} />);
+    const texto = caja.textContent!;
+    expect(texto.indexOf("VENCIDA")).toBeLessThan(texto.indexOf("LEJOS"));
+    expect(texto.indexOf("LEJOS")).toBeLessThan(texto.indexOf("CERRADA"));
+    expect(caja.querySelectorAll('[data-testid="pista-plazo"]')).toHaveLength(2);
+    expect(caja.querySelectorAll('[data-testid="pista-plazo"][data-vencido]')).toHaveLength(1);
+    expect([...caja.querySelectorAll("button")].filter((b) => b.classList.contains("btn-p")).map((b) => b.textContent)).toEqual(["Iniciar"]);
   });
 });

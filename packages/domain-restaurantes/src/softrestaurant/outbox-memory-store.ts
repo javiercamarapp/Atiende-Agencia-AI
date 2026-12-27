@@ -1,11 +1,12 @@
 // Implementacion en memoria de ComandaOutboxStore: misma semantica que las funciones
 // SQL de la migracion 024 (kill switch por bandera, lease, transiciones permitidas,
-// captura manual que corta reintentos). La usan las pruebas de dominio y de rutas.
+// captura manual que corta reintentos) y de la 218 (dueno y vencimiento del reclamo). La usan las pruebas de dominio y de rutas.
 import { randomUUID } from "node:crypto";
 import { esModoSoftRestaurant, resumenVacio } from "./outbox-store.ts";
 import { UMBRAL_CAPTURA_MANUAL_POR_OMISION_MIN } from "./outbox-store.ts";
 import type {
   ComandaOutboxStore,
+  ComandaReclamada,
   ComandaVencida,
   ResultadoEstadosPorPedido,
   ResultadoUmbrales,
@@ -19,11 +20,12 @@ import type {
   ResultadoListar,
   ResumenComandas,
 } from "./outbox-store.ts";
+import { estaReclamable } from "./outbox-state.ts";
 import type { DecisionTransicion, EstadoComanda } from "./outbox-state.ts";
 
 interface FilaInterna {
   fila: FilaComandaOutbox;
-  reclamadaEn: Date | null;
+  reclamo: { readonly dueno: string; readonly venceEn: number } | null;
 }
 
 export interface OpcionesMemoryStore {
@@ -93,57 +95,51 @@ export class InMemoryComandaOutboxStore implements ComandaOutboxStore {
       creadoEn: ahora,
       actualizadoEn: ahora,
     };
-    this.filas.set(fila.id, { fila, reclamadaEn: null });
+    this.filas.set(fila.id, { fila, reclamo: null });
     return { disponible: true, fila };
   }
 
-  private reclamable(f: FilaInterna, ahora: Date, leaseMs: number): boolean {
-    if (this.modos.get(f.fila.organizationId) === undefined || this.modos.get(f.fila.organizationId) === "apagado") return false;
-    if (f.fila.estado === "pendiente" || f.fila.estado === "fallida") return new Date(f.fila.proximoIntentoEn).getTime() <= ahora.getTime();
-    if (f.fila.estado === "enviada") return f.reclamadaEn !== null && f.reclamadaEn.getTime() + leaseMs <= ahora.getTime();
-    return false;
+  private reclamable(f: FilaInterna, ahora: Date): boolean {
+    if ((this.modos.get(f.fila.organizationId) ?? "apagado") === "apagado") return false;
+    return estaReclamable({ estado: f.fila.estado, proximoIntentoEn: new Date(f.fila.proximoIntentoEn) }, ahora);
   }
 
-  private reclamar(f: FilaInterna, ahora: Date): FilaComandaOutbox {
-    const nueva: FilaComandaOutbox = { ...f.fila, estado: "enviada", intentos: f.fila.intentos + 1, actualizadoEn: ahora.toISOString() };
-    f.fila = nueva;
-    f.reclamadaEn = ahora;
-    return nueva;
+  private reclamar(f: FilaInterna, ahora: Date, leaseMs: number): ComandaReclamada {
+    f.fila = { ...f.fila, estado: "enviada", intentos: f.fila.intentos + 1, actualizadoEn: ahora.toISOString() };
+    f.reclamo = { dueno: randomUUID(), venceEn: ahora.getTime() + leaseMs };
+    return { ...f.fila, reclamo: f.reclamo.dueno };
   }
 
-  /** Un envio muerto en su ULTIMO intento no se reclama otra vez: pasa a captura manual (igual que la funcion SQL). */
-  private barrerAgotadas(ahora: Date, leaseMs: number, soloId?: string): void {
-    for (const f of this.filas.values()) {
-      if (soloId && f.fila.id !== soloId) continue;
-      if (f.fila.estado === "enviada" && f.reclamadaEn && f.reclamadaEn.getTime() + leaseMs <= ahora.getTime() && f.fila.intentos >= f.fila.maxIntentos) {
-        f.fila = { ...f.fila, estado: "captura_manual", ultimoError: "lease_vencido:intentos_agotados", actualizadoEn: ahora.toISOString() };
-        f.reclamadaEn = null;
-      }
-    }
-  }
-
-  async reclamarPorId(id: string, ahora: Date, leaseMs: number): Promise<FilaComandaOutbox | null> {
+  async reclamarPorId(id: string, ahora: Date, leaseMs: number): Promise<ComandaReclamada | null> {
     if (!this.disponible) return null;
-    this.barrerAgotadas(ahora, leaseMs, id);
     const f = this.filas.get(id);
-    if (!f || !this.reclamable(f, ahora, leaseMs)) return null;
-    return this.reclamar(f, ahora);
+    if (!f || !this.reclamable(f, ahora)) return null;
+    return this.reclamar(f, ahora, leaseMs);
   }
 
-  async reclamarLote(limite: number, ahora: Date, leaseMs: number): Promise<readonly FilaComandaOutbox[]> {
+  async reclamarLote(limite: number, ahora: Date, leaseMs: number): Promise<readonly ComandaReclamada[]> {
     if (!this.disponible) return [];
-    this.barrerAgotadas(ahora, leaseMs);
     const listas = [...this.filas.values()]
-      .filter((f) => this.reclamable(f, ahora, leaseMs))
+      .filter((f) => this.reclamable(f, ahora))
       .sort((a, b) => a.fila.proximoIntentoEn.localeCompare(b.fila.proximoIntentoEn) || a.fila.creadoEn.localeCompare(b.fila.creadoEn))
       .slice(0, limite);
-    return listas.map((f) => this.reclamar(f, ahora));
+    return listas.map((f) => this.reclamar(f, ahora, leaseMs));
   }
 
-  async completar(id: string, d: DecisionTransicion): Promise<boolean> {
+  async vencerEnvios(ahora: Date): Promise<readonly FilaComandaOutbox[]> {
+    if (!this.disponible) return [];
+    const vencidas = [...this.filas.values()].filter((f) => f.fila.estado === "enviada" && f.reclamo !== null && f.reclamo.venceEn < ahora.getTime());
+    return vencidas.map((f) => {
+      f.fila = { ...f.fila, estado: "captura_manual", ultimoError: "por_confirmar:sin_respuesta", actualizadoEn: ahora.toISOString() };
+      f.reclamo = null;
+      return f.fila;
+    });
+  }
+
+  async completar(id: string, reclamo: string, d: DecisionTransicion): Promise<boolean> {
     if (!this.disponible) return false;
     const f = this.filas.get(id);
-    if (!f || f.fila.estado !== "enviada") return false;
+    if (!f || f.fila.estado !== "enviada" || f.reclamo?.dueno !== reclamo) return false;
     if (d.estado === "confirmada" && (!d.folio || d.folio.trim() === "")) throw new Error("completar: una comanda confirmada requiere folio");
     f.fila = {
       ...f.fila,
@@ -153,7 +149,7 @@ export class InMemoryComandaOutboxStore implements ComandaOutboxStore {
       proximoIntentoEn: d.estado === "fallida" && d.proximoIntentoEn ? d.proximoIntentoEn.toISOString() : f.fila.proximoIntentoEn,
       actualizadoEn: this.ahora().toISOString(),
     };
-    f.reclamadaEn = null;
+    f.reclamo = null;
     return true;
   }
 
@@ -194,7 +190,7 @@ export class InMemoryComandaOutboxStore implements ComandaOutboxStore {
     if (f.fila.estado !== "pendiente" && f.fila.estado !== "fallida" && f.fila.estado !== "captura_manual") return { resultado: "estado_invalido" };
     const ahora = this.ahora().toISOString();
     f.fila = { ...f.fila, estado: "capturada_manual", capturadoPor: actorUserId, capturadoEn: ahora, notaCaptura: nota ? nota.slice(0, 500) : null, actualizadoEn: ahora };
-    f.reclamadaEn = null;
+    f.reclamo = null;
     return { resultado: "ok", fila: f.fila };
   }
 

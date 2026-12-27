@@ -721,12 +721,13 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
   // SAVEPOINT que SIEMPRE se deshace. A mano y no con `runWithSavepointFallback`: ese ayudante sigue adelante sin transacción abierta, y aquí eso
   // dejaría escrito el ensayo; sin transacción el `savepoint` lanza (25P01) y no se ejecuta nada.
   async consultarInvitacionPendiente(tokenHash: string): Promise<InvitacionPendiente | null> {
-    let ensayo: { readonly fila: AcceptStaffInviteResult; readonly organizacion: string | null } | null = null;
+    let ensayo: { readonly fila: AcceptStaffInviteResult; readonly organizacion: string | null; readonly propertyIds: readonly string[] | null } | null = null;
     await this.db.exec("savepoint sp_consulta_invitacion");
     try {
       const fila = await this.ejecutarAcceptStaffInvite(tokenHash, "consulta", "consulta");
       const despues = await this.findMembershipsByUserId(fila.staffId);
-      ensayo = { fila, organizacion: despues.find((m) => m.organizationId === fila.organizationId)?.organizationName ?? null };
+      const suya = despues.find((m) => m.organizationId === fila.organizationId);
+      ensayo = { fila, organizacion: suya?.organizationName ?? null, propertyIds: suya?.propertyIds ?? null };
     } catch (err) {
       if (!(err instanceof StaffInviteInvalidError)) throw err;
     } finally {
@@ -742,6 +743,7 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
       organizationId: ensayo.fila.organizationId,
       organizationName: ensayo.organizacion,
       verticalRole: ensayo.fila.verticalRole,
+      propertyIds: ensayo.propertyIds,
       cuentaId: cuenta?.id ?? null,
       yaMiembro: antes.some((m) => m.organizationId === ensayo.fila.organizationId),
     };

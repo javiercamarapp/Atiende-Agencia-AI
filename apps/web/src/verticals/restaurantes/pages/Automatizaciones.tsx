@@ -3,9 +3,10 @@
 // cliente o mueva dinero se ejecuta solo. Aprobar un aviso de retraso NO lo envia (WhatsApp aun no esta conectado): se dice antes y despues.
 // Datos: GET/POST .../admin/propuestas (owner/admin/staff; la base filtra: el staff ve solo agotados y avisos de su sucursal).
 import { useCallback, useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
-import { DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, TarjetaDecision, notify, useConfirm, useT } from "@atiende/ui";
+import { Clock, Sparkles } from "lucide-react";
+import { DataTable, EstadoCargando, EstadoError, EstadoVacio, FilasEje, FotoPlatillo, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, TarjetaDecision, cn, notify, useConfirm, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
+import { VistaMensaje } from "@atiende/ui/plan/VistaMensaje";
 import { restaurantesAutomatizaciones } from "@atiende/ui/i18n/restaurantes/automatizaciones";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { decidirPropuesta, fetchPropuestas } from "../lib/propuestas-client.ts";
@@ -32,7 +33,7 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 export function textoEvidencia(p: Propuesta, t: T): string | null {
   const e = p.evidencia;
   const d = p.payload;
-  if (p.tipo === "agotado" && num(e.pedidos_cancelados_sin_producto) !== null) return t("restaurantes.automatizaciones.evidencia.cancelaciones", { n: num(e.pedidos_cancelados_sin_producto)! });
+  if (p.tipo === "agotado" && num(e.pedidos_cancelados_sin_producto) !== null) return t("restaurantes.automatizaciones.evidencia.cancelaciones", { count: num(e.pedidos_cancelados_sin_producto)! });
   if (p.tipo === "aviso_retraso" && num(e.minutos_tarde) !== null) return t("restaurantes.automatizaciones.evidencia.minutosTarde", { n: num(e.minutos_tarde)! });
   if (p.tipo === "promocion_borrador" && num(e.ventas_dias_15_a_60) !== null) return t("restaurantes.automatizaciones.evidencia.ventasPrevias", { n: num(e.ventas_dias_15_a_60)! });
   if (p.tipo === "diferencia_conciliacion") {
@@ -44,6 +45,47 @@ export function textoEvidencia(p: Propuesta, t: T): string | null {
   }
   return null;
 }
+
+/** Cuánto falta para que venza (puro: con test). La fecha exacta va en el título del renglón y al confirmar. */
+export function textoQueda(venceAt: string, ahoraMs: number, t: T): { readonly texto: string; readonly urge: boolean } {
+  const min = Math.max(0, Math.ceil((new Date(venceAt).getTime() - ahoraMs) / 60_000));
+  if (min < 60) return { texto: t("restaurantes.automatizaciones.queda.minutos", { count: min }), urge: true };
+  if (min < 1440) return { texto: t("restaurantes.automatizaciones.queda.horas", { count: Math.floor(min / 60) }), urge: false };
+  return { texto: t("restaurantes.automatizaciones.queda.dias", { count: Math.floor(min / 1440) }), urge: false };
+}
+
+/** Las dos cifras de una diferencia, a la misma escala. Sin las dos no hay dibujo: queda el texto. */
+function BarrasConciliacion({ p, t }: { readonly p: Propuesta; readonly t: T }) {
+  const liq = num(p.payload.liquidaciones_centavos);
+  const sr = num(p.payload.softrestaurant_centavos);
+  const dif = num(p.payload.diferencia_centavos);
+  if (liq === null || sr === null || Math.max(liq, sr) <= 0) return <>{textoEvidencia(p, t)}</>;
+  return (
+    <div className="flex flex-col gap-2">
+      <FilasEje
+        aria={t("restaurantes.automatizaciones.tipo.diferencia_conciliacion")}
+        min={0}
+        max={Math.max(liq, sr)}
+        cortes={[]}
+        filas={[
+          { id: "liq", etiqueta: t("restaurantes.automatizaciones.barra.plataformas"), texto: formatoMxn(liq), tramos: [{ desde: 0, hasta: liq, tono: "acento" }] },
+          // i18n-ignorar: marca
+          { id: "sr", etiqueta: "SoftRestaurant", texto: formatoMxn(sr), tramos: [{ desde: 0, hasta: sr, tono: "suave" }] },
+        ]}
+      />
+      {dif !== null ? <p className="m-0">{t("restaurantes.automatizaciones.barra.diferencia", { dif: formatoMxn(dif) })}</p> : null}
+    </div>
+  );
+}
+
+/** El botón dice lo que hace: un aviso de retraso no se envía desde aquí, así que no dice «Aprobar». */
+const ACCION = {
+  agotado: "restaurantes.automatizaciones.accion.agotado",
+  aviso_retraso: "restaurantes.automatizaciones.accion.revisado",
+  diferencia_conciliacion: "restaurantes.automatizaciones.accion.revisada",
+  promocion_borrador: "restaurantes.automatizaciones.aprobar",
+  fecha_especial: "restaurantes.automatizaciones.aprobar",
+} as const;
 
 /** Que paso al aprobar (puro: con test). */
 export function textoResultado(p: Propuesta, t: T): string | null {
@@ -85,14 +127,14 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
     let motivo: string | null = null;
     if (decision === "aprobar") {
       const ok = await confirmar({
-        titulo: t("restaurantes.automatizaciones.aprobarTitulo"),
+        titulo: p.titulo,
         descripcion:
           p.tipo === "aviso_retraso"
             ? t("restaurantes.automatizaciones.aprobarRetraso")
             : p.tipo === "agotado"
               ? t("restaurantes.automatizaciones.aprobarAgotado")
               : t("restaurantes.automatizaciones.aprobarGeneral"),
-        confirmar: t("restaurantes.automatizaciones.aprobar"),
+        confirmar: t(ACCION[p.tipo]),
         cancelar: t("restaurantes.automatizaciones.volver"),
       });
       if (!ok) return;
@@ -110,7 +152,7 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
     setDecidiendo(p.id);
     try {
       await decidirPropuesta(f, apiBaseUrl, token, propertyId, p.id, decision, motivo);
-      notify.success(decision === "aprobar" ? t("restaurantes.automatizaciones.aprobada") : t("restaurantes.automatizaciones.rechazada"));
+      notify.success(decision === "aprobar" ? t(p.tipo === "aviso_retraso" ? "restaurantes.automatizaciones.guardada" : "restaurantes.automatizaciones.aprobada") : t("restaurantes.automatizaciones.rechazada"));
       recargar();
     } catch (err) {
       // 409: ya decidida, vencida o nivel C (el servidor dice cual); 403: sin acceso. Se muestra tal cual.
@@ -144,19 +186,39 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
           {[...datos.datos].sort((x, y) => x.venceAt.localeCompare(y.venceAt)).map((p) => {
             const decidible = p.estado === "pendiente" && p.nivel !== "C";
             const vence = t("restaurantes.automatizaciones.siVence", { fecha: fechaHoraEsMx(p.venceAt, "America/Merida") });
+            const queda = textoQueda(p.venceAt, Date.now(), t);
+            const borrador = p.tipo === "aviso_retraso" && typeof p.payload.borrador === "string" ? p.payload.borrador : null;
             return (
               <li key={p.id} data-propuesta={p.id} data-tipo={p.tipo} data-estado={p.estado}>
                 <TarjetaDecision
                   tipo={t(`restaurantes.automatizaciones.tipo.${p.tipo}`)}
                   titulo={p.titulo}
-                  evidencia={textoEvidencia(p, t) ?? undefined}
-                  mensaje={p.tipo === "aviso_retraso" && typeof p.payload.borrador === "string" ? `${t("restaurantes.automatizaciones.borrador")}: «${p.payload.borrador}»` : undefined}
-                  nota={decidible ? vence : `${t("restaurantes.automatizaciones.nivel.C")} · ${vence}`}
+                  foto={p.tipo === "agotado" ? <FotoPlatillo src={p.imagenUrl ?? null} tamano={56} /> : undefined}
+                  evidencia={
+                    p.tipo === "diferencia_conciliacion" ? (
+                      <BarrasConciliacion p={p} t={t} />
+                    ) : borrador ? (
+                      <div className="flex flex-col gap-3">
+                        {textoEvidencia(p, t)}
+                        <VistaMensaje aria={t("restaurantes.automatizaciones.borrador")} nombre={t("restaurantes.automatizaciones.borrador")} texto={borrador} />
+                        <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.automatizaciones.noSeEnvia")}</p>
+                      </div>
+                    ) : (
+                      (textoEvidencia(p, t) ?? undefined)
+                    )
+                  }
+                  nota={
+                    <span title={vence} className={cn("inline-flex flex-wrap items-center gap-x-1.5", queda.urge && "font-semibold text-warning")}>
+                      <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+                      {decidible ? queda.texto : `${t("restaurantes.automatizaciones.nivel.C")} · ${queda.texto}`}
+                      <span className="sr-only">{vence}</span>
+                    </span>
+                  }
                   ocupado={decidiendo !== null}
                   {...(decidible
                     ? {
                         rechazar: { texto: t("restaurantes.automatizaciones.rechazar"), aria: t("restaurantes.automatizaciones.rechazarAria", { titulo: p.titulo }), onClick: () => void decidir(p, "rechazar") },
-                        aprobar: { texto: t("restaurantes.automatizaciones.aprobar"), aria: t("restaurantes.automatizaciones.aprobarAria", { titulo: p.titulo }), onClick: () => void decidir(p, "aprobar") },
+                        aprobar: { texto: t(ACCION[p.tipo]), aria: `${t(ACCION[p.tipo])}: ${p.titulo}`, onClick: () => void decidir(p, "aprobar") },
                       }
                     : {})}
                 />

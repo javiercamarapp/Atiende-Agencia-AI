@@ -16,10 +16,22 @@ describe("<CfoOperacion />", () => {
   it("trae entregas, entregas por hora, repartidores, embudo, escalaciones y costo del agente", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
-    expect(b.qa("[data-testid=chart-card] h3.sec-t").map((h) => h.textContent)).toEqual(["Tiempo de entrega por sucursal", "Entregas tarde por hora", "Cuánto cierra el agente", "Costo del agente"]);
+    expect(b.qa("[data-testid=chart-card] h3.sec-t").map((h) => h.textContent)).toEqual(["Tiempo de entrega por sucursal", "Cuánto cierra el agente", "Entregas tarde por hora", "Costo del agente"]);
     for (const x of ["Repartidores", "Conversaciones que pasaron a una persona", "Cierre del agente por sucursal"]) expect(b.qa("[data-testid=plegado] button[aria-expanded=false]").some((p) => p.textContent!.startsWith(x)), x).toBe(true);
-    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/[\d,]+ conversaciones de WhatsApp/);
-    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/[\d,]+ llamadas/);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/122 de 406 conversaciones de WhatsApp terminaron en pedido/);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/715 de 1,309 llamadas terminaron en pedido/);
+    // Las tres partes de voz son el total; en WhatsApp solo se parte en con y sin pedido, porque pasar a una persona puede traslaparse.
+    expect(b.qa("[data-testid=barra-partes]").map((x) => x.querySelectorAll("[data-testid=parte-tramo]").length)).toEqual([2, 3]);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toContain("18 pasaron a una persona, con o sin pedido.");
+  });
+
+  it("si hay llamadas sin resultado las partes no suman: sin barra, quedan escritas", async () => {
+    const base = await respuestaBase<OperacionVista>("/operacion");
+    const t = base.embudo.total;
+    await b.pintar(CfoOperacion, crearApiCfo({ "GET /operacion": { status: 200, cuerpo: { ...base, embudo: { ...base.embudo, total: { ...t, voz: { ...t.voz, llamadas: t.voz.llamadas + 5 } } } } } }));
+    await listo();
+    expect(b.qa("[data-testid=barra-partes]")).toHaveLength(1);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toContain("715 con pedido · 135 pasaron a una persona · 459 colgaron");
   });
 
   it("el renglón del conjunto se rotula «Todas» y trae 9 de cada 10", async () => {

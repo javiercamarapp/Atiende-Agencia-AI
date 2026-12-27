@@ -51,7 +51,11 @@ export function restaurantesAdminAgregadosRoutes(deps: AppDeps): Hono<CoreAuthHo
       limite: estado === "pendientes" ? 100 : 100,
       ...(estado === "pendientes" ? { estados: ["pendiente" as const] } : { desde: new Date(ahora.getTime() - RECIENTES_HORAS * 3_600_000).toISOString() }),
     });
-    const tarjetas = r.valor.map((a) => aTarjetaAgregado(a, ahora));
+    // Cada renglón pedido lleva el id de su producto: la pantalla pone la foto del catálogo que ya leyó, sin otra consulta aquí en cada sondeo.
+    const tarjetas = r.valor.map((a) => {
+      const t = aTarjetaAgregado(a, ahora);
+      return { ...t, agregado: { ...t.agregado, renglones: t.agregado.renglones.map((x, i) => ({ ...x, productoId: a.itemsAdded[i]!.id })) } };
+    });
     // Recientes: lo abierto primero (más antiguo arriba), luego lo resuelto más reciente primero.
     const ordenadas = estado === "recientes" ? [...tarjetas.filter((t) => t.estado === "pendiente"), ...tarjetas.filter((t) => t.estado !== "pendiente").sort((a, b) => Date.parse(b.resueltoEn ?? b.solicitadoEn) - Date.parse(a.resueltoEn ?? a.solicitadoEn))] : tarjetas;
     return c.json({ disponible: r.disponible, agregados: ordenadas, pendientes: tarjetas.filter((t) => t.estado === "pendiente").length, ahora: ahora.toISOString() });

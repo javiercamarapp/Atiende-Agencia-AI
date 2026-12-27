@@ -10,6 +10,7 @@ import { Card, CardContent } from "../ui/card.js";
 import { Input } from "../ui/input.js";
 import { DataTable, type DataTableColumna } from "../DataTable.js";
 import { EstadoVacio } from "../EstadoVacio.js";
+import { PistaPlazo } from "../../plan/PistaPlazo";
 import { useT } from "../../i18n/proveedor";
 import { useFormatos } from "../../i18n/useFormatos";
 import { datos } from "../../i18n/mensajes/datos.ts";
@@ -86,6 +87,18 @@ function plazoVigente(s: SolicitudArcoVista, ahora: number): SolicitudArcoPlazo 
   return iso !== null && Date.parse(iso) < ahora ? "vencida" : s.plazo;
 }
 
+/** Lo vencido primero y luego lo que vence antes; lo que ya no tiene plazo queda al final, en el orden en que llegó. */
+export function ordenarPorPlazo(solicitudes: readonly SolicitudArcoVista[]): readonly SolicitudArcoVista[] {
+  const vence = (s: SolicitudArcoVista): number => {
+    const ms = Date.parse(limite(s) ?? "");
+    return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
+  };
+  return solicitudes
+    .map((s, i) => ({ s, i, ms: vence(s) }))
+    .sort((a, b) => (a.ms === b.ms ? a.i - b.i : a.ms < b.ms ? -1 : 1))
+    .map((x) => x.s);
+}
+
 export interface SolicitudesArcoPanelProps {
   readonly solicitudes: readonly SolicitudArcoVista[];
   /** `false` cuando la migración todavía no está aplicada: nunca se muestra como una lista vacía real. */
@@ -118,6 +131,9 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
   }
 
   const ahora = Date.now();
+  const filas = ordenarPorPlazo(solicitudes);
+  // Un solo botón lleno: el primer paso de la solicitud más urgente.
+  const urgente = filas.find((s) => accionesDisponibles(s.estado, s.derecho).length > 0)?.id;
   const abiertas = solicitudes.filter((s) => s.estado === "recibida" || s.estado === "en_proceso" || s.estado === "bloqueada");
   const porVencer = abiertas.filter((s) => plazoVigente(s, ahora) === "por_vencer").length;
   const vencidas = abiertas.filter((s) => plazoVigente(s, ahora) === "vencida").length;
@@ -181,12 +197,13 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
       </div>
     ) : (
       <div className="flex flex-wrap gap-1.5 max-md:justify-end">
-        {acciones.map((accion) => (
+        {acciones.map((accion, i) => (
           <Button
             key={accion}
             type="button"
             size="sm"
-            variant="outline"
+            className="max-md:h-11"
+            variant={i === 0 && s.id === urgente && accionando === null ? "default" : "outline"}
             onClick={() => {
               setAccionando({ id: s.id, accion });
               setNota("");
@@ -207,9 +224,13 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
     if (iso === null || dias === null) return <span className="text-xs text-muted-foreground">{t("datos.arco.sinPlazo")}</span>;
     const texto = dias < 0 ? t("datos.arco.vencio", { count: -dias }) : dias === 0 ? t(Date.parse(iso) < ahora ? "datos.arco.vencioHoy" : "datos.arco.hoy") : t("datos.arco.faltan", { count: dias });
     return (
-      <div className="flex flex-col items-start gap-1 whitespace-nowrap">
-        <b>{texto}</b>
-        {plazo === "vencida" || plazo === "por_vencer" ? <Badge variant={plazo === "vencida" ? "destructive" : "warning"}>{t(`datos.arco.plazo.${plazo}`)}</Badge> : null}
+      <div className="flex w-40 max-w-full flex-col gap-1 lg:w-52">
+        <PistaPlazo inicio={s.solicitadaEn} vence={iso} ahora={ahora} texto={texto} />
+        {plazo === "por_vencer" ? (
+          <Badge variant="warning" className="w-fit">
+            {t("datos.arco.plazo.por_vencer")}
+          </Badge>
+        ) : null}
         <span className="text-xs text-muted-foreground">{t(s.estado === "recibida" ? "datos.arco.responder" : "datos.arco.cumplir", { fecha: f.fecha(iso) })}</span>
       </div>
     );
@@ -255,7 +276,7 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
           <p className="muted sm">{t("datos.arco.resumen", { abiertas: abiertas.length, porVencer, vencidas, respuesta: respuestaDias, ejecucion: ejecucionDias })}</p>
           <Card className="overflow-hidden">
             <CardContent className="p-0">
-              <DataTable columnas={columnas} filas={solicitudes} obtenerId={(s) => s.id} etiqueta={t("datos.arco.tabla")} paginacion={false} />
+              <DataTable columnas={columnas} filas={filas} obtenerId={(s) => s.id} etiqueta={t("datos.arco.tabla")} paginacion={false} />
             </CardContent>
           </Card>
         </>

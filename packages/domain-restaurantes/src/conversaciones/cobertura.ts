@@ -1,6 +1,7 @@
 // Cobertura por turnos y escalacion de un handoff pendiente. Funciones PURAS: el reloj y la zona
 // horaria del negocio entran como parametros (nunca el del proceso: Vercel corre en UTC).
-import { estaAbiertoAhora } from "../horarios.ts";
+import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
+import { componentesLocales, estaAbiertoAhora } from "../horarios.ts";
 import type { TurnoPersonal } from "./types.ts";
 
 /** Minutos sin que nadie tome una conversacion pendiente antes de avisar al respaldo / a administracion. */
@@ -21,6 +22,11 @@ export interface Cobertura {
   readonly guardia: readonly GuardiaItem[];
   /** `true` si ningun turno vigente tiene miembros: nadie contesta. */
   readonly sinCobertura: boolean;
+}
+
+/** Día de la semana (0 = domingo) y minuto del día en la hora del negocio: dónde va la línea de «ahora» en la semana dibujada. */
+export function momentoDelNegocio(ahora: Date, zonaHoraria?: string | null): { readonly dia: number; readonly minutos: number } {
+  return componentesLocales(ahora, resolverZonaHorariaNegocio(zonaHoraria));
 }
 
 /** Turnos vigentes en `ahora` (un turno que cruza la medianoche cuenta hasta su hora de termino). */

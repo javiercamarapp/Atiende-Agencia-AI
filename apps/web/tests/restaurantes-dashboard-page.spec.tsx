@@ -171,7 +171,7 @@ describe("Inicio de restaurantes", () => {
     // Una sola gráfica: las columnas de ventas. Las cifras del periodo van con ellas, en la tarjeta oscura.
     expect(rendered!.container.querySelectorAll(".chart, .donut")).toHaveLength(1);
     expect(rendered!.container.querySelector(".card.dark")!.textContent).toMatch(/Pedidos312Valor promedio\$145\.00/);
-    expect(texto()).toContain("63%");
+    expect(texto()).toContain("63 %");
     expect(enlace("Total de productos48") ?? enlace("Total de productos")).toBe("/restaurantes/demo/productos");
     expect(enlace("Clientes registrados")).toBe("/restaurantes/demo/clientes");
   });
@@ -224,7 +224,7 @@ describe("Inicio de restaurantes", () => {
     rendered!.unmount();
     stubFetch({ sales: { ...SALES_30, revenueChangePct: 12.5 } });
     await montar();
-    expect(rendered!.container.querySelector(".card.dark .delta")!.textContent).toContain("↑ 12.5%");
+    expect(rendered!.container.querySelector(".card.dark .delta")!.textContent).toContain("↑ 12.5 %");
     await act(async () => {
       rendered!.container.querySelector<HTMLInputElement>('input[type="radio"][value="historico"]')!.click();
       await flushMicrotasks();
@@ -256,6 +256,21 @@ describe("Inicio de restaurantes", () => {
     await montar();
     expect(texto()).toContain("3 conversaciones esperan a una persona");
     expect(enlace("3 conversaciones")).toBe("/restaurantes/demo/conversaciones");
+  });
+
+  it("si una lectura de pendientes falla no dice «Nada pendiente»", async () => {
+    stubFetch({});
+    const normal = fetchMock.getMockImplementation() as (u: string) => Promise<Response>;
+    fetchMock.mockImplementation(async (u: string) => (u.includes("transferencia=por_verificar") ? jsonResponse({ orders: [], nextCursor: null }) : normal(u)));
+    await montar();
+    await esperarCarga();
+    expect(texto()).toContain("Nada pendiente por ahora.");
+    rendered!.unmount();
+    fetchMock.mockImplementation(async (u: string) => (u.includes("transferencia=por_verificar") ? jsonResponse({ orders: [], nextCursor: null }) : u.includes("estado=pendiente") ? jsonResponse({}, false) : normal(u)));
+    await montar();
+    await esperarCarga();
+    expect(texto()).not.toContain("Nada pendiente por ahora.");
+    expect(texto()).toContain("No se pudo revisar si hay pendientes.");
   });
 
   it("agentes: con llamadas da las de hoy y del mes; sin la lectura de voz no inventa cifras; una cuenta sin voz no la ve ni la consulta", async () => {
@@ -318,7 +333,7 @@ describe("Inicio de restaurantes", () => {
     vi.stubGlobal("fetch", fetchMock);
     await montar({ ...CTX, role: "staff" });
     await esperarCarga();
-    for (const x of ["#2 · Ana R.", "50 min", "1 transferencia por verificar", "1 pedido con incidencia", "Lleva 2 pedidos"]) expect(texto(), x).toContain(x);
+    for (const x of ["#2 · Ana R.", "50 min", "1 transferencia por verificar", "1 pedido con incidencia", "Lleva 2"]) expect(texto(), x).toContain(x);
     expect(texto()).not.toContain("#4 · Ana R.");
     expect(texto()).not.toContain("$");
     expect([enlace("Nuevo pedido"), enlace("Abrir la cola")]).toEqual(["/operacion/nuevo", "/operacion"].map((r) => `/restaurantes/demo${r}`));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { buildTestDeps, jsonRequestInit } from "./fixtures.ts";
 
@@ -261,5 +262,27 @@ describe("diseno por organizacion en la sesion", () => {
     expect(login.status).toBe(200);
     const body = (await login.json()) as { organizations: Array<{ diseno: string | null }> };
     expect(body.organizations.every((o) => o.diseno === null)).toBe(true);
+  });
+});
+
+describe("cara de cada negocio en la sesión", () => {
+  it("con dos cuentas trae logo y sucursales a las que tiene acceso; con una sola, nada", async () => {
+    const { deps, restaurantesRepo, organizationId, propertyId, ownerEmail, ownerPassword } = await buildTestDeps();
+    const app = buildApp(deps);
+    const entrar = async () => ((await (await app.request("/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: ownerEmail, password: ownerPassword }) })).json()) as { organizations: Record<string, unknown>[] }).organizations;
+    expect((await entrar())[0]).not.toHaveProperty("sucursales");
+
+    const core = deps.coreRepo as InMemoryCoreRepository;
+    const staff = (await core.findStaffByEmail(ownerEmail))!;
+    const otra = "00000000-0000-4000-8000-0000000000e2";
+    core.addOrganization({ id: otra, slug: "otra", name: "Otra", vertical: "restaurantes", status: "active", createdAt: "2026-09-01T00:00:00.000Z" });
+    const alta = (n: number, logoUrl: string | null) => ({ propertyId: `00000000-0000-4000-8000-0000000000f${n}`, organizationId: otra, name: `S${n}`, slug: `s${n}`, status: "active" as const, phone: null, address: null, lat: null, lng: null, logoUrl });
+    restaurantesRepo.seedBranch(alta(1, "https://logos.test/uno.png"));
+    restaurantesRepo.seedBranch(alta(2, "https://logos.test/dos.png"));
+    core.addMembership({ userId: staff.id, organizationId: otra, platformRole: "admin", verticalRole: "admin", propertyIds: [alta(2, null).propertyId] });
+    const sesion = await entrar();
+    expect(sesion.find((o) => o.id === otra)).toMatchObject({ logoUrl: "https://logos.test/dos.png", sucursales: 1 });
+    expect(sesion.find((o) => o.id === organizationId)).toMatchObject({ logoUrl: null, sucursales: expect.any(Number) });
+    expect(propertyId).toBeTruthy();
   });
 });

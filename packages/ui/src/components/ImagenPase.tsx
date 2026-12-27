@@ -4,6 +4,7 @@ import { cn } from "../lib/utils";
 export const IMAGENES_PASE = [
   "moto", "comanda", "bolsa", "campana", "carta", "mesa", "terminal", "conversacion", "fachada", "calendario", "comal",
   "empaque", "clientes", "promocion", "caja", "seguridad", "llamada", "equipo", "grafica", "ruta", "reloj", "archivo",
+  "cocina", "candado-abierto",
 ] as const;
 export type NombreImagenPase = (typeof IMAGENES_PASE)[number];
 

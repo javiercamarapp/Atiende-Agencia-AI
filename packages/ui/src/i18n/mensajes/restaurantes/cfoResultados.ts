@@ -71,4 +71,13 @@ export const restaurantesCfoResultados = {
   "restaurantes.cfoResultados.paso.insumos": "Insumos",
   "restaurantes.cfoResultados.paso.agente": "Agente",
   "restaurantes.cfoResultados.paso.terminal": "Terminal",
+  "restaurantes.cfoResultados.titular.perdida": "Tus costos superan tus ventas por {monto}",
+  "restaurantes.cfoResultados.titular.ganancia": "Te quedaron {monto}",
+  "restaurantes.cfoResultados.titular.nota": "Ventas sin IVA menos insumos, agente y terminal.",
+  "restaurantes.cfoResultados.paso.nomina": "Nómina",
+  "restaurantes.cfoResultados.faltaCapturar": "Falta capturar",
+  "restaurantes.cfoResultados.perdidaCrecio": "la pérdida creció {pct}",
+  "restaurantes.cfoResultados.perdidaBajo": "la pérdida bajó {pct}",
+  "restaurantes.cfoResultados.pasoAPerdida": "pasó a pérdida",
+  "restaurantes.cfoResultados.salioDePerdida": "salió de pérdida",
 } as const satisfies ModuloEs;

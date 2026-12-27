@@ -19,6 +19,7 @@ import type { OrgFicha, OrgMetricaRow } from "@atiende/db";
 import { UMBRAL_MARGEN_PCT_DEFAULT } from "@atiende/billing";
 import { Errors } from "../errors.ts";
 import { construirFilasCostoMargen, elegirTipoCambio } from "./superadmin-costos.ts";
+import { logosDe, sucursalesPorOrganizacion } from "../sucursales-de-organizacion.ts";
 import { hoyMexico } from "./superadmin-consola.ts";
 import type { AppDeps } from "../deps.ts";
 
@@ -81,8 +82,14 @@ export function superadminOrganizacionesFichaRoutes(deps: AppDeps, opciones: { r
       else razonMetricas = m.razon;
     }
 
+    // Lo que ayuda a reconocer la cuenta y lo que pide mano. Cada lectura es opcional: si falla, su campo no sale.
+    const sucursales = await sucursalesPorOrganizacion(deps, organizaciones.filter((o) => o.vertical === "restaurantes").map((o) => o.id));
+    const cobros = new Map((await deps.coreRepo.listOrganizationBillingForSuperadmin(callerId).catch(() => [])).map((b) => [b.organizationId, b.billingStatus] as const));
+
     const filas = organizaciones.map((o) => {
       const met = metricas?.get(o.id) ?? null;
+      const suyas = sucursales.get(o.id);
+      const pideMano: "pago_pendiente" | "sin_plan" | null = cobros.get(o.id) === "pago_pendiente" ? "pago_pendiente" : met !== null && met.planId === null && (met.planRazon ?? "sin_plan") === "sin_plan" ? "sin_plan" : null;
       return {
         id: o.id,
         nombre: o.name,
@@ -91,6 +98,8 @@ export function superadminOrganizacionesFichaRoutes(deps: AppDeps, opciones: { r
         estado: o.status,
         creadaEn: o.createdAt,
         staff: staff.get(o.id) ?? 0,
+        ...(suyas ? { sucursales: { total: suyas.length, logos: logosDe(suyas).slice(0, 3) } } : {}),
+        pideMano,
         plan:
           metricas === null
             ? nulo<{ id: string; nombre: string }>(razonMetricas)
@@ -154,7 +163,8 @@ export function superadminOrganizacionesFichaRoutes(deps: AppDeps, opciones: { r
 
     if (razon === null) {
       if (ficha === null) throw Errors.notFound("Organización no encontrada.");
-      return c.json(armarFicha(ficha, hoy));
+      const suyas = (await sucursalesPorOrganizacion(deps, [id])).get(id);
+      return c.json({ ...armarFicha(ficha, hoy), ...(suyas ? { sucursales: { total: suyas.length, logos: logosDe(suyas).slice(0, 3) } } : {}) });
     }
 
     // Base sin la 0052 (o la fuente fallo): la organizacion se busca igual en la lista que ya existe en produccion para no

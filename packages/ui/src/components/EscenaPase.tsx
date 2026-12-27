@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, RotateCcw } from "lucide-react";
-import { cn } from "../lib/utils";
 import { useEntradaUnica } from "../lib/entrada-unica";
 import { useT } from "../i18n/proveedor";
 import { datos } from "../i18n/mensajes/datos.ts";
@@ -18,7 +17,7 @@ function puedeVideo(): boolean {
  * De la cocina a la puerta del cliente: una vuelta, muda, una vez por sesión. La imagen fija (el cuadro final) ocupa siempre el mismo
  * lugar; el video se monta encima solo si conviene pedirlo y, si falla, la imagen se queda.
  */
-export function EscenaPase({ className }: { readonly className?: string }) {
+export function EscenaPase({ className, alTerminar }: { readonly className?: string; /** Una vez: al acabar el video, o en seguida si aquí no se reproduce. */ readonly alTerminar?: () => void }) {
   const t = useT(datos);
   const { animar } = useEntradaUnica("escena:cocina-a-puerta");
   const [primera] = useState(animar);
@@ -28,10 +27,19 @@ export function EscenaPase({ className }: { readonly className?: string }) {
   const [pedido, setPedido] = useState(false);
   const [anda, setAnda] = useState(false);
   const [cuadro, setCuadro] = useState(false);
+  const avisar = useRef(alTerminar);
+  avisar.current = alTerminar;
   const parar = () => {
     setAnda(false);
     setCuadro(false);
+    avisar.current?.();
   };
+  // Sin video (teléfono, movimiento reducido, ya visto en esta sesión) no hay nada que esperar; con video, tampoco más de la cuenta.
+  useEffect(() => {
+    if (!avisar.current) return undefined;
+    const id = setTimeout(() => avisar.current?.(), primera && puedeVideo() ? 8000 : 0);
+    return () => clearTimeout(id);
+  }, [primera]);
 
   useEffect(() => {
     const revisar = () => {
@@ -84,7 +92,8 @@ export function EscenaPase({ className }: { readonly className?: string }) {
   };
 
   return (
-    <div ref={caja} className={cn("escena-pase", className)} data-testid="escena-pase">
+    <div className={className}>
+    <div ref={caja} className="escena-pase" data-testid="escena-pase">
       <img src={`${BASE}.webp`} width={1280} height={720} alt="" loading="lazy" decoding="async" draggable={false} />
       {apto && pedido ? (
         <video ref={video} muted playsInline autoPlay preload="auto" aria-hidden="true" tabIndex={-1} data-visible={cuadro || undefined} onPlay={() => setAnda(true)} onPlaying={() => setCuadro(true)} onPause={() => setAnda(false)} onEnded={parar} onError={parar}>
@@ -92,8 +101,9 @@ export function EscenaPase({ className }: { readonly className?: string }) {
           <source src={`${BASE}.webm`} type="video/webm" />
         </video>
       ) : null}
+    </div>
       {apto ? (
-        <button type="button" className="escena-pase-ctl" onClick={alternar}>
+        <button type="button" className="escena-pase-ctl !static mt-2" onClick={alternar}>
           {anda ? <Pause aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
           {t(anda ? "datos.escena.pausar" : "datos.escena.repetir")}
         </button>

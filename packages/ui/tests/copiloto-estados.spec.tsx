@@ -48,7 +48,7 @@ describe("avisos por status", () => {
     [{ text: "x", status: "rate_limited", reintentarEnSeg: 12 }, "Muchas preguntas seguidas; espera 12 s."],
     [{ text: "x", status: "rate_limited", limiteDiario: 100 }, "Llegaste a tus 100 preguntas de hoy."],
     [{ text: "x", status: "budget_exceeded" }, "Se alcanzó el tope de IA de tu organización este mes; lo amplía tu administrador."],
-    [{ text: "x", status: "apagado" }, "El Copiloto está en pausa por mantenimiento."],
+    [{ text: "x", status: "apagado" }, "Pregúntale está en pausa por mantenimiento."],
     [{ text: "x", status: "unavailable" }, "No disponible por ahora."],
     [{ text: "x", status: "forbidden" }, "Tu rol no tiene acceso a estas consultas."],
   ];
@@ -111,7 +111,7 @@ describe("fuentes", () => {
   it("sin ruta no hay enlace", async () => {
     const { c } = await preguntarCon(RESPUESTA_OK);
     expect(c.querySelector("a[href]")).toBeNull();
-    expect(c.textContent).toContain("Fuentes:");
+    expect(c.textContent).toContain("Fuente:");
   });
 
   it("solo se aceptan rutas internas (lista blanca): nada de URLs externas ni protocolos", async () => {
@@ -313,7 +313,7 @@ describe("indicador de uso", () => {
     const barra = porEtiqueta(montado.container, "Análisis con IA · hoy");
     expect(barra.getAttribute("role")).toBe("progressbar");
     expect(barra.getAttribute("aria-valuenow")).toBe("82");
-    expect(montado.container.textContent).toContain("82%");
+    expect(montado.container.textContent).toContain("82 %");
   });
 
   it("lejos del tope (menos de 70 %) no distrae con el uso", () => {

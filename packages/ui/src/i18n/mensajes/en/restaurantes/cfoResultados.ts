@@ -71,4 +71,13 @@ export const restaurantesCfoResultadosEn: Traduccion<typeof restaurantesCfoResul
   "restaurantes.cfoResultados.paso.insumos": "Ingredients",
   "restaurantes.cfoResultados.paso.agente": "Agent",
   "restaurantes.cfoResultados.paso.terminal": "Card terminal",
+  "restaurantes.cfoResultados.titular.perdida": "Your costs exceed your sales by {monto}",
+  "restaurantes.cfoResultados.titular.ganancia": "You kept {monto}",
+  "restaurantes.cfoResultados.titular.nota": "Sales excluding VAT minus ingredients, agent and card fees.",
+  "restaurantes.cfoResultados.paso.nomina": "Payroll",
+  "restaurantes.cfoResultados.faltaCapturar": "Not entered yet",
+  "restaurantes.cfoResultados.perdidaCrecio": "the loss grew {pct}",
+  "restaurantes.cfoResultados.perdidaBajo": "the loss shrank {pct}",
+  "restaurantes.cfoResultados.pasoAPerdida": "turned into a loss",
+  "restaurantes.cfoResultados.salioDePerdida": "no longer a loss",
 };

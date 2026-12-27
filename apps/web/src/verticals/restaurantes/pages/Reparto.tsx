@@ -7,7 +7,7 @@ import { Activity, AlertTriangle } from "lucide-react";
 import { Button, CargandoLogo, EstadoError, EstadoVacio, FilasEje, Input, Label, PageContainer, PageHeader, Plegado, StatusBadge, Switch, cn, notify, useT } from "@atiende/ui";
 import { restaurantesReparto } from "@atiende/ui/i18n/restaurantes/reparto";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
-import { hora24EsMx } from "../../../lib/formato-fecha.ts";
+import { horaEsMx } from "../../../lib/formato-fecha.ts";
 import { telefonoLegible } from "../components/pedidos/formato.ts";
 import {
   fetchConfigReparto,
@@ -66,8 +66,8 @@ function SeccionVigilancia({ carga, reintentar }: { readonly carga: Carga<Vigila
   const alerta = d.estado === "alerta";
   const Icono = alerta ? AlertTriangle : Activity;
   const detalle = [
-    d.estado === "sin_canal" ? t("restaurantes.reparto.vigilancia.sinCanalDetalle") : d.ultimaRespuestaAt ? t("restaurantes.reparto.vigilancia.ultimaRespuesta", { hora: hora24EsMx(d.ultimaRespuestaAt) }) : null,
-    d.ultimoPedidoAt ? t("restaurantes.reparto.vigilancia.ultimoPedido", { hora: hora24EsMx(d.ultimoPedidoAt) }) : null,
+    d.estado === "sin_canal" ? t("restaurantes.reparto.vigilancia.sinCanalDetalle") : d.ultimaRespuestaAt ? t("restaurantes.reparto.vigilancia.ultimaRespuesta", { hora: horaEsMx(d.ultimaRespuestaAt) }) : null,
+    d.ultimoPedidoAt ? t("restaurantes.reparto.vigilancia.ultimoPedido", { hora: horaEsMx(d.ultimoPedidoAt) }) : null,
   ].filter(Boolean);
   return (
     <section
@@ -83,9 +83,12 @@ function SeccionVigilancia({ carga, reintentar }: { readonly carga: Carga<Vigila
           ? t("restaurantes.reparto.vigilancia.alerta", { n: d.pendientesAtrasados })
           : t(d.estado === "sin_canal" ? "restaurantes.reparto.vigilancia.sin_canal" : d.estado === "pausada" ? "restaurantes.reparto.vigilancia.pausada" : "restaurantes.reparto.vigilancia.ok")}
       </span>
-      {detalle.map((x) => (
-        <span key={x}>· {x}</span>
-      ))}
+      {detalle.length > 0 ? (
+        <span className="max-sm:basis-full">
+          <span className="max-sm:hidden">· </span>
+          {detalle.join(" · ")}
+        </span>
+      ) : null}
     </section>
   );
 }

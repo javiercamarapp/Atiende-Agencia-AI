@@ -1,7 +1,7 @@
-// Lo comun a los tres PDF de Atiende (Estadisticas, listas y reporte de Preguntale): colores de marca, encabezado de cada hoja (simbolo en
-// trazo, documento y organizacion), fechas legibles y barras horizontales. Sin imagenes ni red: todo son trazos de pdf-lib.
+// Lo comun a los tres PDF de Atiende (Estadisticas, listas y reporte de Preguntale): colores de marca, encabezado de cada hoja (el negocio
+// y el documento), firma de Atiende al pie, fechas legibles y barras horizontales. Lo unico que no es trazo es el logo del negocio (ver logo.ts).
 import { LineCapStyle, rgb } from "pdf-lib";
-import type { PDFFont, PDFPage } from "pdf-lib";
+import type { PDFFont, PDFImage, PDFPage } from "pdf-lib";
 
 /** Azul de marca (#1D4ED8), el mismo del panel y de los correos. */
 export const AZUL_MARCA = rgb(0.114, 0.306, 0.847);
@@ -41,26 +41,37 @@ export interface DatosEncabezado {
   readonly margen: number;
   /** De quien es la hoja: va en TODAS, porque una hoja suelta tiene que decirlo. */
   readonly organizacion?: string;
+  /** Logo del negocio, si es PNG o JPG; sin él, va su nombre. */
+  readonly logo?: PDFImage | null;
   readonly documento: string;
   readonly regular: PDFFont;
   readonly negrita: PDFFont;
   readonly limpiar: Limpiar;
 }
 
-/** Encabezado de una hoja: simbolo y documento a la izquierda, organizacion a la derecha, y una linea. */
+/** Encabezado de una hoja: el negocio a la izquierda (su logo y su nombre), el documento a la derecha y una línea. Atiende firma al pie. */
 export function dibujarEncabezado(page: PDFPage, d: DatosEncabezado): void {
   const { width, height } = page.getSize();
   const arriba = height - d.margen;
   const util = width - d.margen * 2;
-  dibujarSimbolo(page, d.margen, arriba, 15);
-  page.drawText("atiende", { x: d.margen + 24, y: arriba - 12, size: 11, font: d.negrita, color: AZUL_MARCA });
-  const izquierda = 24 + d.negrita.widthOfTextAtSize("atiende", 11) + 10;
-  page.drawText(recortarA(d.limpiar(d.documento), util * 0.42, d.regular, 8.5), { x: d.margen + izquierda, y: arriba - 11.5, size: 8.5, font: d.regular, color: GRIS_TEXTO });
-  if (d.organizacion) {
-    const org = recortarA(d.limpiar(d.organizacion), util * 0.36, d.negrita, 9);
-    page.drawText(org, { x: width - d.margen - d.negrita.widthOfTextAtSize(org, 9), y: arriba - 11.5, size: 9, font: d.negrita, color: TINTA });
+  let x = d.margen;
+  if (d.logo) {
+    const k = Math.min(18 / d.logo.height, 60 / d.logo.width);
+    page.drawImage(d.logo, { x, y: arriba - 9 - (d.logo.height * k) / 2, width: d.logo.width * k, height: d.logo.height * k });
+    x += d.logo.width * k + 8;
   }
+  const org = d.organizacion ? d.limpiar(d.organizacion) : "atiende";
+  page.drawText(recortarA(org, util * 0.55, d.negrita, 11), { x, y: arriba - 13, size: 11, font: d.negrita, color: d.organizacion ? TINTA : AZUL_MARCA });
+  const doc = recortarA(d.limpiar(d.documento), util * 0.34, d.regular, 8.5);
+  page.drawText(doc, { x: width - d.margen - d.regular.widthOfTextAtSize(doc, 8.5), y: arriba - 12.5, size: 8.5, font: d.regular, color: GRIS_TEXTO });
   page.drawLine({ start: { x: d.margen, y: arriba - 21 }, end: { x: width - d.margen, y: arriba - 21 }, thickness: 0.6, color: LINEA });
+}
+
+/** La firma de Atiende, chica y al pie. `derecha` es donde termina; `y`, la línea base del texto. */
+export function dibujarFirma(page: PDFPage, negrita: PDFFont, derecha: number, y: number): void {
+  const ancho = negrita.widthOfTextAtSize("atiende", 7.5);
+  page.drawText("atiende", { x: derecha - ancho, y, size: 7.5, font: negrita, color: AZUL_MARCA });
+  dibujarSimbolo(page, derecha - ancho - 14, y + 7.5, 8);
 }
 
 // ---- Fechas ---------------------------------------------------------------------------------------------------------------------
@@ -118,14 +129,15 @@ export interface BarraHorizontal {
 export const ALTO_BARRA_H = 19;
 
 /** Un renglon por elemento, de mayor a menor: etiqueta, barra y cifra. El azul de marca va solo en la mayor. `y` es el borde superior. */
-export function dibujarBarrasH(page: PDFPage, o: { readonly x: number; readonly y: number; readonly ancho: number; readonly barras: readonly BarraHorizontal[]; readonly regular: PDFFont; readonly negrita: PDFFont; readonly limpiar: Limpiar }): number {
+export function dibujarBarrasH(page: PDFPage, o: { readonly x: number; readonly y: number; readonly ancho: number; readonly barras: readonly BarraHorizontal[]; readonly regular: PDFFont; readonly negrita: PDFFont; readonly limpiar: Limpiar; /** Alto de cada renglón. */ readonly alto?: number }): number {
+  const alto = o.alto ?? ALTO_BARRA_H;
   const filas = [...o.barras].sort((a, b) => b.valor - a.valor);
   const max = Math.max(...filas.map((f) => Math.max(0, f.valor)), 0);
   const anchoEtiqueta = o.ancho * 0.32;
   const anchoTexto = Math.max(...filas.map((f) => o.negrita.widthOfTextAtSize(o.limpiar(f.texto), LETRA_GRAFICA)), 0) + 6;
   const anchoBarra = o.ancho - anchoEtiqueta - anchoTexto - 8;
   filas.forEach((f, i) => {
-    const y = o.y - i * ALTO_BARRA_H;
+    const y = o.y - i * alto;
     const texto = o.limpiar(f.texto);
     page.drawText(recortarA(o.limpiar(f.etiqueta), anchoEtiqueta - 6, o.regular, LETRA_GRAFICA + 0.5), { x: o.x, y: y - 10, size: LETRA_GRAFICA + 0.5, font: o.regular, color: TINTA });
     page.drawRectangle({ x: o.x + anchoEtiqueta, y: y - 12, width: anchoBarra, height: 9, color: FONDO_TABLA });
@@ -133,5 +145,5 @@ export function dibujarBarrasH(page: PDFPage, o: { readonly x: number; readonly 
     if (w > 0) page.drawRectangle({ x: o.x + anchoEtiqueta, y: y - 12, width: Math.max(w, 1), height: 9, color: i === 0 ? AZUL_MARCA : AZUL_SUAVE });
     page.drawText(texto, { x: o.x + o.ancho - o.negrita.widthOfTextAtSize(texto, LETRA_GRAFICA), y: y - 10, size: LETRA_GRAFICA, font: o.negrita, color: TINTA });
   });
-  return filas.length * ALTO_BARRA_H;
+  return filas.length * alto;
 }

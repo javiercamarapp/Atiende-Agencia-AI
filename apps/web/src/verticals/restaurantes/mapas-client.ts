@@ -45,6 +45,8 @@ export interface ResumenMapas {
   readonly tiempoPromedioEntregaMin: number | null;
   readonly tiempoPromedioEntregaMuestra: number;
   readonly tiempoPromedioTotalMin: number | null;
+  /** Posición calculada por el servidor en una cuenta de demostración: la pantalla lo dice siempre. */
+  readonly demostracion?: true;
 }
 
 export interface RepartidorVivo {
@@ -52,7 +54,9 @@ export interface RepartidorVivo {
   readonly nombre: string | null;
   readonly pedidosAbiertos: number;
   readonly estadoUbicacion: "reciente" | "desactualizada" | "sin_ubicacion";
-  readonly ubicacion: (Coordenada & { readonly precisionM: number | null; readonly orderId: string | null; readonly recordedAt: string; readonly antiguedadS: number }) | null;
+  readonly ubicacion: (Coordenada & { readonly precisionM: number | null; /** Los manda el teléfono si los sabe. */ readonly rumbo?: number | null; readonly velocidadMps?: number | null; readonly orderId: string | null; readonly recordedAt: string; readonly antiguedadS: number }) | null;
+  /** Posición calculada por el servidor en una cuenta de demostración: la pantalla lo dice siempre. */
+  readonly demostracion?: true;
 }
 
 export type EstadoPedidoVivo = "pending" | "por_aprobar" | "preparando" | "listo_para_recoger" | "en_camino" | "problema";
@@ -69,6 +73,8 @@ export interface PedidoVivo {
   readonly estimatedDeliveryAt: string | null;
   readonly destino: (Coordenada & { readonly fuente: FuenteDestino }) | null;
   readonly repartidor: RepartidorVivo | null;
+  /** Posición calculada por el servidor en una cuenta de demostración: la pantalla lo dice siempre. */
+  readonly demostracion?: true;
 }
 
 export interface EnVivo {
@@ -77,6 +83,8 @@ export interface EnVivo {
   readonly sucursal: Coordenada | null;
   readonly pedidos: readonly PedidoVivo[];
   readonly repartidores: readonly RepartidorVivo[];
+  /** Posición calculada por el servidor en una cuenta de demostración: la pantalla lo dice siempre. */
+  readonly demostracion?: true;
 }
 
 export interface EventoLinea {
@@ -103,6 +111,8 @@ export interface LineaDeTiempo {
   readonly destino: (Coordenada & { readonly fuente: FuenteDestino }) | null;
   readonly repartidor: { readonly userId: string; readonly nombre: string | null } | null;
   readonly eventos: readonly EventoLinea[];
+  /** Posición calculada por el servidor en una cuenta de demostración: la pantalla lo dice siempre. */
+  readonly demostracion?: true;
 }
 
 export interface CeldaCalorApi extends Coordenada {
@@ -131,8 +141,8 @@ async function leer<T>(fetchImpl: typeof fetch, url: string, token: string, sign
   return { estado: "ok", datos: cuerpo as unknown as T };
 }
 
-export function fetchResumenMapas(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, alcance: "sucursal" | "cuenta", signal?: AbortSignal) {
-  return leer<ResumenMapas>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/resumen?alcance=${alcance}`, token, signal);
+export function fetchResumenMapas(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, alcance: "sucursal" | "cuenta", signal?: AbortSignal, conDemostracion = false) {
+  return leer<ResumenMapas>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/resumen?alcance=${alcance}${conDemostracion ? "&demostracion=1" : ""}`, token, signal);
 }
 
 /** 114: carga de cocina. `capacidadP90` null = historial insuficiente: el riel no dibuja el medidor. */
@@ -148,12 +158,13 @@ export function fetchCargaCocina(fetchImpl: typeof fetch, apiBaseUrl: string, to
   return leer<CargaCocina>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/carga-cocina`, token, signal);
 }
 
-export function fetchEnVivo(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, signal?: AbortSignal) {
-  return leer<EnVivo>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/en-vivo`, token, signal);
+/** `conDemostracion`: solo la pasa la pantalla que pinta la etiqueta «Recorrido de demostración»; en una cuenta real no cambia nada. */
+export function fetchEnVivo(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, signal?: AbortSignal, conDemostracion = false) {
+  return leer<EnVivo>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/en-vivo${conDemostracion ? "?demostracion=1" : ""}`, token, signal);
 }
 
-export function fetchLineaDeTiempo(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string, signal?: AbortSignal) {
-  return leer<LineaDeTiempo>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/pedidos/${encodeURIComponent(orderId)}/linea-de-tiempo`, token, signal);
+export function fetchLineaDeTiempo(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string, signal?: AbortSignal, conDemostracion = false) {
+  return leer<LineaDeTiempo>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/pedidos/${encodeURIComponent(orderId)}/linea-de-tiempo${conDemostracion ? "?demostracion=1" : ""}`, token, signal);
 }
 
 export function fetchCalor(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, o: { readonly dias: number; readonly alcance: "sucursal" | "cuenta" }, signal?: AbortSignal) {

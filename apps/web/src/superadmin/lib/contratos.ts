@@ -1,6 +1,7 @@
 // Formato y captura del contrato por cliente (SA-43) SIN flotantes en dinero: la API habla en centavos MXN
 // enteros y puntos base; aqui se convierte de y hacia texto con aritmetica de cadenas/enteros, nunca con
 // `Number("12.34") * 100` (que da 1233.9999999999998 en algunos casos).
+import { formatFechaSolo } from "../../lib/formato-fecha.ts";
 
 const MONTO_RE = /^\d{1,9}(\.\d{1,2})?$/u;
 const PORCENTAJE_RE = /^\d{1,3}(\.\d{1,2})?$/u;
@@ -53,11 +54,10 @@ export function bpAEditable(bp: number): string {
 
 export const bpATexto = (bp: number): string => (bp === 0 ? "—" : `${bpAEditable(bp)} %`);
 
-/** "2026-10-16" -> "16/10/2026" sin pasar por `Date` (no hay corrimiento por zona horaria). */
+/** "2026-10-16" -> "16 oct 2026" (`formatFechaSolo` no corre el día por la zona horaria). */
 export function fechaIsoATexto(iso: string | null): string {
   if (iso === null) return "sin fin";
-  const m = FECHA_RE.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  return FECHA_RE.test(iso) ? formatFechaSolo(iso) : iso;
 }
 
 /** Mes `YYYY-MM` del dia de hoy en hora local del navegador. */

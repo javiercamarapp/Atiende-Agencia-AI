@@ -57,6 +57,12 @@ const ZONAS_SEMILLA = [{ id: "zona-1", name: "Centro", lat: 20.9674, lng: -89.62
 
 const AGENTE_BASE = { perfil: "taqueria_pm", agentName: "Mari", businessName: "Taqueria El Faro", toneStyle: "calido_cercano", deliveryTimeText: "30 a 40 minutos", greetingText: null, salsasText: null, promosText: null, escalationReasonsOff: [] as string[], largeOrderText: null, replyDebounceSeconds: null, version: 3 };
 
+/** Dia (0 = domingo) y minuto del dia en Merida (UTC-6 todo el anio), como los manda el servidor. */
+function ahoraEnMerida(): { dia: number; minutos: number } {
+  const d = new Date(Date.now() - 6 * 3_600_000);
+  return { dia: d.getUTCDay(), minutos: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+
 const hoyIso = (): string => new Date().toISOString().slice(0, 10);
 
 function dias(n: number): Array<{ fecha: string; conversaciones: number; conversacionesConPedido: number; conversionPct: number | null; handoffPct: number | null; pedidos: number; handoffs: number; pedidosOrg: number | null; costoLlmOrgCentavosMxn: number | null; costoLlmPorPedidoCentavosMxn: number | null }> {
@@ -68,8 +74,12 @@ function dias(n: number): Array<{ fecha: string; conversaciones: number; convers
 
 const totalesVoz = (d: number) => ({ dias: d, llamadas: 14 * d, llamadasCerradas: 13 * d, duracionPromedioS: 96, pedidosVoz: 9 * d, escaladas: d, abandonadas: d, tasaResolucionPct: 70, tasaHandoffPct: 8, tasaAbandonoPct: 8, erroresProveedor: 0, erroresTwilio: 0, erroresOtros: 0, tasaErrorPct: 0, toolCalls: 40 * d, toolP95PeorDiaMs: 820, costoVozMicroUsd: 1_800_000 * d, costoTelefoniaMicroUsd: 400_000 * d, costoCentavosMxn: 4200 * d, costoCompleto: true, costoPorLlamadaCentavosMxn: 300, costoLlmOrgCentavosMxn: 900 * d });
 
+const haceMin = (n: number): string => new Date(Date.now() - n * 60_000).toISOString();
+const MINUTOS_ABIERTOS: Readonly<Record<string, number>> = { "ord-1001": 6, "ord-1002": 18 };
+
 function ordenes(p: { estado: { obtener<T>(k: string, s: () => T): T } }): Orden[] {
-  return p.estado.obtener<Orden[]>("rest.ordenes", () => structuredClone(ORDENES_SEMILLA));
+  // Lo que sigue abierto entró hace un rato (los mismos minutos que el mapa en vivo): con fecha fija, cada pantalla lo daba por atrasado de meses.
+  return p.estado.obtener<Orden[]>("rest.ordenes", () => structuredClone(ORDENES_SEMILLA).map((o) => (MINUTOS_ABIERTOS[o.id] === undefined ? o : { ...o, createdAt: haceMin(MINUTOS_ABIERTOS[o.id]!) })));
 }
 function entregas(p: { estado: { obtener<T>(k: string, s: () => T): T } }): Entrega[] {
   return p.estado.obtener<Entrega[]>("rest.entregas", () => structuredClone(ENTREGAS_SEMILLA));
@@ -139,6 +149,13 @@ function marketingCampanas(p: { estado: { obtener<T>(k: string, s: () => T): T }
   ]);
 }
 
+/** Los nueve pedidos que dice la ficha: uno cada siete dias, el ultimo hace dos. */
+const PEDIDOS_MARISOL = () =>
+  Array.from({ length: 9 }, (_, i) => {
+    const items = [{ id: "p-1", name: "Tacos al pastor (orden)", quantity: i % 3 === 0 ? 2 : 1 }, ...(i % 2 === 0 ? [{ id: "p-2", name: "Horchata", quantity: 2 }] : [{ id: "p-3", name: "Cochinita pibil (torta)", quantity: 1 }])];
+    return { id: `ord-m-${i}`, orderNumber: 998 - i * 21, createdAt: haceMin((2 + i * 7) * 1440), status: i === 5 ? "cancelado" : "completado", total: i % 2 === 0 ? 191 : 190, items, branch: PROP.nombre, source: "whatsapp", paymentMethod: "efectivo", pedidoFalso: false };
+  });
+
 export const rutasRestaurantesPanel: readonly Ruta[] = [
   // ---------- Pedidos (estado compartido con el repartidor y el Historial) ----------
   {
@@ -150,7 +167,9 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       const multisucursal = p.estado.obtener<unknown[]>("rest.branches", () => [{ propertyId: PROP.id, name: PROP.nombre, slug: "centro" }]).length > 1;
       const porVerificar = p.query.get("transferencia") === "por_verificar";
       const sinRevisar = (o: object): boolean => ["pendiente", "por_verificar"].includes(String((o as { pagoTransferenciaEstado?: string }).pagoTransferenciaEstado ?? ""));
-      return { orders: ordenes(p).filter((o) => (estado ? o.status === estado : true) && (!porVerificar || (sinRevisar(o) && o.status !== "cancelado")) && (!multisucursal || o.propertyId === p.params["id"])), nextCursor: null };
+      // El pedido que el mapa trae en camino: solo en la página larga y sin filtros con la que el Inicio busca desde cuándo cuenta cada uno.
+      const enCamino = !estado && p.query.get("limit") === "100" ? [{ ...ORDENES_SEMILLA[0]!, id: "ord-1003", orderNumber: 1003, customerName: "Lucia Xool", status: "en_camino", createdAt: haceMin(34) }] : [];
+      return { orders: [...enCamino, ...ordenes(p)].filter((o) => (estado ? o.status === estado : true) && (!porVerificar || (sinRevisar(o) && o.status !== "cancelado")) && (!multisucursal || o.propertyId === p.params["id"])), nextCursor: null };
     },
   },
   {
@@ -227,6 +246,19 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       const c = { id: `cat-${cats.length + 1}`, name: cuerpo.name.trim(), slug: cuerpo.slug ?? cuerpo.name.toLowerCase(), displayOrder: cats.length + 1 };
       cats.push(c);
       return conStatus(201, { category: c });
+    },
+  },
+  // Fotos de platillos: la API simulada las devuelve como `data:` para no servir binarios.
+  { metodo: "GET", patron: `${B}/products/fotos`, manejador: (p) => ({ subida: p.estado.obtener<boolean>("rest.fotos.subida", () => true), fotos: Object.fromEntries(lista(p, "rest.productos", PRODUCTOS_SEMILLA).flatMap((x) => (x.imageUrl ? [[x.id, x.imageUrl]] : []))) }) },
+  {
+    metodo: "POST",
+    patron: `${B}/products/:productId/foto`,
+    roles: ["owner", "admin"],
+    manejador: (p) => {
+      const x = lista<Omit<(typeof PRODUCTOS_SEMILLA)[number], "imageUrl"> & { imageUrl: string | null }>(p, "rest.productos", PRODUCTOS_SEMILLA).find((y) => y.id === p.params["productId"]);
+      if (!x) return fallo(404, "Producto no encontrado.");
+      x.imageUrl = `data:image/webp;base64,${String((p.cuerpo as { contenidoBase64?: string }).contenidoBase64 ?? "")}`;
+      return { imageUrl: x.imageUrl };
     },
   },
   { metodo: "GET", patron: `${B}/products`, manejador: (p) => ({ products: lista(p, "rest.productos", PRODUCTOS_SEMILLA) }) },
@@ -367,12 +399,12 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       if (p.params["customerId"] !== "cli-1") return fallo(404, "Ese cliente no existe");
       return {
         ficha: {
-          customer: { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, lastOrderAt: "2026-10-02T19:30:00.000Z", createdAt: "2026-06-01T15:00:00.000Z", fechaNacimientoDia: null, fechaNacimientoMes: null, staffNotes: null },
-          addresses: [{ id: "dom-1", address: "Calle 60 #412, Centro", label: "Casa", isDefault: true, accessNotes: null, mapsUrl: null, colonia: "Centro", branchSlug: null, lastUsedAt: "2026-10-02T19:30:00.000Z", timesUsed: 4 }],
+          customer: { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, lastOrderAt: haceMin(2 * 1440), createdAt: "2026-06-01T15:00:00.000Z", fechaNacimientoDia: null, fechaNacimientoMes: null, staffNotes: null },
+          addresses: [{ id: "dom-1", address: "Calle 60 #412, Centro", label: "Casa", isDefault: true, accessNotes: null, mapsUrl: null, colonia: "Centro", branchSlug: null, lastUsedAt: haceMin(2 * 1440), timesUsed: 4 }],
           preferences: [],
           reliability: { noRecogidos90d: 0, pedidosFalsos: 0, umbral: 2, ventanaDias: 90 },
           tier: null,
-          orders: [],
+          orders: PEDIDOS_MARISOL(),
           whatsapp: { conversaciones: 0, ultimaActividad: null, mensajes: 0 },
           llamadas: [],
         },
@@ -444,8 +476,8 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
     manejador: (p) => {
       const tipo = p.query.get("tipo");
       const items = [
-        { id: "aud-1", actorUserId: "usr-owner", actor: { nombre: "Dueña de Prueba", correo: "d***@example.test", relacion: "equipo" }, action: "producto.precio_actualizado", entityType: "producto", entityId: "p-1", campo: "precio", antes: "90", despues: "95", creadoEn: "2026-09-30T17:00:00.000Z" },
-        { id: "aud-2", actorUserId: "usr-anterior", actor: { nombre: null, correo: "a***@example.test", relacion: "anterior" }, action: "staff.rol_actualizado", entityType: "staff", entityId: "usr-1", campo: "rol", antes: "repartidor", despues: "staff", creadoEn: "2026-09-29T17:00:00.000Z" },
+        { id: "aud-1", actorUserId: "usr-owner", actor: { nombre: "Dueña de Prueba", correo: "d***@example.test", relacion: "equipo" }, action: "producto.precio_actualizado", entityType: "producto", entityId: "p-1", campo: "price", antes: "90", despues: "95", creadoEn: "2026-09-30T17:00:00.000Z" },
+        { id: "aud-2", actorUserId: "usr-anterior", actor: { nombre: null, correo: "a***@example.test", relacion: "anterior" }, action: "staff.rol_actualizado", entityType: "staff", entityId: "usr-1", campo: "verticalRole", antes: "repartidor", despues: "staff", creadoEn: "2026-09-29T17:00:00.000Z" },
         { id: "aud-3", actorUserId: "usr-atiende", actor: { nombre: null, correo: null, relacion: "plataforma" }, action: "configuracion.politica_actualizada", entityType: "configuracion", entityId: null, campo: "horario", antes: null, despues: "lunes a sábado", creadoEn: "2026-09-28T17:00:00.000Z" },
       ].filter((x) => !tipo || x.entityType === tipo);
       return { disponible: true, total: items.length, nextOffset: null, items };
@@ -549,14 +581,14 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
   {
     metodo: "GET",
     patron: `${B}/conversaciones/:canal/:conversationId`,
-    manejador: (p) => ({ canal: p.params["canal"], conversationId: p.params["conversationId"], transcripcionDisponible: true, mensajes: [{ rol: "cliente", texto: "Hola, quiero una orden de tacos", creadoEn: "2026-09-30T18:00:00.000Z" }, { rol: "agente", texto: "Con gusto, para cuando la necesita?", creadoEn: "2026-09-30T18:00:10.000Z" }], handoff: p.estado.obtener<{ estado: string } | null>("rest.handoff", () => ({ estado: "pendiente" })) ? { handoffId: "ho-1", estado: p.estado.obtener("rest.handoff-estado", () => "pendiente"), solicitadoPor: "agente", motivo: "El cliente pidio hablar con una persona", solicitadaEn: "2026-09-30T18:02:00.000Z", tomadaPor: null, tomadaPorNombre: null } : null, notas: p.estado.obtener("rest.handoff-notas", () => [] as unknown[]) }),
+    manejador: (p) => ({ canal: p.params["canal"], conversationId: p.params["conversationId"], transcripcionDisponible: true, mensajes: [{ rol: "cliente", texto: "Hola, quiero una orden de tacos", creadoEn: haceMin(8) }, { rol: "agente", texto: "Con gusto, para cuando la necesita?", creadoEn: haceMin(7) }], handoff: p.estado.obtener<{ estado: string } | null>("rest.handoff", () => ({ estado: "pendiente" })) ? { handoffId: "ho-1", estado: p.estado.obtener("rest.handoff-estado", () => "pendiente"), solicitadoPor: "agente", motivo: "El cliente pidio hablar con una persona", solicitadaEn: haceMin(6), tomadaPor: null, tomadaPorNombre: null } : null, notas: p.estado.obtener("rest.handoff-notas", () => [] as unknown[]) }),
   },
   {
     metodo: "GET",
     patron: `${B}/conversaciones`,
     manejador: (p) => {
       const estado = p.estado.obtener("rest.handoff-estado", () => "pendiente");
-      return { disponible: true, total: 1, nextOffset: null, cobertura: COBERTURA, items: [{ canal: "whatsapp", conversationId: "conv-1", telefono: "+529995550101", vistaPrevia: "Hola, quiero una orden de tacos", actividadEn: "2026-09-30T18:02:00.000Z", estado, handoffId: "ho-1", motivo: "El cliente pidio hablar con una persona", solicitadaEn: "2026-09-30T18:02:00.000Z", tomadaPor: null, tomadaPorNombre: null, resultadoVoz: null, escalacion: null }] };
+      return { disponible: true, total: 1, nextOffset: null, cobertura: COBERTURA, items: [{ canal: "whatsapp", conversationId: "conv-1", telefono: "+529995550101", vistaPrevia: "Hola, quiero una orden de tacos", actividadEn: haceMin(6), estado, handoffId: "ho-1", motivo: "El cliente pidio hablar con una persona", solicitadaEn: haceMin(6), tomadaPor: null, tomadaPorNombre: null, resultadoVoz: null, escalacion: null }] };
     },
   },
   { metodo: "POST", patron: `${B}/conversaciones/:canal/:conversationId/tomar`, manejador: (p) => { p.estado.guardar("rest.handoff-estado", "tomada"); return { handoffId: "ho-1" }; } },
@@ -565,7 +597,7 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
   { metodo: "POST", patron: `${B}/handoffs/:handoffId/notas`, manejador: (p) => { const notas = p.estado.obtener("rest.handoff-notas", () => [] as unknown[]); const texto = String(((p.cuerpo ?? {}) as { texto?: string }).texto ?? ""); notas.push({ id: `nota-${notas.length + 1}`, autor: "Owner restaurantes", texto, creadoEn: new Date().toISOString() }); return { id: `nota-${notas.length}` }; } },
   { metodo: "POST", patron: `${B}/handoffs/:handoffId/responder`, manejador: () => ({ encolado: true }) },
   { metodo: "GET", patron: `${B}/callbacks`, manejador: (p) => ({ disponible: true, items: p.estado.obtener("rest.callbacks", () => [] as unknown[]) }) },
-  { metodo: "GET", patron: `${B}/turnos`, manejador: (p) => ({ disponible: true, turnos: p.estado.obtener("rest.turnos", () => [{ id: "turno-1", nombre: "Comida", dias: [1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "01:00", miembros: [{ userId: "usr-1", nombre: "Lucia Xool", orden: 1 }] }]), cobertura: COBERTURA }) },
+  { metodo: "GET", patron: `${B}/turnos`, manejador: (p) => ({ disponible: true, turnos: p.estado.obtener("rest.turnos", () => [{ id: "turno-1", nombre: "Comida", dias: [1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "01:00", miembros: [{ userId: "usr-1", nombre: "Lucia Xool", orden: 1 }] }]), cobertura: COBERTURA, ahora: ahoraEnMerida() }) },
   { metodo: "PUT", patron: `${B}/turnos`, manejador: (p) => { const t = ((p.cuerpo ?? {}) as { turnos?: unknown[] }).turnos ?? []; p.estado.guardar("rest.turnos", t); return { disponible: true }; } },
 
 
@@ -604,6 +636,8 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
 
   // ---------- Agente de voz ----------
   { metodo: "GET", patron: `${B}/voz/config`, roles: ["owner", "admin"], manejador: (p) => p.estado.obtener("rest.voz", () => ({ disponible: true, configurada: true, habilitado: true, voiceId: "voz-1", comportamiento: "Atiende pedidos por telefono.", mensajeInicial: "Taqueria El Faro, en que le ayudo?", mensajeInicialInterrumpible: true })) },
+  // Valor obviamente falso: la prueba solo comprueba que se muestre una vez y se pueda copiar.
+  { metodo: "POST", patron: `${B}/config/sucursales/:branchId/voz/secreto`, roles: ["owner", "admin"], manejador: () => ({ secret: "vbs_ejemplo-de-prueba-no-es-un-secreto", hint: "reto", rotated_at: new Date().toISOString(), previous_valid_for_seconds: 3600 }) },
   { metodo: "PUT", patron: `${B}/voz/config`, roles: ["owner", "admin"], manejador: (p) => { const c = { disponible: true, configurada: true, ...((p.cuerpo ?? {}) as object) }; p.estado.guardar("rest.voz", c); return c; } },
   { metodo: "GET", patron: `${B}/voz/catalogo`, roles: ["owner", "admin"], manejador: () => ({ salud: { ok: true, detalle: "Servicio de voz operativo." } }) },
   { metodo: "GET", patron: `${B}/voz/conversaciones`, roles: ["owner", "admin"], manejador: () => ({ disponible: true, items: [{ id: "voz-conv-1", iniciadaEn: "2026-09-30T18:30:00.000Z", duracionS: 84, costoEstimadoMicroUsd: 120000, resultado: "pedido_creado" }] }) },

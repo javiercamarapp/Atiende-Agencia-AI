@@ -19,7 +19,7 @@ for (const vista of [
       const t1 = page.getByTestId("tarjeta-agregado-00000000-0000-4000-8000-000000000901");
       await expect(t1).toContainText("Pedido #201");
       await expect(t1).toContainText("4× Taco de pastor");
-      await expect(t1).toContainText("2× Coca-Cola");
+      await expect(t1).toContainText("+2 Coca-Cola");
       await expect(t1).toContainText("El total pasa de $100.00 a $190.00");
       await expect(t1).toContainText("Ya está en cocina: quizá no salgan juntos.");
       await expect(t1.getByTestId("cronometro")).toContainText("Hace");

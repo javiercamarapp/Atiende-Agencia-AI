@@ -559,6 +559,8 @@ export interface RestaurantesRepository {
   /** Precio/disponibilidad de un producto en una sucursal específica — `null`
    * cuando el producto nunca se dio de alta ahí. */
   getBranchProductState(propertyId: string, productId: string): Promise<BranchProductState | null>;
+  /** El mismo estado de TODOS los productos dados de alta en la sucursal, en una sola consulta. */
+  listBranchProductStates(propertyId: string): Promise<readonly BranchProductState[]>;
   /** Alta/edición real de precio/disponibilidad en `branch_products` — la ÚNICA
    * forma de que un producto aparezca (o deje de aparecer) en
    * `listAvailableProductsForBranch`, y por tanto en búsqueda/cotización real. */

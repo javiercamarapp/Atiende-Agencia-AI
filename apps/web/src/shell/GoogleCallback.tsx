@@ -150,7 +150,7 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
   if (error) {
     return (
       <MarcoPublico titulo={t("cuenta.entrada.errorTitulo")}>
-        <Callout tone="danger">{error}</Callout>
+        <Callout tone="warning">{error}</Callout>
         <Button asChild>
           <Link to="/restaurantes/login" replace>
             {t("cuenta.enlace.irALogin")}

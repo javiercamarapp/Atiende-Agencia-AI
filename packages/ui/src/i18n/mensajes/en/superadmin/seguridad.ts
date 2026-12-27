@@ -138,4 +138,6 @@ export const superadminSeguridadEn: Traduccion<typeof superadminSeguridad> = {
   "superadmin.seguridad.sup.origen.resend": "Email service",
   "superadmin.seguridad.sup.dialogoNota": "They will stop getting promotions and notices from every account.",
   "superadmin.seguridad.deneg.intentos": "{n} attempts in a row",
+  "superadmin.seguridad.priv.cuentasSinAviso": { one: "1 account without a published privacy notice", other: "{count} accounts without a published privacy notice" },
+  "superadmin.seguridad.priv.verCuentas": "View accounts",
 };

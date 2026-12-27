@@ -4,10 +4,18 @@ import { X } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "../../lib/utils";
+import { RetornoFocoContext, useAlCerrarFoco, useRetornoFoco } from "../../lib/retorno-foco";
 import { useT } from "../../i18n/proveedor";
 import { comun } from "../../i18n/mensajes/comun.ts";
 
-const Sheet = SheetPrimitive.Root;
+/** Raíz con memoria de quién abrió: al cerrar, el foco vuelve ahí aunque no haya `SheetTrigger`. */
+function Sheet(props: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  return (
+    <RetornoFocoContext.Provider value={useRetornoFoco(props.open)}>
+      <SheetPrimitive.Root {...props} />
+    </RetornoFocoContext.Provider>
+  );
+}
 const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 const SheetPortal = SheetPrimitive.Portal;
@@ -51,20 +59,23 @@ interface SheetContentProps
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, hideCloseButton = false, ...props }, ref) => (
-    <SheetPortal>
-      <SheetOverlay />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
-        {children}
-        {!hideCloseButton && (
-          <SheetPrimitive.Close className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-fast ease-brand hover:bg-canvas hover:text-foreground disabled:pointer-events-none">
-            <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            <TextoCerrar />
-          </SheetPrimitive.Close>
-        )}
-      </SheetPrimitive.Content>
-    </SheetPortal>
-  ),
+  ({ side = "right", className, children, hideCloseButton = false, onCloseAutoFocus, ...props }, ref) => {
+    const alCerrarFoco = useAlCerrarFoco(onCloseAutoFocus);
+    return (
+      <SheetPortal>
+        <SheetOverlay />
+        <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onCloseAutoFocus={alCerrarFoco}>
+          {children}
+          {!hideCloseButton && (
+            <SheetPrimitive.Close className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-fast ease-brand hover:bg-canvas hover:text-foreground disabled:pointer-events-none">
+              <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
+              <TextoCerrar />
+            </SheetPrimitive.Close>
+          )}
+        </SheetPrimitive.Content>
+      </SheetPortal>
+    );
+  },
 );
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 

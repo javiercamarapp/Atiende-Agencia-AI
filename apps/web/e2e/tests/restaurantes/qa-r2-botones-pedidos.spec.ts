@@ -3,18 +3,18 @@
 // llega antes del primer sondeo, doble clic, dialogos que no deben escribir con Cancelar/Escape, reglas del autopiloto y aprobaciones.
 // Los defectos R2-01..08 estaban como `test.fail`; se corrigieron y estas pruebas son su regresion (fallan sin el arreglo).
 import type { Page } from "@playwright/test";
-import { dialogo } from "../../helpers/dialogos.ts";
+import { dialogo, terminoDeEntrar } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { BASE, afirmarSinEscrituras, cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
 import { propiedadDe } from "../../mock-api/personas.ts";
-import { elegirEtiqueta, elegirValor, elegirOpcion } from "../../helpers/listas.ts";
+import { elegirFiltroPedidos, elegirEtiqueta, elegirValor, elegirOpcion } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 /** La fila de un pedido del tablero (UNI-R1: ya no es una tarjeta por pedido sino una fila de la lista). */
 const tarjeta = (page: Page, nombre: string) => main(page).locator('[data-testid^="pedido-"]').filter({ hasText: nombre }).first();
 /** Las herramientas del tablero (Actualizar ahora, sonido, auto-impresion, Reglas del autopiloto) viven en el boton «Herramientas». */
 const abrirHerramientas = async (page: Page) => main(page).getByRole("button", { name: "Herramientas de pedidos" }).click();
-const chip = (page: Page, nombre: string) => main(page).getByRole("button", { name: nombre, exact: true });
+const chip = (page: Page, nombre: string) => main(page).locator(".chips").getByRole("button", { name: nombre });
 const PROP = propiedadDe("restaurantes");
 
 function pedido(id: string, cliente: string, status: string, extra: Record<string, unknown> = {}) {
@@ -51,7 +51,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
   test("R1-botones-01 (verifica cierre): la respuesta lenta de Todos no pisa la pestana Preparando", async ({ page, mock, vigilante }) => {
     await mock.inyectarFalla({ metodo: "GET", ruta: "status=problema", status: 200, retrasoMs: 2500, veces: 1, cuerpo: { orders: [pedido("ord-lento", "Pedro Lento", "problema")], nextCursor: null } });
     await page.goto(`${BASE}/pedidos`);
-    await chip(page, "Preparando").click();
+    await elegirFiltroPedidos(page, "Preparando");
     await expect(tarjeta(page, "Jorge Canul")).toBeVisible();
     // La respuesta lenta de "Todos" ya llego al navegador (la registra el mock al responder).
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "status=problema" })).filter((r) => r.inyectada).length, { timeout: 8000 }).toBe(1);
@@ -110,6 +110,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     await boton.click();
     d = dialogo(page, "¿Cancelar este pedido?");
     await expect(d).toBeVisible();
+    await terminoDeEntrar(d);
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden();
     // Clic fuera (esquina de la pantalla, sobre el velo)

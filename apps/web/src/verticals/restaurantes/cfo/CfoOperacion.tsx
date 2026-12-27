@@ -2,8 +2,10 @@
 // escalaciones por hora y costo del agente (IA de texto «No asignado», voz, telefonía y Meta «no medido»). Cifras `null` = «—».
 import type { CostoAgenteApi, EmbudoAgenteApi, EntregasSucursalApi, OperacionVista } from "@atiende/domain-restaurantes/cfo";
 import type { FilaRepartidor } from "@atiende/domain-restaurantes/cfo";
-import { ChartCard, CifraTexto, DataTable, EstadoVacio, FilasEje, Heatmap, PageContainer, Plegado, Rejilla, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
+import { ChartCard, CifraTexto, DataTable, EstadoVacio, FilasEje, Heatmap, PageContainer, Plegado, Rejilla, TablaDatosGrafica, Tarjeta, useEntradaUnica, useT, horaReloj } from "@atiende/ui";
 import { restaurantesCfoOperacion } from "@atiende/ui/i18n/restaurantes/cfoOperacion";
+import { BarraPartes, partesCuadran, type ParteBarra } from "@atiende/ui/plan/BarraPartes";
+import { horasDeNegocio } from "@atiende/ui/plan/MapaDiaHora";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { fetchOperacion } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
@@ -58,16 +60,19 @@ function Entregas({ d, abrir }: { readonly d: OperacionVista; readonly abrir: Cf
 }
 
 function PorHora({ d }: { readonly d: OperacionVista }) {
-  const filas = d.entregasPorHora.filter((h) => h.entregados > 0);
+  // En orden de día de negocio, como el mapa de ventas: la madrugada va al final, con el cierre.
+  const conEntregas = d.entregasPorHora.filter((h) => h.entregados > 0);
+  const orden = horasDeNegocio(new Set(conEntregas.map((h) => h.hora)));
+  const filas = [...conEntregas].sort((a, b) => orden.indexOf(a.hora) - orden.indexOf(b.hora));
   const t = useT(restaurantesCfoOperacion);
   const peor = filas.reduce<(typeof filas)[number] | null>((m, h) => (h.tardePct !== null && h.tardePct > (m?.tardePct ?? 0) ? h : m), null);
   return (
-    <ChartCard titulo={t("restaurantes.cfoOperacion.porHora")} subtitulo={peor ? t("restaurantes.cfoOperacion.peorHora", { hora: peor.hora, pct: porcentaje(peor.tardePct) }) : t("restaurantes.cfoOperacion.porHoraSub")} tamano="M">
-      <BarrasCfo hi={filas.reduce((m, h, i) => ((h.tardePct ?? 0) > (filas[m]?.tardePct ?? 0) ? i : m), 0)} datos={filas.map((h) => ({ etiqueta: t("restaurantes.cfoOperacion.hora", { hora: h.hora }), valor: h.tardePct }))} formato={porcentaje} sinDatos={t("restaurantes.cfoOperacion.sinEntregasPeriodo")} />
+    <ChartCard titulo={t("restaurantes.cfoOperacion.porHora")} subtitulo={peor ? t("restaurantes.cfoOperacion.peorHora", { hora: horaReloj(peor.hora), pct: porcentaje(peor.tardePct) }) : t("restaurantes.cfoOperacion.porHoraSub")} tamano="M">
+      <BarrasCfo hi={filas.reduce((m, h, i) => ((h.tardePct ?? 0) > (filas[m]?.tardePct ?? 0) ? i : m), 0)} datos={filas.map((h) => ({ etiqueta: horaReloj(h.hora), valor: h.tardePct }))} formato={porcentaje} sinDatos={t("restaurantes.cfoOperacion.sinEntregasPeriodo")} />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoOperacion.entregasHora")}
         encabezados={[t("restaurantes.cfoOperacion.col.hora"), t("restaurantes.cfoOperacion.col.entregas"), t("restaurantes.cfoOperacion.col.promedio"), t("restaurantes.cfoOperacion.col.sobrePromesa")]}
-        filas={filas.map((h) => [t("restaurantes.cfoOperacion.hora", { hora: h.hora }), entero(h.entregados), minutos(h.promedioMin), porcentaje(h.tardePct)])}
+        filas={filas.map((h) => [horaReloj(h.hora), entero(h.entregados), minutos(h.promedioMin), porcentaje(h.tardePct)])}
       />
     </ChartCard>
   );
@@ -99,20 +104,52 @@ function Repartidores({ d }: { readonly d: OperacionVista }) {
   );
 }
 
+/** Un canal: cuántas terminaron en pedido y la barra de todas, partida en lo que pasó. Si las partes no suman, queda escrito. */
+function CanalAgente({ titulo, tasa, total, partes, respaldo, nota, animar }: { readonly titulo: string; readonly tasa: string; readonly total: number; readonly partes: readonly ParteBarra[]; readonly respaldo?: string; readonly nota?: string | undefined; readonly animar: boolean }) {
+  return (
+    <div>
+      <p className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
+        <span className="text-xl font-semibold leading-snug tracking-[-.4px] text-foreground">{titulo}</span>
+        <b className="text-ui font-semibold tabular-nums text-foreground">{tasa}</b>
+      </p>
+      {partesCuadran(total, partes) ? <BarraPartes total={total} partes={partes} texto={`${titulo}. ${partes.map((p) => `${p.etiqueta}: ${entero(p.valor)}`).join("; ")}`} animar={animar} /> : total > 0 && respaldo ? <p className="text-ui text-muted-foreground">{respaldo}</p> : null}
+      {nota ? <p className="mt-1.5 text-xs text-muted-foreground">{nota}</p> : null}
+    </div>
+  );
+}
+
 function Embudo({ d }: { readonly d: OperacionVista }) {
   const e: EmbudoAgenteApi = d.embudo.total;
+  const { whatsapp: wa, voz } = e;
+  const { animar } = useEntradaUnica("cfo.operacion.embudo");
   const t = useT(restaurantesCfoOperacion);
   return (
     <ChartCard titulo={t("restaurantes.cfoOperacion.embudo")} subtitulo={t("restaurantes.cfoOperacion.embudoSub")} tamano="M">
-      <div data-testid="embudo-agente">
-        <RenglonesCfo
-          barra
-          max={100}
-          aria={t("restaurantes.cfoOperacion.embudo")}
-          filas={[
-            { id: "wa", etiqueta: t("restaurantes.cfoOperacion.waTitulo", { n: entero(e.whatsapp.conversaciones) }), sub: e.whatsapp.conversaciones === 0 ? t("restaurantes.cfoOperacion.sinConversaciones") : t("restaurantes.cfoOperacion.waNota", { conPedido: entero(e.whatsapp.conPedido), handoff: entero(e.whatsapp.conHandoff) }), valor: e.whatsapp.tasaCierre.valor, texto: textoCifra(e.whatsapp.tasaCierre, "pct") },
-            { id: "voz", etiqueta: t("restaurantes.cfoOperacion.vozTitulo", { n: entero(e.voz.llamadas) }), sub: e.voz.llamadas === 0 ? t("restaurantes.cfoOperacion.sinLlamadas") : t("restaurantes.cfoOperacion.vozNota", { pedido: entero(e.voz.pedidoCreado), escalado: entero(e.voz.escalado), abandonado: entero(e.voz.abandonado) }), valor: e.voz.tasaCierre.valor, texto: textoCifra(e.voz.tasaCierre, "pct") },
+      <div data-testid="embudo-agente" className="grid gap-6">
+        <CanalAgente
+          titulo={wa.conversaciones === 0 ? t("restaurantes.cfoOperacion.waTitulo", { n: entero(0) }) : t("restaurantes.cfoOperacion.waTitular", { con: entero(wa.conPedido), n: entero(wa.conversaciones) })}
+          tasa={textoCifra(wa.tasaCierre, "pct")}
+          total={wa.conversaciones}
+          // Pasar a una persona y terminar en pedido pueden ser la misma conversación: el servidor no las separa, así que no es un tramo.
+          partes={[
+            { id: "pedido", etiqueta: t("restaurantes.cfoOperacion.parte.pedido"), valor: wa.conPedido, tono: "acento" },
+            { id: "sin", etiqueta: t("restaurantes.cfoOperacion.parte.sinPedido"), valor: wa.conversaciones - wa.conPedido, tono: "contorno" },
           ]}
+          nota={wa.conversaciones === 0 ? t("restaurantes.cfoOperacion.sinConversaciones") : t("restaurantes.cfoOperacion.waPersona", { n: entero(wa.conHandoff) })}
+          animar={animar}
+        />
+        <CanalAgente
+          titulo={voz.llamadas === 0 ? t("restaurantes.cfoOperacion.vozTitulo", { n: entero(0) }) : t("restaurantes.cfoOperacion.vozTitular", { con: entero(voz.pedidoCreado), n: entero(voz.llamadas) })}
+          tasa={textoCifra(voz.tasaCierre, "pct")}
+          total={voz.llamadas}
+          partes={[
+            { id: "pedido", etiqueta: t("restaurantes.cfoOperacion.parte.pedido"), valor: voz.pedidoCreado, tono: "acento" },
+            { id: "persona", etiqueta: t("restaurantes.cfoOperacion.parte.persona"), valor: voz.escalado, tono: "medio" },
+            { id: "colgo", etiqueta: t("restaurantes.cfoOperacion.parte.colgo"), valor: voz.abandonado, tono: "contorno" },
+          ]}
+          respaldo={t("restaurantes.cfoOperacion.vozNota", { pedido: entero(voz.pedidoCreado), escalado: entero(voz.escalado), abandonado: entero(voz.abandonado) })}
+          nota={voz.llamadas === 0 ? t("restaurantes.cfoOperacion.sinLlamadas") : undefined}
+          animar={animar}
         />
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
@@ -152,7 +189,7 @@ function Escalaciones({ d }: { readonly d: OperacionVista }) {
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoOperacion.escalaciones")}
         encabezados={[t("restaurantes.cfoOperacion.col.hora"), t("restaurantes.cfoOperacion.col.conversaciones"), t("restaurantes.cfoOperacion.escalacionesFila"), t("restaurantes.cfoOperacion.col.pctEscalado")]}
-        filas={d.escalacionesPorHora.map((h) => [t("restaurantes.cfoOperacion.hora", { hora: h.hora }), entero(h.conversaciones), entero(h.handoffs), porcentaje(h.handoffPct)])}
+        filas={d.escalacionesPorHora.map((h) => [horaReloj(h.hora), entero(h.conversaciones), entero(h.handoffs), porcentaje(h.handoffPct)])}
       />
     </Plegado>
   );
@@ -212,9 +249,9 @@ export function CfoOperacion(props: CfoPaginaProps) {
             <>
               <AvisosCfo vista={d} />
               <Entregas d={d} abrir={props.abrirPedidos} />
-              <PorHora d={d} />
+              <Embudo d={d} />
               <Rejilla cols="g2">
-                <Embudo d={d} />
+                <PorHora d={d} />
                 <Costo d={d} />
               </Rejilla>
               <Tarjeta variante="flush" etiqueta={t("restaurantes.cfoOperacion.masDetalle")}>

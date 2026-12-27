@@ -8,7 +8,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Propuesta } from "@atiende/domain-restaurantes";
 import { CobrosPage, diferencia } from "../src/verticals/restaurantes/pages/Cobros.tsx";
-import { AutomatizacionesPage, textoResultado } from "../src/verticals/restaurantes/pages/Automatizaciones.tsx";
+import { AutomatizacionesPage, textoQueda, textoResultado } from "../src/verticals/restaurantes/pages/Automatizaciones.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -72,6 +72,28 @@ describe("CobrosPage", () => {
     const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
     expect(url).toContain("alcance=sucursal");
     expect(texto).toContain("Importar liquidación");
+  });
+
+  it("cobrado se parte por método y cada día se mide contra el cierre y SoftRestaurant, con lo que sobra en palabras", async () => {
+    const dia = { ...RESUMEN.dias[0]!, cierreCentavos: 40000, diferenciaCierreCentavos: 5000, softrestaurantCentavos: 60000, diferenciaSrCentavos: -15000 };
+    stubCobros(() => respuesta({ ...RESUMEN, dias: [dia, { ...dia, dia: "2026-12-13", cierreCentavos: 45000, diferenciaCierreCentavos: 0 }] }));
+    rendered = renderComponent(<CobrosPage {...CTX} />);
+    await esperar();
+    const c = rendered.container;
+    expect(c.querySelector("[data-testid=barra-partes]")!.getAttribute("aria-label")).toBe("Cobrado por método: Efectivo $300.00, Tarjeta $100.00, Transferencia $50.00");
+    expect(c.querySelector("[data-testid=cobros-cuadre]")!.textContent).toContain("1 de 2");
+    const [uno, dos] = [...c.querySelectorAll("[data-testid=cobros-dia]")];
+    expect(uno!.querySelector("[data-fila=cierre]")!.textContent).toContain("No cuadra: $50.00 de menos");
+    expect(uno!.querySelector("[data-fila=sr]")!.textContent).toContain("Distinto: $150.00 de más");
+    expect(dos!.querySelector("[data-fila=cierre]")!.textContent).toContain("Cuadra");
+  });
+
+  it("si los métodos no suman lo cobrado no se dibuja la barra: quedan escritos", async () => {
+    stubCobros(() => respuesta({ ...RESUMEN, totales: { ...RESUMEN.totales, cobradoCentavos: 50000 } }));
+    rendered = renderComponent(<CobrosPage {...CTX} />);
+    await esperar();
+    expect(rendered.container.querySelector("[data-testid=barra-partes]")).toBeNull();
+    expect(rendered.container.querySelector("[data-testid=cobros-cobrado]")!.textContent).toContain("Efectivo $300.00 · Tarjeta $100.00");
   });
 
   it("base sin la 117: estado honesto; error: reintentar", async () => {
@@ -181,10 +203,11 @@ describe("AutomatizacionesPage", () => {
     expect(texto).toContain("Nada le escribe a un cliente ni mueve dinero sin tu aprobación");
     expect(texto).toContain("Hola, tu pedido #12 viene con unos 25 minutos de retraso.");
     expect(texto).toContain("25 min tarde");
-    await pulsar(rendered.container.querySelector('button[aria-label="Aprobar: Avisar retraso del pedido #12"]')!);
+    expect(texto).toContain("Este mensaje no se envía desde aquí");
+    await pulsar(rendered.container.querySelector('button[aria-label="Guardar como revisado: Avisar retraso del pedido #12"]')!);
     expect(dialogo()?.textContent).toContain("El aviso no se enviará solo");
     expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
-    await pulsar([...dialogo()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Aprobar")!);
+    await pulsar([...dialogo()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Guardar como revisado")!);
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST")!;
     expect(String(post[0])).toBe("https://api.test/v1/restaurantes/prop-1/admin/propuestas/pr-1/decidir");
     expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual({ decision: "aprobar", motivo: null });
@@ -195,7 +218,7 @@ describe("AutomatizacionesPage", () => {
     rendered = renderComponent(<AutomatizacionesPage {...CTX} />);
     await esperar();
     expect(rendered.container.textContent).toContain("Requiere verificación en dos pasos");
-    expect(rendered.container.querySelector('button[aria-label^="Aprobar"]')).toBeNull();
+    expect(rendered.container.querySelector('.decision-a button')).toBeNull();
     rendered.unmount();
     stubPropuestas([]);
     rendered = renderComponent(<AutomatizacionesPage {...CTX} />);
@@ -214,6 +237,15 @@ describe("AutomatizacionesPage", () => {
     await esperar();
     expect(rendered.container.textContent).toContain("No se pudieron cargar las propuestas.");
     expect(rendered.container.textContent).not.toContain("Automatizaciones no disponible aún");
+  });
+
+  it("textoQueda: ámbar solo en la última hora", () => {
+    const t = (clave: string, p?: Record<string, string | number>) => `${clave.split(".").pop()}:${p?.count}`;
+    const ahora = Date.parse("2026-12-27T12:00:00.000Z");
+    expect(textoQueda("2026-12-27T12:40:00.000Z", ahora, t)).toEqual({ texto: "minutos:40", urge: true });
+    expect(textoQueda("2026-12-27T13:05:00.000Z", ahora, t)).toEqual({ texto: "horas:1", urge: false });
+    expect(textoQueda("2026-12-30T12:00:00.000Z", ahora, t)).toEqual({ texto: "dias:3", urge: false });
+    expect(textoQueda("2026-12-27T11:00:00.000Z", ahora, t).texto).toBe("minutos:0");
   });
 
   it("textoResultado: el aviso aprobado dice que no se envio; el agotado su fecha", () => {

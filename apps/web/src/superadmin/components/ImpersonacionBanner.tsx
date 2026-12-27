@@ -8,19 +8,45 @@
 // Montado en SuperAdminShell.tsx, dentro de `<main>`, ANTES de `children` --
 // visible en TODAS las pantallas del back office mientras la sesión siga
 // activa, no solo en /superadmin/impersonacion.
-import { useEffect, useState } from "react";
-import { ShieldAlert } from "lucide-react";
-import { Button, notify, useT } from "@atiende/ui";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Eye } from "lucide-react";
+import { Button, cn, notify, useT } from "@atiende/ui";
 import { superadminEntradas } from "@atiende/ui/i18n/superadmin/entradas";
 import { EVENTO_ENTRADA_CUENTA, useNombresCuentas } from "../lib/entrada-cuenta.ts";
 import { idCorto } from "../lib/nombres-plataforma.ts";
 import { fetchImpersonacionJson, type ImpersonacionSesion } from "../pages/Impersonacion.tsx";
 
 const POLL_MS = 30_000;
+/** Con este tiempo o menos la franja pasa a ámbar. */
+const POR_TERMINAR_MS = 2 * 60_000;
+
+/** Lo que queda según el servidor (`remainingMs`), descontado con el reloj monótono: la hora de este equipo no cuenta. Al llegar a cero avisa. */
+function useQuedan(sesion: ImpersonacionSesion | null, alAcabar: () => void): number | null {
+  const [quedan, setQuedan] = useState<number | null>(null);
+  const acabar = useRef(alAcabar);
+  acabar.current = alAcabar;
+  useLayoutEffect(() => {
+    if (!sesion) {
+      setQuedan(null);
+      return undefined;
+    }
+    const recibida = performance.now();
+    const medir = () => {
+      const resta = Math.max(0, sesion.remainingMs - (performance.now() - recibida));
+      setQuedan(resta);
+      if (resta === 0) acabar.current();
+    };
+    medir();
+    const id = window.setInterval(medir, 1000);
+    return () => window.clearInterval(id);
+  }, [sesion]);
+  return quedan;
+}
 
 export function ImpersonacionBanner({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
   const [sesion, setSesion] = useState<ImpersonacionSesion | null>(null);
   const [terminando, setTerminando] = useState(false);
+  const quedan = useQuedan(sesion, () => setSesion(null));
   const t = useT(superadminEntradas);
   const nombres = useNombresCuentas(apiBaseUrl, token, sesion !== null);
 
@@ -79,22 +105,44 @@ export function ImpersonacionBanner({ apiBaseUrl, token }: { readonly apiBaseUrl
     }
   }
 
-  if (!sesion || !sesion.activa) return null;
+  if (!sesion || !sesion.activa || quedan === null) return null;
 
+  const total = sesion.expiresAtMs - sesion.startedAtMs;
+  const porTerminar = quedan <= POR_TERMINAR_MS;
+  const segundos = Math.ceil(quedan / 1000);
+  const reloj = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm">
-      <div className="flex min-w-0 flex-1 basis-60 items-start gap-2">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" strokeWidth={1.75} aria-hidden="true" />
-        <p className="min-w-0">
-          <span className="font-medium text-destructive" title={sesion.organizationId}>
+    <div
+      data-testid="entrada-abierta"
+      data-por-terminar={porTerminar || undefined}
+      className={cn("sticky top-[calc(var(--top-h)+4px)] z-30 overflow-hidden rounded-lg", porTerminar ? "border border-warning bg-warning-tint text-foreground" : "bg-[hsl(var(--marino))] text-primary-foreground")}
+    >
+      <div className="flex items-center gap-3 pl-4 pr-1 pt-1">
+        <Eye className="size-4 shrink-0 max-sm:hidden" strokeWidth={1.75} aria-hidden="true" />
+        <p role="alert" className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 leading-tight">
+          <span className="min-w-0 max-w-full truncate text-sm font-semibold" title={sesion.organizationId}>
             {t("superadmin.entradas.aviso.dentro", { cuenta: nombres.get(sesion.organizationId) ?? idCorto(sesion.organizationId) })}
-          </span>{" "}
-          <span className="text-muted-foreground">{t("superadmin.entradas.aviso.quedan", { min: Math.max(0, Math.ceil(sesion.remainingMs / 60_000)) })}</span>
+          </span>
+          <span className="text-xs">{t("superadmin.entradas.aviso.lectura")}</span>
         </p>
+        <span role="timer" aria-label={t("superadmin.entradas.aviso.quedan", { min: Math.ceil(quedan / 60_000) })} className="shrink-0 text-base font-semibold tabular-nums">
+          {reloj}
+        </span>
+        <Button variant="outline" className="h-11 shrink-0" onClick={() => void terminar()} disabled={terminando}>
+          {t(terminando ? "superadmin.entradas.terminando" : "superadmin.entradas.terminar")}
+        </Button>
       </div>
-      <Button variant="outline" size="sm" className="shrink-0" onClick={() => void terminar()} disabled={terminando}>
-        {t(terminando ? "superadmin.entradas.terminando" : "superadmin.entradas.aviso.terminar")}
-      </Button>
+      {total > 0 ? (
+        <progress
+          aria-hidden="true"
+          max={total}
+          value={quedan}
+          className={cn(
+            "mx-4 mb-1 block h-[3px] w-[calc(100%-2rem)] appearance-none overflow-hidden rounded-full border-0",
+            porTerminar ? "bg-warning/25 [&::-webkit-progress-bar]:bg-transparent [&::-moz-progress-bar]:bg-warning [&::-webkit-progress-value]:bg-warning" : "bg-primary-foreground/25 [&::-webkit-progress-bar]:bg-transparent [&::-moz-progress-bar]:bg-primary-foreground [&::-webkit-progress-value]:bg-primary-foreground",
+          )}
+        />
+      ) : null}
     </div>
   );
 }

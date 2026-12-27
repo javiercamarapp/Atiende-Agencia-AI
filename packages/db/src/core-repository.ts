@@ -174,6 +174,8 @@ export interface InvitacionPendiente {
   readonly organizationId: string;
   readonly organizationName: string;
   readonly verticalRole: string;
+  /** Sucursales a las que daría acceso; `null` = todas. Ausente si el adaptador no lo sabe. */
+  readonly propertyIds?: readonly string[] | null;
   /** Cuenta que ya existe con ese correo; `null` = al aceptar se crea. */
   readonly cuentaId: string | null;
   /** Esa cuenta ya pertenece a la organización: la invitación no debe tocar su acceso. */

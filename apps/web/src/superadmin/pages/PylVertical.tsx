@@ -9,9 +9,12 @@
 import { Fragment, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Download } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Cascada, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, PageContainer, Plegado, Rejilla, formatMoney, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Cascada, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, PageContainer, Plegado, Rejilla, formatMoney, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { CampoMes } from "@atiende/ui/plan/CampoMes";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ComoSeCalcula } from "../components/ComoSeCalcula.tsx";
@@ -96,7 +99,7 @@ interface Respuesta {
 }
 
 const mxn = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n < 0 ? "−" : ""}$${formatMoney(Math.abs(n))}`);
-const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n.toFixed(1)}%`);
+const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : conPct(n.toFixed(1)));
 /** Los cinco montos de la cascada, solo si existen y cuadran al peso; si no, no se dibuja (seria una barra que miente). */
 export function pasosCascada(x: Pick<Agregado, "ingresoMxn" | "cogsDirectoMxn" | "contribucionMxn" | "infraMxn" | "margenBrutoMxn">): readonly [number, number, number, number, number] | null {
   const { ingresoMxn: ingreso, cogsDirectoMxn: costo, contribucionMxn: contribucion, infraMxn: infra, margenBrutoMxn: bruto } = x;
@@ -110,7 +113,7 @@ const mesActual = () => new Date().toISOString().slice(0, 7);
 function delta(v: Variacion): string {
   if (v.deltaMxn === null) return "—";
   const signo = v.deltaMxn > 0 ? "+" : "";
-  return v.deltaPct === null ? `${signo}${mxn(v.deltaMxn)}` : `${signo}${mxn(v.deltaMxn)} (${signo}${v.deltaPct.toFixed(1)}%)`;
+  return v.deltaPct === null ? `${signo}${mxn(v.deltaMxn)}` : `${signo}${mxn(v.deltaMxn)} (${signo}${conPct(v.deltaPct.toFixed(1))})`;
 }
 
 async function request(apiBaseUrl: string, token: string, path: string, init: RequestInit = {}): Promise<Response> {
@@ -176,7 +179,7 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
       if (!res.ok) throw new Error("fallo");
       setDatos((await res.json()) as Respuesta);
     } catch {
-      setError("No se pudieron cargar los resultados.");
+      setError(mensajeAviso("resultados"));
     }
   }
 
@@ -201,7 +204,7 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
       a.remove();
       URL.revokeObjectURL(url);
     } catch {
-      setAviso("No se pudo exportar el CSV.");
+      setAviso(mensajeAviso("csv"));
     } finally {
       setExportando(false);
     }
@@ -210,15 +213,15 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
   async function guardarInfra(e: FormEvent) {
     e.preventDefault();
     const valor = Number(montoInfra);
-    if (concepto.trim().length < 2) return setInfraError("Indica el concepto (por ejemplo, Vercel).");
-    if (montoInfra.trim() === "" || !Number.isFinite(valor) || valor < 0) return setInfraError("Indica un monto en pesos mayor o igual a 0.");
+    if (concepto.trim().length < 2) return setInfraError(mensajeAviso("concepto"));
+    if (montoInfra.trim() === "" || !Number.isFinite(valor) || valor < 0) return setInfraError(mensajeAviso("monto"));
     setInfraEnviando(true);
     setInfraError(null);
     try {
       const res = await request(apiBaseUrl, token, "/superadmin/pyl/infra", { method: "PUT", body: JSON.stringify({ mes, concepto: concepto.trim(), montoMxn: valor, ...(nota.trim() ? { nota: nota.trim() } : {}) }) });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { message?: string } | null;
-        throw new Error(body?.message ?? "No se pudo guardar.");
+        throw new Error(body?.message ?? mensajeAviso("guardar"));
       }
       setConcepto("");
       setMontoInfra("");
@@ -226,14 +229,14 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
       setAviso(t("superadmin.costos.pyl.infraGuardada"));
       await cargar();
     } catch (err) {
-      setInfraError(err instanceof Error ? err.message : "No se pudo guardar.");
+      setInfraError(err instanceof Error ? err.message : mensajeAviso("guardar"));
     } finally {
       setInfraEnviando(false);
     }
   }
 
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!datos) return <EstadoCargando etiqueta="Cargando resultados…" />;
+  if (!datos) return <EstadoCargando />;
 
   const p = datos.pyl;
   const c = datos.comparativo;
@@ -300,7 +303,7 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
         descripcion={t("superadmin.costos.pyl.descripcion")}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
-            <Input id="pyl-mes" type="month" aria-label={t("superadmin.costos.mes")} className="w-auto" value={mes} max={mesActual()} onChange={(e) => e.target.value && setMes(e.target.value)} />
+            <CampoMes id="pyl-mes" etiqueta={t("superadmin.costos.mes")} className="w-52" valor={mes} max={mesActual()} alCambiar={setMes} />
             {datos.disponible && (
               <>
                 <Button variant="outline" disabled={exportando} onClick={() => void exportar("vertical")}>
@@ -439,7 +442,7 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
                         <Input id="pyl-nota" value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} />
                       </div>
                       <Button type="submit" disabled={infraEnviando}>
-                        {infraEnviando ? "Guardando…" : "Guardar"}
+                        {infraEnviando ? textoBoton.guardando() : textoBoton.guardar()}
                       </Button>
                       {infraError && (
                         <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-4">

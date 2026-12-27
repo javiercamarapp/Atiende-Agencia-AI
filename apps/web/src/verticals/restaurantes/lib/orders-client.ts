@@ -290,3 +290,10 @@ export async function fetchScheduledOrders(fetchImpl: typeof fetch, apiBaseUrl: 
   const qs = params.toString();
   return fetchJson<ScheduledOrdersPage>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/scheduled-orders${qs ? `?${qs}` : ""}`, token);
 }
+
+/** Desde cuándo cuenta cada pedido de la sucursal: un programado, desde que entró a cocina (`null` si ese dato no llega); los demás, desde que se creó.
+ * Sale de la misma lista de pedidos; uno que no venga en ella no está en el mapa (no se sabe). */
+export async function fetchIniciosDePedidos(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<ReadonlyMap<string, string | null>> {
+  const { orders } = await fetchOrders(fetchImpl, apiBaseUrl, token, propertyId, { branchId: propertyId, limit: 100 });
+  return new Map(orders.map((o) => [o.id, o.programadoPara ? (o.promovidoAt ?? null) : o.createdAt]));
+}

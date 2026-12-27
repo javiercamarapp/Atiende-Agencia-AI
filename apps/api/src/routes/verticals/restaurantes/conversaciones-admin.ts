@@ -23,6 +23,7 @@ import {
   CALLBACK_ESTADOS,
   CALLBACK_RESULTADOS,
   CONVERSACION_CANALES,
+  ESCALACION_ADMIN_MIN,
   ConversacionesNoDisponibleError,
   ConversacionesConflictoError,
   ConversacionesRechazadaError,
@@ -38,6 +39,7 @@ import {
   calcularCobertura,
   calcularEscalacion,
   calcularSlaCallback,
+  momentoDelNegocio,
   validarTurnos,
 } from "@atiende/domain-restaurantes";
 import type { BandejaItem, CallbackAccion, CallbackEstado, CallbackResultado, ConversacionCanal, ConversacionesRepository, HandoffEstado } from "@atiende/domain-restaurantes";
@@ -141,7 +143,7 @@ export function restaurantesConversacionesAdminRoutes(deps: AppDeps): Hono<CoreA
       tomadaEn: i.tomadaAt,
       resultadoVoz: i.resultadoVoz,
       escalacion: escalacion
-        ? { nivel: escalacion.nivel, minutosEspera: escalacion.minutosEspera, sinCobertura: escalacion.sinCobertura, avisarAdministracion: escalacion.avisarAdministracion, destinatarios: escalacion.destinatarios.map((d) => ({ userId: d.userId, nombre: d.nombre, orden: d.orden })) }
+        ? { nivel: escalacion.nivel, minutosEspera: escalacion.minutosEspera, topeMin: ESCALACION_ADMIN_MIN, sinCobertura: escalacion.sinCobertura, avisarAdministracion: escalacion.avisarAdministracion, destinatarios: escalacion.destinatarios.map((d) => ({ userId: d.userId, nombre: d.nombre, orden: d.orden })) }
         : null,
     };
   }
@@ -263,11 +265,14 @@ export function restaurantesConversacionesAdminRoutes(deps: AppDeps): Hono<CoreA
     const { organizationId, propertyId } = await resolverSucursal(c);
     try {
       const lectura = await repo(c).listarTurnos(organizationId, propertyId);
-      const cobertura = calcularCobertura(lectura.valor, new Date(), await zonaDe(c, organizationId, propertyId));
+      const ahora = new Date();
+      const zona = await zonaDe(c, organizationId, propertyId);
+      const cobertura = calcularCobertura(lectura.valor, ahora, zona);
       return c.json({
         disponible: lectura.disponible,
         turnos: lectura.valor.map((t) => ({ id: t.id, nombre: t.nombre, dias: t.dias, inicia: t.inicia, termina: t.termina, miembros: t.miembros.map((m) => ({ userId: m.userId, nombre: m.nombre, orden: m.orden })) })),
         cobertura: serializeCobertura(cobertura),
+        ahora: momentoDelNegocio(ahora, zona),
       });
     } catch (err) {
       return aHttp(err);

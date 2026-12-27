@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Clock, Info, PlugZap, Users } from "lucide-react";
-import type { AfinidadAnalisis, AnalisisClientesVista, ConsentimientoMarketing, FilaIntervaloRecompra, FilaReactivacion, ParAfinidadApi, ParetoRfm, ReactivacionAnalisis, SeccionAnalisis } from "@atiende/domain-restaurantes/cfo";
-import { ChartCard, Callout, DataTable, EstadoCargando, EstadoVacio, Linea, PageContainer, Plegado, Rejilla, Selector, StatusBadge, TablaDatosGrafica, Tarjeta, Popover, PopoverContent, PopoverTrigger, traductorActivo, useT } from "@atiende/ui";
+import type { AfinidadAnalisis, AnalisisClientesVista, ConsentimientoMarketing, FilaIntervaloRecompra, FilaReactivacion, ParAfinidadApi, ParetoRfm, ReactivacionAnalisis, SeccionAnalisis, SegmentoRfm } from "@atiende/domain-restaurantes/cfo";
+import { Button, ChartCard, Callout, DataTable, EstadoCargando, EstadoVacio, FilasEje, Linea, PageContainer, Plegado, Rejilla, Selector, StatusBadge, TablaDatosGrafica, Tarjeta, Popover, PopoverContent, PopoverTrigger, idiomaActivo, traductorActivo, useT } from "@atiende/ui";
 import type { Clave, StatusTone } from "@atiende/ui";
 import { restaurantesCfoAnalisis } from "@atiende/ui/i18n/restaurantes/cfoAnalisis";
 import { fetchAnalisisClientes } from "./cfo-client.ts";
@@ -20,6 +20,8 @@ const tr = traductorActivo(restaurantesCfoAnalisis);
 const LIMITES = [25, 50, 100, 200] as const;
 const decimal = (n: number | null | undefined): string => (n === null || n === undefined ? SIN_DATO : String(n));
 const dias = (n: number | null | undefined): string => (n === null || n === undefined ? SIN_DATO : tr("restaurantes.cfoAnalisis.dias", { n: decimal(n) }));
+/** Tipo de cliente en el idioma de la consola (el servidor lo manda en español). */
+const nombreSegmento = (f: { readonly segmento: SegmentoRfm; readonly etiqueta: string }): string => (idiomaActivo() === "en" ? tr(`restaurantes.cfoAnalisis.segmento.${f.segmento}`) : f.etiqueta);
 const pctDe = (parte: number, total: number): number | null => (total > 0 ? Math.round((parte / total) * 1000) / 10 : null);
 
 const CONSENTIMIENTO: Readonly<Record<ConsentimientoMarketing, { readonly clave: Clave; readonly tono: StatusTone }>> = {
@@ -144,7 +146,7 @@ function Segmentos({ d }: { readonly d: AnalisisClientesVista }) {
               aria={t("restaurantes.cfoAnalisis.b.segmentos")}
               filas={s.segmentos.map((f) => ({
                 id: f.segmento,
-                etiqueta: f.etiqueta,
+                etiqueta: nombreSegmento(f),
                 sub: [t("restaurantes.cfoAnalisis.nClientes", { n: entero(f.clientes) }), f.ticketCentavos === null ? "" : `${t("restaurantes.cfoAnalisis.col.ticket")} ${pesos(f.ticketCentavos)}`, f.recenciaMedianaDias === null ? "" : t("restaurantes.cfoAnalisis.hace", { n: decimal(f.recenciaMedianaDias) })].filter(Boolean).join(" · "),
                 valor: f.ventaCentavos,
                 texto: `${pesos(f.ventaCentavos)} (${porcentaje(pctDe(f.ventaCentavos, totalVenta))})`,
@@ -156,7 +158,7 @@ function Segmentos({ d }: { readonly d: AnalisisClientesVista }) {
               paginacion={false}
               atributosFila={(f) => ({ "data-segmento": f.segmento })}
               columnas={[
-                { id: "s", encabezado: t("restaurantes.cfoAnalisis.col.segmento"), principal: true, celda: (f) => <span title={f.definicion}>{f.etiqueta}</span> },
+                { id: "s", encabezado: t("restaurantes.cfoAnalisis.col.segmento"), principal: true, celda: (f) => <span title={f.definicion}>{nombreSegmento(f)}</span> },
                 { id: "c", encabezado: t("restaurantes.cfoAnalisis.col.clientes"), alinear: "right", className: "tabular-nums", celda: (f) => `${entero(f.clientes)} (${porcentaje(pctDe(f.clientes, totalClientes))})` },
                 { id: "v", encabezado: t("restaurantes.cfoAnalisis.col.venta"), alinear: "right", className: "tabular-nums", celda: (f) => `${pesos(f.ventaCentavos)} (${porcentaje(pctDe(f.ventaCentavos, totalVenta))})` },
                 { id: "t", encabezado: t("restaurantes.cfoAnalisis.col.ticket"), alinear: "right", className: "tabular-nums", celda: (f) => pesos(f.ticketCentavos) },
@@ -169,7 +171,7 @@ function Segmentos({ d }: { readonly d: AnalisisClientesVista }) {
               <ul className="mt-1 list-disc space-y-0.5 pl-4">
                 {s.segmentos.map((f) => (
                   <li key={f.segmento}>
-                    <strong className="font-medium text-foreground">{f.etiqueta}:</strong> {f.definicion}
+                    <strong className="font-medium text-foreground">{nombreSegmento(f)}:</strong> {f.definicion}
                   </li>
                 ))}
               </ul>
@@ -222,6 +224,45 @@ function Concentracion({ d }: { readonly d: AnalisisClientesVista }) {
   );
 }
 
+/** Renglones a la vista antes de «Ver los demás». */
+const ATRASOS_VISIBLES = 10;
+
+/** Cada cliente en su propio calendario: la raya es su ritmo, la barra llega hasta hoy y lo que la rebasa es el atraso. En el orden del servidor (dinero en juego). */
+function Atrasos({ filas }: { readonly filas: readonly FilaReactivacion[] }) {
+  const t = useT(restaurantesCfoAnalisis);
+  const [todos, setTodos] = useState(false);
+  const visibles = todos ? filas : filas.slice(0, ATRASOS_VISIBLES);
+  const max = Math.max(10, ...filas.flatMap((f) => [f.diasSinPedir, f.intervaloMedianoDias ?? 0]));
+  const paso = max <= 40 ? 10 : max <= 100 ? 25 : max <= 200 ? 50 : 100;
+  return (
+    <div data-testid="reactivacion-atrasos">
+      <FilasEje
+        aria={t("restaurantes.cfoAnalisis.tablaReactivar")}
+        min={0}
+        max={max}
+        cortes={Array.from({ length: Math.floor(max / paso) + 1 }, (_, i) => ({ valor: i * paso, texto: i === 0 ? "0" : dias(i * paso) }))}
+        leyenda={{ meta: t("restaurantes.cfoAnalisis.suRitmo") }}
+        filas={visibles.map((f) => {
+          const ritmo = f.intervaloMedianoDias;
+          const hasta = ritmo === null ? f.diasSinPedir : Math.min(ritmo, f.diasSinPedir);
+          return {
+            id: f.alias,
+            etiqueta: `${f.alias} · ${t(CONSENTIMIENTO[f.consentimiento].clave)}`,
+            texto: `${ritmo === null ? t("restaurantes.cfoAnalisis.sinRitmo") : t("restaurantes.cfoAnalisis.cada", { n: decimal(ritmo) })} · ${t("restaurantes.cfoAnalisis.hace", { n: entero(f.diasSinPedir) })} · ${pesos(f.prioridadCentavos)}`,
+            tramos: [{ desde: 0, hasta, tono: "suave" as const }, ...(ritmo !== null && f.diasSinPedir > ritmo ? [{ desde: ritmo, hasta: f.diasSinPedir, tono: "acento" as const }] : [])],
+            ...(ritmo === null ? {} : { marcas: [{ valor: ritmo, tipo: "meta" as const, etiqueta: t("restaurantes.cfoAnalisis.cada", { n: decimal(ritmo) }) }] }),
+          };
+        })}
+      />
+      {filas.length > ATRASOS_VISIBLES ? (
+        <Button type="button" variant="ghost" size="sm" className="mt-2" aria-expanded={todos} onClick={() => setTodos((v) => !v)}>
+          {todos ? t("restaurantes.cfoAnalisis.verMenos") : t("restaurantes.cfoAnalisis.verLosN", { n: filas.length })}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonly d: AnalisisClientesVista; readonly seccion: SeccionAnalisis<ReactivacionAnalisis>; readonly ocupado: boolean; readonly limite: number; readonly onLimite: (n: number) => void; readonly base: string }) {
   const t = useT(restaurantesCfoAnalisis);
   return (
@@ -253,26 +294,19 @@ function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonl
               </Selector>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground" data-testid="reactivacion-nota">
-            {t("restaurantes.cfoAnalisis.soloMuestra")}{" "}
-            <Link to={`${base}/campanas`} className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              {t("restaurantes.cfoAnalisis.campanas")}
-            </Link>
-            .
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-testid="reactivacion-nota">
+            <p className="min-w-0 text-xs text-muted-foreground">{t("restaurantes.cfoAnalisis.soloMuestraNota")}</p>
+            <Button asChild variant="outline" size="sm">
+              <Link to={`${base}/campanas`}>{t("restaurantes.cfoAnalisis.irACampanas")}</Link>
+            </Button>
+          </div>
           {r.filas.length === 0 ? (
             <EstadoVacio imagen="clientes" titulo={t("restaurantes.cfoAnalisis.nadie")} mensaje={t("restaurantes.cfoAnalisis.nadieMensaje")} />
           ) : (
-            <TablaODosLineas
-              aria={t("restaurantes.cfoAnalisis.tablaReactivar")}
-              filas={r.filas.map((f) => ({
-                id: f.alias,
-                etiqueta: `${f.alias} · ${t(CONSENTIMIENTO[f.consentimiento].clave)}`,
-                sub: [t(f.dormido ? "restaurantes.cfoAnalisis.dormido" : "restaurantes.cfoAnalisis.pasado"), t("restaurantes.cfoAnalisis.sinPedirDesde", { dias: dias(f.diasSinPedir), fecha: diaCorto(f.ultimaVenta) }), f.intervaloMedianoDias === null ? t("restaurantes.cfoAnalisis.sinRitmo") : t("restaurantes.cfoAnalisis.cada", { n: decimal(f.intervaloMedianoDias) }), t("restaurantes.cfoAnalisis.ventaYVentas", { venta: pesos(f.ventaCentavos), n: entero(f.ventas) })].join(" · "),
-                valor: f.prioridadCentavos,
-                texto: pesos(f.prioridadCentavos),
-              }))}
-              tabla={<DataTable
+            <>
+              <Atrasos filas={r.filas} />
+              <Plegado titulo={t("restaurantes.cfoAnalisis.verTabla")} cuenta={r.filas.length}>
+                <DataTable
               etiqueta={t("restaurantes.cfoAnalisis.tablaReactivar")}
               filas={r.filas}
               obtenerId={(f) => f.alias}
@@ -288,8 +322,9 @@ function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonl
                 { id: "e", encabezado: t("restaurantes.cfoAnalisis.col.estado"), celda: (f: FilaReactivacion) => (f.dormido ? <StatusBadge tone="warning">{t("restaurantes.cfoAnalisis.dormido")}</StatusBadge> : <StatusBadge tone="neutral">{t("restaurantes.cfoAnalisis.pasado")}</StatusBadge>) },
                 { id: "k", encabezado: t("restaurantes.cfoAnalisis.col.consentimiento"), celda: (f: FilaReactivacion) => <StatusBadge tone={CONSENTIMIENTO[f.consentimiento].tono}>{t(CONSENTIMIENTO[f.consentimiento].clave)}</StatusBadge> },
               ]}
-            />}
             />
+              </Plegado>
+            </>
           )}
         </div>
       )}
@@ -299,7 +334,11 @@ function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonl
 
 function Intervalo({ d }: { readonly d: AnalisisClientesVista }) {
   const t = useT(restaurantesCfoAnalisis);
-  const etiqueta = (f: FilaIntervaloRecompra): string => (f.segmento === "global" ? t("restaurantes.cfoAnalisis.todos") : (d.secciones.segmentos.datos?.segmentos.find((s) => s.segmento === f.segmento)?.etiqueta ?? f.segmento));
+  const etiqueta = (f: FilaIntervaloRecompra): string => {
+    if (f.segmento === "global") return t("restaurantes.cfoAnalisis.todos");
+    const s = d.secciones.segmentos.datos?.segmentos.find((x) => x.segmento === f.segmento);
+    return s ? nombreSegmento(s) : f.segmento;
+  };
   return (
     <Bloque id="intervalo" titulo={t("restaurantes.cfoAnalisis.b.intervalo")} subtitulo={t("restaurantes.cfoAnalisis.b.intervaloSub")} definicion={d.definiciones["intervalo"] ?? ""} periodo={periodoTexto(d)} seccion={d.secciones.intervalo}>
       {(filas) => {

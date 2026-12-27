@@ -68,6 +68,8 @@ export async function ir(page: Page, sub = ""): Promise<void> {
   await expect(page.locator("main#contenido-principal")).toBeVisible();
   // R-37: la pantalla es un chunk perezoso; no seguir mientras se pinta el estado de carga de la ruta.
   await expect(page.locator("[data-atiende-carga-ruta]")).toHaveCount(0);
+  // Nadie toca nada mientras el logo de arranque tapa la pantalla.
+  await expect(page.locator("html")).toHaveAttribute("data-arranque", "suelto");
 }
 
 /** Espera a que el mock reciba EXACTAMENTE `n` peticiones que coinciden y las devuelve (para afirmar metodo, ruta y cuerpo). */

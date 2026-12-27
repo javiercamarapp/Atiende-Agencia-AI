@@ -122,8 +122,8 @@ describe("Mis entregas del chofer ES/EN", () => {
   it("en ingles la tarjeta sale en ingles con los datos del cliente tal cual", async () => {
     const c = await enIngles(misEntregas());
     const texto = c.textContent ?? "";
-    for (const en of ["1 delivery on the way", "Collect on delivery", "Pays with $", " in change", "4 items · 4 taquitos al pastor", "How to get there: Portón negro", "Cash", "Navigate", "Call", "Delivered", "Couldn't deliver", "Refresh", "22 min"]) expect(texto, en).toContain(en);
-    for (const es of ["entrega en camino", "Paga con", "cambio", "piezas", "Cómo llegar", "Efectivo", "Navegar", "Llamar", "Entregado", "No pude entregar", "Actualizar"]) expect(texto, es).not.toContain(es);
+    for (const en of ["1 delivery on the way", "Collect on delivery", "Pays with $", " in change", "4 items · 4 taquitos al pastor", "How to get there: Portón negro", "Cash", "Google Maps", "Waze", "Call", "Delivered", "Couldn't deliver", "Refresh", "22 min"]) expect(texto, en).toContain(en);
+    for (const es of ["entrega en camino", "Paga con", "cambio", "piezas", "Cómo llegar", "Efectivo", "Navegar al pedido", "Llamar", "Entregado", "No pude entregar", "Actualizar"]) expect(texto, es).not.toContain(es);
     expect(c.querySelector('article[aria-label="Order 145"]')).not.toBeNull();
     expect(c.querySelector('[aria-label="Delivered, order 145"]')).not.toBeNull();
     expect(texto).toContain("Ana R.");
@@ -155,14 +155,14 @@ describe("vista anterior del repartidor ES/EN", () => {
 
   it("en espanol el DOM es identico con y sin IdiomaProvider", async () => {
     const html = await mismoDomEnEspanol(vista);
-    for (const es of ["Mis entregas", "Mis pedidos", "Historial del día", "Mi perfil", "En camino", "Marcar entregado", "Reportar incidencia", "Llamar"]) expect(html, es).toContain(es);
+    for (const es of ["Mis entregas", "Mis pedidos", "Historial del día", "Mi perfil", "En camino", "Entregado", "No pude entregar", "Llamar"]) expect(html, es).toContain(es);
   });
 
   it("en ingles pestanas, estado y acciones salen en ingles", async () => {
     const c = await enIngles(vista());
     const texto = c.textContent ?? "";
-    for (const en of ["My deliveries", "My orders", "Today's history", "My profile", "On the way", "Mark as delivered", "Report an issue", "Call"]) expect(texto, en).toContain(en);
-    for (const es of ["Mis entregas", "Mis pedidos", "En camino", "Marcar entregado", "Reportar incidencia", "Llamar"]) expect(texto, es).not.toContain(es);
+    for (const en of ["My deliveries", "My orders", "Today's history", "My profile", "On the way", "Delivered", "Couldn't deliver", "Call"]) expect(texto, en).toContain(en);
+    for (const es of ["Mis entregas", "Mis pedidos", "En camino", "Entregado", "No pude entregar", "Llamar"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("4× Taquitos al pastor");
     sinClavesCrudas(c.innerHTML);
   });

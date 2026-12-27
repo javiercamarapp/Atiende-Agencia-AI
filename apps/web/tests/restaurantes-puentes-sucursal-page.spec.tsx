@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { SucursalesPage } from "../src/verticals/restaurantes/pages/Sucursales.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { elegirFechas } from "./test-utils/fechas.ts";
 
 let rendered: RenderedComponent | undefined;
 afterEach(() => {
@@ -82,8 +83,7 @@ describe("puentes en las reglas de una sucursal (UI)", () => {
     await settle();
     click(botonReglas()!);
     await settle();
-    changeValue(rendered!.container.querySelector("#puente-desde-prop-1") as HTMLInputElement, "2026-12-24");
-    changeValue(rendered!.container.querySelector("#puente-hasta-prop-1") as HTMLInputElement, "2026-12-26");
+    await elegirFechas(rendered!.container.querySelector("#puente-fechas-prop-1")!, "2026-12-24", "2026-12-26");
     changeValue(rendered!.container.querySelector("#puente-turno-0-prop-1") as HTMLInputElement, "12:00");
     changeValue(rendered!.container.querySelector('[aria-label="Cierre del turno 1"]') as HTMLInputElement, "16:00");
     changeValue(rendered!.container.querySelector("#puente-turno-1-prop-1") as HTMLInputElement, "18:00");
@@ -104,7 +104,7 @@ describe("puentes en las reglas de una sucursal (UI)", () => {
       ],
       motivo: "Navidad",
     });
-    expect(rendered!.container.querySelector('[data-testid="puentes-prop-1"]')!.textContent).toContain("24 dic 2026 – 26 dic 2026: 12:00–16:00 y 18:00–01:00 (Navidad)");
+    expect(rendered!.container.querySelector('[data-testid="puentes-prop-1"]')!.textContent).toContain("24 dic 2026 – 26 dic 2026: 12 p.m. – 4 p.m. y 6 p.m. – 1 a.m. (Navidad)");
     // QA-restaurantes-R1-botones-15: Quitar pide confirmacion; Volver no borra, Quitar puente si.
     await act(async () => {
       click(boton("Quitar"));

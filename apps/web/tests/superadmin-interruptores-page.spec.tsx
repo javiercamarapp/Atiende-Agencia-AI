@@ -42,7 +42,7 @@ describe("SuperAdminInterruptoresPage", () => {
       interruptores: [{ scope: "agente", target: "restaurantes:whatsapp_agent", bloqueado: true, motivo: "Incidente de proveedor verificado en produccion.", actualizadoPor: "u", actualizadoEnMs: 1 }],
     });
     rendered = renderComponent(<SuperAdminInterruptoresPage apiBaseUrl="https://api.test" token="tok" />);
-    expect(rendered.container.textContent).toContain("Cargando interruptores");
+    expect(rendered.container.textContent).toContain("Cargando…");
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Toda la IA");
@@ -75,7 +75,9 @@ describe("SuperAdminInterruptoresPage", () => {
 
     const botones = [...rendered.container.querySelectorAll("button")].filter((b) => b.textContent?.includes("Detener"));
     expect(botones.length).toBe(4); // 2 globales + 1 agente + 1 cron
-    click(botones[2]!); // el agente
+    click(botones[1]!); // el agente, justo bajo «Toda la IA»
+    expect(document.body.querySelector('[role="dialog"]')!.textContent).toContain("Detener «Agente de WhatsApp»");
+    expect(document.body.querySelector('[role="dialog"]')!.textContent).toContain("Deja de contestar WhatsApp");
     const motivo = document.body.querySelector("#interruptor-motivo") as HTMLTextAreaElement;
     const form = document.body.querySelector("#form-interruptor") as HTMLFormElement;
     changeValue(motivo, "corto");

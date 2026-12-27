@@ -4,7 +4,8 @@
 // suscripcion o sin permiso), se muestra DESHABILITADO con la explicacion real: nunca un boton que no hace nada.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, CreditCard, ExternalLink } from "lucide-react";
-import { AvisoFila, Button, Card, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Progreso, StatusBadge, Tarjeta, localeActivo, useT, useTituloBarra } from "@atiende/ui";
+import { AvisoFila, Button, Card, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tarjeta, localeActivo, useT, useTituloBarra } from "@atiende/ui";
+import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { PlanUsoError, abrirPortalFacturacion, leerPlanUso, numeroVisible } from "../lib/plan-uso-client.ts";
 import type { PlanUso } from "../lib/plan-uso-client.ts";
@@ -20,6 +21,18 @@ function formatoMes(periodo: string): string {
 function formatoFecha(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(localeActivo(), { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** Qué día del mes es hoy en la hora del negocio; `null` si el periodo ya no es el mes en curso o la zona no se reconoce. */
+export function diaDelPeriodo(periodo: string, zonaHoraria: string, ahora: Date): { readonly dia: number; readonly dias: number } | null {
+  try {
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: zonaHoraria, year: "numeric", month: "2-digit", day: "2-digit" }).format(ahora);
+    if (hoy.slice(0, 7) !== periodo.slice(0, 7)) return null;
+    const [y, m, dia] = hoy.split("-").map(Number) as [number, number, number];
+    return { dia, dias: new Date(Date.UTC(y, m, 0)).getUTCDate() };
+  } catch {
+    return null;
+  }
 }
 
 /** El servidor nombra la llave que falta («STRIPE_SECRET_KEY»): eso le sirve a soporte, no al dueño. */
@@ -95,6 +108,9 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
   const t = useT(cuenta);
   const { mensajes, prueba, plan, portal } = uso;
   const textoPrueba = prueba.diasRestantes === null || prueba.diasRestantes <= 0 ? t("cuenta.plan.pruebaHoy") : t("cuenta.plan.prueba", { count: prueba.diasRestantes });
+  const limite = mensajes.limite;
+  // Dos hechos en la misma barra: lo usado del plan y lo que va del mes. Ninguno anticipa cómo termina.
+  const hoy = diaDelPeriodo(uso.periodo, uso.zonaHoraria, new Date());
   const pct = mensajes.limite !== null && mensajes.limite > 0 ? Math.round((mensajes.usado / mensajes.limite) * 100) : null;
   return (
     <>
@@ -105,14 +121,24 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
       ) : null}
       <div className="grid g21 items-start">
       <div data-testid="plan-mensajes">
-        <Tarjeta variante="dark" titulo={t("cuenta.plan.mensajesDe", { mes: formatoMes(uso.periodo) })} accion={<span className="text-xs">{plan ? plan.nombre : t("cuenta.plan.sinPlan")}</span>}>
+        <Tarjeta titulo={t("cuenta.plan.mensajesDe", { mes: formatoMes(uso.periodo) })} accion={<span className="text-xs">{plan ? plan.nombre : t("cuenta.plan.sinPlan")}</span>}>
           <p className="m-0 flex flex-wrap items-baseline gap-x-2">
             <b className="cifra-g kpi-v">{numeroVisible(mensajes.usado)}</b>
             <span>{mensajes.limite !== null ? t("cuenta.plan.de", { limite: numeroVisible(mensajes.limite) }) : t("cuenta.plan.sinTope")}</span>
           </p>
-          {pct !== null && (
-            <div className="mt-3">
-              <Progreso valor={pct} etiqueta={t("cuenta.plan.barra", { pct })} />
+          {!plan && <p className="m-0 mt-1 text-sm text-muted-foreground">{t("cuenta.plan.loActiva")}</p>}
+          {pct !== null && limite !== null && (
+            <div className="mt-4">
+              <BarraPartes
+                total={Math.max(limite, mensajes.usado)}
+                partes={[
+                  { id: "usados", etiqueta: mensajes.usado > limite ? t("cuenta.plan.delPlan") : t("cuenta.plan.usados", { pct }), valor: Math.min(mensajes.usado, limite), tono: "acento" },
+                  { id: "quedan", etiqueta: t("cuenta.plan.quedan"), valor: Math.max(0, limite - mensajes.usado), tono: "contorno" },
+                  { id: "arriba", etiqueta: t("cuenta.plan.arriba"), valor: Math.max(0, mensajes.usado - limite), tono: "peligro" },
+                ]}
+                marca={hoy ? { valor: (limite * hoy.dia) / hoy.dias, etiqueta: t("cuenta.plan.hoy", hoy) } : undefined}
+                texto={`${t("cuenta.plan.barra", { pct })}${hoy ? `. ${t("cuenta.plan.hoy", hoy)}` : ""}`}
+              />
             </div>
           )}
           {mensajes.excedente > 0 && (
@@ -134,7 +160,7 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
         <p className="text-ui font-medium">{t("cuenta.plan.facturacion")}</p>
         <p className="mt-1 text-xs text-muted-foreground">{t("cuenta.plan.facturacionNota")}</p>
         <div className="mt-2.5 flex flex-wrap items-center gap-3">
-          <Button type="button" variant="outline" size="xs" onClick={onAbrirPortal} disabled={!portal.disponible || abriendo}>
+          <Button type="button" variant="outline" size="xs" className="max-md:h-11" onClick={onAbrirPortal} disabled={!portal.disponible || abriendo}>
             <ExternalLink className="size-[13px]" strokeWidth={1.75} />
             {t(abriendo ? "cuenta.plan.abriendo" : "cuenta.plan.administrar")}
           </Button>

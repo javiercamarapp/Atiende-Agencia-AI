@@ -22,6 +22,7 @@ import {
   DialogTitle,
   EstadoCargando,
   EstadoError,
+  EstadoVacio,
   FormField,
   NativeSelect,
   PageContainer,
@@ -35,6 +36,7 @@ import {
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { superadminAgentes } from "@atiende/ui/i18n/superadmin/agentes";
+import { CuadrosCorridas } from "../components/CuadrosCorridas.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { nombreIa } from "../lib/nombres-ia.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
@@ -119,7 +121,7 @@ async function llamar<T>(apiBaseUrl: string, token: string, path: string, init?:
   return res.json() as Promise<T>;
 }
 
-const fecha = (iso: string): string => new Date(iso).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+const fecha = (iso: string): string => new Date(iso).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
 const usd = (v: number): string => `US$${v.toLocaleString(localeActivo(), { minimumFractionDigits: 2, maximumFractionDigits: v > 0 && v < 0.01 ? 4 : 2 })}`;
 function duracion(ms: number): string {
   if (ms < 1000) return `${ms} ms`;
@@ -141,6 +143,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
   const [panel, setPanel] = useState<RespuestaPanel | null>(null);
   const [errorPanel, setErrorPanel] = useState<string | null>(null);
   const [corridas, setCorridas] = useState<RespuestaCorridas | null>(null);
+  const [recientes, setRecientes] = useState<RespuestaCorridas | null>(null);
   const [errorCorridas, setErrorCorridas] = useState<string | null>(null);
   const [filtroAgente, setFiltroAgente] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
@@ -158,11 +161,14 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
 
   const cargarCorridas = useCallback(async () => {
     setErrorCorridas(null);
-    const q = new URLSearchParams({ limite: "50" });
+    const q = new URLSearchParams({ limite: "200" });
     if (filtroAgente) q.set("agente", filtroAgente);
     if (filtroEstado) q.set("estado", filtroEstado);
     try {
-      setCorridas(await llamar<RespuestaCorridas>(apiBaseUrl, token, `/superadmin/agentes/corridas?${q.toString()}`));
+      const r = await llamar<RespuestaCorridas>(apiBaseUrl, token, `/superadmin/agentes/corridas?${q.toString()}`);
+      setCorridas(r);
+      // Los cuadros de cada agente salen de la lista sin filtrar: filtrar la tabla no los cambia.
+      if (!filtroAgente && !filtroEstado) setRecientes(r);
     } catch {
       setErrorCorridas(tr("superadmin.agentes.error.corridas"));
     }
@@ -209,58 +215,6 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
       );
   };
 
-  const columnas: readonly DataTableColumna<AgentePanel>[] = [
-    { id: "agente", encabezado: t("superadmin.agentes.col.agente"), principal: true, valorOrden: (a) => a.nombre, celda: (a) => <div className="min-w-[9rem]"><span className="block font-medium text-foreground" title={a.id}>{a.nombre}</span><span className="hidden text-xs text-muted-foreground md:max-xl:block">{[a.disparador, a.modelo].filter(Boolean).join(" · ")}</span></div> },
-    { id: "estado", encabezado: t("superadmin.agentes.col.estado"), valorOrden: (a) => a.estado, celda: (a) => <StatusBadge tone={statusTone(AGENTE_ESTADO_TONES, a.estado)}>{etiqueta("estado", a.estado)}</StatusBadge> },
-    {
-      id: "disparador",
-      className: "max-xl:hidden",
-      encabezado: t("superadmin.agentes.col.disparador"),
-      celda: (a) => (
-        <div className="min-w-[9rem]">
-          <div>{a.disparador}</div>
-          <div className="text-xs text-muted-foreground">{etiqueta("origen", a.canal)}</div>
-        </div>
-      ),
-    },
-    {
-      id: "ultima",
-      encabezado: t("superadmin.agentes.col.ultima"),
-      valorOrden: (a) => (a.ultimaCorrida ? new Date(a.ultimaCorrida.en) : null),
-      celda: (a) =>
-        a.ultimaCorrida ? (
-          <div className="grid justify-items-end gap-1 md:justify-items-start">
-            <span className="whitespace-nowrap">{fecha(a.ultimaCorrida.en)}</span>
-            {a.ultimaCorrida.estado && <StatusBadge tone={statusTone(CORRIDA_ESTADO_TONES, a.ultimaCorrida.estado)}>{etiqueta("corrida", a.ultimaCorrida.estado)}</StatusBadge>}
-          </div>
-        ) : (
-          gris(t("superadmin.agentes.sinCorridas"))
-        ),
-    },
-    { id: "modelo", className: "max-xl:hidden", encabezado: t("superadmin.agentes.col.modelo"), celda: (a) => (a.modelo ? <span className="text-xs">{a.modelo}</span> : gris("—")) },
-    {
-      id: "exito",
-      encabezado: t("superadmin.agentes.col.exito"),
-      alinear: "right",
-      valorOrden: (a) => a.exito30d.porcentaje,
-      celda: (a) =>
-        a.exito30d.porcentaje === null ? (
-          gris(t("superadmin.agentes.sinCorridas"))
-        ) : (
-          <span title={`${a.exito30d.porcentaje.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })} %`}>{t("superadmin.agentes.exitoBase", { ok: a.exito30d.ok, total: a.exito30d.corridas })}</span>
-        ),
-    },
-    { id: "costo", encabezado: t("superadmin.agentes.col.costo30"), alinear: "right", valorOrden: (a) => a.costo30dUsd, celda: (a) => usd(a.costo30dUsd) },
-    { id: "presupuesto", encabezado: t("superadmin.agentes.col.tope"), alinear: "right", valorOrden: (a) => a.presupuestoDiaUsd, celda: (a) => (a.presupuestoDiaUsd === null ? gris(t("superadmin.agentes.sinTope")) : usd(a.presupuestoDiaUsd)) },
-    {
-      id: "palanca",
-      encabezado: t("superadmin.agentes.col.interruptor"),
-      className: "col-fija-der",
-      alinear: "right",
-      celda: palanca,
-    },
-  ];
-
   const pasos = (c: Corrida): string | null => (c.tareasHechas === null && c.tareasTotal === null ? null : t("superadmin.agentes.pasos", { a: c.tareasHechas ?? "?", b: c.tareasTotal ?? "?" }));
   // «Tareas» y «Costo» solo salen si alguna ejecucion los trae: una columna entera sin dato no dice nada.
   // Lo que fallo va primero, luego lo parcial; dentro de cada grupo, el orden del servidor.
@@ -302,20 +256,36 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
               <CardTitle>{t("superadmin.agentes.agentes")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <TablaConsola<AgentePanel>
-                telefono={(a) => ({
-                  titulo: a.nombre,
-                  marca: a.estado === "vivo" ? null : <StatusBadge tone={statusTone(AGENTE_ESTADO_TONES, a.estado)}>{etiqueta("estado", a.estado)}</StatusBadge>,
-                  sub: [a.exito30d.porcentaje === null ? t("superadmin.agentes.sinCorridas") : `${t("superadmin.agentes.col.exito")}: ${t("superadmin.agentes.exitoBase", { ok: a.exito30d.ok, total: a.exito30d.corridas })}`, usd(a.costo30dUsd), a.disparador].join(" · "),
-                  fin: palanca(a),
-                })}
-                etiqueta={t("superadmin.agentes.tabla")}
-                columnas={columnas}
-                filas={panel.agentes}
-                obtenerId={(a) => a.id}
-                paginacion={panel.agentes.length > 15 ? { tamano: 15 } : false}
-                vacio={{ mensaje: t("superadmin.agentes.vacio") }}
-              />
+              {panel.agentes.length === 0 ? (
+                <EstadoVacio compacto mensaje={t("superadmin.agentes.vacio")} />
+              ) : (
+                <ul aria-label={t("superadmin.agentes.tabla")} className="grid list-none gap-3 p-0 lg:grid-cols-2">
+                  {panel.agentes.map((a) => (
+                    <li key={a.id} data-agente={a.id} className="grid content-start gap-3 rounded-card border border-border p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                        <div className="min-w-0 flex-1 basis-40">
+                          <h3 className="text-sm font-semibold text-foreground" title={a.id}>{a.nombre}</h3>
+                          <p className="text-xs text-muted-foreground">{[a.disparador, etiqueta("origen", a.canal)].join(" · ")}</p>
+                        </div>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {a.interruptor?.bloqueado ? null : <StatusBadge tone={statusTone(AGENTE_ESTADO_TONES, a.estado)}>{etiqueta("estado", a.estado)}</StatusBadge>}
+                          {palanca(a)}
+                        </span>
+                      </div>
+                      {recientes === null ? null : recientes.disponible ? <CuadrosCorridas corridas={recientes.corridas.filter((c) => c.agente === a.id)} /> : <p className="text-xs text-muted-foreground">{t("superadmin.agentes.cuadros.noDisponible")}</p>}
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                        <Dato etiqueta={t("superadmin.agentes.col.exito")}>
+                          {a.exito30d.porcentaje === null ? gris(t("superadmin.agentes.sinCorridas")) : <span title={`${a.exito30d.porcentaje.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })} %`}>{t("superadmin.agentes.exitoBase", { ok: a.exito30d.ok, total: a.exito30d.corridas })}</span>}
+                        </Dato>
+                        <Dato etiqueta={t("superadmin.agentes.col.costo30")}>{usd(a.costo30dUsd)}</Dato>
+                        <Dato etiqueta={t("superadmin.agentes.col.tope")}>{a.presupuestoDiaUsd === null ? gris(t("superadmin.agentes.sinTope")) : usd(a.presupuestoDiaUsd)}</Dato>
+                        <Dato etiqueta={t("superadmin.agentes.col.ultima")}>{a.ultimaCorrida ? fecha(a.ultimaCorrida.en) : gris(t("superadmin.agentes.sinCorridas"))}</Dato>
+                        <Dato etiqueta={t("superadmin.agentes.col.modelo")}>{a.modelo ?? gris("—")}</Dato>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className="mt-2 text-xs text-muted-foreground">
                 {t("superadmin.agentes.nota")}
               </p>

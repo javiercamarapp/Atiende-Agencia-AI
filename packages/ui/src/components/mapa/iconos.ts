@@ -2,6 +2,7 @@
 // (colorDeToken). Mismo lenguaje que los mapas de Skipper (src/ui/mapa/iconos.ts): marcador redondo con sombra suave y glifo blanco
 // por tipo de punto (sucursal, pedido, repartidor, cliente) y la flecha de sentido de la ruta. Se registran tras cada cambio de estilo.
 import type { Map as MapaML } from "maplibre-gl";
+import type { ImagenLugar, NombreLugar } from "./imagenes.ts";
 
 type G = CanvasRenderingContext2D;
 type Color = (token: string, alfa?: number) => string;
@@ -129,5 +130,22 @@ export function registrarIconos(map: MapaML, color: Color): void {
     if (map.hasImage(id)) continue;
     const img = hacer();
     if (img) map.addImage(id, img, { pixelRatio: 2 });
+  }
+}
+
+/** Lado con el que se guarda cada lugar (px reales) y con el que se dibuja a tamaño 1 (px de pantalla). */
+const LADO = 128;
+export const LADO_LUGAR = LADO / 2;
+
+/** Local, casa y bolsa con su imagen. Se reducen en dos pasos: de 320 a 40 px de golpe se verían dentados. */
+export function registrarLugares(map: MapaML, lugares: ReadonlyMap<NombreLugar, ImagenLugar>): void {
+  for (const [nombre, l] of lugares) {
+    const id = `at-lugar-${nombre}`;
+    if (map.hasImage(id)) continue;
+    const g = lienzo(LADO);
+    if (!g) continue;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(l.imagen, 0, 0, LADO, LADO);
+    map.addImage(id, g.getImageData(0, 0, LADO, LADO), { pixelRatio: 2 });
   }
 }

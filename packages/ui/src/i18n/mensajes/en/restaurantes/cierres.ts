@@ -11,6 +11,8 @@ export const restaurantesCierresEn: Traduccion<typeof restaurantesCierres> = {
   "restaurantes.cierres.error.generar": "Couldn't generate the closeout.",
   "restaurantes.cierres.exito.creado": "Closeout for {periodo} generated.",
   "restaurantes.cierres.exito.existia": "The closeout for {periodo} already existed.",
+  "restaurantes.cierres.efectivo": { one: "${total} in cash from today is still out: 1 driver is holding it.", other: "${total} in cash from today is still out: {count} drivers are holding it." },
+  "restaurantes.cierres.efectivo.ver": "See who",
   "restaurantes.cierres.titulo": "Daily closeout",
   "restaurantes.cierres.descripcion": "Sales, channels, cancellations and delivery times for each day.",
   "restaurantes.cierres.tipo.aria": "Closeout type",

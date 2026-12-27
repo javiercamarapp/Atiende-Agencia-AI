@@ -67,7 +67,7 @@ describe("SuperAdminGastoApiPage", () => {
   it("muestra el estado de carga primero, y después los totales del periodo en cero cuando no hay uso registrado", async () => {
     stubFetch({});
     rendered = renderPage();
-    expect(rendered.container.textContent).toContain("Cargando gasto de IA");
+    expect(rendered.container.textContent).toContain("Cargando…");
 
     await esperarCarga();
     expect(rendered.container.textContent).toContain("Gasto por periodo");
@@ -125,8 +125,8 @@ describe("SuperAdminGastoApiPage", () => {
 
     expect(rendered.container.textContent).toContain("Restaurante Test");
     expect(rendered.container.textContent).toContain("$42.00");
-    expect(rendered.container.textContent).toContain("90.0% del tope");
-    expect(rendered.container.textContent).toContain("50.0% del tope"); // plataforma: 500M/1000M
+    expect(rendered.container.textContent).toContain("90.0 % del tope");
+    expect(rendered.container.textContent).toContain("50.0 % del tope"); // plataforma: 500M/1000M
     expect(rendered.container.textContent).toContain("anthropic");
     expect(rendered.container.textContent).toContain("claude-x");
   });

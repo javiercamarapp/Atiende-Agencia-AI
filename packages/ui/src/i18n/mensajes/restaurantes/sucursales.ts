@@ -76,8 +76,11 @@ export const restaurantesSucursales = {
   "restaurantes.sucursales.mapa.cargando": "Cargando el mapa",
   "restaurantes.sucursales.mas": "Más acciones de {sucursal}",
   "restaurantes.sucursales.horarios.siempreAbierta": "Cuenta como siempre abierta",
-  "restaurantes.sucursales.horarios.sinHorario": "No hay horario cargado. Agrégalo en «Editar horario y reglas».",
   "restaurantes.sucursales.horarios.eje": "Horario de cada día, de 0 a 24 horas",
   "restaurantes.sucursales.horarios.diaHoy": "{dia} · Hoy",
   "restaurantes.sucursales.horarios.notaCruza": "+1: cierra pasada la medianoche.",
+  "restaurantes.sucursales.horarios.poner": "Poner horario",
+  "restaurantes.sucursales.horarios.todoElDia": "Todo el día",
+  "restaurantes.sucursales.horarios.ultimoDomicilio": "Último a domicilio",
+  "restaurantes.sucursales.horarios.ultimoRecoger": "Último para recoger",
 } as const satisfies ModuloEs;

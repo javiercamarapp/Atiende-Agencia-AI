@@ -39,7 +39,7 @@ interface BitacoraEntry {
 }
 
 function fechaHoraEsMx(ms: number): string {
-  return new Date(ms).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+  return new Date(ms).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 const minutosRestantes = (remainingMs: number): number => Math.max(0, Math.floor(remainingMs / 60_000));

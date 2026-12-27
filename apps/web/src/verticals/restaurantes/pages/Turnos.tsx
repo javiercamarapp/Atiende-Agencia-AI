@@ -3,17 +3,19 @@
 // Quien cubre cada turno sale del staff de la organizacion (`fetchOrgMembers`, owner/admin) con acceso a esta sucursal.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
-import { BarraGuardar, Button, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, StatusBadge, Tarjeta, traductorActivo, useT, type DataTableColumna } from "@atiende/ui";
+import { BarraGuardar, Button, Checkbox, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, StatusBadge, Tarjeta, cn, traductorActivo, useT, horaReloj } from "@atiende/ui";
 import { restaurantesTurnos } from "@atiende/ui/i18n/restaurantes/turnos";
+import { SemanaGuardias, type TramoGuardia } from "@atiende/ui/plan/SemanaGuardias";
 import { fetchOrgMembers } from "../lib/staff-client.ts";
 import type { OrgMember } from "../lib/staff-client.ts";
 import { fetchTurnos, guardarTurnos } from "../lib/conversaciones-client.ts";
 import type { CoberturaWire, TurnoWire } from "../lib/conversaciones-client.ts";
+import { iniciales } from "../lib/iniciales.ts";
+import { SEMANA, deMin, diasSinCubrir, huecosDe, jornada, ratoDe, turnoParaHueco, type Rato } from "../lib/semana-turnos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const EDITAN = new Set(["owner", "admin"]);
-/** Como se lee la semana: lunes primero (0 = domingo en el contrato). */
-const SEMANA = [1, 2, 3, 4, 5, 6, 0] as const;
+const MAX_TURNOS = 4;
 const trTurnos = traductorActivo(restaurantesTurnos);
 
 /** Doble turno de PM por omision: 12:00-18:00 y 18:00-01:00 todos los dias. El nombre es un dato del negocio que se guarda: no se traduce. */
@@ -51,15 +53,12 @@ export function validarTurnosLocal(turnos: readonly TurnoWire[]): string | null 
   return null;
 }
 
-/** Días sin nadie asignado en ningún turno (puro: con test). No se calculan horas: solo se sabe qué días tiene cada turno y quién. */
-export function diasSinCubrir(turnos: readonly TurnoWire[]): readonly number[] {
-  return SEMANA.filter((d) => !turnos.some((tu) => tu.miembros.length > 0 && tu.dias.includes(d)));
-}
-
-type FilaTurno = TurnoWire & { readonly i: number };
 const comparable = (turnos: readonly TurnoWire[]): string => JSON.stringify(turnos.map((tu) => [tu.nombre, tu.inicia, tu.termina, [...tu.dias].sort(), tu.miembros.map((m) => m.userId)]));
 
-export function TurnosPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
+/** «a la 1 a.m.» y «a las 6 p.m.»: el artículo depende de la hora. */
+const claveHasta = (hhmm: string) => (Number(hhmm.slice(0, 2)) % 12 === 1 ? ("restaurantes.turnos.hastaLa1" as const) : ("restaurantes.turnos.hastaLas" as const));
+
+export function TurnosPage({ apiBaseUrl, token, propertyId, role, staffFullName, staffEmail }: RestaurantesShellContext) {
   const t = useT(restaurantesTurnos);
   const puedeEditar = EDITAN.has(role);
   const [turnos, setTurnos] = useState<readonly TurnoWire[] | null>(null);
@@ -67,6 +66,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
   const [guardados, setGuardados] = useState<readonly TurnoWire[]>([]);
   const [editando, setEditando] = useState<number | null>(null);
   const [cobertura, setCobertura] = useState<CoberturaWire | null>(null);
+  const [ahora, setAhora] = useState<{ readonly dia: number; readonly minutos: number } | null>(null);
   const [disponible, setDisponible] = useState(true);
   const [personal, setPersonal] = useState<readonly OrgMember[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +83,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
         setTurnos(r.turnos);
         setGuardados(r.turnos);
         setCobertura(r.cobertura);
+        setAhora(r.ahora ?? null);
         setDisponible(r.disponible);
         setError(null);
         if (puedeEditar) {
@@ -147,73 +148,68 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
     const p = personal.find((x) => x.id === m.userId);
     return m.nombre ?? (p ? p.fullName || p.email : t("restaurantes.turnos.sinNombre"));
   };
-  const dia = (d: number) => t(`restaurantes.turnos.dia.${d as (typeof SEMANA)[number]}` as const);
-  const diasDe = (tu: TurnoWire): string => (tu.dias.length === 7 ? t("restaurantes.turnos.todosLosDias") : SEMANA.filter((d) => tu.dias.includes(d)).map(dia).join(", "));
+  const largo = (d: number) => t(`restaurantes.turnos.largo.${d as (typeof SEMANA)[number]}` as const);
+  const reloj = (min: number) => horaReloj(deMin(min));
+  const lista = turnos ?? [];
 
-  const columnas: readonly DataTableColumna<FilaTurno>[] = [
-    {
-      id: "turno",
-      encabezado: t("restaurantes.turnos.col.turno"),
-      principal: true,
-      className: "min-w-36",
-      celda: (tu) => (
-        <span className="block">
-          <span className="block font-semibold text-foreground">{tu.nombre || t("restaurantes.turnos.sinNombre")}</span>
-          <span className="block text-xs tabular-nums text-muted-foreground">
-            {tu.inicia}–{tu.termina}
-            {tu.termina !== "" && tu.termina < tu.inicia ? " +1" : ""}
-          </span>
-          {/* En el teléfono la semana se lee en dos renglones, no en siete. */}
-          <span className="mt-1 block text-xs font-normal text-muted-foreground md:hidden">
-            {diasDe(tu)} · {tu.miembros.length === 0 ? t("restaurantes.turnos.sinAsignarCorto") : tu.miembros.map(nombreDe).join(", ")}
-          </span>
-        </span>
-      ),
-    },
-    ...SEMANA.map<DataTableColumna<FilaTurno>>((d) => ({
-      id: `dia-${d}`,
-      etiqueta: dia(d),
-      ocultarEnTarjeta: true,
-      className: "align-top",
-      encabezado: (
-        <span className="flex flex-col items-start gap-1">
-          {dia(d)}
-          {sinCubrir.includes(d) ? <StatusBadge tone="danger" className="normal-case">{t("restaurantes.turnos.sinCubrir")}</StatusBadge> : null}
-        </span>
-      ),
-      celda: (tu) =>
-        !tu.dias.includes(d) ? (
-          <span className="text-muted-foreground">
-            <span aria-hidden="true">—</span>
-            <span className="sr-only">{t("restaurantes.turnos.noAplica")}</span>
-          </span>
-        ) : tu.miembros.length === 0 ? (
-          <span className="text-xs text-muted-foreground">{t("restaurantes.turnos.sinAsignarCorto")}</span>
-        ) : (
-          <span className="flex flex-col text-xs">
-            {tu.miembros.map((m, n) => (
-              <span key={m.userId} className={n === 0 ? "font-semibold text-foreground" : "text-muted-foreground"}>
-                {nombreDe(m)}
-              </span>
-            ))}
-          </span>
-        ),
-    })),
-    ...(puedeEditar
-      ? [
-          {
-            id: "editar",
-            encabezado: "",
-            alinear: "right" as const,
-            celda: (tu: FilaTurno) => (
-              <Button type="button" size="icon-sm" variant="ghost" aria-expanded={editando === tu.i} aria-label={t("restaurantes.turnos.editar", { turno: tu.nombre })} onClick={() => setEditando(tu.i)}>
-                <Pencil aria-hidden="true" />
-              </Button>
-            ),
-          },
-        ]
-      : []),
-  ];
+  /** Lo que se dibuja: un tramo por turno y día, y los ratos en que nadie contesta. */
+  const tramos = useMemo((): readonly TramoGuardia[] => {
+    const deTurnos = lista.flatMap((tu, i) => {
+      const rato = ratoDe(tu);
+      if (!rato) return [];
+      return tu.dias.map((d): TramoGuardia => {
+        const quienes = tu.miembros.map(nombreDe);
+        const titulo = quienes[0] ?? t("restaurantes.turnos.sinAsignarCorto");
+        const detalle = quienes.length > 1 ? t("restaurantes.turnos.yMas", { n: quienes.length - 1 }) : quienes.length === 0 ? tu.nombre : undefined;
+        return {
+          id: `turno:${i}:${d}`,
+          dia: SEMANA.indexOf(d as (typeof SEMANA)[number]),
+          ...rato,
+          tipo: quienes.length > 0 ? "turno" : "vacio",
+          titulo,
+          ...(detalle ? { detalle } : {}),
+          ...(quienes[0] ? { iniciales: iniciales(quienes[0]) } : {}),
+          mio: tu.miembros.some((m) => (personal.find((x) => x.id === m.userId)?.email ?? null) === staffEmail || (Boolean(staffFullName) && nombreDe(m) === staffFullName)),
+          aria: t("restaurantes.turnos.aria.turno", { dia: largo(d), turno: tu.nombre || t("restaurantes.turnos.sinNombre"), desde: reloj(rato.desde), hasta: reloj(rato.hasta), quien: quienes.join(", ") || t("restaurantes.turnos.sinAsignarCorto") }),
+        };
+      });
+    });
+    const huecos = SEMANA.flatMap((d, lugar) => {
+      const vacios = lista.filter((tu) => tu.miembros.length === 0 && tu.dias.includes(d)).flatMap((tu) => ratoDe(tu) ?? []);
+      const sinNadie = sinCubrir.includes(d);
+      const ratos: readonly Rato[] = sinNadie ? [jornada(lista)].flatMap((x) => x ?? []) : huecosDe(lista, d);
+      return ratos.flatMap((h): readonly TramoGuardia[] => {
+        // Un turno sin nadie ya dibuja ese rato: no se pinta dos veces.
+        if (vacios.some((v) => v.desde <= h.desde && v.hasta >= h.hasta) && !sinNadie) return [];
+        const p = { dia: largo(d), desde: reloj(h.desde), hasta: reloj(h.hasta) };
+        return [{ id: `hueco:${d}:${h.desde}:${h.hasta}`, dia: lugar, ...h, tipo: sinNadie ? "descubierto" : "hueco", titulo: t(sinNadie ? "restaurantes.turnos.sinCubrir" : "restaurantes.turnos.hueco"), aria: t(puedeEditar ? "restaurantes.turnos.aria.cubrir" : "restaurantes.turnos.aria.hueco", p) }];
+      });
+    });
+    return [...deTurnos, ...huecos];
+  }, [lista, personal, sinCubrir, puedeEditar, staffEmail, staffFullName, t]);
+
+  /** Tocar un bloque edita su turno; tocar un hueco abre el editor con ese día ya puesto. */
+  function elegirTramo(tramo: TramoGuardia) {
+    const [clase, a, b, c] = tramo.id.split(":");
+    if (clase === "turno") {
+      setEditando(Number(a));
+      return;
+    }
+    const d = Number(a);
+    const hueco = { desde: Number(b), hasta: Number(c) };
+    const mismo = turnoParaHueco(lista, hueco);
+    if (mismo !== null) {
+      if (!lista[mismo]!.dias.includes(d)) cambiar(mismo, { dias: [...lista[mismo]!.dias, d].sort((x, y) => x - y) });
+      setEditando(mismo);
+      return;
+    }
+    if (lista.length >= MAX_TURNOS) {
+      setAviso({ tipo: "error", texto: t("restaurantes.turnos.error.maximo", { n: MAX_TURNOS }) });
+      return;
+    }
+    setEditando(lista.length);
+    editar((x) => [...x, { nombre: nombreTurnoLibre(x), dias: [d], inicia: deMin(hueco.desde), termina: deMin(hueco.hasta), miembros: [] }]);
+  }
 
   const agregar = (
     <Button
@@ -226,7 +222,6 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
       {t("restaurantes.turnos.agregar")}
     </Button>
   );
-  const principal = cobertura?.guardia[0];
   const enEdicion = editando !== null ? turnos?.[editando] : undefined;
 
   return (
@@ -239,24 +234,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
 
       {!error && turnos && disponible && (
         <>
-          {cobertura &&
-            (cobertura.sinCobertura || !principal ? (
-              <Tarjeta titulo={t("restaurantes.turnos.contesta")}>
-                <p className="m-0 flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
-                  <StatusBadge tone="danger">{t("restaurantes.turnos.sinGuardia")}</StatusBadge>
-                  {t("restaurantes.turnos.guardia.nadie")}
-                </p>
-              </Tarjeta>
-            ) : (
-              <Tarjeta variante="dark" titulo={t("restaurantes.turnos.contesta")}>
-                <p className="m-0 text-2xl font-semibold tracking-tight">
-                  <b className="font-semibold">{principal.nombre ?? t("restaurantes.turnos.sinNombre")} · {principal.turno}</b>
-                </p>
-                {cobertura.guardia.length > 1 ? (
-                  <p className="m-0 mt-1 text-sm">{t("restaurantes.turnos.siNoContesta", { personas: cobertura.guardia.slice(1).map((g) => g.nombre ?? t("restaurantes.turnos.sinNombre")).join(", ") })}</p>
-                ) : null}
-              </Tarjeta>
-            ))}
+          {cobertura ? <ContestaAhora cobertura={cobertura} /> : null}
 
           {turnos.length === 0 ? (
             <Tarjeta etiqueta={t("restaurantes.turnos.semana")}>
@@ -275,20 +253,40 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
               />
             </Tarjeta>
           ) : (
-            <Tarjeta variante="flush" titulo={t("restaurantes.turnos.semana")} accion={puedeEditar && turnos.length < 4 ? agregar : undefined}>
-              {sinCubrir.length > 0 ? (
-                <p className="m-0 px-[18px] pb-2 md:hidden">
-                  <StatusBadge tone="danger">{t("restaurantes.turnos.sinCubrirDias", { dias: sinCubrir.map(dia).join(", ") })}</StatusBadge>
-                </p>
-              ) : null}
-              <DataTable<FilaTurno>
-                etiqueta={t("restaurantes.turnos.tabla")}
-                columnas={columnas}
-                filas={turnos.map((tu, i) => ({ ...tu, i }))}
-                obtenerId={(tu) => tu.id ?? `nuevo-${tu.i}`}
-                paginacion={false}
-                {...(puedeEditar ? { onFilaClick: (tu: FilaTurno) => setEditando(tu.i) } : {})}
+            <Tarjeta titulo={t("restaurantes.turnos.semana")} accion={puedeEditar && turnos.length < MAX_TURNOS ? agregar : undefined}>
+              <SemanaGuardias
+                dias={SEMANA.map((d) => ({ corto: t(`restaurantes.turnos.dia.${d}` as const), largo: largo(d), letra: t(`restaurantes.turnos.letra.${d}` as const) }))}
+                tramos={tramos}
+                ahora={ahora ? { dia: SEMANA.indexOf(ahora.dia as (typeof SEMANA)[number]), minutos: ahora.minutos } : null}
+                aria={t("restaurantes.turnos.aria.semana")}
+                hora={reloj}
+                textos={{ dia: t("restaurantes.turnos.col.dia"), horas: t("restaurantes.turnos.col.horas"), quien: t("restaurantes.turnos.col.quien"), ahora: t("restaurantes.turnos.ahora"), nadie: t("restaurantes.turnos.sinCubrir") }}
+                {...(puedeEditar ? { alElegir: elegirTramo } : {})}
               />
+              <ul className="m-0 mt-4 flex list-none flex-wrap gap-2 border-t border-border p-0 pt-4" aria-label={t("restaurantes.turnos.cadaTurno")}>
+                {turnos.map((tu, i) => {
+                  const texto = (
+                    <>
+                      <b className="font-semibold text-foreground">{tu.nombre || t("restaurantes.turnos.sinNombre")}</b>
+                      <span className="tabular-nums text-muted-foreground">
+                        {horaReloj(tu.inicia)} – {horaReloj(tu.termina)}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={tu.id ?? `nuevo-${i}`}>
+                      {puedeEditar ? (
+                        <button type="button" aria-expanded={editando === i} aria-label={t("restaurantes.turnos.editar", { turno: tu.nombre })} onClick={() => setEditando(i)} className={cn("inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm hover:bg-muted", editando === i ? "border-primary" : "border-border-strong")}>
+                          {texto}
+                          <Pencil aria-hidden="true" className="size-3.5 text-primary" />
+                        </button>
+                      ) : (
+                        <span className="inline-flex min-h-9 items-center gap-2 text-sm">{texto}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </Tarjeta>
           )}
 
@@ -330,6 +328,35 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
         </>
       )}
     </PageContainer>
+  );
+}
+
+/** Quién contesta en este momento, en un renglón: iniciales, nombre y hasta qué hora. */
+function ContestaAhora({ cobertura }: { readonly cobertura: CoberturaWire }) {
+  const t = useT(restaurantesTurnos);
+  const principal = cobertura.guardia[0];
+  if (cobertura.sinCobertura || !principal)
+    return (
+      <section aria-label={t("restaurantes.turnos.contesta")} data-testid="contesta-ahora" className="card flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 !py-2 text-sm font-semibold text-foreground">
+        <StatusBadge tone="danger">{t("restaurantes.turnos.sinGuardia")}</StatusBadge>
+        {t("restaurantes.turnos.guardia.nadie")}
+      </section>
+    );
+  const nombre = principal.nombre ?? t("restaurantes.turnos.sinNombre");
+  const termina = cobertura.turnosVigentes.find((x) => x.nombre === principal.turno)?.termina;
+  const respaldo = cobertura.guardia.slice(1).map((g) => g.nombre ?? t("restaurantes.turnos.sinNombre"));
+  return (
+    <section aria-label={t("restaurantes.turnos.contesta")} data-testid="contesta-ahora" className="card dark flex min-h-14 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 !py-2 text-sm">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-sm font-semibold text-primary">
+        {iniciales(nombre)}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+        <span>{t("restaurantes.turnos.contesta")}</span>
+        <b className="text-base font-semibold">{nombre}</b>
+        {termina ? <span>{t(claveHasta(termina), { hora: horaReloj(termina) })}</span> : null}
+      </span>
+      {respaldo.length > 0 ? <span className="min-w-0 max-sm:w-full max-sm:pl-12">{t("restaurantes.turnos.respaldo", { personas: respaldo.join(", ") })}</span> : null}
+    </section>
   );
 }
 

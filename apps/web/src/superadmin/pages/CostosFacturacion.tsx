@@ -6,6 +6,7 @@
 import { useT } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
 import { PaginaConPestanas, pestanaActiva } from "../components/PaginaConPestanas.tsx";
 import { fetchConsolaResumen, usd } from "../lib/consola-client.ts";
@@ -29,15 +30,15 @@ export function pestanaValida(valor: string | null): PestanaCostos {
 export function costoPorOperacion(r: ConsolaResumen): { readonly valor: number | null; readonly razon?: string; readonly nota?: string } {
   const gasto = r.gastoIa.valor;
   const ops = r.operaciones.valor;
-  if (!gasto) return { valor: null, razon: r.gastoIa.razon ?? "Sin dato de gasto de IA." };
-  if (!ops) return { valor: null, razon: r.operaciones.razon ?? "Sin dato de operaciones atendidas." };
-  if (ops.total <= 0) return { valor: null, razon: "Todavía no hay operaciones atendidas para dividir el gasto." };
+  if (!gasto) return { valor: null, razon: r.gastoIa.razon ?? mensajeAviso("sinGasto") };
+  if (!ops) return { valor: null, razon: r.operaciones.razon ?? mensajeAviso("sinOperaciones") };
+  if (ops.total <= 0) return { valor: null, razon: mensajeAviso("sinDividir") };
   return { valor: gasto.totalUsd / ops.total, nota: ops.verticalesSinFuente.length > 0 ? `Operaciones sin fuente en: ${ops.verticalesSinFuente.join(", ")}.` : undefined };
 }
 
 export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
   const t = useT(superadminPaginas, superadminCostos);
-  const { carga } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), [apiBaseUrl, token], "No se pudo cargar el resumen de costos.");
+  const { carga } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), [apiBaseUrl, token], mensajeAviso("resumenCostos"));
 
   const cargando = carga.estado === "cargando";
   const error = carga.estado === "error" ? carga.mensaje : undefined;
@@ -63,7 +64,7 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
       titulo={t("superadmin.paginas.costos.titulo")}
       descripcion={t("superadmin.paginas.costos.descripcion")}
       pestanas={[
-        { valor: "consumo", etiqueta: t("superadmin.paginas.costos.tab.consumo"), contenido: <div className="grid gap-4">{cifras}<SuperAdminConsumoIaPage {...props} /></div> },
+        { valor: "consumo", etiqueta: t("superadmin.paginas.costos.tab.consumo"), contenido: <div className="grid gap-4"><SuperAdminConsumoIaPage {...props} />{cifras}</div> },
         { valor: "facturacion", etiqueta: t("superadmin.paginas.costos.tab.facturacion"), contenido: <SuperAdminFacturacionPage {...props} /> },
         { valor: "costos", etiqueta: t("superadmin.paginas.costos.tab.costos"), contenido: <SuperAdminCostosMargenPage {...props} /> },
         { valor: "pyl", etiqueta: t("superadmin.paginas.costos.tab.pyl"), contenido: <SuperAdminPylVerticalPage {...props} /> },

@@ -153,3 +153,12 @@ describe("Cola del encargado", () => {
     expect(textos()).toContain("Sin aviso al cliente: llamar");
   });
 });
+
+describe("renglonesDe", () => {
+  it("un renglon por producto; una coma dentro del nombre no lo parte", async () => {
+    const { renglonesDe } = await import("../../src/verticals/restaurantes/lib/operacion-presentacion.ts");
+    expect(renglonesDe("2 Tacos al pastor (maíz), 1.5 Kilo, surtido, 1 Horchata")).toEqual([{ cantidad: "2", texto: "Tacos al pastor (maíz)" }, { cantidad: "1.5", texto: "Kilo, surtido" }, { cantidad: "1", texto: "Horchata" }]);
+    expect(renglonesDe("Pedido sin detalle")).toEqual([{ texto: "Pedido sin detalle" }]);
+    expect(renglonesDe("")).toEqual([]);
+  });
+});

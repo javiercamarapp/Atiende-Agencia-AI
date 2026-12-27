@@ -8,6 +8,7 @@
 // (2) si el servidor responde 403 `stepup_required`, pide el codigo TOTP con un dialogo
 // (registrado por `StepUpDialog`), lo verifica y REINTENTA UNA vez (las lecturas de pantalla solo avisan: ver alHaberCifrasCerradas). Sin dialogo
 // registrado (p. ej. en tests) devuelve la respuesta 403 original, sin romper nada.
+import { mensajeAviso } from "./avisos.ts";
 
 interface CachedStepUp {
   readonly accessToken: string;
@@ -66,7 +67,7 @@ export async function verificarMfa(apiBaseUrl: string, accessToken: string, codi
     guardarStepUp(accessToken, body.stepUpToken, body.expiraEnSegundos ?? 300);
     return { ok: true, activado: body.activado === true };
   }
-  return { ok: false, code: body?.code, message: body?.message ?? "No se pudo verificar el código." };
+  return { ok: false, code: body?.code, message: body?.message ?? mensajeAviso("codigoFalla") };
 }
 
 function conStepUp(init: RequestInit, accessToken: string): RequestInit {

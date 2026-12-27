@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { CfoLayout } from "../src/verticals/restaurantes/cfo/CfoLayout.tsx";
 import { API, IDS, PROPIEDAD, crearApiCfo } from "./test-utils/cfo-api-simulada.ts";
-import { changeValue, click, esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { click, esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 beforeAll(prepararJsdomParaRadix);
@@ -43,6 +43,18 @@ const q = (sel: string) => rendered!.container.querySelector(sel);
 const cuando = (cond: () => boolean, d: string) => esperarHasta(cond, d);
 const boton = (nombre: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === nombre || b.getAttribute("aria-label") === nombre) as HTMLButtonElement | undefined;
 const casilla = (nombre: string) => [...document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find((i) => i.closest("label")?.textContent?.trim() === nombre);
+
+/** Abre el campo de fechas y toca un atajo («Últimos 30 días») o dos días del calendario. */
+async function elegirAtajo(nombre: string) {
+  click(q("[data-testid=filtro-rango]")!);
+  await cuando(() => boton(nombre) !== undefined, `atajo ${nombre}`);
+  click(boton(nombre)!);
+}
+/** «Comparar contra», la vista y exportar viven en «Filtros». */
+async function abrirFiltros() {
+  click(q("[data-testid=filtros-mas-escritorio]")!);
+  await cuando(() => document.body.querySelector("[data-testid=filtros-globo]") !== null, "globo de filtros");
+}
 
 describe("<CfoLayout /> · permisos", () => {
   it.each(["staff", "repartidor", "finanzas", "", "desconocido"])("rol «%s»: «Tu rol no tiene acceso al CFO», sin filtros y SIN pedir ninguna cifra", async (role) => {
@@ -155,7 +167,8 @@ describe("<CfoLayout /> · filtros en la URL", () => {
       (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL ??= () => undefined;
       const api = crearApiCfo({ "GET /exportar": { status: 200, cuerpo: {} } });
       montar(api, { url: `/restaurantes/demo/cfo/ventas?${RANGO}&sucursales=${IDS.T3},${ajena}` });
-      await cuando(() => boton("Exportar Excel") !== undefined, "botones");
+      await cuando(() => q("[data-testid=cfo-filtros]") !== null, "barra");
+      await abrirFiltros();
       click(boton("Exportar Excel")!);
       await cuando(() => api.peticiones("GET", "/exportar").length === 1, "exportó");
       expect(api.peticiones("GET", "/exportar")[0]!.consulta.get("sucursales")).toBe(IDS.T3);
@@ -173,7 +186,7 @@ describe("<CfoLayout /> · filtros en la URL", () => {
       expect(params().get("sucursales")).toBe(IDS.T3);
       click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cerrar")!);
       await cuando(() => !params().has("pedidos"), "cerrado");
-      elegirValor(q("[data-testid=filtro-rango]"), "30d");
+      await elegirAtajo("Últimos 30 días");
       await cuando(() => params().get("desde") === "2026-08-30", "rango nuevo");
       expect(params().get("sucursales")).toBe(IDS.T3);
       await cuando(() => q("[data-testid=cfo-sucursal-descartada]") === null, "aviso fuera");
@@ -187,29 +200,26 @@ describe("<CfoLayout /> · filtros en la URL", () => {
     expect(api.registro.every((r) => !r.consulta.has("sucursales"))).toBe(true);
   });
 
-  it("elegir un atajo de rango cambia la URL y vuelve a pedir; «Personalizado» valida el máximo de 400 días", async () => {
+  it("elegir un atajo de rango cambia la URL y vuelve a pedir; el campo dice el rango en el idioma del panel", async () => {
     const api = crearApiCfo();
     montar(api);
     await cuando(() => q("[data-testid=filtro-rango]") !== null, "barra");
-    elegirValor(q("[data-testid=filtro-rango]"), "30d");
+    expect(q("[data-testid=filtro-rango]")!.textContent).toBe("21 al 27 sep 2026");
+    await elegirAtajo("Últimos 30 días");
     await cuando(() => params().get("desde") === "2026-08-30", "URL con 30 días");
     expect(params().get("hasta")).toBe("2026-09-28");
     await cuando(() => api.peticiones("GET", "/resumen").some((r) => r.consulta.get("desde") === "2026-08-30"), "pidió con 30 d");
-
-    elegirValor(q("[data-testid=filtro-rango]"), "personalizado");
-    await cuando(() => document.getElementById("cfo-desde") !== null, "campos de fecha");
-    changeValue(document.getElementById("cfo-desde") as HTMLInputElement, "2024-01-01");
-    await cuando(() => texto().includes("El rango máximo es de 400 días."), "error de rango");
-    expect(params().get("desde")).toBe("2026-08-30"); // el rango inválido no se aplica
-    changeValue(document.getElementById("cfo-desde") as HTMLInputElement, "2026-09-01");
-    await cuando(() => params().get("desde") === "2026-09-01", "rango válido aplicado");
   });
 
   it("«Comparar contra» se escribe en la URL", async () => {
     montar(crearApiCfo());
-    await cuando(() => q("[data-testid=filtro-comparar]") !== null, "barra");
-    elegirValor(q("[data-testid=filtro-comparar]"), "mismo_dia_semana_4");
+    await cuando(() => q("[data-testid=cfo-filtros]") !== null, "barra");
+    expect(q("[data-testid=filtros-mas-escritorio]")!.getAttribute("aria-label")).toBe("Filtros");
+    await abrirFiltros();
+    elegirValor(document.body.querySelector("[data-testid=filtro-comparar]"), "mismo_dia_semana_4");
     await cuando(() => params().get("comparar") === "mismo_dia_semana_4", "comparar en la URL");
+    // Lo que se guardó ahí y no es lo de siempre se cuenta en el botón.
+    expect(q("[data-testid=filtros-mas-escritorio]")!.getAttribute("aria-label")).toBe("Filtros, activos: 1");
   });
 
   it("«Todas» vs selección múltiple: quitar «Todas» al elegir una; elegir otra la suma; «Todas» limpia la URL", async () => {
@@ -241,6 +251,7 @@ describe("<CfoLayout /> · filtros en la URL", () => {
     montar(crearApiCfo());
     await cuando(() => q("[data-testid=kpis]") !== null, "KPI en total");
     expect(q("table[aria-label='Indicadores por sucursal']")).toBeNull();
+    await abrirFiltros();
     click(document.body.querySelector("input[name=cfo-vista][value=sucursal]")!);
     await cuando(() => params().get("vista") === "sucursal", "vista en la URL");
     await cuando(() => q("table[aria-label='Indicadores por sucursal']") !== null, "tabla por sucursal");
@@ -281,7 +292,8 @@ describe("<CfoLayout /> · exportar (CFO-06)", () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const api = crearApiCfo({ "GET /exportar": { status: 200, cuerpo: {} } });
     montar(api, { url: `/restaurantes/demo/cfo/sucursales?${RANGO}` });
-    await cuando(() => boton("Exportar Excel") !== undefined, "botones de exportar");
+    await cuando(() => q("[data-testid=cfo-filtros]") !== null, "barra");
+    await abrirFiltros();
     expect(boton("Exportar PDF")).toBeDefined();
     click(boton("Exportar Excel")!);
     await cuando(() => api.peticiones("GET", "/exportar").length === 1, "pidió exportar");
@@ -296,7 +308,8 @@ describe("<CfoLayout /> · exportar (CFO-06)", () => {
   it("si la ruta de exportación responde 404 (CFO-06 aún no está), el botón se oculta y la pantalla sigue sana", async () => {
     const api = crearApiCfo({ "GET /exportar": { status: 404 } });
     montar(api);
-    await cuando(() => boton("Exportar PDF") !== undefined, "botones");
+    await cuando(() => q("[data-testid=kpi-cfo]") !== null, "resumen");
+    await abrirFiltros();
     click(boton("Exportar PDF")!);
     await cuando(() => boton("Exportar PDF") === undefined, "se ocultó");
     expect(boton("Exportar Excel")).toBeUndefined();

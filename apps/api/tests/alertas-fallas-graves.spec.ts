@@ -19,6 +19,8 @@ describe("rutaSinIds", () => {
   it("quita ids, tokens y consulta; conserva la forma de la ruta", () => {
     expect(rutaSinIds("/v1/restaurantes/3f2a1b4c-0000-4000-8000-000000000001/admin/orders/12?tel=9991112222#x")).toBe("/v1/restaurantes/:id/admin/orders/:id");
     expect(rutaSinIds("/invitacion/aB3dE5fG7hJ9kL1mN3pQ")).toBe("/invitacion/:id");
+    // Un código de seguimiento son 32 caracteres y puede no traer ni un número: tampoco queda en los registros.
+    expect(rutaSinIds("/seguir/abcdefghijklmnopqrstuvwxyzABCDEF")).toBe("/seguir/:id");
     expect(rutaSinIds("/restaurantes/los-taquitos/pedidos")).toBe("/restaurantes/los-taquitos/pedidos");
     expect(rutaSinIds("/buscar/ana@example.com")).toBe("/buscar/:id");
   });

@@ -153,6 +153,17 @@ describe("GET /superadmin/organizaciones/resumen", () => {
     }
   });
 
+  it("cada cuenta trae sus sucursales y logos, y solo la que pide mano lo dice", async () => {
+    const t = await setup();
+    sembrarResumen(t.ficha!);
+    t.s.base.restaurantesRepo.seedBranch({ propertyId: "00000000-0000-4000-8000-0000000000a1", organizationId: ORG_A, name: "Centro", slug: "centro", status: "active", phone: null, address: null, lat: null, lng: null, logoUrl: "https://logos.test/a.png" });
+    const sa = await t.superadmin();
+    const b = (await (await get(t.app, "/superadmin/organizaciones/resumen", sa.token)).json()) as Json;
+    const de = (id: string) => b.organizaciones.find((o: Json) => o.id === id);
+    expect(de(ORG_A)).toMatchObject({ sucursales: { total: 1, logos: ["https://logos.test/a.png"] }, pideMano: null });
+    expect(de(ORG_C)).toMatchObject({ sucursales: { total: 0, logos: [] }, pideMano: "sin_plan" });
+  });
+
   it("sin repositorio en deps (despliegue viejo) tambien responde 200 disponible:false", async () => {
     const t = await setup({ ficha: null });
     const sa = await t.superadmin();

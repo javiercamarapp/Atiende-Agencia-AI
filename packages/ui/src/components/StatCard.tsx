@@ -4,6 +4,7 @@ import { CifraTexto } from "./Cifra";
 import { useT } from "../i18n/proveedor";
 import type { Traductor } from "../i18n/traducir.ts";
 import { datos } from "../i18n/mensajes/datos.ts";
+import { conPct } from "../lib/formato-preset";
 
 type IconType = React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
 
@@ -111,7 +112,7 @@ function pieDe({
       <p className="flex min-w-0 items-baseline gap-1.5">
         <span data-tono={cero ? "neutro" : delta.bueno ? "bueno" : "malo"} className={cn("delta shrink-0", !cero && (delta.bueno ? "up" : "down"))}>
           {cero ? "" : delta.pct > 0 ? "↑ " : "↓ "}
-          {Math.abs(delta.pct)}%
+          {conPct(Math.abs(delta.pct))}
         </span>
         <span className="truncate">{cero ? t("datos.kpi.sinCambio") : deltaNota}</span>
       </p>

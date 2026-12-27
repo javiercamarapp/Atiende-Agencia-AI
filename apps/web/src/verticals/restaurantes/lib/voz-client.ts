@@ -88,7 +88,7 @@ export async function pedir<T>(fetchImpl: typeof fetch, url: string, token: stri
   );
   if (esNoDisponible(res.status)) throw new VozNoDisponibleError(res.status);
   if (!res.ok) {
-    const fallback = tr("restaurantes.agenteVoz.cliente.solicitud", { url, status: String(res.status) });
+    const fallback = tr("restaurantes.agenteVoz.cliente.solicitud", { status: String(res.status) });
     throw new RestaurantesAdminError(init.method === "GET" ? await readErrorMessage(res, fallback) : await readWriteErrorMessage(res, fallback));
   }
   return (await res.json()) as T;
@@ -155,6 +155,21 @@ export async function updateVozConfig(fetchImpl: typeof fetch, apiBaseUrl: strin
     ...(input.vozTelefonoDisponible === true && input.vozTelefono !== undefined ? { vozTelefono: input.vozTelefono } : {}),
   };
   return configDesdeWire(await pedir<ConfigWire>(fetchImpl, `${base(apiBaseUrl, propertyId)}/config`, token, { method: "PUT", body }));
+}
+
+/** Secreto recién generado del servicio de llamadas de una sucursal. El valor completo solo existe en esta respuesta (el servidor guarda su hash). */
+export interface SecretoVoz {
+  readonly secreto: string;
+  /** Minutos en que el secreto anterior sigue sirviendo mientras se cambia. */
+  readonly anteriorValidoMin: number;
+}
+
+/** Genera (rota) el secreto de voz de la sucursal activa. 503 = la base todavía no lo admite (`VozNoDisponibleError`). */
+export async function generarSecretoVoz(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<SecretoVoz> {
+  const url = `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/config/sucursales/${propertyId}/voz/secreto`;
+  const w = await pedir<{ secret?: unknown; previous_valid_for_seconds?: unknown }>(fetchImpl, url, token, { method: "POST" });
+  if (typeof w.secret !== "string" || w.secret === "") throw new RestaurantesAdminError(tr("restaurantes.agenteVoz.secreto.error"));
+  return { secreto: w.secret, anteriorValidoMin: typeof w.previous_valid_for_seconds === "number" ? w.previous_valid_for_seconds / 60 : 0 };
 }
 
 export async function crearSesionPreviewVoz(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, opts: { readonly voiceId?: string } = {}): Promise<SesionPreviewVoz> {

@@ -43,18 +43,19 @@ export function correoResumenDia(r: { readonly organizacion: string; readonly sl
   const ventas = r.sucursales.reduce((n, s) => n + s.ventasCentavos, 0);
   const cancelados = r.sucursales.reduce((n, s) => n + s.cancelados, 0);
   const una = r.sucursales.length === 1 ? r.sucursales[0]! : null;
+  // De mayor a menor y a la misma escala: el largo dice que sucursal empujo el dia. No se compara contra ayer: ese dato no llega aqui.
+  const porVenta = [...r.sucursales].sort((a, b) => b.ventasCentavos - a.ventasCentavos);
+  const mayor = porVenta[0]?.ventasCentavos ?? 0;
   return componerCorreo(`Resumen del ${dia} · ${r.organizacion}`, {
     titulo: `Resumen del ${dia}`,
     preheader: `${conteo(pedidos)} y ${pesos(ventas)} en ventas.`,
-    imagen: "resumen",
-    etiqueta: { texto: "Cierre del día", color: COLOR_ETIQUETA.azul },
     parrafosHtml: [`Así cerró <strong>${escapeHtml(una ? `${r.organizacion}, ${una.nombre}` : r.organizacion)}</strong>.`],
+    cifra: { etiqueta: "Ventas", valor: pesos(ventas) },
     kpis: [
-      { etiqueta: "Ventas", valor: pesos(ventas) },
       { etiqueta: "Pedidos", valor: entero(pedidos) },
       { etiqueta: "Cancelados", valor: entero(cancelados) },
     ],
-    ...(una ? {} : { tabla: { titulo: "Por sucursal", filas: r.sucursales.map((s) => ({ etiqueta: s.nombre, valor: `${pesos(s.ventasCentavos)} · ${conteo(s.pedidos)}` })) } }),
+    ...(una ? {} : { barras: { titulo: "Ventas por sucursal", filas: porVenta.map((s) => ({ etiqueta: s.nombre, valor: `${pesos(s.ventasCentavos)} · ${conteo(s.pedidos)}`, peso: mayor > 0 ? s.ventasCentavos / mayor : 0 })) } }),
     boton: { texto: "Ver el cierre completo", url: `${URL_PANEL}/restaurantes/${encodeURIComponent(r.slug)}/cierres` },
     nota: "Pedidos registrados en atiende; no incluye lo que se cobró solo en tu punto de venta. Para dejar de recibir este resumen, apágalo en Avisos.",
     piePorQueLlego: "Recibes este correo porque administras este restaurante en atiende.",

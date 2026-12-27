@@ -155,6 +155,19 @@ describe("Seguridad de la cuenta: sesiones activas", () => {
     expect(dialogo()).toBeNull();
   });
 
+  it("dos pasos en el teléfono: abrir la app es lo primero y el QR queda en «Usar otro dispositivo»", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 767px"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.stubGlobal("fetch", api({ "/auth/2fa/setup": () => res({ secret: "CLAVEPRUEBA", otpauthUrl: "otpauth://totp/Atiende:ana?secret=CLAVEPRUEBA" }, 201) }));
+    const r = await mountSeguridad();
+    click(boton(r, "Activar")!);
+    await settle();
+    changeValue(document.querySelector<HTMLInputElement>("#dos-pasos-verificar")!, PW_ACTUAL);
+    await submitForm(document.querySelector<HTMLFormElement>('[role="dialog"] form')!);
+    await settle();
+    expect(document.querySelector('a[href^="otpauth://"]')!.textContent).toBe("Abrir mi app de autenticación");
+    expect(document.querySelector('svg[role="img"][aria-label^="Código QR"]')!.closest("[hidden]")).not.toBeNull();
+  });
+
   it("dos pasos: sin contraseña no deja activarla (no podría quitarla) y ofrece crearla", async () => {
     vi.stubGlobal("fetch", api({ "/auth/account/estado": () => res({ ...ESTADO, hasPassword: false }) }));
     const r = await mountSeguridad();

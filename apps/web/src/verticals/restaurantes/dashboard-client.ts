@@ -9,7 +9,7 @@
 // solo react/react-dom/react-router-dom), mismo aislamiento que ya mantiene
 // auth-client.ts al no importar tipos de @atiende/core-auth. Los valores deben
 // mantenerse en sync con `STATS_PERIODS` de packages/domain-restaurantes/src/kpis.ts.
-import { etiquetasTraducidas, formatMoney as formatMoneyUi, traductorActivo } from "@atiende/ui";
+import { etiquetasTraducidas, formatMoney as formatMoneyUi, traductorActivo, conPct } from "@atiende/ui";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
 
 export type StatsPeriod = "today" | "7" | "30" | "90" | "180" | "365" | "historico";
@@ -223,12 +223,12 @@ export function formatInt(n: number | null): string {
 export function formatSignedPct(n: number | null, digits = 1): string {
   if (n === null) return "—";
   const sign = n >= 0 ? "+" : "";
-  return `${sign}${n.toFixed(digits)}%`;
+  return conPct(`${sign}${n.toFixed(digits)}`);
 }
 
 export function formatPct(n: number | null, digits = 0): string {
   if (n === null) return "Sin datos";
-  return `${n.toFixed(digits)}%`;
+  return conPct(n.toFixed(digits));
 }
 
 export function formatDays(n: number | null): string {

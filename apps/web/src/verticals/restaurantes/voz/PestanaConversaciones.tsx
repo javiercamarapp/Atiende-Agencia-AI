@@ -93,7 +93,7 @@ export function PestanaConversaciones({ conversaciones, onReintentar, cargarDeta
               etiqueta: t("restaurantes.indicadoresVoz.conv.acciones"),
               alinear: "right",
               celda: (c) => (
-                <Button type="button" variant="outline" size="sm" onClick={() => setAbiertaId(c.id)}>
+                <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => setAbiertaId(c.id)}>
                   {t("restaurantes.indicadoresVoz.conv.verTranscripcion")}
                 </Button>
               ),

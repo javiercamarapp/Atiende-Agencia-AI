@@ -115,7 +115,7 @@ describe("helpers de formulario", () => {
   });
 
   it("describirTurno: todos los dias, dias sueltos y cierre pasada la medianoche", () => {
-    expect(describirTurno({ dias: [0, 1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "01:00" })).toBe("Todos los días 12:00 a 01:00 (cierra al día siguiente)");
-    expect(describirTurno({ dias: [1, 5], abre: "12:00", cierra: "16:00" })).toBe("Lun, Vie 12:00 a 16:00");
+    expect(describirTurno({ dias: [0, 1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "01:00" })).toBe("Todos los días 12 p.m. a 1 a.m. (cierra al día siguiente)");
+    expect(describirTurno({ dias: [1, 5], abre: "12:00", cierra: "16:00" })).toBe("Lun, Vie 12 p.m. a 4 p.m.");
   });
 });

@@ -65,7 +65,6 @@ export const restaurantesCfoClientesEn: Traduccion<typeof restaurantesCfoCliente
   "restaurantes.cfoClientes.pedidosDe": "{segmento} orders by day and hour",
   "restaurantes.cfoClientes.col.dia": "Day",
   "restaurantes.cfoClientes.col.hora": "Hour",
-  "restaurantes.cfoClientes.hora": "{hora}:00",
   "restaurantes.cfoClientes.porSucursal": "Customers by branch",
   "restaurantes.cfoClientes.porSucursalSub": "Each customer counts at every branch where they bought",
   "restaurantes.cfoClientes.sinSucursales": "No branches in this selection.",
@@ -90,4 +89,6 @@ export const restaurantesCfoClientesEn: Traduccion<typeof restaurantesCfoCliente
   "restaurantes.cfoClientes.deCada100": "Out of every 100 first-time customers, {n} come back within 30 days",
   "restaurantes.cfoClientes.recuperadosDeCampana": "Came back after they stopped ordering; {n} after a campaign",
   "restaurantes.cfoClientes.nClientes": "{n} customers",
+  "restaurantes.cfoClientes.metricaPedidos": "orders",
+  "restaurantes.cfoClientes.masDatos": "More data",
 };

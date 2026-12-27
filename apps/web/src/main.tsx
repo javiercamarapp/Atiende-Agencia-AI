@@ -1,13 +1,16 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { CapaArranque, IdiomaProvider, cargarIdioma, leerIdioma } from "@atiende/ui/arranque";
-import { App } from "./App.tsx";
+import { App, PANTALLAS_DEL_PANEL } from "./App.tsx";
+import { readPersistedSession } from "./lib/auth-client.ts";
 import { instalarManejadorPreloadError } from "./lib/carga-perezosa.tsx";
+import { instalarPrecargaDePantallas } from "./lib/precarga-pantallas.ts";
 import { instalarReporteDePantallas } from "./lib/reportar-error.ts";
 import "./index.css";
 
 instalarManejadorPreloadError();
 instalarReporteDePantallas();
+instalarPrecargaDePantallas(PANTALLAS_DEL_PANEL, { haySesion: () => readPersistedSession(window.localStorage) !== null });
 
 const container = document.getElementById("root");
 // i18n-ignorar: error de arranque para quien despliega, no texto de la consola.

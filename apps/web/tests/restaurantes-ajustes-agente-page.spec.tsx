@@ -5,6 +5,8 @@
 // (lib/ajustes-agente-client.ts y lib/voz-client.ts): cada control llama a un endpoint, y los 503 / base sin migrar / validacion se ven de verdad.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { primeraLinea } from "../src/verticals/restaurantes/ajustes/ConocimientoAuto.tsx";
 import { AjustesAgentePage } from "../src/verticals/restaurantes/pages/AjustesAgente.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { costoPorMil, pasoDeTemperatura, temperaturaDePaso } from "../src/verticals/restaurantes/voz/formato-ajustes.ts";
@@ -86,7 +88,7 @@ function montar(rutas: Rutas = {}) {
     if (u.endsWith("/admin/voz/config")) return res(metodo === "PUT" ? (rutas.putVoz?.(cuerpo) ?? { status: 200, body: { ...VOZ, voiceId: cuerpo.voiceId, mensajeInicial: cuerpo.mensajeInicial } }) : (rutas.voz ?? { status: 200, body: VOZ }));
     return res({ status: 404 });
   });
-  rendered = renderComponent(<AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} />);
+  rendered = renderComponent(<MemoryRouter><AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} /></MemoryRouter>);
 }
 
 async function esperar(): Promise<void> {
@@ -147,7 +149,7 @@ describe("AjustesAgentePage — carga y estados honestos", () => {
     montar();
     await esperar();
     const s = q('[data-testid="seccion-clonacion"]')!;
-    expect(s.textContent).toContain("No disponible");
+    expect(s.textContent).toContain("Todavía no disponible");
     expect(q('[data-testid="clonacion-motivo"]')?.textContent).toMatch(/todavía no se puede copiar/);
     expect(s.querySelectorAll("button")).toHaveLength(0);
   });
@@ -180,7 +182,7 @@ describe("AjustesAgentePage — guardar de verdad", () => {
     elegirValor(q("#ajustes-modelo-whatsapp"), "deepseek/deepseek-v4.1-flash");
     expect(q('[data-testid="costo-whatsapp"]')?.textContent).toMatch(/≈ US\$0\.76 por 1,000 mensajes/);
     expect(q('[data-testid="sin-temperatura-whatsapp"]')).toBeNull();
-    click(radio("ajustes-temperatura-whatsapp", "0.4"));
+    click(radio("ajustes-temperatura-whatsapp", "0.8"));
     expect(boton("Guardar ajustes")!.disabled).toBe(false);
     await act(async () => {
       click(boton("Guardar ajustes")!);
@@ -189,7 +191,7 @@ describe("AjustesAgentePage — guardar de verdad", () => {
     });
     const put = llamadas("PUT", "/admin/agente/ajustes");
     expect(put).toHaveLength(1);
-    expect(JSON.parse(String((put[0]![1] as RequestInit).body))).toEqual({ ...AJUSTES, whatsappModelo: "deepseek/deepseek-v4.1-flash", whatsappTemperatura: 0.4 });
+    expect(JSON.parse(String((put[0]![1] as RequestInit).body))).toEqual({ ...AJUSTES, whatsappModelo: "deepseek/deepseek-v4.1-flash", whatsappTemperatura: 0.8 });
     expect(txt()).toContain("Ajustes guardados");
     expect(boton("Guardar ajustes")).toBeUndefined(); // la barra de guardar solo existe con cambios
   });
@@ -290,6 +292,20 @@ describe("AjustesAgentePage — voz y saludo por sucursal", () => {
 });
 
 describe("AjustesAgentePage — conocimiento automatico", () => {
+  it("primeraLinea: la primera línea legible, sin marcas del documento", () => {
+    expect(primeraLinea("## Sucursal Centro\nDireccion: Calle 60")).toBe("Direccion: Calle 60");
+    expect(primeraLinea("- Tacos al pastor (orden): $95\n- Horchata: $48")).toBe("Tacos al pastor (orden): $95");
+    expect(primeraLinea("P: ¿Dónde están?\nR: Calle 60")).toBe("¿Dónde están?");
+    expect(primeraLinea("# Solo título")).toBe("Solo título");
+  });
+
+  it("un valor que ya tenían se respeta y se dice: «Personalizado (0.6)»", async () => {
+    montar({ ajustes: { status: 200, body: vista({}, { whatsappModelo: "deepseek/deepseek-v4.1-flash", whatsappTemperatura: 0.6 }) } });
+    await esperar();
+    expect(rendered!.container.textContent).toContain("Personalizado (0.6)");
+    expect(rendered!.container.textContent).toContain("Valor exacto: 0.6");
+  });
+
   it("muestra los documentos generados con su estado (en la instruccion / se consulta en vivo / sin datos), la hora y las colonias ambiguas", async () => {
     montar();
     await esperar();

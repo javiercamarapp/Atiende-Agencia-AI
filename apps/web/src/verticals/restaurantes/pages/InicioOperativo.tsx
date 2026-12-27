@@ -4,84 +4,82 @@
 // del operador; sin ellas (base o despliegue anterior) lo dice y manda a Pedidos.
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardList, HandHelping, Inbox, Landmark, Package, PlusCircle, Users } from "lucide-react";
-import { Button, CifraKpi, EstadoCargando, EstadoVacio, FilaKpi, FilaLista, Lista, PageContainer, PageHeader, Pila, Rejilla, StatusBadge, Tarjeta, useI18n } from "@atiende/ui";
+import { ClipboardList, HandHelping, Inbox, Landmark, Package, PlusCircle } from "lucide-react";
+import { Button, EstadoCargando, EstadoVacio, FilaLista, Lista, PageContainer, PageHeader, Pila, Plegado, Rejilla, StatusBadge, Tarjeta, useEntradaUnica, useI18n } from "@atiende/ui";
 import { nav } from "@atiende/ui/i18n/nav";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
+import { Comandera } from "@atiende/ui/plan/Comandera";
+import { Estaciones, type Estacion } from "@atiende/ui/plan/Estaciones";
+import { MotosTurno } from "@atiende/ui/plan/MotosTurno";
 import { primerNombreOCorreo } from "../../../lib/greeting.ts";
 import { useLecturaViva } from "../components/envivo/useLecturaViva.ts";
 import type { EstadoLectura } from "../components/envivo/useLecturaViva.ts";
 import { formatInt } from "../dashboard-client.ts";
-import { fetchBandeja } from "../lib/conversaciones-client.ts";
-import { ErrorOperacion, fetchCola, fetchViajes } from "../lib/operacion-client.ts";
-import { conteosPorPestana, ordenarCola } from "../lib/operacion-presentacion.ts";
+import { fetchViajes } from "../lib/operacion-client.ts";
+import { ordenarCola, pestanaDe } from "../lib/operacion-presentacion.ts";
+import type { PestanaCola } from "../lib/operacion-presentacion.ts";
 import { fetchTransferenciasPorVerificar } from "../lib/orders-client.ts";
 import { puedeEn } from "../lib/permisos.ts";
 import { fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
-import type { Lectura } from "../mapas-client.ts";
+import { lecturaOperacion, useEsperaPanel } from "../lib/use-espera-panel.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const SONDEO_MS = 20_000;
 const FILAS_ATRASADOS = 6;
 
-/** Las rutas del panel que aun no existen en el servidor son «no disponible», no un error que reintentar. */
-async function lectura<T>(leer: () => Promise<T>): Promise<Lectura<T>> {
-  try {
-    return { estado: "ok", datos: await leer() };
-  } catch (e) {
-    if (e instanceof ErrorOperacion && e.esNoDisponible) return { estado: "no_disponible", motivo: e.message };
-    throw e;
-  }
-}
+/** Las cuatro paradas de un pedido, en orden, con la pantalla donde se atienden. */
+const PARADAS = [
+  { id: "nuevos", imagen: "comanda", ruta: "/operacion" },
+  { id: "preparacion", imagen: "cocina", ruta: "/operacion" },
+  { id: "listos", imagen: "bolsa", ruta: "/operacion/viajes" },
+  { id: "camino", imagen: "moto", ruta: "/operacion/viajes" },
+] as const satisfies readonly { readonly id: PestanaCola; readonly imagen: Estacion["imagen"]; readonly ruta: string }[];
 
-/** Cada numero falla por separado: `null` = no se pudo leer (no es cero). */
-interface Pendientes {
-  readonly transferencias: number | null;
-  readonly conversaciones: number | null;
-}
-
-export function InicioOperativo({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, staffEmail, nombreSucursal, capacidades }: RestaurantesShellContext) {
+export function InicioOperativo({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, staffEmail, nombreSucursal, capacidades, espera: esperaDelMarco, medidor }: RestaurantesShellContext) {
   const { t } = useI18n(restaurantesResumen, nav);
   const base = `/restaurantes/${orgSlug}`;
   const conTransferencias = capacidades?.transferencias !== false;
+  const { animar } = useEntradaUnica("inicio:estaciones");
 
-  const { estado: cola } = useLecturaViva(() => lectura(() => fetchCola(fetch, apiBaseUrl, token, propertyId)), `cola:${propertyId}`, SONDEO_MS);
-  const { estado: viajes } = useLecturaViva(() => lectura(() => fetchViajes(fetch, apiBaseUrl, token, propertyId)), `viajes:${propertyId}`, SONDEO_MS);
-  const { estado: espera } = useLecturaViva<Pendientes>(
-    async () => {
-      const [tr, cv] = await Promise.allSettled([
-        conTransferencias ? fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId) : null,
-        fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado: "pendiente" }),
-      ]);
-      return {
-        estado: "ok",
-        datos: {
-          transferencias: tr.status === "fulfilled" && tr.value ? tr.value.orders.length : null,
-          conversaciones: cv.status === "fulfilled" && cv.value.disponible !== false ? cv.value.total : null,
-        },
-      };
-    },
-    `espera:${propertyId}:${conTransferencias}`,
+  const esperaPropia = useEsperaPanel(esperaDelMarco ? null : { apiBaseUrl, token, propertyId });
+  const { cola, conversaciones } = esperaDelMarco ?? esperaPropia;
+  const { estado: viajes } = useLecturaViva(() => lecturaOperacion(() => fetchViajes(fetch, apiBaseUrl, token, propertyId)), `viajes:${propertyId}`, SONDEO_MS);
+  const { estado: transferencias } = useLecturaViva<number>(
+    async () => (conTransferencias ? { estado: "ok", datos: (await fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId)).orders.length } : { estado: "no_disponible", motivo: null }),
+    `transferencias:${propertyId}:${conTransferencias}`,
     SONDEO_MS,
   );
 
   const pedidos = cola.fase === "ok" ? cola.datos.pedidos : null;
-  const conteos = pedidos ? conteosPorPestana(pedidos) : null;
-  const cifra = (n: number | undefined): string | null => (n === undefined ? null : formatInt(n));
-  const nota = cola.fase === "cargando" ? t("restaurantes.resumen.cargandoCorto") : undefined;
   const atrasados = pedidos ? ordenarCola(pedidos.filter((p) => p.semaforo === "rojo" && p.estado !== "problema"), 0, 0) : [];
   const conProblema = pedidos ? pedidos.filter((p) => p.estado === "problema").length : 0;
+  const estaciones = PARADAS.map(({ id, imagen, ruta }): Estacion => {
+    const suyos = pedidos?.filter((p) => pestanaDe(p) === id) ?? null;
+    const tarde = suyos?.filter((p) => p.semaforo === "rojo").length ?? 0;
+    const etiqueta = t(`restaurantes.resumen.staff.${id}`);
+    const textoTarde = tarde > 0 ? t("restaurantes.resumen.staff.tarde", { count: tarde, n: formatInt(tarde) }) : null;
+    return {
+      id,
+      imagen,
+      etiqueta,
+      to: `${base}${ruta}`,
+      fichas: suyos?.map((p) => ({ id: p.id, tarde: p.semaforo === "rojo" })) ?? null,
+      textoTarde,
+      aria: suyos === null ? etiqueta : [t("restaurantes.resumen.staff.estacionAria", { count: suyos.length, estacion: etiqueta, n: formatInt(suyos.length) }), textoTarde].filter(Boolean).join(", "),
+    };
+  });
 
-  const p = espera.fase === "ok" ? espera.datos : null;
+  const porVerificar = transferencias.fase === "ok" ? transferencias.datos : null;
+  const porTomar = conversaciones.fase === "ok" ? conversaciones.datos.total : null;
   const pendientes = [
-    ...(p?.transferencias
-      ? [{ id: "transferencias", icono: Landmark, titulo: t("restaurantes.resumen.atencion.transferencia", { count: p.transferencias, n: formatInt(p.transferencias) }), sub: t("restaurantes.resumen.atencion.transferenciaDetalle"), to: `${base}/pedidos?filtro=transferencia` }]
+    ...(porVerificar
+      ? [{ id: "transferencias", icono: Landmark, titulo: t("restaurantes.resumen.atencion.transferencia", { count: porVerificar, n: formatInt(porVerificar) }), sub: t("restaurantes.resumen.atencion.transferenciaDetalle"), to: `${base}/pedidos?filtro=transferencia` }]
       : []),
-    ...(p?.conversaciones ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: p.conversaciones, n: formatInt(p.conversaciones) }), sub: t(capacidades?.voz === false ? "restaurantes.resumen.atencion.tomaHumanaDetalleWa" : "restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }] : []),
+    ...(porTomar ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: porTomar, n: formatInt(porTomar) }), sub: t(capacidades?.voz === false ? "restaurantes.resumen.atencion.tomaHumanaDetalleWa" : "restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }] : []),
     ...(conProblema > 0 ? [{ id: "problema", icono: Package, titulo: t("restaurantes.resumen.atencion.problema", { count: conProblema, n: formatInt(conProblema) }), sub: t("restaurantes.resumen.atencion.problemaDetalle"), to: `${base}/en-vivo?filtro=problema` }] : []),
   ];
   /** «Todo en calma» solo se dice con las lecturas completas; una que falló no es «nada». */
-  const sabeTodo = pedidos !== null && p !== null && p.conversaciones !== null && (!conTransferencias || p.transferencias !== null);
+  const sabeTodo = pedidos !== null && porTomar !== null && (!conTransferencias || porVerificar !== null);
 
   /** Cargando, no disponible o error de una lectura; con datos, su contenido. */
   function conLectura<T>(estado: EstadoLectura<T>, pintar: (datos: T) => ReactNode): ReactNode {
@@ -113,21 +111,23 @@ export function InicioOperativo({ apiBaseUrl, token, propertyId, orgSlug, role, 
           )
         }
       />
+      {cola.fase === "no_disponible" || cola.fase === "error" ? (
+        <EstadoVacio icon={Package} compacto titulo={t("restaurantes.resumen.enCurso")} mensaje={t(cola.fase === "no_disponible" ? "restaurantes.resumen.staff.noDisponible" : "restaurantes.resumen.staff.error")} />
+      ) : (
+        <Estaciones estaciones={estaciones} etiqueta={t("restaurantes.resumen.staff.estaciones")} animar={animar} />
+      )}
+      {/* En escritorio la carga de la cocina vive en el riel. */}
+      {medidor ? (
+        <Link to={medidor.to ?? `${base}/pedidos`} aria-label={[medidor.etiqueta, medidor.aviso].filter(Boolean).join(", ")} data-testid="cocina-inicio" className="card flex items-center gap-3 px-3.5 py-2.5 text-foreground min-[861px]:hidden">
+          <Comandera abiertos={medidor.abiertos} capacidad={medidor.capacidad} />
+          <span className="text-sm font-semibold">
+            {medidor.titulo} {medidor.texto}
+          </span>
+          {medidor.aviso ? <span className="ml-auto text-xs font-semibold text-warning">{medidor.aviso}</span> : null}
+        </Link>
+      ) : null}
       <Rejilla cols="g21">
         <Pila className="max-[1180px]:contents">
-          <div className="max-[1180px]:order-1">
-            {cola.fase === "no_disponible" || cola.fase === "error" ? (
-              <EstadoVacio icon={Package} compacto titulo={t("restaurantes.resumen.enCurso")} mensaje={t(cola.fase === "no_disponible" ? "restaurantes.resumen.staff.noDisponible" : "restaurantes.resumen.staff.error")} />
-            ) : (
-              <FilaKpi>
-                <CifraKpi etiqueta={t("restaurantes.resumen.staff.nuevos")} valor={cifra(conteos?.nuevos)} sub={nota ?? t("restaurantes.resumen.staff.nuevosSub")} to={`${base}/operacion`} />
-                <CifraKpi etiqueta={t("restaurantes.resumen.staff.preparacion")} valor={cifra(conteos?.preparacion)} sub={nota} to={`${base}/operacion`} />
-                <CifraKpi etiqueta={t("restaurantes.resumen.staff.listos")} valor={cifra(conteos?.listos)} sub={nota ?? t("restaurantes.resumen.staff.listosSub")} to={`${base}/operacion/viajes`} />
-                <CifraKpi etiqueta={t("restaurantes.resumen.staff.camino")} valor={cifra(conteos?.camino)} sub={nota} to={`${base}/operacion/viajes`} />
-              </FilaKpi>
-            )}
-          </div>
-
           <Tarjeta
             className="max-[1180px]:order-2"
             titulo={t("restaurantes.resumen.staff.tocaAhora")}
@@ -150,7 +150,7 @@ export function InicioOperativo({ apiBaseUrl, token, propertyId, orgSlug, role, 
                   <FilaLista key={x.id} to={x.to} icono={x.icono} titulo={x.titulo} sub={x.sub} />
                 ))}
               </Lista>
-            ) : cola.fase === "cargando" || espera.fase === "cargando" ? (
+            ) : cola.fase === "cargando" || conversaciones.fase === "cargando" || transferencias.fase === "cargando" ? (
               <EstadoCargando lineas={3} etiqueta={t("restaurantes.resumen.cargandoCorto")} />
             ) : sabeTodo ? (
               <EstadoVacio imagen="campana" titulo={t("restaurantes.resumen.staff.nada")} mensaje={t("restaurantes.resumen.staff.nadaMensaje")} />
@@ -161,24 +161,25 @@ export function InicioOperativo({ apiBaseUrl, token, propertyId, orgSlug, role, 
         </Pila>
 
         <Pila className="max-[1180px]:contents">
-          <Tarjeta className="max-[1180px]:order-3" titulo={t("restaurantes.resumen.staff.repartidores")}>
-            {conLectura(viajes, (v) =>
-              v.repartidores.length === 0 ? (
-                <p className="muted">{t("restaurantes.resumen.staff.sinRepartidores")}</p>
-              ) : (
-                <Lista etiqueta={t("restaurantes.resumen.staff.repartidores")}>
-                  {v.repartidores.map((r) => (
-                    <FilaLista
-                      key={r.id}
-                      icono={Users}
-                      titulo={r.nombre}
-                      sub={r.activos > 0 ? t("restaurantes.resumen.staff.llevando", { count: r.activos, n: formatInt(r.activos) }) : t("restaurantes.resumen.staff.libre")}
-                      fin={<span className="muted sm whitespace-nowrap">{t(r.disponible ? "restaurantes.resumen.staff.disponible" : "restaurantes.resumen.staff.fueraDeTurno")}</span>}
-                    />
-                  ))}
-                </Lista>
-              ),
-            )}
+          <Tarjeta className="max-[1180px]:order-3" titulo={t("restaurantes.resumen.staff.quienSale")}>
+            {conLectura(viajes, (v) => {
+              if (v.repartidores.length === 0) return <p className="muted">{t("restaurantes.resumen.staff.sinRepartidores")}</p>;
+              const motos = v.repartidores.map((r) => ({ id: r.id, nombre: r.nombre, pedidos: r.activos, enTurno: r.disponible, texto: r.activos > 0 ? t("restaurantes.resumen.staff.motoLleva", { count: r.activos, n: formatInt(r.activos) }) : t("restaurantes.resumen.staff.motoLibre") }));
+              // Quien salió de turno pero todavía trae pedidos sigue a la vista.
+              const aLaVista = motos.filter((m) => m.enTurno || m.pedidos > 0);
+              const fuera = motos.filter((m) => !m.enTurno && m.pedidos === 0).map((m) => ({ ...m, texto: t("restaurantes.resumen.staff.fueraDeTurno") }));
+              const viajesTo = `${base}/operacion/viajes`;
+              return (
+                <>
+                  {aLaVista.length > 0 ? <MotosTurno motos={aLaVista} to={viajesTo} etiqueta={t("restaurantes.resumen.staff.quienSale")} /> : <p className="muted">{t("restaurantes.resumen.staff.nadieEnTurno")}</p>}
+                  {fuera.length > 0 ? (
+                    <Plegado titulo={t("restaurantes.resumen.staff.fueraDeTurno")} cuenta={fuera.length}>
+                      <MotosTurno motos={fuera} to={viajesTo} etiqueta={t("restaurantes.resumen.staff.fueraDeTurno")} />
+                    </Plegado>
+                  ) : null}
+                </>
+              );
+            })}
           </Tarjeta>
         </Pila>
       </Rejilla>

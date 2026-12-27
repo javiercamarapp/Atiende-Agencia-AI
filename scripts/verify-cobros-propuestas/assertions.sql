@@ -306,6 +306,9 @@ select public.t_esperar_error($$update restaurantes.agente_propuesta set estado 
 select public.t_como('00000000-0000-0000-0000-0000000c1712');
 select public.t_exigir((select count(*) from restaurantes.agente_propuesta where tipo = 'fecha_especial') = 0, 'el staff no ve fechas especiales');
 select count(*) as staff_a1_deberia_ser_2 from restaurantes.agente_propuesta;
+-- La foto del agotado, como la lee PostgresPropuestasRepository.listar: por id del producto y dentro de la organizacion.
+select count(*) as agotado_con_producto_deberia_ser_1 from restaurantes.agente_propuesta
+ where tipo = 'agotado' and exists (select p.image_url from restaurantes.products p where p.id::text = agente_propuesta.payload->>'product_id' and p.organization_id = agente_propuesta.organization_id);
 rollback;
 
 \echo '=== D2. el staff de A1 aprueba el agotado (se marca agotado hasta manana) y el aviso (NO se envia); decidir dos veces 55000 ==='

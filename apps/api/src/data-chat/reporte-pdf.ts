@@ -8,7 +8,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
 import { formatCell } from "@atiende/agent-core/data-chat";
-import { ALTO_BARRA_H, ALTO_ENCABEZADO, AZUL_MARCA, dibujarBarrasH, dibujarEncabezado, diaCorto, fechaHoraLegible, FONDO_TABLA, GRIS_TEXTO, LETRA_GRAFICA, LINEA, TINTA } from "../pdf/encabezado.ts";
+import { ALTO_BARRA_H, ALTO_ENCABEZADO, AZUL_MARCA, dibujarBarrasH, dibujarEncabezado, dibujarFirma, diaCorto, fechaHoraLegible, FONDO_TABLA, GRIS_TEXTO, LETRA_GRAFICA, LINEA, TINTA } from "../pdf/encabezado.ts";
 import type { MotivoSinNarrativa, ReporteContenido, ReporteGrafica, ReporteTabla } from "@atiende/agent-core/data-chat";
 
 const PAGE_W = 595.28;
@@ -415,6 +415,7 @@ export async function renderReportePdf(input: ReportePdfInput): Promise<Uint8Arr
       page.drawText(l, { x: MARGIN, y: MARGIN + 11 - n * 10, size: 7.5, font: regular, color: MUTED });
     });
     const num = `Página ${i + 1} de ${total}`;
+    dibujarFirma(page, negrita, PAGE_W - MARGIN, MARGIN + 1);
     page.drawText(num, { x: PAGE_W - MARGIN - regular.widthOfTextAtSize(num, 7.5), y: MARGIN + 11, size: 7.5, font: regular, color: MUTED });
   });
 

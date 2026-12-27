@@ -138,4 +138,6 @@ export const superadminSeguridad = {
   "superadmin.seguridad.sup.origen.resend": "Servicio de correo",
   "superadmin.seguridad.sup.dialogoNota": "Dejará de recibir promociones y avisos de todas las cuentas.",
   "superadmin.seguridad.deneg.intentos": "{n} intentos seguidos",
+  "superadmin.seguridad.priv.cuentasSinAviso": { one: "1 cuenta sin aviso de privacidad publicado", other: "{count} cuentas sin aviso de privacidad publicado" },
+  "superadmin.seguridad.priv.verCuentas": "Ver cuentas",
 } as const satisfies ModuloEs;

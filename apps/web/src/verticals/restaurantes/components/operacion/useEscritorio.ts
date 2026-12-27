@@ -18,5 +18,7 @@ function useConsulta(consulta: string): boolean {
 }
 
 export const useEscritorio = (): boolean => useConsulta("(min-width: 1181px)");
+/** El corte del marco: por debajo hay barra inferior y el mapa de Pedidos se abre a mano. */
+export const useAngosto = (): boolean => useConsulta("(max-width: 860px)");
 /** Donde una tabla no cabe y va en renglones de dos líneas. */
 export const useTelefono = (): boolean => useConsulta("(max-width: 700px)");

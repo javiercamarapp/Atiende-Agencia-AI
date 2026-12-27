@@ -9,7 +9,7 @@
 // `VerticalShell` de @atiende/ui; este archivo solo aporta lo propio de restaurantes:
 // el adaptador de sesión, el mapa de navegación, la redirección del repartidor, el chat
 // con datos y el contexto que reciben las páginas.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -31,11 +31,12 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { MarcaNegocio, SelectorSucursal, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
-import type { BottomNavItem, PestanaNav, SidebarItem, SidebarSection, Traductor } from "@atiende/ui";
+import type { BottomNavItem, MedidorRiel, PestanaNav, SidebarItem, SidebarSection, Traductor } from "@atiende/ui";
 import { VerticalShellConectado } from "../../components/VerticalShellConectado.tsx";
 import type { ChatDatosConexion } from "../../components/PanelChateaConTusDatos.tsx";
 import { cuentaPropia, entrarAlPanel } from "../../lib/entrar-panel.ts";
 import { clearSession, decideLandingPath, logout, readPersistedSession } from "../../lib/auth-client.ts";
+import { formatoRelativo } from "../../lib/notificaciones-presentacion.ts";
 import { etiquetaRol } from "../../lib/roles.ts";
 import { OPERACION_PANEL_ACTIVO } from "./lib/operacion-flag.ts";
 import { puedeEn } from "./lib/permisos.ts";
@@ -52,9 +53,11 @@ import { nav } from "@atiende/ui/i18n/nav";
 import { shell } from "@atiende/ui/i18n/shell";
 import { consola } from "@atiende/ui/i18n/consola";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
-import { accionesRapidas } from "./acciones-rapidas.ts";
+import { accesosDelCajon, accionesRapidas } from "./acciones-rapidas.ts";
+import { leerRecientes, nombrarRecientes, olvidarRecientes, recienteDeRuta, recordarReciente } from "./lib/recientes.ts";
 import { useMedidorCocina } from "./components/envivo/useMedidorCocina.ts";
 import { buscarGlobal } from "./mapas-client.ts";
+import { numerosDeBarra, useEsperaPanel, type EsperaPanel, type NumeroDeBarra } from "./lib/use-espera-panel.ts";
 import { etiquetaEstado } from "./lib/en-vivo-presentacion.ts";
 
 const PrimeraSucursal = cargaPerezosa(() => import("./components/sucursales/PrimerosPasos.tsx"), "PrimeraSucursal");
@@ -93,10 +96,16 @@ export interface RestaurantesShellContext {
   readonly nombreSucursal?: string;
   /** La sucursal activa del panel todavía no abre (restaurante recién registrado): el Inicio muestra lo que falta para activarla. */
   readonly sucursalInactiva?: boolean;
+  /** Las sucursales del panel, con su logo si lo tienen. Opcional: los contextos de prueba pueden omitirlas. */
+  readonly sucursales?: readonly { readonly propertyId: string; readonly name: string; readonly logoUrl?: string | null }[];
   /** Vuelve a leer las sucursales del panel (tras dar de alta o activar una). */
   readonly recargarSucursales?: () => void;
   /** Que usa la cuenta (voz, transferencias). Ausente o sin el campo = no se sabe: se muestra todo. */
   readonly capacidades?: CapacidadesCuenta;
+  /** Cola y conversaciones en espera que ya lee el marco: el Inicio no las vuelve a pedir. Ausente (pruebas) = la pantalla lee por su cuenta. */
+  readonly espera?: EsperaPanel;
+  /** Carga de la cocina que ya lee el marco; `null` = sin dato. */
+  readonly medidor?: MedidorRiel | null;
 }
 
 export interface RestaurantesShellProps {
@@ -204,11 +213,11 @@ export function tituloDeRuta(t: Traductor, orgSlug: string, pathname: string): s
 }
 
 /** Dock móvil: los destinos de cada día. Después van «Preguntar» y «Más», que lista todo el menú. */
-function buildMobileItems(t: Traductor, orgSlug: string): BottomNavItem[] {
+function buildMobileItems(t: Traductor, orgSlug: string, porAceptar: NumeroDeBarra | null): BottomNavItem[] {
   const base = `/restaurantes/${orgSlug}`;
   return [
     { to: base, label: t("nav.inicio"), icon: LayoutDashboard, end: true },
-    { to: `${base}/pedidos`, label: t("nav.ordenes"), icon: ClipboardList },
+    { to: `${base}/pedidos`, label: t("nav.ordenes"), icon: ClipboardList, aviso: porAceptar && { ...porAceptar, etiqueta: t("shell.aviso.porAceptar", { count: porAceptar.n, n: porAceptar.n }) } },
     { to: `${base}/en-vivo`, label: t("nav.enVivo"), icon: Radio },
     { to: `${base}/productos`, label: t("nav.productos"), icon: UtensilsCrossed },
   ];
@@ -218,15 +227,23 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   // Título de pestaña por vertical/organización (ver use-document-title.ts). El hook va ANTES de los returns condicionales.
   const t = useT(nav, shell, consola, restaurantesEnVivo);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useDocumentTitle(t("consola.vertical.restaurantes"), orgSlug);
-  const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin });
+  const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin, ruta: pathname });
   // Medidor de carga de cocina del riel (114): cuenta pedidos, no ventas, asi que lo ve todo el que opera pedidos; sin dato real no se dibuja.
-  const medidor = useMedidorCocina(
-    s.fase === "listo" && s.session && puedeEn(s.role, "pedidos.gestionar")
-      ? { apiBaseUrl, token: s.session.token, propertyId: s.propertyId, to: `/restaurantes/${orgSlug}/pedidos` }
-      : null,
-  );
+  const conexion = s.fase === "listo" && s.session && puedeEn(s.role, "pedidos.gestionar") ? { apiBaseUrl, token: s.session.token, propertyId: s.propertyId } : null;
+  const medidor = useMedidorCocina(conexion && { ...conexion, to: `/restaurantes/${orgSlug}/pedidos` });
+  // Una sola lectura de lo que espera a alguien: la barra del teléfono y los Inicios comen de aquí.
+  const espera = useEsperaPanel(conexion);
+  const sucursalConectada = conexion?.propertyId ?? null;
+  useEffect(() => {
+    const visto = sucursalConectada === null ? null : recienteDeRuta(orgSlug, pathname, search);
+    if (visto) recordarReciente(window.sessionStorage, orgSlug, sucursalConectada!, visto);
+  }, [sucursalConectada, orgSlug, pathname, search]);
+  const sinSesion = s.fase === "sin-sesion";
+  useEffect(() => {
+    if (sinSesion) olvidarRecientes(window.sessionStorage);
+  }, [sinSesion]);
 
   if (s.fase === "resolviendo") return <VerticalShellEstado estado="cargando" mensaje={t("shell.cargando")} />;
   if (s.fase === "sin-sesion") return null; // onRequireLogin ya disparó la redirección
@@ -263,6 +280,10 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
     sugerencias: SUGERENCIAS_RESTAURANTES,
   };
 
+  // «Pregúntale» contesta con ventas: solo quien puede verlas (el servidor responde 403 a los demas en admin-data-chat.ts). Tampoco se le dice a los
+  // demás cuándo fue la última venta de cada sucursal.
+  const veVentas = puedeEn(role, "ventas.ver");
+
   // Un restaurante o todo el grupo. «Todo el grupo» es la vista de todas las sucursales (solo dueño y administración); elegir uno
   // desde ahí vuelve a su Inicio. Cada copia (escritorio y móvil) lleva su propio id y su <label for>.
   const general = `/restaurantes/${orgSlug}/general`;
@@ -279,7 +300,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       etiqueta={t("consola.selector.sucursal")}
       valor={enGrupo ? TODO_EL_GRUPO : propertyId}
       onCambia={elegir}
-      opciones={[...(veGrupo ? [{ valor: TODO_EL_GRUPO, etiqueta: t("consola.selector.todoElGrupo") }] : []), ...branches.map((b) => ({ valor: b.propertyId, etiqueta: b.name }))]}
+      opciones={[...(veGrupo ? [{ valor: TODO_EL_GRUPO, etiqueta: t("consola.selector.todoElGrupo"), grupo: true }] : []), ...branches.map((b) => ({ valor: b.propertyId, etiqueta: b.name, logoUrl: b.logoUrl ?? null, detalle: veVentas && b.ultimaVenta ? t("shell.sucursal.ultimaVenta", { cuando: formatoRelativo(b.ultimaVenta) }) : null }))]}
     />
   );
   // Quien tiene más de una cuenta cambia desde su menú, sin volver a iniciar sesión.
@@ -295,11 +316,16 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       sinNombre: t("restaurantes.enVivo.buscar.sinNombre"),
     }, senal);
   const operacion = OPERACION_PANEL_ACTIVO && puedeEn(role, "pedidos.capturar");
-  // «Pregúntale» contesta con ventas: solo quien puede verlas (el servidor responde 403 a los demas en admin-data-chat.ts).
-  const veVentas = puedeEn(role, "ventas.ver");
   const capacidades = activeBranch.capacidades ?? {};
   // Sin voz configurada no se anuncia. La plataforma, que es quien la da de alta, la ve siempre que entra a la cuenta.
   const conVoz = capacidades.voz !== false || cuentaPropia(window.localStorage, orgSlug) !== null;
+
+  const numeros = numerosDeBarra(espera);
+  const avisoConversaciones = numeros.conversaciones && { ...numeros.conversaciones, etiqueta: t("shell.aviso.conversaciones", { count: numeros.conversaciones.n, n: numeros.conversaciones.n }) };
+  const secciones = buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), veVentas, puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), operacion, puedeEn(role, "pedidos.agregados"), conVoz).map((sec) => ({
+    ...sec,
+    items: sec.items.map((it) => (it.to === `/restaurantes/${orgSlug}/conversaciones` ? { ...it, aviso: avisoConversaciones } : it)),
+  }));
 
   return (
     <VerticalShellConectado
@@ -308,6 +334,8 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       adminHref={cuentaPropia(window.localStorage, orgSlug) ? "/superadmin" : undefined}
       marca={enGrupo ? undefined : <MarcaNegocio nombre={activeBranch.name} logoUrl={activeBranch.logoUrl ?? null} />}
       accionesRapidas={accionesRapidas(orgSlug, { operacion, gestion: STAFF_NAV_ROLES.has(role) })}
+      accesosMas={accesosDelCajon(orgSlug, { operacion, gestion: STAFF_NAV_ROLES.has(role), ventas: veVentas }).map((a) => (a.id === "conversaciones" ? { ...a, aviso: avisoConversaciones } : a))}
+      recientes={puedeEn(role, "pedidos.gestionar") ? () => nombrarRecientes(fetch, apiBaseUrl, session.token, propertyId, orgSlug, leerRecientes(window.sessionStorage, orgSlug, propertyId), t("restaurantes.enVivo.buscar.sinNombre")) : undefined}
       buscarRemoto={puedeEn(role, "pedidos.gestionar") ? buscarRemoto : undefined}
       apiBaseUrl={apiBaseUrl}
       token={session.token}
@@ -316,10 +344,14 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       vertical="restaurantes"
       copilotoHref={`/restaurantes/${orgSlug}/copiloto`}
       ocultarChat={!veVentas}
-      sections={buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), veVentas, puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), operacion, puedeEn(role, "pedidos.agregados"), conVoz)}
-      mobileItems={buildMobileItems(t, orgSlug)}
+      sections={secciones}
+      mobileItems={buildMobileItems(t, orgSlug, numeros.pedidos)}
+      avisoMas={avisoConversaciones}
       user={{ email: session.email, rol: role, nombre: session.fullName, rolEtiqueta: etiquetaRol(role, t) }}
-      onLogout={() => void s.logout()}
+      onLogout={() => {
+        olvidarRecientes(window.sessionStorage);
+        void s.logout();
+      }}
       loggingOut={s.loggingOut}
       header={{ title: session.organizations.find((o) => o.slug === orgSlug)?.nombre ?? orgSlug, resumenTo: `/restaurantes/${orgSlug}` }}
       branchSelector={branches.length > 1 ? sucursalSelector("restaurantes-sucursal-activa") : undefined}
@@ -330,7 +362,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       <VarianteEstadoVacioProvider value="centrado">
         {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
         <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
-        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz } })}
+        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", sucursales: branches, recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz }, espera, medidor })}
       </VarianteEstadoVacioProvider>
     </VerticalShellConectado>
   );

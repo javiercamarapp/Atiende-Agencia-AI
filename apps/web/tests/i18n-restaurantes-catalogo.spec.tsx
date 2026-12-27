@@ -126,7 +126,7 @@ describe("catalogo, sucursales y marketing ES/EN", () => {
 describe("etiquetas de lib/ (traducen al idioma activo)", () => {
   it("en espanol son los textos de siempre", () => {
     expect([...NOMBRES_DIAS]).toEqual(["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]);
-    expect(describirTurno({ dias: [1, 5], abre: "12:00", cierra: "01:00", ultimoPedidoDomicilio: "00:30" })).toBe("Lun, Vie 12:00 a 01:00 (cierra al día siguiente); último pedido a domicilio 00:30");
+    expect(describirTurno({ dias: [1, 5], abre: "12:00", cierra: "01:00", ultimoPedidoDomicilio: "00:30" })).toBe("Lun, Vie 12 p.m. a 1 a.m. (cierra al día siguiente); último pedido a domicilio 12:30 a.m.");
     expect(ETIQUETA_MOTIVO_COLONIA.ambigua).toBe("Las dos sucursales más cercanas quedan a menos de 1 km");
     expect(ETIQUETA_SEGMENTO.inactivo_30).toBe("30 a 59 días sin pedir");
     expect(validarPar("99", "").errorLat).toBe("La latitud debe estar entre 14.5 y 32.8 (México). ¿Invertiste latitud y longitud?");
@@ -135,7 +135,7 @@ describe("etiquetas de lib/ (traducen al idioma activo)", () => {
   it("en ingles siguen al idioma activo", () => {
     fijarIdiomaActivo("en");
     expect(NOMBRES_DIAS[0]).toBe("Sun");
-    expect(describirTurno({ dias: [0, 1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "16:00" })).toBe("Every day 12:00 to 16:00");
+    expect(describirTurno({ dias: [0, 1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "16:00" })).toBe("Every day 12 PM to 4 PM");
     expect(ETIQUETA_SEGMENTO.inactivo_90).toBe("90+ days without ordering");
     expect(validarPar("21.0", "").errorLng).toBe("Longitude is missing: the location needs both latitude and longitude.");
   });

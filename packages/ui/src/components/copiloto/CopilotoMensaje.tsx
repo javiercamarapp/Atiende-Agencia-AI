@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertTriangle, ExternalLink, Info } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AtiendeMark } from "../AtiendeLogo";
@@ -10,7 +11,7 @@ import { CopilotoTarjetaAccion, TOOL_PROPONER_ACCION, propuestaDeBloque } from "
 import { GraficaBloque, Sparkline, planGrafica } from "./CopilotoGraficas";
 import { formatoCelda, rutaInternaSegura } from "./formato";
 import { traductorCopiloto, useIdiomaCopiloto, type TraducirCopiloto } from "./idioma";
-import type { CopilotoAccionesCliente, CopilotoBloque, CopilotoCobertura, CopilotoMensaje, CopilotoStatus, CopilotoTransporte } from "./tipos";
+import type { CopilotoAccionesCliente, CopilotoBloque, CopilotoCobertura, CopilotoFuente, CopilotoMensaje, CopilotoStatus, CopilotoTransporte } from "./tipos";
 
 const MAX_FILAS = 10;
 
@@ -37,6 +38,7 @@ export function textoAviso(m: Pick<CopilotoMensaje, "status" | "reintentarEnSeg"
       return t("avisoFueraCatalogo");
     case "rate_limited":
       if (m.limiteDiario !== undefined) return t("avisoLimiteDiario", { n: m.limiteDiario });
+      if (m.reintentarEnSeg !== undefined && m.reintentarEnSeg >= 120) return t("avisoEsperaMin", { n: Math.ceil(m.reintentarEnSeg / 60) });
       return m.reintentarEnSeg !== undefined ? t("avisoEspera", { n: m.reintentarEnSeg }) : t("avisoEsperaMomento");
     case "budget_exceeded":
       return t("avisoPresupuesto");
@@ -116,17 +118,39 @@ function TablaDatos({ bloque }: { bloque: CopilotoBloque }) {
 }
 
 /** Bloque del servidor: la grafica que eligio el catalogo si hay con que dibujarla; si no, la tabla. */
-export function BloqueDatos({ bloque }: { bloque: CopilotoBloque }) {
-  if (planGrafica(bloque)) return <GraficaBloque bloque={bloque} tabla={<TablaDatos bloque={bloque} />} />;
-  return <TarjetaTabla bloque={bloque} />;
+export function BloqueDatos({ bloque, fuente }: { bloque: CopilotoBloque; fuente?: ReactNode }) {
+  if (planGrafica(bloque)) return <GraficaBloque bloque={bloque} tabla={<TablaDatos bloque={bloque} />} fuente={fuente} />;
+  return <TarjetaTabla bloque={bloque} fuente={fuente} />;
 }
 
-function TarjetaTabla({ bloque }: { bloque: CopilotoBloque }) {
+/** El dinero y los porcentajes del texto, en negrita: la cifra es lo primero que se busca. No cambia una letra. */
+function ConCifras({ texto }: { readonly texto: string }) {
+  return (
+    <>
+      {texto.split(/(-?\$\d[\d,]*(?:\.\d+)?|\d+(?:[.,]\d+)?\s?%)/).map((x, i) => (i % 2 === 1 ? <b key={i} className="font-semibold tabular-nums">{x}</b> : x))}
+    </>
+  );
+}
+
+function PastillaFuente({ fuente, ruta }: { readonly fuente: CopilotoFuente; readonly ruta: string | null }) {
+  const etiqueta = [fuente.source, fuente.periodLabel, fuente.scopeLabel].filter(Boolean).join(" · ");
+  const clases = "inline-flex items-center gap-1 text-xs rounded-full border border-border px-2 py-0.5 text-muted-foreground";
+  if (!ruta) return <span className={clases}>{etiqueta}</span>;
+  return (
+    <Link to={ruta} className={`${clases} relative after:absolute after:-inset-y-2.5 after:inset-x-0 hover:text-foreground hover:bg-muted transition-colors`}>
+      {etiqueta}
+      <ExternalLink className="w-3 h-3 shrink-0" aria-hidden />
+    </Link>
+  );
+}
+
+function TarjetaTabla({ bloque, fuente }: { bloque: CopilotoBloque; fuente?: ReactNode }) {
   return (
     <Card>
       <CardContent className="pt-4">
         <p className=" text-xs text-muted-foreground mb-2">{bloque.title}</p>
         <TablaDatos bloque={bloque} />
+        {fuente ? <div className="mt-3">{fuente}</div> : null}
       </CardContent>
     </Card>
   );
@@ -180,18 +204,30 @@ export function CopilotoMensajeVista({
   const esError = mensaje.status === "unavailable" || mensaje.status === "apagado" || mensaje.status === "forbidden" || mensaje.status === "budget_exceeded" || mensaje.status === "rate_limited";
   const alternas = mensaje.sugerencias && mensaje.sugerencias.length > 0 ? mensaje.sugerencias : sugerenciasAlternas;
   const exito = !aviso;
+  // La fuente de cada consulta va dentro de su tarjeta; fuera quedan solo las que no traen bloque.
+  const fuentes = mensaje.sources ?? [];
+  const primerBloque = new Map<string, number>();
+  (mensaje.blocks ?? []).forEach((b, i) => {
+    if (b.tool !== TOOL_PROPONER_ACCION && !primerBloque.has(b.tool)) primerBloque.set(b.tool, i);
+  });
+  const usadas = new Set<string>();
+  const sueltas = fuentes.filter((s) => {
+    if (!primerBloque.has(s.tool) || usadas.has(s.tool)) return true;
+    usadas.add(s.tool);
+    return false;
+  });
 
   return (
     <div data-cop="respuesta" className="space-y-3 copiloto-categorias-entra">
       <div className="flex items-start gap-2">
         <AtiendeMark className="h-4 w-auto shrink-0 mt-0.5" />
         {aviso ? (
-          <p className="text-xs text-muted-foreground flex items-start gap-1.5 mt-0.5" role={esError ? "alert" : undefined}>
-            {esError ? <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden /> : <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />}
+          <p className={esError ? "flex w-full items-start gap-2 rounded-field border border-border bg-warning-tint px-3 py-2.5 text-sm text-foreground" : "flex items-start gap-2 text-sm text-muted-foreground"} role={esError ? "alert" : undefined}>
+            {esError ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> : <Info className="mt-0.5 size-4 shrink-0" aria-hidden />}
             <span>{aviso}</span>
           </p>
         ) : (
-          <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{mensaje.text}</p>
+          <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words"><ConCifras texto={mensaje.text} /></p>
         )}
       </div>
 
@@ -222,34 +258,23 @@ export function CopilotoMensajeVista({
                 </div>
               ) : null;
             }
+            const suya = primerBloque.get(b.tool) === i ? fuentes.find((s) => s.tool === b.tool) : undefined;
             return (
               <div key={`${b.tool}-${i}`} data-cop="bloque" className="ml-6">
-                <BloqueDatos bloque={b} />
+                <BloqueDatos bloque={b} {...(suya ? { fuente: <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{t("fuente")} <PastillaFuente fuente={suya} ruta={rutaInternaSegura(rutasFuente?.[suya.tool]) ?? null} /></span> } : {})} />
                 <CopilotoAccionesBloque bloque={b} transporte={transporte} />
               </div>
             );
           })
         : null}
 
-      {exito && mensaje.sources && mensaje.sources.length > 0 ? (
-        <div data-cop="fuentes" className="ml-6 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      {exito && (sueltas.length > 0 || mensaje.cobertura) ? (
+        <div data-cop="fuentes" className="ml-6 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground empty:hidden">
           <CoberturaFuentes cobertura={mensaje.cobertura} />
-          <span>{t("fuentes")}</span>
-          {mensaje.sources.map((s, i) => {
-            const ruta = rutaInternaSegura(rutasFuente?.[s.tool]);
-            const etiqueta = [s.source, s.periodLabel, s.scopeLabel].filter(Boolean).join(" · ");
-            const clases = "inline-flex items-center gap-1 text-xs rounded-full border border-border px-2 py-0.5 text-muted-foreground";
-            return ruta ? (
-              <Link key={`${s.tool}-${i}`} to={ruta} className={`${clases} hover:text-foreground hover:bg-muted transition-colors`}>
-                {etiqueta}
-                <ExternalLink className="w-3 h-3" aria-hidden />
-              </Link>
-            ) : (
-              <span key={`${s.tool}-${i}`} className={clases}>
-                {etiqueta}
-              </span>
-            );
-          })}
+          {sueltas.length > 0 ? <span>{t("fuentes")}</span> : null}
+          {sueltas.map((s, i) => (
+            <PastillaFuente key={`${s.tool}-${i}`} fuente={s} ruta={rutaInternaSegura(rutasFuente?.[s.tool]) ?? null} />
+          ))}
         </div>
       ) : null}
 

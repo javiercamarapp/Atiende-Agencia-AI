@@ -62,7 +62,6 @@ export const restaurantesAutopiloto = {
   "restaurantes.autopiloto.prog.promueven": "Pasan solas a Recibidas {min} min antes de su hora",
   "restaurantes.autopiloto.prog.noDisponible": "Aún no está activo en tu cuenta; lo activa Atiende.",
   "restaurantes.autopiloto.prog.vacio": "No hay pedidos programados",
-  "restaurantes.autopiloto.prog.entraCocina": "entra a cocina a las {hora}",
   "restaurantes.autopiloto.prog.enviarCocina": "Enviar a cocina ahora",
   "restaurantes.autopiloto.motivoDialogo.campo": "Motivo",
   "restaurantes.autopiloto.motivoDialogo.ayuda": "Queda en el historial y ayuda a mejorar al agente.",
@@ -114,4 +113,7 @@ export const restaurantesAutopiloto = {
   "restaurantes.autopiloto.reglas.topeAyuda": "Por una queja.",
   "restaurantes.autopiloto.reglas.extraAyuda": "Al prometer con mucha demanda.",
   "restaurantes.autopiloto.prog.vacioAyuda": "Los pedidos para más tarde esperan aquí hasta que les toca entrar a cocina.",
+  "restaurantes.autopiloto.prog.entraEtiqueta": "a cocina",
+  "restaurantes.autopiloto.prog.para": "Para las {hora}",
+  "restaurantes.autopiloto.prog.sinHora": "Sin hora",
 } as const satisfies ModuloEs;

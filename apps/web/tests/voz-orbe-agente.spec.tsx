@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // OrbeAgente: transiciones de estado, reaccion al volumen (suavizado, sin pasar por
-// el estado de React) y video original solo como cargador en reposo/conectando.
+// el estado de React) y video solo durante la llamada y con movimiento permitido.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MODOS_ORB, OrbeAgente, volumenObjetivo } from "@atiende/ui";
@@ -12,6 +12,7 @@ let rendered: RenderedComponent | undefined;
 
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined); // jsdom no implementa medios
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async () => undefined);
   vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout", "performance"] });
 });
 
@@ -99,26 +100,23 @@ describe("<OrbeAgente />", () => {
     expect(orbe().style.getPropertyValue("--vol")).toBe("0.000");
   });
 
-  it("muestra el video original solo en reposo y conectando, y solo si se le pasa uno", () => {
-    rendered = renderComponent(<OrbeAgente modo="reposo" videoSrc="/media/orbe-agente.mp4" />);
-    expect(orbe().dataset.video).toBe("visible");
-    expect(rendered.container.querySelector("video")?.getAttribute("src")).toBe("/media/orbe-agente.mp4");
-    rendered.rerender(<OrbeAgente modo="conectando" videoSrc="/media/orbe-agente.mp4" />);
-    expect(orbe().dataset.video).toBe("visible");
-    for (const m of ["escuchando", "pensando", "hablando", "error"] as ModoOrb[]) {
-      rendered.rerender(<OrbeAgente modo={m} videoSrc="/media/orbe-agente.mp4" />);
-      expect(orbe().dataset.video).toBe("oculto");
+  it("quieta enseña la imagen; en la llamada corre el video; con movimiento reducido, siempre la imagen", () => {
+    const conMovimiento = (reducido: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: reducido && q.includes("reduced-motion") }));
+    conMovimiento(false);
+    rendered = renderComponent(<OrbeAgente modo="reposo" size={180} />);
+    expect(orbe().dataset.video).toBe("oculto");
+    expect(orbe().style.width).toBe("180px");
+    expect(rendered.container.querySelector("img")?.getAttribute("src")).toBe("/media/esfera-agente.webp");
+    for (const m of ["conectando", "escuchando", "pensando", "hablando"] as ModoOrb[]) {
+      rendered.rerender(<OrbeAgente modo={m} />);
+      expect(orbe().dataset.video).toBe("visible");
     }
-    rendered.rerender(<OrbeAgente modo="reposo" />);
+    rendered.unmount();
+    conMovimiento(true);
+    rendered = renderComponent(<OrbeAgente modo="hablando" />);
     expect(rendered.container.querySelector("video")).toBeNull();
     expect(orbe().dataset.video).toBe("oculto");
-  });
-
-  it("acepta colores propios del degradado y un tamaño", () => {
-    rendered = renderComponent(<OrbeAgente modo="reposo" size={120} colores={["#111111", "#222222"]} />);
-    expect(orbe().style.width).toBe("120px");
-    expect(orbe().style.getPropertyValue("--orbe-c1")).toBe("#111111");
-    expect(orbe().style.getPropertyValue("--orbe-c2")).toBe("#222222");
+    vi.unstubAllGlobals();
   });
 
   it("deja de pintar al desmontarse (sin fugas de requestAnimationFrame)", () => {

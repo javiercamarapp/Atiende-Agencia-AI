@@ -1,8 +1,8 @@
 // Cliente de la pagina de notificaciones y su presentacion (rotulos de categoria alineados con el catalogo).
 import { describe, expect, it, vi } from "vitest";
-import { CATEGORIAS_NOTIFICACION } from "../../../packages/db/src/notificaciones/catalogo.ts";
+import { CATALOGO_NOTIFICACIONES, CATEGORIAS_NOTIFICACION } from "../../../packages/db/src/notificaciones/catalogo.ts";
 import { NotificacionesError, enlaceInternoSeguro, listarNotificaciones, marcarLeida, marcarTodasLeidas } from "../src/lib/notificaciones-client.ts";
-import { CATEGORIAS_ROTULO, SEVERIDAD_ROTULO, formatoRelativo, rotuloCategoria } from "../src/lib/notificaciones-presentacion.ts";
+import { CATEGORIAS_ROTULO, SEVERIDAD_ROTULO, accionDeEnlace, formatoRelativo, ordenarNotificaciones, rotuloCategoria } from "../src/lib/notificaciones-presentacion.ts";
 
 const filtro = { soloNoLeidas: false, categoria: null, limit: 30 } as const;
 
@@ -95,5 +95,19 @@ describe("presentacion", () => {
     expect(formatoRelativo("2026-09-29T12:00:00.000Z", ahora)).toBe("hace 2 d");
     expect(formatoRelativo("2026-09-10T12:00:00.000Z", ahora)).toMatch(/10/);
     expect(formatoRelativo("no-fecha", ahora)).toBe("");
+  });
+});
+
+describe("a dónde lleva y en qué orden", () => {
+  it("el botón nombra el destino en todo el catálogo; solo el inicio de la consola se queda en «Abrir»", () => {
+    const enlaces = [...new Set(CATALOGO_NOTIFICACIONES.map((e) => e.enlace))];
+    expect(enlaces.length).toBeGreaterThan(10);
+    expect(enlaces.filter((r) => accionDeEnlace(r) === "Abrir")).toEqual(enlaces.filter((r) => r === "/superadmin"));
+    expect(["/restaurantes/x/pedidos?pedido=1", "/restaurantes/x/conversaciones", "/restaurantes/x/conversaciones?ver=llamadas", "/superadmin/operacion?tab=salud"].map(accionDeEnlace)).toEqual(["Ver pedido", "Abrir conversación", "Ver llamadas", "Ver tarea"]);
+  });
+
+  it("lo crítico sin leer arriba; lo demás por hora, aunque una crítica ya leída sea más nueva", () => {
+    const n = (id: string, severidad: "info" | "critica", hora: number, leida = false) => ({ id, titulo: id, cuerpo: null, enlace: null, categoria: null, severidad, createdAt: new Date(hora * 3_600_000).toISOString(), readAt: leida ? "x" : null });
+    expect(ordenarNotificaciones([n("a", "info", 5), n("b", "critica", 1), n("c", "critica", 9, true), n("d", "info", 7)]).map((x) => x.id)).toEqual(["b", "c", "d", "a"]);
   });
 });

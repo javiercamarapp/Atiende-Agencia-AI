@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
-import { PageContainer, PageHeader, notify, useT, useTituloBarra } from "@atiende/ui";
+import { PageContainer, PageHeader, notify, useT, useTituloBarra, idiomaActivo } from "@atiende/ui";
 import { cuenta as textos } from "@atiende/ui/i18n/cuenta";
 import { mensajeGoogleError } from "../../lib/google-auth.ts";
 import { clienteCuenta } from "./cuenta-client.ts";
@@ -63,7 +63,7 @@ export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, ti
     const resultado = new URLSearchParams(window.location.search).get("google_link");
     if (!resultado) return;
     if (resultado === "ok") avisar(t("cuenta.googleVinculada"));
-    else avisarError(mensajeGoogleError(resultado));
+    else avisarError(mensajeGoogleError(resultado, idiomaActivo() === "en"));
     window.history.replaceState(null, "", window.location.pathname);
   }, [t]);
 

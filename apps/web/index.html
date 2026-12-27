@@ -5,30 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Atiende</title>
 
-    <!-- Hallazgo de auditoría (rubro 12/branding, MEDIO, "favicon/manifest/OG sin
-         configurar"): ninguna de las 3 piezas existía — pestaña sin ícono, sin
-         manifest (no instalable como PWA, sin theme-color en el selector de
-         apps/tareas de Android), y cualquier link a este panel compartido en
-         WhatsApp/Slack/etc. mostraba una tarjeta vacía. Íconos reales (favicon.svg,
-         recorte del glifo de docs/brand/atiende-wordmark.svg — ver el comentario de
-         cabecera de ese archivo) + manifest.json real + OG/Twitter Card mínimos. -->
+    <!-- Ícono de pestaña en SVG (símbolo del logo). iPhone y Android piden PNG para la pantalla de inicio, y WhatsApp pide PNG o JPG con
+         dirección https completa para la lámina del enlace: por eso `iconos/` y `images/marca/compartir.png` no son SVG. El dominio es el
+         mismo que `URL_PANEL` de @atiende/core-email (lo comprueba tests/enlace-compartido.spec.ts). -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="mask-icon" href="/favicon.svg" color="#1D4ED8" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/iconos/icono-180.png" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="preload" href="/fonts/urbanist-latin-wght.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#1D4ED8" />
 
-    <meta name="description" content="Atiende, agencia de AI — pedidos por WhatsApp y voz para restaurantes." />
+    <meta name="description" content="Pedidos por WhatsApp y por teléfono para restaurantes." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Atiende" />
-    <meta property="og:title" content="Atiende, agencia de AI" />
-    <meta property="og:description" content="Panel operativo de Atiende, agencia de AI — pedidos por WhatsApp y voz para restaurantes." />
-    <meta property="og:image" content="/atiende-wordmark.svg" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Atiende, agencia de AI" />
-    <meta name="twitter:description" content="Panel operativo de Atiende, agencia de AI — pedidos por WhatsApp y voz para restaurantes." />
-    <meta name="twitter:image" content="/atiende-wordmark.svg" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:url" content="https://app.useatiende.ai/" />
+    <meta property="og:title" content="Atiende, pedidos para restaurantes" />
+    <meta property="og:description" content="Pedidos por WhatsApp y por teléfono para restaurantes." />
+    <meta property="og:image" content="https://app.useatiende.ai/images/marca/compartir.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Atiende, pedidos para restaurantes" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Atiende, pedidos para restaurantes" />
+    <meta name="twitter:description" content="Pedidos por WhatsApp y por teléfono para restaurantes." />
+    <meta name="twitter:image" content="https://app.useatiende.ai/images/marca/compartir.png" />
   </head>
   <body>
     <!-- Capa de arranque: el logo que respira mientras carga la app. La suelta CapaArranque (React). -->

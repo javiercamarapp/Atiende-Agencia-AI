@@ -3,7 +3,7 @@
 // entregado a los 2 min. Sin senal, «Entregado» se guarda en el celular y se reenvia con la MISMA llave de idempotencia al volver la red.
 // Si el servidor aun no tiene la ruta (501, backend A1 sin desplegar) avisa con `onNoDisponible` y el panel cae a la vista anterior.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EstadoCargando, EstadoError, EstadoVacio, formatMoney, notify, useT } from "@atiende/ui";
+import { EstadoCargando, EstadoError, EstadoVacio, notify, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import type { EntregaChofer, HoyChoferSalida, ProblemaEntrada } from "@atiende/domain-restaurantes/operacion";
 import { RefreshCw, WifiOff } from "lucide-react";
@@ -14,11 +14,17 @@ import type { AlmacenLocal } from "../../lib/cola-entrega-offline.ts";
 import { enlaceTelefono, registrarCerrados, visiblesEnPantalla } from "../../lib/chofer-entregas.ts";
 import { etiquetaActualizado } from "../../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../../lib/use-sondeo-pedidos.ts";
+import { EfectivoQueTraes } from "./AccionesEntrega.tsx";
 import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "./AvisoPedidoNuevo.tsx";
 import { FilaEntrega, useEntregaAbierta } from "./FilaEntrega.tsx";
 import { ConfirmarEntrega } from "./ConfirmarEntrega.tsx";
 import { ReportarProblema } from "./ReportarProblema.tsx";
 import { TarjetaEntrega } from "./TarjetaEntrega.tsx";
+import { MapaParada } from "./MapaParada.tsx";
+import { usePantallaEncendida } from "./usePantallaEncendida.ts";
+import { fetchParadas, ordenarPorCercania } from "../../lib/paradas-client.ts";
+import type { Parada } from "../../lib/paradas-client.ts";
+import type { LecturaGps } from "../../lib/envio-ubicacion.ts";
 import type { AccionEnCurso } from "./TarjetaEntrega.tsx";
 
 export const SONDEO_CHOFER_MS = 15_000;
@@ -38,6 +44,10 @@ export interface MisEntregasProps {
   readonly onNoDisponible?: () => void;
   /** La primera lista respondio bien: recien entonces el contenedor cambia de la vista anterior al panel nuevo (sin parpadeo). */
   readonly onListaLista?: () => void;
+  /** Dónde va el repartidor ahora, si comparte su ubicación. */
+  readonly posicion?: LecturaGps | null;
+  /** Avisa si lleva algún pedido en camino. */
+  readonly onEnEntrega?: (enEntrega: boolean) => void;
 }
 
 type Carga = { fase: "cargando" } | { fase: "error"; mensaje: string } | { fase: "listo" };
@@ -46,7 +56,7 @@ function mensajeDe(err: unknown, porOmision: string): string {
   return err instanceof Error && err.message ? err.message : porOmision;
 }
 
-export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identidad, almacen: almacenProp, onNoDisponible, onListaLista, abrirTelefono = (enlace) => void (window.location.href = enlace) }: MisEntregasProps) {
+export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identidad, almacen: almacenProp, onNoDisponible, onListaLista, posicion = null, onEnEntrega, abrirTelefono = (enlace) => void (window.location.href = enlace) }: MisEntregasProps) {
   const t = useT(restaurantesChofer);
   const http = useMemo<typeof fetch>(() => fetchImpl ?? ((...args) => fetch(...args)), [fetchImpl]);
   const almacen = almacenProp === undefined ? almacenDelNavegador() : almacenProp;
@@ -54,6 +64,7 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   const [sinRespaldo, setSinRespaldo] = useState(false);
   const [carga, setCarga] = useState<Carga>({ fase: "cargando" });
   const [servidor, setServidor] = useState<readonly EntregaChofer[]>([]);
+  const [paradas, setParadas] = useState<readonly Parada[]>([]);
   /** Lo que el chofer acaba de cerrar aqui (entregado/problema): se conserva 2 min aunque el servidor ya no lo mande como activo. */
   const [recientes, setRecientes] = useState<ReadonlyMap<string, EntregaChofer>>(new Map());
   const [hoy, setHoy] = useState<HoyChoferSalida | null>(null);
@@ -109,8 +120,10 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   const consultar = useCallback(async () => {
     try {
       await enviarPendientes();
-      const r = await fetchEntregasChofer(http, apiBaseUrl, token, propertyId);
+      // Juntas: el orden sugerido llega con la lista y no la reacomoda después bajo el dedo.
+      const [r, puntos] = await Promise.all([fetchEntregasChofer(http, apiBaseUrl, token, propertyId), fetchParadas(http, apiBaseUrl, token, propertyId)]);
       setServidor(r.entregas);
+      if (puntos) setParadas((previas) => (JSON.stringify(previas) === JSON.stringify(puntos) ? previas : puntos));
       setCarga({ fase: "listo" });
       setUltimaOk(Date.now());
       setAhora(Date.now());
@@ -149,7 +162,7 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   }, [consultar]);
 
   // Mezcla: lo que el chofer cerro aqui manda sobre un sondeo atrasado; despues se retira lo cerrado hace mas de 2 min.
-  const lista = useMemo(() => {
+  const sinOrdenar = useMemo(() => {
     const ids = new Set(servidor.map((e) => e.id));
     const base = servidor.map((e) => recientes.get(e.id) ?? e);
     for (const [id, e] of recientes) if (!ids.has(id)) base.push(e);
@@ -158,6 +171,24 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
     const visibles = visiblesEnPantalla(conPendientes, cerradosRef.current, ahora);
     return [...visibles.filter((e) => e.estado === "en_camino"), ...visibles.filter((e) => e.estado === "por_salir"), ...visibles.filter((e) => e.estado === "entregado" || e.estado === "problema")];
   }, [servidor, recientes, pendientes, ahora]);
+
+  // Orden sugerido por cercanía de lo que va en camino. Se calcula al cambiar las paradas (no con cada lectura del GPS): la lista no baila en la mano.
+  const enCaminoIds = sinOrdenar.filter((e) => e.estado === "en_camino").map((e) => e.id).join(",");
+  const posicionRef = useRef(posicion);
+  posicionRef.current = posicion;
+  const conPosicion = posicion !== null;
+  const sugerencia = useMemo(() => {
+    const desde = conPosicion ? posicionRef.current : null;
+    return { ...ordenarPorCercania(enCaminoIds === "" ? [] : enCaminoIds.split(","), paradas, desde), desdeTi: desde !== null };
+  }, [enCaminoIds, paradas, conPosicion]);
+  const lista = useMemo(() => {
+    const porId = new Map(sinOrdenar.map((e) => [e.id, e]));
+    return [...sugerencia.ids.flatMap((id) => porId.get(id) ?? []), ...sinOrdenar.filter((e) => e.estado !== "en_camino")];
+  }, [sinOrdenar, sugerencia]);
+  const numeros = useMemo(() => new Map(sinOrdenar.filter((e) => e.estado === "en_camino" || e.estado === "por_salir").map((e) => [e.id, e.numero])), [sinOrdenar]);
+  const enEntrega = enCaminoIds !== "";
+  const pantallaEncendida = usePantallaEncendida(enEntrega);
+  useEffect(() => onEnEntrega?.(enEntrega), [enEntrega, onEnEntrega]);
 
   const hayCerradas = lista.some((e) => e.estado === "entregado" || e.estado === "problema");
   useEffect(() => {
@@ -275,9 +306,7 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
       </div>
 
       {carga.fase === "listo" && <AvisoPedidoNuevo aviso={aviso} />}
-      {hoy && hoy.efectivoPorEntregar !== null && (
-        <p className="card m-0 p-3 text-base text-foreground tabular-nums">{t("restaurantes.chofer.hoy", { n: hoy.entregasHoy, monto: formatMoney(hoy.efectivoPorEntregar) })}</p>
-      )}
+      {hoy && <EfectivoQueTraes entregas={hoy.entregasHoy} efectivo={hoy.efectivoPorEntregar} />}
       {sinConexion && (
         <p role="status" className="m-0 flex items-center gap-2 rounded-lg bg-warning-tint px-3 py-2 text-sm text-warning">
           <WifiOff className="size-4 shrink-0" aria-hidden="true" />
@@ -294,6 +323,12 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
       {carga.fase === "error" && <EstadoError mensaje={carga.mensaje} onReintentar={() => sondeo.refrescar()} />}
       {carga.fase === "listo" && lista.length === 0 && (
         <EstadoVacio imagen="moto" titulo={t("restaurantes.chofer.vacioTitulo")} mensaje={t("restaurantes.chofer.vacioTexto")} />
+      )}
+
+      {sugerencia.sugerido && (
+        <p className="m-0 text-xs text-muted-foreground" data-testid="orden-sugerido">
+          {t(sugerencia.desdeTi ? "restaurantes.chofer.orden.desdeTi" : "restaurantes.chofer.orden.desdeRestaurante")}
+        </p>
       )}
 
       {/* Lo recién cerrado (con su «Deshacer») y un pedido con problema nunca se pliegan. */}
@@ -317,6 +352,8 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
           enCurso={enCurso.get(e.id) ?? null}
           pendienteDeEnvio={pendientes.includes(e.id)}
           nuevo={aviso.nuevos.has(e.id)}
+          destino={paradas.find((p) => p.orderId === e.id)?.destino ?? null}
+          mapa={paradas.length > 0 && numeros.has(e.id) && !pendientes.includes(e.id) ? <MapaParada orderId={e.id} numero={e.numero} paradas={paradas} numeros={numeros} posicion={posicion} /> : undefined}
           onSalir={(x) => void salir(x)}
           onEntregar={setParaEntregar}
           onProblema={setParaProblema}
@@ -325,6 +362,7 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
         />
       ))}
 
+      {pantallaEncendida && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.chofer.pantallaEncendida")}</p>}
       {carga.fase === "listo" && <SonidoPedidos aviso={aviso} />}
 
       <ConfirmarEntrega entrega={paraEntregar} onCerrar={() => setParaEntregar(null)} onConfirmar={confirmarEntrega} />

@@ -45,16 +45,43 @@ interface PedidoMock {
 }
 
 let cache: Datos | null = null;
+export { datos as datosCfoSinteticos };
 function datos(): Datos {
   cache ??= JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "restaurantes-cfo.datos.json"), "utf8")) as Datos;
   return cache;
 }
 
 interface EstadoCfo {
+  /** Lo guardado con `PUT /costos` durante la prueba (la versión vigente por sucursal, mes y concepto). */
+  costos?: CostoMock[];
   nominaT3: boolean;
   config: Record<string, number | null> | null;
 }
 const estadoCfo = (estado: EstadoEscenario): EstadoCfo => estado.obtener<EstadoCfo>("rest.cfo", () => ({ nominaT3: false, config: null }));
+
+interface CostoMock {
+  readonly id: string;
+  readonly propertyId: string | null;
+  readonly mes: string;
+  readonly concepto: string;
+  readonly montoCentavos: number | null;
+  readonly pct: number | null;
+  readonly nota: string | null;
+  readonly creadoEn: string;
+}
+/** Los costos con los que se generó el estado de resultados (`costosCapturadosSinteticos`): a Pensiones le falta la nómina. */
+const COSTOS_BASE: readonly (readonly [string, number])[] = [["insumos", 30_000_000], ["nomina", 25_000_000], ["renta", 8_000_000], ["servicios", 3_000_000], ["otros", 1_000_000], ["comision_terminal", 900_000]];
+function costosMock(estado: EstadoEscenario, mesDesde: string, mesHasta: string) {
+  const alcance = datos().alcance as { readonly sucursales: readonly { readonly propertyId: string }[] };
+  const base = alcance.sucursales.flatMap((s: { propertyId: string }) =>
+    COSTOS_BASE.filter(([c]) => !(c === "nomina" && s.propertyId === ID_T3)).map(([concepto, montoCentavos]): CostoMock => ({ id: `${s.propertyId}-${concepto}`, propertyId: s.propertyId, mes: "2026-09-01", concepto, montoCentavos, pct: null, nota: null, creadoEn: "2026-09-28T15:00:00.000Z" })),
+  );
+  const propios = estadoCfo(estado).costos ?? [];
+  const clave = (c: CostoMock) => `${c.propertyId}|${c.mes}|${c.concepto}`;
+  const nuevas = new Set(propios.map(clave));
+  const costos = [...base.filter((c) => !nuevas.has(clave(c))), ...propios].filter((c) => c.mes.slice(0, 7) >= mesDesde.slice(0, 7) && c.mes.slice(0, 7) <= mesHasta.slice(0, 7));
+  return { disponible: true, costos, conceptos: ["insumos", "food_cost_objetivo_pct", "nomina", "renta", "servicios", "comision_terminal", "marketing", "mantenimiento", "otros"], sucursales: alcance.sucursales, puedeCapturarOrganizacion: true };
+}
 
 /** `sucursales=` -> clave de selección que cubren las fixtures; null si no hay respuesta preparada para esa combinación. */
 function seleccion(q: URLSearchParams): "todas" | "t1" | "t3" | "t4" | "t1t2" | null {
@@ -171,17 +198,23 @@ export const rutasRestaurantesCfo: readonly Ruta[] = [
       return { disponible: true, historial: capturada ? [{ id: "ver-1", version: 1, montoCentavos: 25_000_000, pct: null, nota: "Capturado desde el CFO", creadoPor: null, creadoEn: "2026-09-28T15:00:00.000Z", vigente: true }] : [] };
     },
   },
+  { metodo: "GET", patron: `${B}/costos`, roles: ["owner", "admin"], manejador: (p) => costosMock(p.estado, p.query.get("mesDesde") ?? "", p.query.get("mesHasta") ?? "") },
   {
     metodo: "PUT",
     patron: `${B}/costos`,
     roles: ["owner", "admin"],
     manejador: (p) => {
-      const cuerpo = (p.cuerpo ?? {}) as { costos?: Array<{ propertyId: string | null; concepto: string; montoCentavos: number | null; pct: number | null }> };
+      const cuerpo = (p.cuerpo ?? {}) as { costos?: Array<{ propertyId: string | null; mes: string; nota: string | null; concepto: string; montoCentavos: number | null; pct: number | null }> };
       const costos = cuerpo.costos ?? [];
       if (costos.length === 0) return { status: 422, cuerpo: { code: "validation_error", message: "costos debe traer de 1 a 50 renglones." } };
       if (costos.some((c) => (c.montoCentavos === null) === (c.pct === null))) return { status: 422, cuerpo: { code: "validation_error", message: "Mande exactamente uno de montoCentavos o pct." } };
       if (costos.some((c) => c.concepto === "nomina" && c.propertyId === ID_T3)) estadoCfo(p.estado).nominaT3 = true;
-      return { guardados: costos.length, ids: costos.map((_, i) => `costo-${i + 1}`), disponible: true, costos: [], conceptos: [], sucursales: [], puedeCapturarOrganizacion: true };
+      const e = estadoCfo(p.estado);
+      const ids = costos.map((_, i) => `costo-${(e.costos?.length ?? 0) + i + 1}`);
+      const nuevos = costos.map((c, i): CostoMock => ({ ...c, id: ids[i]!, creadoEn: new Date().toISOString() }));
+      const mismo = (a: CostoMock, b: CostoMock) => a.propertyId === b.propertyId && a.mes === b.mes && a.concepto === b.concepto;
+      e.costos = [...(e.costos ?? []).filter((c) => !nuevos.some((n) => mismo(n, c))), ...nuevos];
+      return { guardados: costos.length, ids, ...costosMock(p.estado, costos[0]!.mes, costos[0]!.mes) };
     },
   },
 ];

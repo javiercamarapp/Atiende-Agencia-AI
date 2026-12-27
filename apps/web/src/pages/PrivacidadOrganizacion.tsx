@@ -12,7 +12,8 @@
 // avisos persistentes y FormField/Input/NativeSelect/Textarea para los formularios.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useConfirm } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useConfirm, useT } from "@atiende/ui";
+import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import {
   DERECHO_ETIQUETA,
   ESTADO_ARCO_ETIQUETA,
@@ -78,6 +79,7 @@ export interface PrivacidadOrganizacionPageProps {
 }
 
 export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: PrivacidadOrganizacionPageProps) {
+  const t = useT(restaurantesPrivacidad);
   const base = `${apiBaseUrl.replace(/\/$/, "")}/v1/privacidad`;
   const [datos, setDatos] = useState<Resumen | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +101,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
       setProhibido(false);
     } catch (err) {
       if (err instanceof Error && /owner|admin/i.test(err.message)) setProhibido(true);
-      else setError("No se pudo cargar la privacidad de la organización.");
+      else setError(t("restaurantes.privacidad.org.error.cargar"));
     }
   }, [base, token]);
 
@@ -117,7 +119,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
       await cargar();
       return true;
     } catch (err) {
-      setAccionError(err instanceof Error ? err.message : "No se pudo completar la acción.");
+      setAccionError(err instanceof Error ? err.message : t("restaurantes.privacidad.org.error.accion"));
       return false;
     } finally {
       setOcupado(false);
@@ -127,22 +129,22 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
   /** Quitar un bloqueo legal permite que esos datos se borren: siempre se confirma. */
   async function liberar(b: { readonly id: string; readonly claseDato: string | null }) {
     const ok = await confirmar({
-      titulo: "¿Quitar este bloqueo?",
-      descripcion: `${etiquetaClase(b.claseDato)}: estos datos podrán borrarse cuando cumplan su plazo. Quítalo solo si el caso legal ya se cerró.`,
-      confirmar: "Quitar bloqueo",
+      titulo: t("restaurantes.privacidad.org.liberar.titulo"),
+      descripcion: t("restaurantes.privacidad.org.liberar.texto", { clase: etiquetaClase(b.claseDato) }),
+      confirmar: t("restaurantes.privacidad.org.liberar.confirmar"),
       tono: "danger",
     });
     if (ok) await ejecutar(() => llamarJson(fetch, `${base}/bloqueos/${b.id}/liberar`, token, { method: "POST", body: {} }));
   }
 
-  if (prohibido) return <EstadoError mensaje="Solo los dueños y administradores pueden administrar la privacidad." />;
+  if (prohibido) return <EstadoError mensaje={t("restaurantes.privacidad.org.soloGestion")} />;
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!datos) return <EstadoCargando etiqueta="Cargando privacidad…" />;
+  if (!datos) return <EstadoCargando />;
 
   const encabezado = (
     <PageHeader
-      titulo="Privacidad de la organización"
-      descripcion="Solicitudes de datos, cuánto tiempo se guardan y tu aviso de privacidad, para todas tus sucursales. Confirma los plazos con tu asesor legal."
+      titulo={t("restaurantes.privacidad.org.titulo")}
+      descripcion={t("restaurantes.privacidad.org.descripcion")}
     />
   );
 
@@ -150,7 +152,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     return (
       <PageContainer>
         {encabezado}
-        <EstadoVacio imagen="archivo" titulo="Todavía no disponible" mensaje="Esta sección todavía no está activa en tu cuenta. No se perdió ni se borró ningún dato." />
+        <EstadoVacio imagen="archivo" titulo={t("restaurantes.privacidad.org.noDisponible.titulo")} mensaje={t("restaurantes.privacidad.org.noDisponible.mensaje")} />
       </PageContainer>
     );
   }
@@ -170,7 +172,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     const texto = (dias[p.claseDato] ?? String(p.diasEfectivos)).trim();
     const n = Number(texto);
     const valido = /^\d+$/.test(texto) && n >= p.minimoDias && n <= p.maximoDias;
-    setErroresDias({ ...erroresDias, [p.claseDato]: valido ? "" : `Escribe un número entero de ${p.minimoDias} a ${p.maximoDias}.` });
+    setErroresDias({ ...erroresDias, [p.claseDato]: valido ? "" : t("restaurantes.privacidad.org.dias.error", { min: p.minimoDias, max: p.maximoDias }) });
     if (!valido) return;
     return ejecutar(() => llamarJson(fetch, `${base}/retencion/${p.claseDato}`, token, { method: "PUT", body: { dias: n } }));
   }
@@ -197,42 +199,42 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     <PageContainer>
       {encabezado}
       {notaVertical && (
-        <Callout tone="info" titulo="Qué incluye">
+        <Callout tone="info" titulo={t("restaurantes.privacidad.org.incluye")}>
           {notaVertical}
         </Callout>
       )}
       {accionError && (
-        <Callout tone="danger" titulo="No se pudo completar la acción">
+        <Callout tone="danger" titulo={t("restaurantes.privacidad.org.error.titulo")}>
           {accionError}
         </Callout>
       )}
       {bloqueosActivos.length > 0 && (
-        <Callout tone="warning" titulo="Hay datos que no se pueden borrar">
-          Mientras el bloqueo siga activo no se borra nada de ese tipo. Quítalo cuando el caso se cierre.
+        <Callout tone="warning" titulo={t("restaurantes.privacidad.org.retenidos.titulo")}>
+          {t("restaurantes.privacidad.org.retenidos.texto")}
         </Callout>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Solicitudes de datos (derechos ARCO)</CardTitle>
+          <CardTitle className="text-sm">{t("restaurantes.privacidad.org.arco.titulo")}</CardTitle>
           <CardDescription>
-            {plazos ? `Referencia: ${plazos.respuestaDias} días para responder y ${plazos.ejecucionDias} más para ejecutar (días naturales). ` : ""}
-            {vencidas > 0 ? `${vencidas} vencida${vencidas === 1 ? "" : "s"}.` : "Ninguna vencida."} Para atenderlas, abre la pestaña Privacidad.
+            {plazos ? `${t("restaurantes.privacidad.org.arco.plazos", { responder: plazos.respuestaDias, cumplir: plazos.ejecucionDias })} ` : ""}
+            {vencidas > 0 ? t("restaurantes.privacidad.org.arco.vencidas", { count: vencidas }) : t("restaurantes.privacidad.org.arco.ninguna")} {t("restaurantes.privacidad.org.arco.donde")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {arco.length === 0 ? (
-            <EstadoVacio titulo="Sin solicitudes" mensaje="Todavía ningún cliente ha pedido ver, corregir o borrar sus datos." />
+            <EstadoVacio titulo={t("restaurantes.privacidad.org.arco.vacio.titulo")} mensaje={t("restaurantes.privacidad.org.arco.vacio.mensaje")} />
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Referencia</TableHead>
-                    <TableHead>Derecho</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Recibida</TableHead>
-                    <TableHead>Plazo</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.referencia")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.derecho")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.estado")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.recibida")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.plazo")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -250,7 +252,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                   ))}
                 </TableBody>
               </Table>
-              {datos.arco && datos.arco.total > arco.length && <p className="mt-2 text-xs text-muted-foreground">Mostrando {arco.length} de {datos.arco.total} solicitudes.</p>}
+              {datos.arco && datos.arco.total > arco.length && <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.privacidad.org.arco.mostrando", { n: arco.length, total: datos.arco.total })}</p>}
             </div>
           )}
         </CardContent>
@@ -258,8 +260,8 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Cuánto tiempo se guardan los datos</CardTitle>
-          <CardDescription>Días que se guarda cada tipo de dato antes de borrarlo.</CardDescription>
+          <CardTitle className="text-sm">{t("restaurantes.privacidad.org.retencion.titulo")}</CardTitle>
+          <CardDescription>{t("restaurantes.privacidad.org.retencion.nota")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           {politicas.map((p) => {
@@ -271,21 +273,21 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                   <p className="m-0 text-sm font-medium">{etiquetaClase(p.claseDato)}</p>
                   <p className="m-0 text-xs text-muted-foreground">{p.descripcion}</p>
                   <p className="m-0 text-xs text-muted-foreground">
-                    Hoy {p.diasEfectivos} días · puedes elegir de {p.minimoDias} a {p.maximoDias} · recomendado {p.defectoDias}
+                    {t("restaurantes.privacidad.org.retencion.hoy", { hoy: p.diasEfectivos, min: p.minimoDias, max: p.maximoDias, recomendado: p.defectoDias })}
                   </p>
-                  {!editable && <p className="m-0 text-xs text-muted-foreground">Este se cambia en la pestaña Privacidad.</p>}
+                  {!editable && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.privacidad.org.retencion.enPrivacidad")}</p>}
                 </div>
                 {editable && (
                   <div className="flex flex-wrap items-end gap-2">
-                    <FormField label="Días" id={idCampo} error={erroresDias[p.claseDato] || undefined}>
+                    <FormField label={t("restaurantes.privacidad.org.dias")} id={idCampo} error={erroresDias[p.claseDato] || undefined}>
                       <Input type="number" min={p.minimoDias} max={p.maximoDias} value={dias[p.claseDato] ?? String(p.diasEfectivos)} onChange={(e) => setDias({ ...dias, [p.claseDato]: e.target.value })} className="w-28" />
                     </FormField>
                     <Button type="button" disabled={ocupado} onClick={() => void guardarPolitica(p)}>
-                      Guardar
+                      {t("restaurantes.privacidad.org.guardar")}
                     </Button>
                     {p.origen === "organizacion" && (
                       <Button type="button" variant="outline" disabled={ocupado} onClick={() => void ejecutar(() => llamarJson(fetch, `${base}/retencion/${p.claseDato}`, token, { method: "DELETE" }))}>
-                        Restablecer
+                        {t("restaurantes.privacidad.org.restablecer")}
                       </Button>
                     )}
                   </div>
@@ -298,14 +300,14 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Conservar datos por un caso legal</CardTitle>
-          <CardDescription>Mientras esté activo, esos datos no se borran. Tampoco se borran los de un cliente con una solicitud abierta.</CardDescription>
+          <CardTitle className="text-sm">{t("restaurantes.privacidad.org.bloqueo.titulo")}</CardTitle>
+          <CardDescription>{t("restaurantes.privacidad.org.bloqueo.nota")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <form onSubmit={colocarBloqueo} className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Tipo de dato">
+            <FormField label={t("restaurantes.privacidad.org.col.tipo")}>
               <NativeSelect value={claseBloqueo} onChange={(e) => setClaseBloqueo(e.target.value)}>
-                <option value="">Todos los datos</option>
+                <option value="">{t("restaurantes.privacidad.org.bloqueo.todos")}</option>
                 {politicas.map((p) => (
                   <option key={p.claseDato} value={p.claseDato}>
                     {etiquetaClase(p.claseDato)}
@@ -313,30 +315,30 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                 ))}
               </NativeSelect>
             </FormField>
-            <FormField label="Motivo (10 a 300 caracteres)" required>
-              <Textarea value={motivoBloqueo} maxLength={300} rows={2} onChange={(e) => setMotivoBloqueo(e.target.value)} placeholder="Ej. Requerimiento de autoridad en curso" />
+            <FormField label={t("restaurantes.privacidad.org.bloqueo.motivo")} required>
+              <Textarea value={motivoBloqueo} maxLength={300} rows={2} onChange={(e) => setMotivoBloqueo(e.target.value)} placeholder={t("restaurantes.privacidad.org.bloqueo.motivoEj")} />
             </FormField>
             <div className="sm:col-span-2">
               <Button type="submit" disabled={ocupado || motivoBloqueo.trim().length < 10}>
-                Bloquear borrado
+                {t("restaurantes.privacidad.org.bloqueo.crear")}
               </Button>
             </div>
           </form>
           {bloqueos.length === 0 ? (
-            <p className="m-0 text-xs text-muted-foreground">No hay bloqueos.</p>
+            <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.privacidad.org.bloqueo.vacio")}</p>
           ) : (
             <ul className="m-0 grid list-none gap-2 p-0">
               {bloqueos.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border p-3 text-sm">
                   <span>
-                    <StatusBadge tone={b.activo ? "warning" : "neutral"}>{b.activo ? "Activo" : "Liberado"}</StatusBadge> <span className="ml-2">{etiquetaClase(b.claseDato)}</span>
+                    <StatusBadge tone={b.activo ? "warning" : "neutral"}>{b.activo ? t("restaurantes.privacidad.org.bloqueo.activo") : t("restaurantes.privacidad.org.bloqueo.liberado")}</StatusBadge> <span className="ml-2">{etiquetaClase(b.claseDato)}</span>
                     <span className="block text-xs text-muted-foreground">
                       {b.motivo} · {fechaMs(b.colocadoEnMs)}
                     </span>
                   </span>
                   {b.activo && (
                     <Button type="button" variant="outline" disabled={ocupado} onClick={() => void liberar(b)}>
-                      Liberar
+                      {t("restaurantes.privacidad.org.bloqueo.liberar")}
                     </Button>
                   )}
                 </li>
@@ -348,24 +350,24 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Datos borrados</CardTitle>
-          <CardDescription>Qué se borró, cuándo y cuántos registros.</CardDescription>
+          <CardTitle className="text-sm">{t("restaurantes.privacidad.org.purga.titulo")}</CardTitle>
+          <CardDescription>{t("restaurantes.privacidad.org.purga.nota")}</CardDescription>
         </CardHeader>
         <CardContent>
           {purgas.length === 0 ? (
-            <EstadoVacio titulo="Nada borrado" mensaje="Todavía no se ha borrado ningún dato de tu cuenta." />
+            <EstadoVacio titulo={t("restaurantes.privacidad.org.purga.vacio.titulo")} mensaje={t("restaurantes.privacidad.org.purga.vacio.mensaje")} />
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Fecha</TableHead>
-                    <TableHead>Tipo de dato</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Se guardó</TableHead>
-                    <TableHead>Borrados</TableHead>
-                    <TableHead>Sin nombre</TableHead>
-                    <TableHead>Conservados</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.fecha")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.tipo")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.estado")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.guardo")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.borrados")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.sinNombre")}</TableHead>
+                    <TableHead>{t("restaurantes.privacidad.org.col.conservados")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -376,7 +378,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                       <TableCell>
                         <StatusBadge tone={PURGA_TONO[p.estado] ?? "neutral"}>{PURGA_ETIQUETA[p.estado] ?? p.estado}</StatusBadge>
                       </TableCell>
-                      <TableCell>{p.retencionDias === null ? "—" : `${p.retencionDias} días`}</TableCell>
+                      <TableCell>{p.retencionDias === null ? "—" : t("restaurantes.privacidad.org.nDias", { count: p.retencionDias })}</TableCell>
                       <TableCell>{p.filasAfectadas}</TableCell>
                       <TableCell>{p.filasAnonimizadas}</TableCell>
                       <TableCell>{p.filasProtegidas}</TableCell>
@@ -391,41 +393,41 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Aviso de privacidad</CardTitle>
+          <CardTitle className="text-sm">{t("restaurantes.privacidad.org.aviso.titulo")}</CardTitle>
           <CardDescription>
-            Para cambiar el texto, publica una versión nueva. Se guarda quién aceptó cada una.
+            {t("restaurantes.privacidad.org.aviso.nota")}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           {vigente && !vigente.aceptadoPorMi && (
             <Callout
               tone="info"
-              titulo={`Falta tu aceptación de la versión ${vigente.version}`}
+              titulo={t("restaurantes.privacidad.org.aviso.falta", { v: vigente.version })}
               accion={
                 <Button type="button" disabled={ocupado} onClick={() => void ejecutar(() => llamarJson(fetch, `${base}/avisos/${vigente.version}/aceptar`, token, { method: "POST", body: {} }))}>
-                  Aceptar versión {vigente.version}
+                  {t("restaurantes.privacidad.org.aviso.aceptar", { v: vigente.version })}
                 </Button>
               }
             >
-              Revisa el aviso vigente y acéptalo si estás de acuerdo.
+              {t("restaurantes.privacidad.org.aviso.revisa")}
             </Callout>
           )}
-          {avisos.length === 0 && <Callout tone="warning" titulo="Todavía no hay aviso de privacidad publicado">Publica el primero para que tus clientes puedan consultarlo.</Callout>}
+          {avisos.length === 0 && <Callout tone="warning" titulo={t("restaurantes.privacidad.org.aviso.vacio.titulo")}>{t("restaurantes.privacidad.org.aviso.vacio.texto")}</Callout>}
           {avisos.length > 0 && (
             <ul className="m-0 grid list-none gap-2 p-0">
               {avisos.map((a) => (
                 <li key={a.version} className="rounded-card border border-border p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">
-                      Versión {a.version} · {a.titulo}
+                      {t("restaurantes.privacidad.org.aviso.version", { v: a.version })} · {a.titulo}
                     </span>
-                    <StatusBadge tone={a.vigente ? "success" : "neutral"}>{a.vigente ? "Vigente" : "Anterior"}</StatusBadge>
+                    <StatusBadge tone={a.vigente ? "success" : "neutral"}>{a.vigente ? t("restaurantes.privacidad.org.aviso.vigente") : t("restaurantes.privacidad.org.aviso.anterior")}</StatusBadge>
                   </div>
                   <p className="m-0 mt-1 text-xs text-muted-foreground">{a.resumen}</p>
                   <p className="m-0 mt-1 text-xs text-muted-foreground">
-                    Publicada {fechaMs(a.publicadoEnMs)} · {a.aceptaciones} {a.aceptaciones === 1 ? "aceptación" : "aceptaciones"} ·{" "}
+                    {t("restaurantes.privacidad.org.aviso.publicada", { fecha: fechaMs(a.publicadoEnMs) })} · {t("restaurantes.privacidad.org.aviso.aceptaciones", { count: a.aceptaciones })} ·{" "}
                     <a href={a.url} target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">
-                      Aviso completo
+                      {t("restaurantes.privacidad.org.aviso.completo")}
                     </a>
                   </p>
                 </li>
@@ -433,18 +435,18 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
             </ul>
           )}
           <form onSubmit={publicarAviso} className="grid gap-3 border-t border-border pt-4">
-            <FormField label="Título" required>
-              <Input value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} placeholder="Aviso de privacidad" />
+            <FormField label={t("restaurantes.privacidad.org.aviso.campoTitulo")} required>
+              <Input value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} placeholder={t("restaurantes.privacidad.org.aviso.campoTituloEj")} />
             </FormField>
-            <FormField label="Resumen del aviso (10 a 2000 caracteres)" required>
-              <Textarea value={resumenAviso} maxLength={2000} rows={3} onChange={(e) => setResumenAviso(e.target.value)} placeholder="Qué datos usas, para qué y cómo ejercer los derechos ARCO." />
+            <FormField label={t("restaurantes.privacidad.org.aviso.campoResumen")} required>
+              <Textarea value={resumenAviso} maxLength={2000} rows={3} onChange={(e) => setResumenAviso(e.target.value)} placeholder={t("restaurantes.privacidad.org.aviso.campoResumenEj")} />
             </FormField>
-            <FormField label="Enlace al aviso completo (https)" required>
+            <FormField label={t("restaurantes.privacidad.org.aviso.campoEnlace")} required>
               <Input value={urlAviso} maxLength={500} onChange={(e) => setUrlAviso(e.target.value)} placeholder="https://tu-sitio.mx/aviso-de-privacidad" />
             </FormField>
             <div>
               <Button type="submit" disabled={ocupado || titulo.trim().length < 3 || resumenAviso.trim().length < 10 || !/^https:\/\/\S+$/u.test(urlAviso.trim())}>
-                Publicar nueva versión
+                {t("restaurantes.privacidad.org.aviso.publicar")}
               </Button>
             </div>
           </form>

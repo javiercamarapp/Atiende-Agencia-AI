@@ -3,9 +3,11 @@
 // promociones y los motivos de escalacion que se pueden apagar. Antes de guardar se ve el prompt resultante (solo lectura) y
 // las diferencias contra lo vigente. Cada guardado queda en un historial versionado; "volver al perfil por defecto" deja los
 // textos en blanco. Contrato: lib/agente-whatsapp-client.ts.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Bot } from "lucide-react";
-import { Button, Callout, Checkbox, EstadoCargando, EstadoError, FormField, Input, NativeSelect, Plegado, StatusBadge, Textarea, localeActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Checkbox, EstadoCargando, EstadoError, FormField, Input, NativeSelect, Plegado, StatusBadge, Textarea, useConfirm, useT } from "@atiende/ui";
+import { VistaMensaje } from "@atiende/ui/plan/VistaMensaje";
+import { useEscritorio } from "../components/operacion/useEscritorio.ts";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesAgenteWhatsapp } from "@atiende/ui/i18n/restaurantes/agenteWhatsapp";
 import {
@@ -23,6 +25,7 @@ import {
   restablecerAgente,
   vistaPreviaAgente,
 } from "../lib/agente-whatsapp-client.ts";
+import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { WidgetWhatsApp } from "../preview/WidgetWhatsApp.tsx";
 import { ConocimientoNegocio } from "../components/ConocimientoNegocio.tsx";
 import { fetchOrgMembers } from "../lib/staff-client.ts";
@@ -38,7 +41,7 @@ interface Props {
 
 function fecha(iso: string): string {
   try {
-    return new Date(iso).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+    return fechaHoraEsMx(iso);
   } catch {
     return iso;
   }
@@ -68,6 +71,9 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
   const [conflicto, setConflicto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [recarga, setRecarga] = useState(0);
+  /** Sube con cada «Probar con el agente real»: abre el chat de prueba. */
+  const [abrirPrueba, setAbrirPrueba] = useState(0);
+  const ancho = useEscritorio();
 
   const actual = datos ? (alcance === "sucursal" ? datos.sucursal : datos.organizacion) : null;
   /** Version que la pantalla vio: 0 = no habia fila; null = base sin la migracion 033. */
@@ -145,7 +151,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
 
   async function cambiarAlcance(nuevo: AlcanceAgente) {
     if (
-      JSON.stringify(form) !== JSON.stringify(formBase) &&
+      sucio &&
       !(await confirmar({
         titulo: t("restaurantes.sinGuardar.titulo"),
         descripcion: t("restaurantes.sinGuardar.texto"),
@@ -217,6 +223,24 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
   }
 
   const lim = opciones?.limites;
+  const sucio = JSON.stringify(form) !== JSON.stringify(formBase);
+  const vistaDelMensaje = (
+    <VistaMensaje
+      aria={t("restaurantes.agenteWhatsapp.vista.aria")}
+      nombre={form.agentName.trim() || defaults?.agentName || form.businessName.trim() || defaults?.businessName || t("restaurantes.agenteWhatsapp.sinNombre")}
+      detalle={form.businessName.trim() || defaults?.businessName || nombreSucursal || ""}
+      texto={pm ? form.greetingText : null}
+      sinTexto={t(pm ? "restaurantes.agenteWhatsapp.vista.sinSaludo" : "restaurantes.agenteWhatsapp.vista.saludoDelPerfil")}
+      pie={
+        <>
+          {sucio ? <span role="status" className="text-center font-semibold text-foreground">{t("restaurantes.agenteWhatsapp.vista.sinGuardar")}</span> : null}
+          <Button type="button" variant="outline" onClick={() => setAbrirPrueba((n) => n + 1)}>
+            {t("restaurantes.agenteWhatsapp.vista.probar")}
+          </Button>
+        </>
+      }
+    />
+  );
   const contador = (valor: string, max: number | undefined) => (max ? `${valor.length}/${max}` : undefined);
 
   return (
@@ -241,14 +265,21 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
               </Callout>
             )}
 
-            <div className="grid items-start gap-3 sm:grid-cols-2">
-              <FormField label={t("restaurantes.agenteWhatsapp.aplicarA")}>
+            <div className={ancho ? "grid grid-cols-[minmax(0,1fr)_300px] items-start gap-8" : "flex flex-col gap-4"}>
+            {ancho ? null : (
+              <Plegado titulo={t("restaurantes.agenteWhatsapp.vista.titulo")}>
+                <div className="flex justify-center">{vistaDelMensaje}</div>
+              </Plegado>
+            )}
+            <div className="flex min-w-0 flex-col gap-5">
+              <Grupo titulo={t("restaurantes.agenteWhatsapp.grupo.presenta")}>
+                <FormField label={t("restaurantes.agenteWhatsapp.aplicarA")}>
                 <NativeSelect value={alcance} onChange={(e) => void cambiarAlcance(e.target.value as AlcanceAgente)}>
                   <option value="organizacion">{t("restaurantes.agenteWhatsapp.todaOrganizacion")}</option>
                   <option value="sucursal">{t("restaurantes.agenteWhatsapp.soloSucursal")}</option>
                 </NativeSelect>
               </FormField>
-              <FormField label={t("restaurantes.agenteWhatsapp.perfilAgente")}>
+                <FormField label={t("restaurantes.agenteWhatsapp.perfilAgente")}>
                 <NativeSelect value={form.perfil} onChange={(e) => cambiar("perfil", e.target.value as PerfilAgente)}>
                   {(Object.keys(PERFIL_LABEL) as PerfilAgente[]).map((p) => (
                     <option key={p} value={p}>
@@ -257,13 +288,13 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                   ))}
                 </NativeSelect>
               </FormField>
-              <FormField label={t("restaurantes.agenteWhatsapp.campo.agentName")} hint={contador(form.agentName, lim?.agentName)}>
+                <FormField label={t("restaurantes.agenteWhatsapp.campo.agentName")} hint={contador(form.agentName, lim?.agentName)}>
                 <Input value={form.agentName} maxLength={lim?.agentName} placeholder={defaults?.agentName ?? t("restaurantes.agenteWhatsapp.comoSePresenta")} onChange={(e) => cambiar("agentName", e.target.value)} />
               </FormField>
-              <FormField label={t("restaurantes.agenteWhatsapp.campo.businessName")} hint={contador(form.businessName, lim?.businessName)}>
+                <FormField label={t("restaurantes.agenteWhatsapp.campo.businessName")} hint={contador(form.businessName, lim?.businessName)}>
                 <Input value={form.businessName} maxLength={lim?.businessName} placeholder={defaults?.businessName} onChange={(e) => cambiar("businessName", e.target.value)} />
               </FormField>
-              <FormField label={t("restaurantes.agenteWhatsapp.campo.toneStyle")}>
+                <FormField label={t("restaurantes.agenteWhatsapp.campo.toneStyle")}>
                 <NativeSelect value={form.toneStyle} onChange={(e) => cambiar("toneStyle", e.target.value as TonoAgente | "")}>
                   <option value="">{t("restaurantes.agenteWhatsapp.usarTonoPerfil", { tono: defaults ? TONO_LABEL[defaults.toneStyle] : "" })}</option>
                   {opciones.tonos.map((t) => (
@@ -273,31 +304,36 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                   ))}
                 </NativeSelect>
               </FormField>
-              {pm && (
-                <FormField label={t("restaurantes.agenteWhatsapp.campo.greetingText")} hint={t("restaurantes.agenteWhatsapp.saludoAyuda", { contador: contador(form.greetingText, lim?.greetingText) ?? "" })}>
-                  <Input value={form.greetingText} maxLength={lim?.greetingText} placeholder={t("restaurantes.agenteWhatsapp.saludoEjemplo")} onChange={(e) => cambiar("greetingText", e.target.value)} />
+                {pm && (
+                <FormField label={t("restaurantes.agenteWhatsapp.campo.replyDebounceSeconds")} hint={t("restaurantes.agenteWhatsapp.rafagasAyuda", { max: opciones.esperaRafagasMaxSegundos ?? 10 })}>
+                  <Input type="number" inputMode="numeric" min={0} max={opciones.esperaRafagasMaxSegundos ?? 10} step={1} value={form.replyDebounceSeconds} placeholder={t("restaurantes.agenteWhatsapp.apagada")} onChange={(e) => cambiar("replyDebounceSeconds", e.target.value)} />
                 </FormField>
-              )}
-            </div>
-
-            <div className="grid items-start gap-3 sm:grid-cols-2">
-            <FormField label={t("restaurantes.agenteWhatsapp.tiempos")} hint={t("restaurantes.agenteWhatsapp.tiemposAyuda", { contador: contador(form.deliveryTimeText, lim?.deliveryTimeText) ?? "" })}>
+                )}
+              </Grupo>
+              <Grupo titulo={t("restaurantes.agenteWhatsapp.grupo.dice")}>
+                {pm && (
+                <FormField label={t("restaurantes.agenteWhatsapp.campo.greetingText")} hint={t("restaurantes.agenteWhatsapp.saludoAyuda", { contador: contador(form.greetingText, lim?.greetingText) ?? "" })}>
+                  <Textarea rows={2} value={form.greetingText} maxLength={lim?.greetingText} placeholder={t("restaurantes.agenteWhatsapp.saludoEjemplo")} onChange={(e) => cambiar("greetingText", e.target.value)} />
+                </FormField>
+                )}
+                <FormField label={t("restaurantes.agenteWhatsapp.tiempos")} hint={t("restaurantes.agenteWhatsapp.tiemposAyuda", { contador: contador(form.deliveryTimeText, lim?.deliveryTimeText) ?? "" })}>
               <Textarea rows={2} value={form.deliveryTimeText} maxLength={lim?.deliveryTimeText} placeholder={defaults?.deliveryTimeText} onChange={(e) => cambiar("deliveryTimeText", e.target.value)} />
             </FormField>
-
-            {pm && (
-              <>
+                {pm && (
+                  <>
                 <FormField label={t("restaurantes.agenteWhatsapp.salsas")} hint={t("restaurantes.agenteWhatsapp.salsasAyuda", { contador: contador(form.salsasText, lim?.salsasText) ?? "" })}>
                   <Textarea rows={2} value={form.salsasText} maxLength={lim?.salsasText} placeholder={defaults?.salsasText ?? ""} onChange={(e) => cambiar("salsasText", e.target.value)} />
                 </FormField>
                 <FormField label={t("restaurantes.agenteWhatsapp.promos")} hint={t("restaurantes.agenteWhatsapp.promosAyuda", { contador: contador(form.promosText, lim?.promosText) ?? "" })}>
                   <Textarea rows={2} value={form.promosText} maxLength={lim?.promosText} placeholder={defaults?.promosText ?? ""} onChange={(e) => cambiar("promosText", e.target.value)} />
                 </FormField>
+                  </>
+                )}
+              </Grupo>
+              {pm && (
+                <Grupo titulo={t("restaurantes.agenteWhatsapp.grupo.persona")}>
                 <FormField label={t("restaurantes.agenteWhatsapp.campo.largeOrderText")} hint={t("restaurantes.agenteWhatsapp.umbralAyuda", { contador: contador(form.largeOrderText, lim?.largeOrderText) ?? "" })}>
                   <Textarea rows={2} value={form.largeOrderText} maxLength={lim?.largeOrderText} placeholder={defaults?.largeOrderText ?? ""} onChange={(e) => cambiar("largeOrderText", e.target.value)} />
-                </FormField>
-                <FormField label={t("restaurantes.agenteWhatsapp.campo.replyDebounceSeconds")} hint={t("restaurantes.agenteWhatsapp.rafagasAyuda", { max: opciones.esperaRafagasMaxSegundos ?? 10 })}>
-                  <Input type="number" inputMode="numeric" min={0} max={opciones.esperaRafagasMaxSegundos ?? 10} step={1} value={form.replyDebounceSeconds} placeholder={t("restaurantes.agenteWhatsapp.apagada")} onChange={(e) => cambiar("replyDebounceSeconds", e.target.value)} />
                 </FormField>
                 <fieldset className="sub grid gap-2 sm:col-span-2 sm:grid-cols-2">
                   <legend className="px-1 text-sm font-medium">{t("restaurantes.agenteWhatsapp.motivosLeyenda")}</legend>
@@ -311,8 +347,10 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                     />
                   ))}
                 </fieldset>
-              </>
-            )}
+                </Grupo>
+              )}
+            </div>
+            {ancho ? <div className="sticky top-24">{vistaDelMensaje}</div> : null}
             </div>
 
             {aviso && (
@@ -423,7 +461,16 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
       </div>
     </Plegado>
     <ConocimientoNegocio apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} canal="whatsapp" plegado />
-    {datos && <WidgetWhatsApp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} borrador={form} {...(nombreSucursal ? { nombreNegocio: nombreSucursal } : {})} />}
+    {datos && <WidgetWhatsApp abrir={abrirPrueba} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} borrador={form} {...(nombreSucursal ? { nombreNegocio: nombreSucursal } : {})} />}
     </div>
+  );
+}
+
+function Grupo({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="sec-t mb-2">{titulo}</h3>
+      <div className="grid items-start gap-3 sm:grid-cols-2">{children}</div>
+    </section>
   );
 }

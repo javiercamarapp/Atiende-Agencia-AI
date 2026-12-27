@@ -13,3 +13,5 @@ export { Toaster } from "./components/ui/sonner.js";
 export { IdiomaProvider } from "./i18n/proveedor.js";
 export { cargarIdioma } from "./i18n/mensajes/index.js";
 export { leerIdioma } from "./lib/idioma.js";
+// Idioma vigente fuera de React: lo usan los textos de error de lib/authed-fetch, que la entrada arrastra por lib/auth-client.
+export { idiomaActivo } from "./i18n/activo.js";

@@ -1,10 +1,11 @@
 // CFO-08 · «Importar reporte de SoftRestaurant»: sucursal -> tipo de reporte -> archivo (.csv o .xlsx, máx. 5 MB) -> mapeo asistido -> vista previa
 // (aceptados, rechazados y errores por renglón, sin escribir nada) -> confirmar. La importación es idempotente: el mismo archivo con el mismo mapeo responde
 // «Este archivo ya estaba cargado». Las columnas de cliente NO se suben (se excluyen en el navegador y el servidor las vuelve a rechazar).
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Upload } from "lucide-react";
 import { MAX_RENGLONES_SR } from "@atiende/domain-restaurantes/cfo";
 import type { AlcanceVista, ImportacionSrVista, TipoLayoutSr, VistaPreviaSr } from "@atiende/domain-restaurantes/cfo";
+import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
 import { Button, Callout, Checkbox, DataTable, FormDialog, FormField, Label, Selector, notify, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfoSr } from "@atiende/ui/i18n/restaurantes/cfoSr";
@@ -95,7 +96,6 @@ export function ImportarSrDialogo({ abierto, onCerrar, api, sucursales, onTermin
   const [confirmarFolio, setConfirmarFolio] = useState(false);
   /** Columnas que la ayuda de UX excluyó y la persona recuperó («Esta columna NO es de clientes»): siguen sometidas al parser de su campo. */
   const [incluidas, setIncluidas] = useState<ReadonlySet<number>>(new Set());
-  const inputRef = useRef<HTMLInputElement | null>(null);
 
   function reiniciar() {
     setArchivo(null);
@@ -106,7 +106,6 @@ export function ImportarSrDialogo({ abierto, onCerrar, api, sucursales, onTermin
     setError(null);
     setConfirmarFolio(false);
     setIncluidas(new Set());
-    if (inputRef.current) inputRef.current.value = "";
   }
 
   const encabezados = archivo ? (archivo.filas[filaEnc] ?? []) : [];
@@ -281,15 +280,14 @@ export function ImportarSrDialogo({ abierto, onCerrar, api, sucursales, onTermin
               </FormField>
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sr-archivo">{t("restaurantes.cfoSr.archivo", { mb: MB })}</Label>
-              <input
+              <Label htmlFor="sr-archivo">{t("restaurantes.cfoSr.archivo.titulo")}</Label>
+              <ZonaArchivo
                 id="sr-archivo"
-                ref={inputRef}
-                type="file"
                 accept=".csv,.txt,.tsv,.xlsx,text/csv"
-                className="block w-full text-sm text-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-canvas file:px-3 file:py-1.5 file:text-xs file:font-medium"
-                onChange={(e) => void elegirArchivo(e.target.files?.[0])}
-                disabled={trabajando}
+                alElegir={(a) => void elegirArchivo(a)}
+                elegido={archivo?.nombre ?? null}
+                deshabilitado={trabajando}
+                textos={{ invita: t("restaurantes.cfoSr.archivo.invita"), ayuda: t("restaurantes.cfoSr.archivo.ayuda", { mb: MB }), cambiar: t("restaurantes.cfoSr.archivo.cambiar") }}
               />
               {leyendo && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.cfoSr.leyendo")}</p>}
             </div>

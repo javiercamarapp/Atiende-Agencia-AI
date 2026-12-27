@@ -78,6 +78,7 @@ test.describe("restaurantes R2 botones: Cliente 360 @recorrido", () => {
     let d = dialogo(page, "Eliminar este domicilio");
     await d.getByRole("button", { name: /Cancelar|Volver/ }).click();
     await expect(d).toBeHidden();
+    await main(page).getByRole("button", { name: "Privacidad del cliente" }).click(); // lo poco usado va plegado
     await main(page).getByRole("button", { name: "Borrar sus datos" }).click();
     d = dialogo(page, "Borrar los datos de este cliente");
     await page.keyboard.press("Escape");
@@ -163,7 +164,7 @@ test.describe("restaurantes R2 botones: shell y sucursal activa @recorrido", () 
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/pedidoss`);
     await expect(page.locator("main#contenido-principal")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Volver al resumen" }).or(page.getByRole("button", { name: "Volver al resumen" }))).toBeVisible();
+    await expect(page.getByRole("link", { name: "Volver al panel" }).or(page.getByRole("button", { name: "Volver al panel" }))).toBeVisible();
     if (!esMovil(page)) await expect(page.getByTestId("barra-grupos")).toBeVisible();
     else await expect(page.getByRole("navigation", { name: "Navegación móvil" })).toBeVisible();
     vigilante.verificar();
@@ -178,7 +179,7 @@ test.describe("restaurantes R2 botones: shell y sucursal activa @recorrido", () 
     await page.keyboard.press("ArrowRight");
     await expect(lista.getByRole("tab").nth(1)).toBeFocused();
     await expect(lista.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("banner").getByRole("button", { name: "Vista previa" }).or(main(page).getByRole("button", { name: "Vista previa" })).first().click();
+    await main(page).getByRole("button", { name: "Probar llamada" }).click();
     const vista = page.getByRole("dialog").first();
     await expect(vista).toBeVisible();
     await page.keyboard.press("Escape");

@@ -15,6 +15,7 @@ import { CopilotoTemas } from "./CopilotoTemas";
 import { useIdiomaCopiloto } from "./idioma";
 import type { ChatDatosShellProps, CopilotoDirecta } from "./tipos";
 import { useCopiloto } from "./useCopiloto";
+import { conPct } from "../../lib/formato-preset";
 
 const DURACION_PANEL_MS = 480;
 /** El uso del día solo importa cuando se acerca al tope. */
@@ -265,7 +266,7 @@ export function ChatDatosShell({
 
         {!hayConversacion ? (
           <>
-            <CopilotoTemas categorias={categorias} onElegir={preguntarChip} ocupado={enviando} />
+            <CopilotoTemas categorias={categorias} directas={directas} onElegir={preguntarChip} ocupado={enviando} />
             {sugerencias.length > 0 ? (
               <div data-cop={categorias.some((c) => c.preguntas.length > 0) ? "chips-con-temas" : "chips"} className="flex flex-wrap gap-1.5 justify-center mt-4 max-w-xl">
                 {sugerencias.slice(0, 5).map((s) => (
@@ -288,7 +289,7 @@ export function ChatDatosShell({
           <div data-cop="uso" className="mt-4 w-full max-w-xs text-xs text-muted-foreground">
             <div className="flex justify-between mb-1">
               <span>{uso.etiqueta}</span>
-              <span className="tabular-nums">{Math.round(uso.pct)}%</span>
+              <span className="tabular-nums">{conPct(Math.round(uso.pct))}</span>
             </div>
             <div
               role="progressbar"

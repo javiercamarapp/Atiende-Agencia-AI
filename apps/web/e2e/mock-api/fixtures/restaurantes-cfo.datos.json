@@ -2251,6 +2251,12 @@
           },
           "cifraTexto": "$468.60",
           "comparacion": "$468.60 en compensaciones y cortesías contra $70.58 de promedio en 4 semanas (las cortesías están a precio de lista).",
+          "prueba": {
+            "actual": 46860,
+            "referencia": 7058,
+            "unidad": "centavos",
+            "contra": "normal"
+          },
           "porQueImporta": "Son reposiciones y descuentos por mala experiencia: señalan fallas de servicio o de cocina.",
           "accion": {
             "texto": "Revisa los pedidos compensados y su causa.",
@@ -2276,6 +2282,12 @@
           },
           "cifraTexto": "$286.20",
           "comparacion": "$286.20 en compensaciones y cortesías contra $3.15 de promedio en 4 semanas (las cortesías están a precio de lista).",
+          "prueba": {
+            "actual": 28620,
+            "referencia": 315,
+            "unidad": "centavos",
+            "contra": "normal"
+          },
           "porQueImporta": "Son reposiciones y descuentos por mala experiencia: señalan fallas de servicio o de cocina.",
           "accion": {
             "texto": "Revisa los pedidos compensados y su causa.",
@@ -2301,6 +2313,12 @@
           },
           "cifraTexto": "8.2 %",
           "comparacion": "Su límite es 8 %; $861.60 descontados sobre $10,456.00 de venta bruta.",
+          "prueba": {
+            "actual": 8.2,
+            "referencia": 8,
+            "unidad": "pct",
+            "contra": "limite"
+          },
           "porQueImporta": "El descuento sale directo de su margen; fuera de rango suele indicar promociones mal configuradas o abuso de códigos.",
           "accion": {
             "texto": "Revisa las promociones y los códigos aplicados.",
@@ -2349,6 +2367,12 @@
           },
           "cifraTexto": "94.9 %",
           "comparacion": "Tasa de captura de 94.9 % (mínimo esperado 95 %), con 7 pendientes de captura manual.",
+          "prueba": {
+            "actual": 94.9,
+            "referencia": 95,
+            "unidad": "pct",
+            "contra": "minimo"
+          },
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
             "texto": "Captura las comandas pendientes en SoftRestaurant.",
@@ -2373,6 +2397,12 @@
           },
           "cifraTexto": "87.5 %",
           "comparacion": "Tasa de captura de 87.5 % (mínimo esperado 95 %), con 3 pendientes de captura manual.",
+          "prueba": {
+            "actual": 87.5,
+            "referencia": 95,
+            "unidad": "pct",
+            "contra": "minimo"
+          },
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
             "texto": "Captura las comandas pendientes en SoftRestaurant.",
@@ -2421,6 +2451,12 @@
           },
           "cifraTexto": "62 min",
           "comparacion": "La promesa es 50 min y el límite de alerta 60 min.",
+          "prueba": {
+            "actual": 62,
+            "referencia": 60,
+            "unidad": "minutos",
+            "contra": "limite"
+          },
           "porQueImporta": "Las entregas tardías enfrían la comida, generan cancelaciones y quejas.",
           "accion": {
             "texto": "Revisa tiempos por hora y repartidor.",
@@ -3752,6 +3788,12 @@
           },
           "cifraTexto": "94.9 %",
           "comparacion": "Tasa de captura de 94.9 % (mínimo esperado 95 %), con 7 pendientes de captura manual.",
+          "prueba": {
+            "actual": 94.9,
+            "referencia": 95,
+            "unidad": "pct",
+            "contra": "minimo"
+          },
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
             "texto": "Captura las comandas pendientes en SoftRestaurant.",
@@ -4414,6 +4456,12 @@
           },
           "cifraTexto": "$468.60",
           "comparacion": "$468.60 en compensaciones y cortesías contra $70.58 de promedio en 4 semanas (las cortesías están a precio de lista).",
+          "prueba": {
+            "actual": 46860,
+            "referencia": 7058,
+            "unidad": "centavos",
+            "contra": "normal"
+          },
           "porQueImporta": "Son reposiciones y descuentos por mala experiencia: señalan fallas de servicio o de cocina.",
           "accion": {
             "texto": "Revisa los pedidos compensados y su causa.",
@@ -4439,6 +4487,12 @@
           },
           "cifraTexto": "8.2 %",
           "comparacion": "Su límite es 8 %; $861.60 descontados sobre $10,456.00 de venta bruta.",
+          "prueba": {
+            "actual": 8.2,
+            "referencia": 8,
+            "unidad": "pct",
+            "contra": "limite"
+          },
           "porQueImporta": "El descuento sale directo de su margen; fuera de rango suele indicar promociones mal configuradas o abuso de códigos.",
           "accion": {
             "texto": "Revisa las promociones y los códigos aplicados.",
@@ -6780,518 +6834,518 @@
         {
           "dow": 1,
           "hora": 0,
-          "pedidos": 126,
-          "netaCentavos": 3407100
+          "pedidos": 6,
+          "netaCentavos": 160200
         },
         {
           "dow": 1,
           "hora": 12,
-          "pedidos": 137,
-          "netaCentavos": 3673620
+          "pedidos": 7,
+          "netaCentavos": 162000
         },
         {
           "dow": 1,
           "hora": 13,
-          "pedidos": 129,
-          "netaCentavos": 3416820
+          "pedidos": 11,
+          "netaCentavos": 314300
         },
         {
           "dow": 1,
           "hora": 14,
-          "pedidos": 127,
-          "netaCentavos": 3314100
+          "pedidos": 7,
+          "netaCentavos": 161400
         },
         {
           "dow": 1,
           "hora": 15,
-          "pedidos": 122,
-          "netaCentavos": 3172140
+          "pedidos": 5,
+          "netaCentavos": 98700
         },
         {
           "dow": 1,
           "hora": 17,
-          "pedidos": 140,
-          "netaCentavos": 3929490
+          "pedidos": 13,
+          "netaCentavos": 375200
         },
         {
           "dow": 1,
           "hora": 18,
-          "pedidos": 118,
-          "netaCentavos": 3144450
+          "pedidos": 10,
+          "netaCentavos": 200300
         },
         {
           "dow": 1,
           "hora": 19,
-          "pedidos": 144,
-          "netaCentavos": 3922230
+          "pedidos": 7,
+          "netaCentavos": 201600
         },
         {
           "dow": 1,
           "hora": 20,
-          "pedidos": 141,
-          "netaCentavos": 3872820
+          "pedidos": 11,
+          "netaCentavos": 328400
         },
         {
           "dow": 1,
           "hora": 21,
-          "pedidos": 154,
-          "netaCentavos": 4206660
+          "pedidos": 9,
+          "netaCentavos": 272000
         },
         {
           "dow": 1,
           "hora": 22,
-          "pedidos": 136,
-          "netaCentavos": 3620730
+          "pedidos": 5,
+          "netaCentavos": 123700
         },
         {
           "dow": 1,
           "hora": 23,
-          "pedidos": 124,
-          "netaCentavos": 3364800
+          "pedidos": 4,
+          "netaCentavos": 91800
         },
         {
           "dow": 2,
           "hora": 0,
-          "pedidos": 129,
-          "netaCentavos": 3411465
+          "pedidos": 5,
+          "netaCentavos": 168100
         },
         {
           "dow": 2,
           "hora": 12,
-          "pedidos": 138,
-          "netaCentavos": 3625885
+          "pedidos": 8,
+          "netaCentavos": 177500
         },
         {
           "dow": 2,
           "hora": 13,
-          "pedidos": 153,
-          "netaCentavos": 4269510
+          "pedidos": 13,
+          "netaCentavos": 349900
         },
         {
           "dow": 2,
           "hora": 14,
-          "pedidos": 141,
-          "netaCentavos": 3739750
+          "pedidos": 8,
+          "netaCentavos": 219400
         },
         {
           "dow": 2,
           "hora": 15,
-          "pedidos": 130,
-          "netaCentavos": 3516580
+          "pedidos": 9,
+          "netaCentavos": 192000
         },
         {
           "dow": 2,
           "hora": 17,
-          "pedidos": 155,
-          "netaCentavos": 3827200
+          "pedidos": 11,
+          "netaCentavos": 286700
         },
         {
           "dow": 2,
           "hora": 18,
-          "pedidos": 150,
-          "netaCentavos": 3959100
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 2,
           "hora": 19,
-          "pedidos": 134,
-          "netaCentavos": 3642510
+          "pedidos": 13,
+          "netaCentavos": 333700
         },
         {
           "dow": 2,
           "hora": 20,
-          "pedidos": 153,
-          "netaCentavos": 4193780
+          "pedidos": 6,
+          "netaCentavos": 150000
         },
         {
           "dow": 2,
           "hora": 21,
-          "pedidos": 144,
-          "netaCentavos": 3724700
+          "pedidos": 6,
+          "netaCentavos": 153600
         },
         {
           "dow": 2,
           "hora": 22,
-          "pedidos": 115,
-          "netaCentavos": 3300050
+          "pedidos": 8,
+          "netaCentavos": 323200
         },
         {
           "dow": 2,
           "hora": 23,
-          "pedidos": 141,
-          "netaCentavos": 3912600
+          "pedidos": 12,
+          "netaCentavos": 320480
         },
         {
           "dow": 3,
           "hora": 0,
-          "pedidos": 152,
-          "netaCentavos": 4603650
+          "pedidos": 11,
+          "netaCentavos": 405600
         },
         {
           "dow": 3,
           "hora": 12,
-          "pedidos": 150,
-          "netaCentavos": 4440935
+          "pedidos": 15,
+          "netaCentavos": 370650
         },
         {
           "dow": 3,
           "hora": 13,
-          "pedidos": 171,
-          "netaCentavos": 4699255
+          "pedidos": 7,
+          "netaCentavos": 263300
         },
         {
           "dow": 3,
           "hora": 14,
-          "pedidos": 136,
-          "netaCentavos": 4034760
+          "pedidos": 4,
+          "netaCentavos": 133600
         },
         {
           "dow": 3,
           "hora": 15,
-          "pedidos": 147,
-          "netaCentavos": 4319495
+          "pedidos": 7,
+          "netaCentavos": 160500
         },
         {
           "dow": 3,
           "hora": 17,
-          "pedidos": 144,
-          "netaCentavos": 4119720
+          "pedidos": 13,
+          "netaCentavos": 448100
         },
         {
           "dow": 3,
           "hora": 18,
-          "pedidos": 147,
-          "netaCentavos": 4359300
+          "pedidos": 7,
+          "netaCentavos": 159700
         },
         {
           "dow": 3,
           "hora": 19,
-          "pedidos": 152,
-          "netaCentavos": 4716400
+          "pedidos": 10,
+          "netaCentavos": 336100
         },
         {
           "dow": 3,
           "hora": 20,
-          "pedidos": 158,
-          "netaCentavos": 4211220
+          "pedidos": 13,
+          "netaCentavos": 353580
         },
         {
           "dow": 3,
           "hora": 21,
-          "pedidos": 149,
-          "netaCentavos": 4323655
+          "pedidos": 5,
+          "netaCentavos": 192900
         },
         {
           "dow": 3,
           "hora": 22,
-          "pedidos": 144,
-          "netaCentavos": 4337490
+          "pedidos": 7,
+          "netaCentavos": 184500
         },
         {
           "dow": 3,
           "hora": 23,
-          "pedidos": 156,
-          "netaCentavos": 4353270
+          "pedidos": 4,
+          "netaCentavos": 126300
         },
         {
           "dow": 4,
           "hora": 0,
-          "pedidos": 150,
-          "netaCentavos": 4226640
+          "pedidos": 9,
+          "netaCentavos": 270700
         },
         {
           "dow": 4,
           "hora": 12,
-          "pedidos": 167,
-          "netaCentavos": 4939785
+          "pedidos": 9,
+          "netaCentavos": 308800
         },
         {
           "dow": 4,
           "hora": 13,
-          "pedidos": 152,
-          "netaCentavos": 4211605
+          "pedidos": 5,
+          "netaCentavos": 180900
         },
         {
           "dow": 4,
           "hora": 14,
-          "pedidos": 127,
-          "netaCentavos": 4005510
+          "pedidos": 10,
+          "netaCentavos": 316000
         },
         {
           "dow": 4,
           "hora": 15,
-          "pedidos": 155,
-          "netaCentavos": 4468665
+          "pedidos": 13,
+          "netaCentavos": 404800
         },
         {
           "dow": 4,
           "hora": 17,
-          "pedidos": 160,
-          "netaCentavos": 4693300
+          "pedidos": 10,
+          "netaCentavos": 296500
         },
         {
           "dow": 4,
           "hora": 18,
-          "pedidos": 175,
-          "netaCentavos": 5299675
+          "pedidos": 17,
+          "netaCentavos": 478980
         },
         {
           "dow": 4,
           "hora": 19,
-          "pedidos": 153,
-          "netaCentavos": 4439125
+          "pedidos": 11,
+          "netaCentavos": 321000
         },
         {
           "dow": 4,
           "hora": 20,
-          "pedidos": 176,
-          "netaCentavos": 5131100
+          "pedidos": 10,
+          "netaCentavos": 207000
         },
         {
           "dow": 4,
           "hora": 21,
-          "pedidos": 169,
-          "netaCentavos": 4795000
+          "pedidos": 6,
+          "netaCentavos": 127965
         },
         {
           "dow": 4,
           "hora": 22,
-          "pedidos": 174,
-          "netaCentavos": 5093905
+          "pedidos": 12,
+          "netaCentavos": 343400
         },
         {
           "dow": 4,
           "hora": 23,
-          "pedidos": 155,
-          "netaCentavos": 4521580
+          "pedidos": 8,
+          "netaCentavos": 243700
         },
         {
           "dow": 5,
           "hora": 0,
-          "pedidos": 179,
-          "netaCentavos": 5106000
+          "pedidos": 12,
+          "netaCentavos": 297000
         },
         {
           "dow": 5,
           "hora": 12,
-          "pedidos": 172,
-          "netaCentavos": 5355655
+          "pedidos": 8,
+          "netaCentavos": 237600
         },
         {
           "dow": 5,
           "hora": 13,
-          "pedidos": 178,
-          "netaCentavos": 5218540
+          "pedidos": 13,
+          "netaCentavos": 388100
         },
         {
           "dow": 5,
           "hora": 14,
-          "pedidos": 183,
-          "netaCentavos": 5267730
+          "pedidos": 15,
+          "netaCentavos": 475800
         },
         {
           "dow": 5,
           "hora": 15,
-          "pedidos": 183,
-          "netaCentavos": 5374905
+          "pedidos": 9,
+          "netaCentavos": 242440
         },
         {
           "dow": 5,
           "hora": 17,
-          "pedidos": 176,
-          "netaCentavos": 4913830
+          "pedidos": 11,
+          "netaCentavos": 364900
         },
         {
           "dow": 5,
           "hora": 18,
-          "pedidos": 176,
-          "netaCentavos": 5250275
+          "pedidos": 8,
+          "netaCentavos": 251500
         },
         {
           "dow": 5,
           "hora": 19,
-          "pedidos": 206,
-          "netaCentavos": 5780200
+          "pedidos": 16,
+          "netaCentavos": 443210
         },
         {
           "dow": 5,
           "hora": 20,
-          "pedidos": 180,
-          "netaCentavos": 5338640
+          "pedidos": 8,
+          "netaCentavos": 225800
         },
         {
           "dow": 5,
           "hora": 21,
-          "pedidos": 175,
-          "netaCentavos": 4971830
+          "pedidos": 10,
+          "netaCentavos": 226900
         },
         {
           "dow": 5,
           "hora": 22,
-          "pedidos": 168,
-          "netaCentavos": 4988325
+          "pedidos": 6,
+          "netaCentavos": 167400
         },
         {
           "dow": 5,
           "hora": 23,
-          "pedidos": 192,
-          "netaCentavos": 5691410
+          "pedidos": 13,
+          "netaCentavos": 317500
         },
         {
           "dow": 6,
           "hora": 0,
-          "pedidos": 66,
-          "netaCentavos": 1762310
+          "pedidos": 7,
+          "netaCentavos": 228700
         },
         {
           "dow": 6,
           "hora": 12,
-          "pedidos": 58,
-          "netaCentavos": 1665385
+          "pedidos": 2,
+          "netaCentavos": 58285
         },
         {
           "dow": 6,
           "hora": 13,
-          "pedidos": 283,
-          "netaCentavos": 8203030
+          "pedidos": 16,
+          "netaCentavos": 450890
         },
         {
           "dow": 6,
           "hora": 14,
-          "pedidos": 257,
-          "netaCentavos": 7560790
+          "pedidos": 19,
+          "netaCentavos": 500700
         },
         {
           "dow": 6,
           "hora": 15,
-          "pedidos": 259,
-          "netaCentavos": 7486485
+          "pedidos": 14,
+          "netaCentavos": 376200
         },
         {
           "dow": 6,
           "hora": 16,
-          "pedidos": 189,
-          "netaCentavos": 5422780
+          "pedidos": 15,
+          "netaCentavos": 470900
         },
         {
           "dow": 6,
           "hora": 17,
-          "pedidos": 46,
-          "netaCentavos": 1363000
+          "pedidos": 3,
+          "netaCentavos": 129700
         },
         {
           "dow": 6,
           "hora": 18,
-          "pedidos": 234,
-          "netaCentavos": 6396000
+          "pedidos": 13,
+          "netaCentavos": 386200
         },
         {
           "dow": 6,
           "hora": 19,
-          "pedidos": 257,
-          "netaCentavos": 7565490
+          "pedidos": 14,
+          "netaCentavos": 396300
         },
         {
           "dow": 6,
           "hora": 20,
-          "pedidos": 247,
-          "netaCentavos": 7206380
+          "pedidos": 21,
+          "netaCentavos": 644100
         },
         {
           "dow": 6,
           "hora": 21,
-          "pedidos": 258,
-          "netaCentavos": 7303070
+          "pedidos": 13,
+          "netaCentavos": 348000
         },
         {
           "dow": 6,
           "hora": 22,
-          "pedidos": 235,
-          "netaCentavos": 6714560
+          "pedidos": 11,
+          "netaCentavos": 287400
         },
         {
           "dow": 6,
           "hora": 23,
-          "pedidos": 53,
-          "netaCentavos": 1545700
+          "pedidos": 2,
+          "netaCentavos": 43800
         },
         {
           "dow": 7,
           "hora": 0,
-          "pedidos": 65,
-          "netaCentavos": 1818180
+          "pedidos": 5,
+          "netaCentavos": 154100
         },
         {
           "dow": 7,
           "hora": 12,
-          "pedidos": 87,
-          "netaCentavos": 2272980
+          "pedidos": 3,
+          "netaCentavos": 87800
         },
         {
           "dow": 7,
           "hora": 13,
-          "pedidos": 277,
-          "netaCentavos": 7922390
+          "pedidos": 15,
+          "netaCentavos": 496600
         },
         {
           "dow": 7,
           "hora": 14,
-          "pedidos": 236,
-          "netaCentavos": 6931720
+          "pedidos": 12,
+          "netaCentavos": 357100
         },
         {
           "dow": 7,
           "hora": 15,
-          "pedidos": 266,
-          "netaCentavos": 7102740
+          "pedidos": 17,
+          "netaCentavos": 473700
         },
         {
           "dow": 7,
           "hora": 16,
-          "pedidos": 196,
-          "netaCentavos": 5823400
+          "pedidos": 7,
+          "netaCentavos": 215500
         },
         {
           "dow": 7,
           "hora": 17,
-          "pedidos": 70,
-          "netaCentavos": 1999100
+          "pedidos": 4,
+          "netaCentavos": 120600
         },
         {
           "dow": 7,
           "hora": 18,
-          "pedidos": 248,
-          "netaCentavos": 7366460
+          "pedidos": 17,
+          "netaCentavos": 488240
         },
         {
           "dow": 7,
           "hora": 19,
-          "pedidos": 264,
-          "netaCentavos": 7767200
+          "pedidos": 16,
+          "netaCentavos": 411100
         },
         {
           "dow": 7,
           "hora": 20,
-          "pedidos": 242,
-          "netaCentavos": 6935360
+          "pedidos": 19,
+          "netaCentavos": 487960
         },
         {
           "dow": 7,
           "hora": 21,
-          "pedidos": 247,
-          "netaCentavos": 7039425
+          "pedidos": 11,
+          "netaCentavos": 288000
         },
         {
           "dow": 7,
           "hora": 22,
-          "pedidos": 257,
-          "netaCentavos": 7552935
+          "pedidos": 10,
+          "netaCentavos": 339200
         },
         {
           "dow": 7,
           "hora": 23,
-          "pedidos": 62,
-          "netaCentavos": 1826700
+          "pedidos": 4,
+          "netaCentavos": 126200
         }
       ],
       "formaPago": [
@@ -7800,518 +7854,452 @@
         {
           "dow": 1,
           "hora": 0,
-          "pedidos": 34,
-          "netaCentavos": 937900
+          "pedidos": 4,
+          "netaCentavos": 106200
         },
         {
           "dow": 1,
           "hora": 12,
-          "pedidos": 31,
-          "netaCentavos": 815290
+          "pedidos": 2,
+          "netaCentavos": 45600
         },
         {
           "dow": 1,
           "hora": 13,
-          "pedidos": 28,
-          "netaCentavos": 857400
+          "pedidos": 2,
+          "netaCentavos": 56400
         },
         {
           "dow": 1,
           "hora": 14,
-          "pedidos": 30,
-          "netaCentavos": 796100
-        },
-        {
-          "dow": 1,
-          "hora": 15,
-          "pedidos": 25,
-          "netaCentavos": 716800
+          "pedidos": 1,
+          "netaCentavos": 12600
         },
         {
           "dow": 1,
           "hora": 17,
-          "pedidos": 43,
-          "netaCentavos": 1211410
+          "pedidos": 2,
+          "netaCentavos": 62400
         },
         {
           "dow": 1,
           "hora": 18,
-          "pedidos": 30,
-          "netaCentavos": 769300
+          "pedidos": 2,
+          "netaCentavos": 37100
         },
         {
           "dow": 1,
           "hora": 19,
-          "pedidos": 40,
-          "netaCentavos": 1190300
+          "pedidos": 3,
+          "netaCentavos": 93600
         },
         {
           "dow": 1,
           "hora": 20,
-          "pedidos": 35,
-          "netaCentavos": 949600
+          "pedidos": 4,
+          "netaCentavos": 112100
         },
         {
           "dow": 1,
           "hora": 21,
-          "pedidos": 40,
-          "netaCentavos": 1062100
+          "pedidos": 5,
+          "netaCentavos": 160700
         },
         {
           "dow": 1,
           "hora": 22,
-          "pedidos": 36,
-          "netaCentavos": 956180
-        },
-        {
-          "dow": 1,
-          "hora": 23,
-          "pedidos": 30,
-          "netaCentavos": 759100
+          "pedidos": 1,
+          "netaCentavos": 28300
         },
         {
           "dow": 2,
           "hora": 0,
-          "pedidos": 29,
-          "netaCentavos": 933700
+          "pedidos": 3,
+          "netaCentavos": 94900
         },
         {
           "dow": 2,
           "hora": 12,
-          "pedidos": 37,
-          "netaCentavos": 886700
+          "pedidos": 2,
+          "netaCentavos": 22800
         },
         {
           "dow": 2,
           "hora": 13,
-          "pedidos": 38,
-          "netaCentavos": 1054955
+          "pedidos": 1,
+          "netaCentavos": 31200
         },
         {
           "dow": 2,
           "hora": 14,
-          "pedidos": 32,
-          "netaCentavos": 782700
+          "pedidos": 3,
+          "netaCentavos": 110400
         },
         {
           "dow": 2,
           "hora": 15,
-          "pedidos": 34,
-          "netaCentavos": 884800
+          "pedidos": 2,
+          "netaCentavos": 50400
         },
         {
           "dow": 2,
           "hora": 17,
-          "pedidos": 40,
-          "netaCentavos": 1094800
+          "pedidos": 3,
+          "netaCentavos": 101300
         },
         {
           "dow": 2,
           "hora": 18,
-          "pedidos": 31,
-          "netaCentavos": 807400
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 2,
           "hora": 19,
-          "pedidos": 37,
-          "netaCentavos": 945210
+          "pedidos": 2,
+          "netaCentavos": 43100
         },
         {
           "dow": 2,
           "hora": 20,
-          "pedidos": 32,
-          "netaCentavos": 859800
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 2,
           "hora": 21,
-          "pedidos": 35,
-          "netaCentavos": 899700
+          "pedidos": 3,
+          "netaCentavos": 72600
         },
         {
           "dow": 2,
           "hora": 22,
-          "pedidos": 28,
-          "netaCentavos": 776300
+          "pedidos": 3,
+          "netaCentavos": 153400
         },
         {
           "dow": 2,
           "hora": 23,
-          "pedidos": 33,
-          "netaCentavos": 940100
+          "pedidos": 1,
+          "netaCentavos": 21000
         },
         {
           "dow": 3,
           "hora": 0,
-          "pedidos": 35,
-          "netaCentavos": 1078000
+          "pedidos": 1,
+          "netaCentavos": 43800
         },
         {
           "dow": 3,
           "hora": 12,
-          "pedidos": 36,
-          "netaCentavos": 1124100
+          "pedidos": 4,
+          "netaCentavos": 106800
         },
         {
           "dow": 3,
           "hora": 13,
-          "pedidos": 40,
-          "netaCentavos": 1084735
-        },
-        {
-          "dow": 3,
-          "hora": 14,
-          "pedidos": 23,
-          "netaCentavos": 690600
+          "pedidos": 2,
+          "netaCentavos": 96900
         },
         {
           "dow": 3,
           "hora": 15,
-          "pedidos": 38,
-          "netaCentavos": 1194100
+          "pedidos": 1,
+          "netaCentavos": 22800
         },
         {
           "dow": 3,
           "hora": 17,
-          "pedidos": 43,
-          "netaCentavos": 1219000
+          "pedidos": 6,
+          "netaCentavos": 184600
         },
         {
           "dow": 3,
           "hora": 18,
-          "pedidos": 49,
-          "netaCentavos": 1399700
+          "pedidos": 3,
+          "netaCentavos": 64800
         },
         {
           "dow": 3,
           "hora": 19,
-          "pedidos": 34,
-          "netaCentavos": 1040300
-        },
-        {
-          "dow": 3,
-          "hora": 20,
-          "pedidos": 38,
-          "netaCentavos": 1118300
-        },
-        {
-          "dow": 3,
-          "hora": 21,
-          "pedidos": 41,
-          "netaCentavos": 1212050
+          "pedidos": 3,
+          "netaCentavos": 92600
         },
         {
           "dow": 3,
           "hora": 22,
-          "pedidos": 38,
-          "netaCentavos": 1135800
+          "pedidos": 1,
+          "netaCentavos": 37800
         },
         {
           "dow": 3,
           "hora": 23,
-          "pedidos": 34,
-          "netaCentavos": 933000
-        },
-        {
-          "dow": 4,
-          "hora": 0,
-          "pedidos": 41,
-          "netaCentavos": 973820
+          "pedidos": 1,
+          "netaCentavos": 27000
         },
         {
           "dow": 4,
           "hora": 12,
-          "pedidos": 40,
-          "netaCentavos": 1129785
+          "pedidos": 2,
+          "netaCentavos": 48000
         },
         {
           "dow": 4,
           "hora": 13,
-          "pedidos": 40,
-          "netaCentavos": 1200205
+          "pedidos": 3,
+          "netaCentavos": 138200
         },
         {
           "dow": 4,
           "hora": 14,
-          "pedidos": 23,
-          "netaCentavos": 740500
+          "pedidos": 4,
+          "netaCentavos": 138400
         },
         {
           "dow": 4,
           "hora": 15,
-          "pedidos": 35,
-          "netaCentavos": 1012500
+          "pedidos": 5,
+          "netaCentavos": 168200
         },
         {
           "dow": 4,
           "hora": 17,
-          "pedidos": 51,
-          "netaCentavos": 1485480
+          "pedidos": 2,
+          "netaCentavos": 59500
         },
         {
           "dow": 4,
           "hora": 18,
-          "pedidos": 40,
-          "netaCentavos": 1255100
+          "pedidos": 3,
+          "netaCentavos": 93100
         },
         {
           "dow": 4,
           "hora": 19,
-          "pedidos": 35,
-          "netaCentavos": 954515
+          "pedidos": 2,
+          "netaCentavos": 46200
         },
         {
           "dow": 4,
           "hora": 20,
-          "pedidos": 52,
-          "netaCentavos": 1532700
+          "pedidos": 3,
+          "netaCentavos": 86900
         },
         {
           "dow": 4,
           "hora": 21,
-          "pedidos": 42,
-          "netaCentavos": 1336455
+          "pedidos": 2,
+          "netaCentavos": 41400
         },
         {
           "dow": 4,
           "hora": 22,
-          "pedidos": 46,
-          "netaCentavos": 1381410
+          "pedidos": 1,
+          "netaCentavos": 33600
         },
         {
           "dow": 4,
           "hora": 23,
-          "pedidos": 33,
-          "netaCentavos": 1031400
+          "pedidos": 2,
+          "netaCentavos": 86900
         },
         {
           "dow": 5,
           "hora": 0,
-          "pedidos": 39,
-          "netaCentavos": 1183000
+          "pedidos": 5,
+          "netaCentavos": 138600
         },
         {
           "dow": 5,
           "hora": 12,
-          "pedidos": 49,
-          "netaCentavos": 1517595
-        },
-        {
-          "dow": 5,
-          "hora": 13,
-          "pedidos": 41,
-          "netaCentavos": 1215950
+          "pedidos": 3,
+          "netaCentavos": 95800
         },
         {
           "dow": 5,
           "hora": 14,
-          "pedidos": 50,
-          "netaCentavos": 1437300
+          "pedidos": 4,
+          "netaCentavos": 132300
         },
         {
           "dow": 5,
           "hora": 15,
-          "pedidos": 42,
-          "netaCentavos": 1307200
+          "pedidos": 3,
+          "netaCentavos": 72500
         },
         {
           "dow": 5,
           "hora": 17,
-          "pedidos": 42,
-          "netaCentavos": 1174800
+          "pedidos": 3,
+          "netaCentavos": 91100
         },
         {
           "dow": 5,
           "hora": 18,
-          "pedidos": 46,
-          "netaCentavos": 1453190
+          "pedidos": 2,
+          "netaCentavos": 71600
         },
         {
           "dow": 5,
           "hora": 19,
-          "pedidos": 43,
-          "netaCentavos": 1172700
+          "pedidos": 3,
+          "netaCentavos": 79200
         },
         {
           "dow": 5,
           "hora": 20,
-          "pedidos": 42,
-          "netaCentavos": 1247520
+          "pedidos": 1,
+          "netaCentavos": 31200
         },
         {
           "dow": 5,
           "hora": 21,
-          "pedidos": 55,
-          "netaCentavos": 1698130
+          "pedidos": 3,
+          "netaCentavos": 96000
         },
         {
           "dow": 5,
           "hora": 22,
-          "pedidos": 42,
-          "netaCentavos": 1207535
+          "pedidos": 2,
+          "netaCentavos": 56400
         },
         {
           "dow": 5,
           "hora": 23,
-          "pedidos": 49,
-          "netaCentavos": 1471260
+          "pedidos": 3,
+          "netaCentavos": 93600
         },
         {
           "dow": 6,
           "hora": 0,
-          "pedidos": 16,
-          "netaCentavos": 436400
-        },
-        {
-          "dow": 6,
-          "hora": 12,
-          "pedidos": 17,
-          "netaCentavos": 501900
+          "pedidos": 1,
+          "netaCentavos": 22800
         },
         {
           "dow": 6,
           "hora": 13,
-          "pedidos": 78,
-          "netaCentavos": 2251320
+          "pedidos": 4,
+          "netaCentavos": 121400
         },
         {
           "dow": 6,
           "hora": 14,
-          "pedidos": 71,
-          "netaCentavos": 2087480
+          "pedidos": 4,
+          "netaCentavos": 106800
         },
         {
           "dow": 6,
           "hora": 15,
-          "pedidos": 52,
-          "netaCentavos": 1496010
+          "pedidos": 2,
+          "netaCentavos": 49800
         },
         {
           "dow": 6,
           "hora": 16,
-          "pedidos": 52,
-          "netaCentavos": 1319030
-        },
-        {
-          "dow": 6,
-          "hora": 17,
-          "pedidos": 10,
-          "netaCentavos": 264800
+          "pedidos": 3,
+          "netaCentavos": 66600
         },
         {
           "dow": 6,
           "hora": 18,
-          "pedidos": 52,
-          "netaCentavos": 1410900
+          "pedidos": 6,
+          "netaCentavos": 173200
         },
         {
           "dow": 6,
           "hora": 19,
-          "pedidos": 74,
-          "netaCentavos": 2196610
+          "pedidos": 4,
+          "netaCentavos": 129300
         },
         {
           "dow": 6,
           "hora": 20,
-          "pedidos": 60,
-          "netaCentavos": 1775800
+          "pedidos": 5,
+          "netaCentavos": 131600
         },
         {
           "dow": 6,
           "hora": 21,
-          "pedidos": 67,
-          "netaCentavos": 1831680
+          "pedidos": 4,
+          "netaCentavos": 125200
         },
         {
           "dow": 6,
           "hora": 22,
-          "pedidos": 56,
-          "netaCentavos": 1556500
+          "pedidos": 4,
+          "netaCentavos": 87600
         },
         {
           "dow": 6,
           "hora": 23,
-          "pedidos": 17,
-          "netaCentavos": 540600
+          "pedidos": 1,
+          "netaCentavos": 12600
         },
         {
           "dow": 7,
           "hora": 0,
-          "pedidos": 18,
-          "netaCentavos": 485890
-        },
-        {
-          "dow": 7,
-          "hora": 12,
-          "pedidos": 21,
-          "netaCentavos": 480500
+          "pedidos": 3,
+          "netaCentavos": 91100
         },
         {
           "dow": 7,
           "hora": 13,
-          "pedidos": 67,
-          "netaCentavos": 2002800
+          "pedidos": 2,
+          "netaCentavos": 69700
         },
         {
           "dow": 7,
           "hora": 14,
-          "pedidos": 53,
-          "netaCentavos": 1516100
+          "pedidos": 2,
+          "netaCentavos": 61500
         },
         {
           "dow": 7,
           "hora": 15,
-          "pedidos": 59,
-          "netaCentavos": 1626270
+          "pedidos": 4,
+          "netaCentavos": 122900
         },
         {
           "dow": 7,
           "hora": 16,
-          "pedidos": 43,
-          "netaCentavos": 1365600
-        },
-        {
-          "dow": 7,
-          "hora": 17,
-          "pedidos": 16,
-          "netaCentavos": 460000
+          "pedidos": 1,
+          "netaCentavos": 43300
         },
         {
           "dow": 7,
           "hora": 18,
-          "pedidos": 66,
-          "netaCentavos": 2024120
+          "pedidos": 4,
+          "netaCentavos": 85800
         },
         {
           "dow": 7,
           "hora": 19,
-          "pedidos": 68,
-          "netaCentavos": 2006290
+          "pedidos": 5,
+          "netaCentavos": 122400
         },
         {
           "dow": 7,
           "hora": 20,
-          "pedidos": 63,
-          "netaCentavos": 1789070
+          "pedidos": 2,
+          "netaCentavos": 42960
         },
         {
           "dow": 7,
           "hora": 21,
-          "pedidos": 60,
-          "netaCentavos": 1812650
+          "pedidos": 3,
+          "netaCentavos": 96000
         },
         {
           "dow": 7,
           "hora": 22,
-          "pedidos": 73,
-          "netaCentavos": 2020800
+          "pedidos": 2,
+          "netaCentavos": 88500
         },
         {
           "dow": 7,
           "hora": 23,
-          "pedidos": 16,
-          "netaCentavos": 441500
+          "pedidos": 3,
+          "netaCentavos": 92600
         }
       ],
       "formaPago": [
@@ -8819,519 +8807,381 @@
       "heatmap": [
         {
           "dow": 1,
-          "hora": 0,
-          "pedidos": 21,
-          "netaCentavos": 572000
-        },
-        {
-          "dow": 1,
           "hora": 12,
-          "pedidos": 19,
-          "netaCentavos": 478900
+          "pedidos": 1,
+          "netaCentavos": 31200
         },
         {
           "dow": 1,
           "hora": 13,
-          "pedidos": 17,
-          "netaCentavos": 402620
-        },
-        {
-          "dow": 1,
-          "hora": 14,
-          "pedidos": 12,
-          "netaCentavos": 332100
+          "pedidos": 1,
+          "netaCentavos": 27000
         },
         {
           "dow": 1,
           "hora": 15,
-          "pedidos": 13,
-          "netaCentavos": 384700
+          "pedidos": 1,
+          "netaCentavos": 21900
         },
         {
           "dow": 1,
           "hora": 17,
-          "pedidos": 24,
-          "netaCentavos": 635900
-        },
-        {
-          "dow": 1,
-          "hora": 18,
-          "pedidos": 12,
-          "netaCentavos": 347000
-        },
-        {
-          "dow": 1,
-          "hora": 19,
-          "pedidos": 21,
-          "netaCentavos": 536100
+          "pedidos": 3,
+          "netaCentavos": 100200
         },
         {
           "dow": 1,
           "hora": 20,
-          "pedidos": 16,
-          "netaCentavos": 451240
+          "pedidos": 2,
+          "netaCentavos": 50700
         },
         {
           "dow": 1,
           "hora": 21,
-          "pedidos": 28,
-          "netaCentavos": 820100
+          "pedidos": 2,
+          "netaCentavos": 62400
         },
         {
           "dow": 1,
           "hora": 22,
-          "pedidos": 16,
-          "netaCentavos": 434500
+          "pedidos": 2,
+          "netaCentavos": 49800
         },
         {
           "dow": 1,
           "hora": 23,
-          "pedidos": 18,
-          "netaCentavos": 554900
+          "pedidos": 1,
+          "netaCentavos": 22800
         },
         {
           "dow": 2,
           "hora": 0,
-          "pedidos": 19,
-          "netaCentavos": 433300
+          "pedidos": 2,
+          "netaCentavos": 73200
         },
         {
           "dow": 2,
           "hora": 12,
-          "pedidos": 16,
-          "netaCentavos": 440500
+          "pedidos": 2,
+          "netaCentavos": 43200
         },
         {
           "dow": 2,
           "hora": 13,
-          "pedidos": 27,
-          "netaCentavos": 702200
+          "pedidos": 3,
+          "netaCentavos": 76800
         },
         {
           "dow": 2,
           "hora": 14,
-          "pedidos": 23,
-          "netaCentavos": 667300
-        },
-        {
-          "dow": 2,
-          "hora": 15,
-          "pedidos": 18,
-          "netaCentavos": 471180
+          "pedidos": 1,
+          "netaCentavos": 22100
         },
         {
           "dow": 2,
           "hora": 17,
-          "pedidos": 23,
-          "netaCentavos": 551100
-        },
-        {
-          "dow": 2,
-          "hora": 18,
-          "pedidos": 19,
-          "netaCentavos": 586600
+          "pedidos": 2,
+          "netaCentavos": 39600
         },
         {
           "dow": 2,
           "hora": 19,
-          "pedidos": 18,
-          "netaCentavos": 521000
-        },
-        {
-          "dow": 2,
-          "hora": 20,
-          "pedidos": 17,
-          "netaCentavos": 464700
-        },
-        {
-          "dow": 2,
-          "hora": 21,
-          "pedidos": 22,
-          "netaCentavos": 601800
+          "pedidos": 2,
+          "netaCentavos": 46200
         },
         {
           "dow": 2,
           "hora": 22,
-          "pedidos": 12,
-          "netaCentavos": 359400
+          "pedidos": 1,
+          "netaCentavos": 23700
         },
         {
           "dow": 2,
           "hora": 23,
-          "pedidos": 18,
-          "netaCentavos": 524900
+          "pedidos": 3,
+          "netaCentavos": 107100
         },
         {
           "dow": 3,
           "hora": 0,
-          "pedidos": 22,
-          "netaCentavos": 663000
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 3,
           "hora": 12,
-          "pedidos": 21,
-          "netaCentavos": 496400
-        },
-        {
-          "dow": 3,
-          "hora": 13,
-          "pedidos": 22,
-          "netaCentavos": 556900
+          "pedidos": 1,
+          "netaCentavos": 18600
         },
         {
           "dow": 3,
           "hora": 14,
-          "pedidos": 23,
-          "netaCentavos": 686200
-        },
-        {
-          "dow": 3,
-          "hora": 15,
-          "pedidos": 21,
-          "netaCentavos": 653210
+          "pedidos": 1,
+          "netaCentavos": 28300
         },
         {
           "dow": 3,
           "hora": 17,
-          "pedidos": 14,
-          "netaCentavos": 369400
+          "pedidos": 2,
+          "netaCentavos": 50400
         },
         {
           "dow": 3,
           "hora": 18,
-          "pedidos": 19,
-          "netaCentavos": 526000
+          "pedidos": 3,
+          "netaCentavos": 63700
         },
         {
           "dow": 3,
           "hora": 19,
-          "pedidos": 16,
-          "netaCentavos": 550400
+          "pedidos": 2,
+          "netaCentavos": 48000
         },
         {
           "dow": 3,
           "hora": 20,
-          "pedidos": 21,
-          "netaCentavos": 533000
+          "pedidos": 2,
+          "netaCentavos": 37200
         },
         {
           "dow": 3,
           "hora": 21,
-          "pedidos": 18,
-          "netaCentavos": 545100
+          "pedidos": 1,
+          "netaCentavos": 35400
         },
         {
           "dow": 3,
           "hora": 22,
-          "pedidos": 23,
-          "netaCentavos": 621760
-        },
-        {
-          "dow": 3,
-          "hora": 23,
-          "pedidos": 22,
-          "netaCentavos": 586100
+          "pedidos": 2,
+          "netaCentavos": 28700
         },
         {
           "dow": 4,
           "hora": 0,
-          "pedidos": 24,
-          "netaCentavos": 749700
+          "pedidos": 2,
+          "netaCentavos": 48000
         },
         {
           "dow": 4,
           "hora": 12,
-          "pedidos": 21,
-          "netaCentavos": 633900
-        },
-        {
-          "dow": 4,
-          "hora": 13,
-          "pedidos": 21,
-          "netaCentavos": 544700
+          "pedidos": 2,
+          "netaCentavos": 62400
         },
         {
           "dow": 4,
           "hora": 14,
-          "pedidos": 25,
-          "netaCentavos": 721300
+          "pedidos": 2,
+          "netaCentavos": 60600
         },
         {
           "dow": 4,
           "hora": 15,
-          "pedidos": 16,
-          "netaCentavos": 521000
+          "pedidos": 2,
+          "netaCentavos": 49800
         },
         {
           "dow": 4,
           "hora": 17,
-          "pedidos": 18,
-          "netaCentavos": 606000
+          "pedidos": 2,
+          "netaCentavos": 60600
         },
         {
           "dow": 4,
           "hora": 18,
-          "pedidos": 11,
-          "netaCentavos": 357580
+          "pedidos": 2,
+          "netaCentavos": 81600
         },
         {
           "dow": 4,
           "hora": 19,
-          "pedidos": 20,
-          "netaCentavos": 527300
+          "pedidos": 1,
+          "netaCentavos": 63200
         },
         {
           "dow": 4,
           "hora": 20,
-          "pedidos": 18,
-          "netaCentavos": 498100
+          "pedidos": 1,
+          "netaCentavos": 35400
         },
         {
           "dow": 4,
           "hora": 21,
-          "pedidos": 29,
-          "netaCentavos": 785700
+          "pedidos": 1,
+          "netaCentavos": 8400
         },
         {
           "dow": 4,
           "hora": 22,
-          "pedidos": 30,
-          "netaCentavos": 847300
+          "pedidos": 1,
+          "netaCentavos": 21000
         },
         {
           "dow": 4,
           "hora": 23,
-          "pedidos": 27,
-          "netaCentavos": 748890
+          "pedidos": 2,
+          "netaCentavos": 69000
         },
         {
           "dow": 5,
           "hora": 0,
-          "pedidos": 30,
-          "netaCentavos": 862600
+          "pedidos": 2,
+          "netaCentavos": 27000
         },
         {
           "dow": 5,
           "hora": 12,
-          "pedidos": 23,
-          "netaCentavos": 702160
+          "pedidos": 2,
+          "netaCentavos": 65700
         },
         {
           "dow": 5,
           "hora": 13,
-          "pedidos": 21,
-          "netaCentavos": 525900
-        },
-        {
-          "dow": 5,
-          "hora": 14,
-          "pedidos": 25,
-          "netaCentavos": 747400
+          "pedidos": 3,
+          "netaCentavos": 58800
         },
         {
           "dow": 5,
           "hora": 15,
-          "pedidos": 28,
-          "netaCentavos": 741000
+          "pedidos": 1,
+          "netaCentavos": 30500
         },
         {
           "dow": 5,
           "hora": 17,
-          "pedidos": 22,
-          "netaCentavos": 534600
+          "pedidos": 1,
+          "netaCentavos": 43800
         },
         {
           "dow": 5,
           "hora": 18,
-          "pedidos": 22,
-          "netaCentavos": 655600
+          "pedidos": 1,
+          "netaCentavos": 22800
         },
         {
           "dow": 5,
           "hora": 19,
-          "pedidos": 31,
-          "netaCentavos": 974480
-        },
-        {
-          "dow": 5,
-          "hora": 20,
-          "pedidos": 21,
-          "netaCentavos": 653500
-        },
-        {
-          "dow": 5,
-          "hora": 21,
-          "pedidos": 24,
-          "netaCentavos": 558100
-        },
-        {
-          "dow": 5,
-          "hora": 22,
-          "pedidos": 21,
-          "netaCentavos": 664030
-        },
-        {
-          "dow": 5,
-          "hora": 23,
-          "pedidos": 28,
-          "netaCentavos": 944200
-        },
-        {
-          "dow": 6,
-          "hora": 0,
-          "pedidos": 9,
-          "netaCentavos": 194610
-        },
-        {
-          "dow": 6,
-          "hora": 12,
-          "pedidos": 7,
-          "netaCentavos": 235100
-        },
-        {
-          "dow": 6,
-          "hora": 13,
-          "pedidos": 37,
-          "netaCentavos": 1079100
-        },
-        {
-          "dow": 6,
-          "hora": 14,
-          "pedidos": 37,
-          "netaCentavos": 1114220
-        },
-        {
-          "dow": 6,
-          "hora": 15,
-          "pedidos": 38,
-          "netaCentavos": 933900
-        },
-        {
-          "dow": 6,
-          "hora": 16,
-          "pedidos": 20,
-          "netaCentavos": 568600
-        },
-        {
-          "dow": 6,
-          "hora": 17,
-          "pedidos": 8,
-          "netaCentavos": 286200
-        },
-        {
-          "dow": 6,
-          "hora": 18,
-          "pedidos": 33,
-          "netaCentavos": 945060
-        },
-        {
-          "dow": 6,
-          "hora": 19,
-          "pedidos": 38,
-          "netaCentavos": 1064000
-        },
-        {
-          "dow": 6,
-          "hora": 20,
-          "pedidos": 32,
-          "netaCentavos": 864500
-        },
-        {
-          "dow": 6,
-          "hora": 21,
-          "pedidos": 32,
-          "netaCentavos": 912100
-        },
-        {
-          "dow": 6,
-          "hora": 22,
-          "pedidos": 32,
-          "netaCentavos": 907900
-        },
-        {
-          "dow": 6,
-          "hora": 23,
-          "pedidos": 10,
-          "netaCentavos": 237600
-        },
-        {
-          "dow": 7,
-          "hora": 0,
           "pedidos": 4,
-          "netaCentavos": 130200
+          "netaCentavos": 112980
         },
         {
-          "dow": 7,
-          "hora": 12,
-          "pedidos": 9,
-          "netaCentavos": 170100
+          "dow": 5,
+          "hora": 20,
+          "pedidos": 2,
+          "netaCentavos": 59000
+        },
+        {
+          "dow": 5,
+          "hora": 21,
+          "pedidos": 2,
+          "netaCentavos": 39600
+        },
+        {
+          "dow": 6,
+          "hora": 13,
+          "pedidos": 1,
+          "netaCentavos": 27000
+        },
+        {
+          "dow": 6,
+          "hora": 14,
+          "pedidos": 5,
+          "netaCentavos": 109000
+        },
+        {
+          "dow": 6,
+          "hora": 15,
+          "pedidos": 2,
+          "netaCentavos": 27000
+        },
+        {
+          "dow": 6,
+          "hora": 16,
+          "pedidos": 1,
+          "netaCentavos": 39600
+        },
+        {
+          "dow": 6,
+          "hora": 17,
+          "pedidos": 1,
+          "netaCentavos": 34500
+        },
+        {
+          "dow": 6,
+          "hora": 18,
+          "pedidos": 3,
+          "netaCentavos": 84200
+        },
+        {
+          "dow": 6,
+          "hora": 19,
+          "pedidos": 1,
+          "netaCentavos": 8400
+        },
+        {
+          "dow": 6,
+          "hora": 20,
+          "pedidos": 2,
+          "netaCentavos": 33000
+        },
+        {
+          "dow": 6,
+          "hora": 21,
+          "pedidos": 3,
+          "netaCentavos": 75900
+        },
+        {
+          "dow": 6,
+          "hora": 23,
+          "pedidos": 1,
+          "netaCentavos": 31200
         },
         {
           "dow": 7,
           "hora": 13,
-          "pedidos": 47,
-          "netaCentavos": 1220490
+          "pedidos": 3,
+          "netaCentavos": 86900
         },
         {
           "dow": 7,
           "hora": 14,
-          "pedidos": 34,
-          "netaCentavos": 1053300
+          "pedidos": 5,
+          "netaCentavos": 147200
         },
         {
           "dow": 7,
           "hora": 15,
-          "pedidos": 33,
-          "netaCentavos": 859800
-        },
-        {
-          "dow": 7,
-          "hora": 16,
-          "pedidos": 30,
-          "netaCentavos": 840000
+          "pedidos": 3,
+          "netaCentavos": 104400
         },
         {
           "dow": 7,
           "hora": 17,
-          "pedidos": 8,
-          "netaCentavos": 235600
+          "pedidos": 1,
+          "netaCentavos": 41400
         },
         {
           "dow": 7,
           "hora": 18,
-          "pedidos": 36,
-          "netaCentavos": 1059050
-        },
-        {
-          "dow": 7,
-          "hora": 19,
-          "pedidos": 37,
-          "netaCentavos": 1174780
+          "pedidos": 3,
+          "netaCentavos": 94200
         },
         {
           "dow": 7,
           "hora": 20,
-          "pedidos": 26,
-          "netaCentavos": 805900
+          "pedidos": 1,
+          "netaCentavos": 27000
         },
         {
           "dow": 7,
           "hora": 21,
-          "pedidos": 42,
-          "netaCentavos": 1102700
+          "pedidos": 1,
+          "netaCentavos": 29400
         },
         {
           "dow": 7,
           "hora": 22,
-          "pedidos": 31,
-          "netaCentavos": 983000
-        },
-        {
-          "dow": 7,
-          "hora": 23,
-          "pedidos": 6,
-          "netaCentavos": 163000
+          "pedidos": 1,
+          "netaCentavos": 30500
         }
       ],
       "formaPago": [
@@ -9823,507 +9673,183 @@
       "heatmap": [
         {
           "dow": 1,
-          "hora": 0,
-          "pedidos": 2,
-          "netaCentavos": 58200
-        },
-        {
-          "dow": 1,
           "hora": 12,
-          "pedidos": 5,
-          "netaCentavos": 127500
-        },
-        {
-          "dow": 1,
-          "hora": 13,
-          "pedidos": 7,
-          "netaCentavos": 116400
-        },
-        {
-          "dow": 1,
-          "hora": 14,
-          "pedidos": 4,
-          "netaCentavos": 91800
-        },
-        {
-          "dow": 1,
-          "hora": 15,
-          "pedidos": 4,
-          "netaCentavos": 86100
-        },
-        {
-          "dow": 1,
-          "hora": 17,
-          "pedidos": 10,
-          "netaCentavos": 202200
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 1,
           "hora": 18,
-          "pedidos": 5,
-          "netaCentavos": 88700
+          "pedidos": 1,
+          "netaCentavos": 11900
         },
         {
           "dow": 1,
           "hora": 19,
-          "pedidos": 5,
-          "netaCentavos": 97200
-        },
-        {
-          "dow": 1,
-          "hora": 20,
-          "pedidos": 8,
-          "netaCentavos": 128610
-        },
-        {
-          "dow": 1,
-          "hora": 21,
-          "pedidos": 7,
-          "netaCentavos": 175200
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 1,
           "hora": 22,
-          "pedidos": 6,
-          "netaCentavos": 129000
+          "pedidos": 1,
+          "netaCentavos": 22800
         },
         {
-          "dow": 1,
+          "dow": 2,
+          "hora": 13,
+          "pedidos": 2,
+          "netaCentavos": 60600
+        },
+        {
+          "dow": 2,
+          "hora": 17,
+          "pedidos": 1,
+          "netaCentavos": 16800
+        },
+        {
+          "dow": 2,
           "hora": 23,
           "pedidos": 2,
           "netaCentavos": 56600
         },
         {
-          "dow": 2,
+          "dow": 3,
           "hora": 0,
-          "pedidos": 6,
-          "netaCentavos": 143300
+          "pedidos": 1,
+          "netaCentavos": 35400
         },
         {
-          "dow": 2,
-          "hora": 12,
-          "pedidos": 5,
-          "netaCentavos": 94380
+          "dow": 3,
+          "hora": 17,
+          "pedidos": 1,
+          "netaCentavos": 18600
         },
         {
-          "dow": 2,
-          "hora": 13,
-          "pedidos": 7,
-          "netaCentavos": 187300
-        },
-        {
-          "dow": 2,
-          "hora": 14,
+          "dow": 3,
+          "hora": 19,
           "pedidos": 2,
+          "netaCentavos": 90200
+        },
+        {
+          "dow": 3,
+          "hora": 20,
+          "pedidos": 1,
+          "netaCentavos": 39100
+        },
+        {
+          "dow": 4,
+          "hora": 0,
+          "pedidos": 1,
+          "netaCentavos": 31200
+        },
+        {
+          "dow": 4,
+          "hora": 12,
+          "pedidos": 2,
+          "netaCentavos": 88900
+        },
+        {
+          "dow": 4,
+          "hora": 20,
+          "pedidos": 1,
+          "netaCentavos": 12600
+        },
+        {
+          "dow": 4,
+          "hora": 22,
+          "pedidos": 1,
+          "netaCentavos": 37800
+        },
+        {
+          "dow": 5,
+          "hora": 14,
+          "pedidos": 1,
+          "netaCentavos": 27000
+        },
+        {
+          "dow": 5,
+          "hora": 15,
+          "pedidos": 1,
+          "netaCentavos": 12240
+        },
+        {
+          "dow": 5,
+          "hora": 18,
+          "pedidos": 2,
+          "netaCentavos": 63500
+        },
+        {
+          "dow": 5,
+          "hora": 19,
+          "pedidos": 1,
           "netaCentavos": 39600
         },
         {
-          "dow": 2,
-          "hora": 15,
-          "pedidos": 10,
-          "netaCentavos": 192700
-        },
-        {
-          "dow": 2,
-          "hora": 17,
-          "pedidos": 3,
-          "netaCentavos": 48000
-        },
-        {
-          "dow": 2,
-          "hora": 18,
-          "pedidos": 7,
-          "netaCentavos": 163700
-        },
-        {
-          "dow": 2,
-          "hora": 19,
-          "pedidos": 6,
-          "netaCentavos": 126100
-        },
-        {
-          "dow": 2,
-          "hora": 20,
-          "pedidos": 3,
-          "netaCentavos": 86100
-        },
-        {
-          "dow": 2,
-          "hora": 21,
-          "pedidos": 7,
-          "netaCentavos": 133800
-        },
-        {
-          "dow": 2,
-          "hora": 22,
-          "pedidos": 4,
-          "netaCentavos": 83100
-        },
-        {
-          "dow": 2,
-          "hora": 23,
-          "pedidos": 9,
-          "netaCentavos": 191000
-        },
-        {
-          "dow": 3,
-          "hora": 0,
-          "pedidos": 8,
-          "netaCentavos": 240200
-        },
-        {
-          "dow": 3,
-          "hora": 12,
-          "pedidos": 5,
-          "netaCentavos": 135700
-        },
-        {
-          "dow": 3,
-          "hora": 13,
-          "pedidos": 7,
-          "netaCentavos": 159000
-        },
-        {
-          "dow": 3,
-          "hora": 14,
-          "pedidos": 4,
-          "netaCentavos": 96000
-        },
-        {
-          "dow": 3,
-          "hora": 15,
-          "pedidos": 3,
-          "netaCentavos": 97800
-        },
-        {
-          "dow": 3,
-          "hora": 17,
-          "pedidos": 5,
-          "netaCentavos": 125400
-        },
-        {
-          "dow": 3,
-          "hora": 18,
-          "pedidos": 6,
-          "netaCentavos": 201600
-        },
-        {
-          "dow": 3,
-          "hora": 19,
-          "pedidos": 7,
-          "netaCentavos": 257300
-        },
-        {
-          "dow": 3,
-          "hora": 20,
-          "pedidos": 7,
-          "netaCentavos": 157900
-        },
-        {
-          "dow": 3,
-          "hora": 21,
-          "pedidos": 6,
-          "netaCentavos": 142890
-        },
-        {
-          "dow": 3,
-          "hora": 22,
-          "pedidos": 8,
-          "netaCentavos": 291900
-        },
-        {
-          "dow": 3,
-          "hora": 23,
-          "pedidos": 4,
-          "netaCentavos": 118160
-        },
-        {
-          "dow": 4,
-          "hora": 0,
-          "pedidos": 4,
-          "netaCentavos": 118100
-        },
-        {
-          "dow": 4,
-          "hora": 12,
-          "pedidos": 9,
-          "netaCentavos": 308300
-        },
-        {
-          "dow": 4,
-          "hora": 13,
-          "pedidos": 10,
-          "netaCentavos": 257900
-        },
-        {
-          "dow": 4,
-          "hora": 14,
-          "pedidos": 5,
-          "netaCentavos": 127400
-        },
-        {
-          "dow": 4,
-          "hora": 15,
-          "pedidos": 11,
-          "netaCentavos": 307440
-        },
-        {
-          "dow": 4,
-          "hora": 17,
-          "pedidos": 4,
-          "netaCentavos": 134600
-        },
-        {
-          "dow": 4,
-          "hora": 18,
-          "pedidos": 10,
-          "netaCentavos": 262350
-        },
-        {
-          "dow": 4,
-          "hora": 19,
-          "pedidos": 4,
-          "netaCentavos": 144200
-        },
-        {
-          "dow": 4,
-          "hora": 20,
-          "pedidos": 4,
-          "netaCentavos": 108600
-        },
-        {
-          "dow": 4,
-          "hora": 21,
-          "pedidos": 7,
-          "netaCentavos": 184600
-        },
-        {
-          "dow": 4,
-          "hora": 22,
-          "pedidos": 6,
-          "netaCentavos": 139200
-        },
-        {
-          "dow": 4,
-          "hora": 23,
-          "pedidos": 9,
-          "netaCentavos": 238700
-        },
-        {
-          "dow": 5,
-          "hora": 0,
-          "pedidos": 10,
-          "netaCentavos": 282600
-        },
-        {
-          "dow": 5,
-          "hora": 12,
-          "pedidos": 6,
-          "netaCentavos": 176900
-        },
-        {
-          "dow": 5,
-          "hora": 13,
-          "pedidos": 4,
-          "netaCentavos": 134500
-        },
-        {
-          "dow": 5,
-          "hora": 14,
-          "pedidos": 6,
-          "netaCentavos": 147700
-        },
-        {
-          "dow": 5,
-          "hora": 15,
-          "pedidos": 8,
-          "netaCentavos": 215540
-        },
-        {
-          "dow": 5,
-          "hora": 17,
-          "pedidos": 9,
-          "netaCentavos": 265810
-        },
-        {
-          "dow": 5,
-          "hora": 18,
-          "pedidos": 11,
-          "netaCentavos": 291900
-        },
-        {
-          "dow": 5,
-          "hora": 19,
-          "pedidos": 9,
-          "netaCentavos": 271700
-        },
-        {
           "dow": 5,
           "hora": 20,
-          "pedidos": 11,
-          "netaCentavos": 274680
-        },
-        {
-          "dow": 5,
-          "hora": 21,
-          "pedidos": 6,
-          "netaCentavos": 165300
-        },
-        {
-          "dow": 5,
-          "hora": 22,
-          "pedidos": 7,
-          "netaCentavos": 186800
-        },
-        {
-          "dow": 5,
-          "hora": 23,
-          "pedidos": 8,
-          "netaCentavos": 227300
-        },
-        {
-          "dow": 6,
-          "hora": 12,
-          "pedidos": 2,
-          "netaCentavos": 69900
-        },
-        {
-          "dow": 6,
-          "hora": 13,
-          "pedidos": 13,
-          "netaCentavos": 421000
-        },
-        {
-          "dow": 6,
-          "hora": 14,
-          "pedidos": 8,
-          "netaCentavos": 226800
-        },
-        {
-          "dow": 6,
-          "hora": 15,
-          "pedidos": 12,
-          "netaCentavos": 312900
-        },
-        {
-          "dow": 6,
-          "hora": 16,
-          "pedidos": 9,
-          "netaCentavos": 262500
-        },
-        {
-          "dow": 6,
-          "hora": 18,
-          "pedidos": 8,
-          "netaCentavos": 204300
-        },
-        {
-          "dow": 6,
-          "hora": 19,
-          "pedidos": 12,
-          "netaCentavos": 348900
-        },
-        {
-          "dow": 6,
-          "hora": 20,
-          "pedidos": 9,
-          "netaCentavos": 218300
-        },
-        {
-          "dow": 6,
-          "hora": 21,
-          "pedidos": 11,
-          "netaCentavos": 296000
-        },
-        {
-          "dow": 6,
-          "hora": 22,
-          "pedidos": 14,
-          "netaCentavos": 385600
-        },
-        {
-          "dow": 6,
-          "hora": 23,
-          "pedidos": 3,
-          "netaCentavos": 89400
-        },
-        {
-          "dow": 7,
-          "hora": 0,
-          "pedidos": 6,
-          "netaCentavos": 181440
-        },
-        {
-          "dow": 7,
-          "hora": 12,
           "pedidos": 1,
-          "netaCentavos": 32000
+          "netaCentavos": 22800
         },
         {
-          "dow": 7,
-          "hora": 13,
-          "pedidos": 13,
-          "netaCentavos": 406900
+          "dow": 5,
+          "hora": 22,
+          "pedidos": 1,
+          "netaCentavos": 25200
         },
         {
-          "dow": 7,
+          "dow": 6,
           "hora": 14,
-          "pedidos": 8,
-          "netaCentavos": 281300
+          "pedidos": 1,
+          "netaCentavos": 35400
+        },
+        {
+          "dow": 6,
+          "hora": 15,
+          "pedidos": 1,
+          "netaCentavos": 14400
+        },
+        {
+          "dow": 6,
+          "hora": 19,
+          "pedidos": 1,
+          "netaCentavos": 16800
+        },
+        {
+          "dow": 6,
+          "hora": 20,
+          "pedidos": 1,
+          "netaCentavos": 18600
+        },
+        {
+          "dow": 7,
+          "hora": 0,
+          "pedidos": 1,
+          "netaCentavos": 33600
         },
         {
           "dow": 7,
           "hora": 15,
-          "pedidos": 8,
-          "netaCentavos": 191400
+          "pedidos": 2,
+          "netaCentavos": 41400
         },
         {
           "dow": 7,
           "hora": 16,
-          "pedidos": 10,
-          "netaCentavos": 307700
-        },
-        {
-          "dow": 7,
-          "hora": 17,
-          "pedidos": 3,
-          "netaCentavos": 105200
-        },
-        {
-          "dow": 7,
-          "hora": 18,
-          "pedidos": 10,
-          "netaCentavos": 257900
+          "pedidos": 1,
+          "netaCentavos": 24600
         },
         {
           "dow": 7,
           "hora": 19,
-          "pedidos": 17,
-          "netaCentavos": 492400
-        },
-        {
-          "dow": 7,
-          "hora": 20,
-          "pedidos": 9,
-          "netaCentavos": 276500
-        },
-        {
-          "dow": 7,
-          "hora": 21,
-          "pedidos": 10,
-          "netaCentavos": 320900
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 7,
           "hora": 22,
-          "pedidos": 8,
-          "netaCentavos": 255100
-        },
-        {
-          "dow": 7,
-          "hora": 23,
-          "pedidos": 4,
-          "netaCentavos": 100900
+          "pedidos": 1,
+          "netaCentavos": 18600
         }
       ],
       "formaPago": [
@@ -10978,518 +10504,494 @@
         {
           "dow": 1,
           "hora": 0,
-          "pedidos": 53,
-          "netaCentavos": 1376200
+          "pedidos": 5,
+          "netaCentavos": 124800
         },
         {
           "dow": 1,
           "hora": 12,
-          "pedidos": 49,
-          "netaCentavos": 1292590
+          "pedidos": 2,
+          "netaCentavos": 45600
         },
         {
           "dow": 1,
           "hora": 13,
-          "pedidos": 50,
-          "netaCentavos": 1377600
+          "pedidos": 4,
+          "netaCentavos": 100200
         },
         {
           "dow": 1,
           "hora": 14,
-          "pedidos": 49,
-          "netaCentavos": 1326800
+          "pedidos": 1,
+          "netaCentavos": 12600
         },
         {
           "dow": 1,
           "hora": 15,
-          "pedidos": 53,
-          "netaCentavos": 1329000
+          "pedidos": 2,
+          "netaCentavos": 37200
         },
         {
           "dow": 1,
           "hora": 17,
-          "pedidos": 56,
-          "netaCentavos": 1602510
+          "pedidos": 4,
+          "netaCentavos": 118800
         },
         {
           "dow": 1,
           "hora": 18,
-          "pedidos": 45,
-          "netaCentavos": 1160600
+          "pedidos": 4,
+          "netaCentavos": 72000
         },
         {
           "dow": 1,
           "hora": 19,
-          "pedidos": 61,
-          "netaCentavos": 1690800
+          "pedidos": 5,
+          "netaCentavos": 168600
         },
         {
           "dow": 1,
           "hora": 20,
-          "pedidos": 64,
-          "netaCentavos": 1782410
+          "pedidos": 5,
+          "netaCentavos": 128900
         },
         {
           "dow": 1,
           "hora": 21,
-          "pedidos": 60,
-          "netaCentavos": 1573700
+          "pedidos": 6,
+          "netaCentavos": 164900
         },
         {
           "dow": 1,
           "hora": 22,
-          "pedidos": 58,
-          "netaCentavos": 1504480
+          "pedidos": 2,
+          "netaCentavos": 51100
         },
         {
           "dow": 1,
           "hora": 23,
-          "pedidos": 51,
-          "netaCentavos": 1349300
+          "pedidos": 1,
+          "netaCentavos": 35400
         },
         {
           "dow": 2,
           "hora": 0,
-          "pedidos": 49,
-          "netaCentavos": 1492830
+          "pedidos": 3,
+          "netaCentavos": 94900
         },
         {
           "dow": 2,
           "hora": 12,
-          "pedidos": 58,
-          "netaCentavos": 1495000
+          "pedidos": 2,
+          "netaCentavos": 22800
         },
         {
           "dow": 2,
           "hora": 13,
-          "pedidos": 58,
-          "netaCentavos": 1600840
+          "pedidos": 3,
+          "netaCentavos": 85800
         },
         {
           "dow": 2,
           "hora": 14,
-          "pedidos": 49,
-          "netaCentavos": 1176650
+          "pedidos": 4,
+          "netaCentavos": 139200
         },
         {
           "dow": 2,
           "hora": 15,
-          "pedidos": 46,
-          "netaCentavos": 1216600
+          "pedidos": 3,
+          "netaCentavos": 64800
         },
         {
           "dow": 2,
           "hora": 17,
-          "pedidos": 65,
-          "netaCentavos": 1754200
+          "pedidos": 5,
+          "netaCentavos": 130100
         },
         {
           "dow": 2,
           "hora": 18,
-          "pedidos": 63,
-          "netaCentavos": 1723900
+          "pedidos": 1,
+          "netaCentavos": 14400
         },
         {
           "dow": 2,
           "hora": 19,
-          "pedidos": 65,
-          "netaCentavos": 1802310
+          "pedidos": 4,
+          "netaCentavos": 106300
         },
         {
           "dow": 2,
           "hora": 20,
-          "pedidos": 56,
-          "netaCentavos": 1508000
+          "pedidos": 5,
+          "netaCentavos": 118800
         },
         {
           "dow": 2,
           "hora": 21,
-          "pedidos": 61,
-          "netaCentavos": 1657600
+          "pedidos": 4,
+          "netaCentavos": 93000
         },
         {
           "dow": 2,
           "hora": 22,
-          "pedidos": 52,
-          "netaCentavos": 1421920
+          "pedidos": 3,
+          "netaCentavos": 153400
         },
         {
           "dow": 2,
           "hora": 23,
-          "pedidos": 58,
-          "netaCentavos": 1635900
+          "pedidos": 3,
+          "netaCentavos": 75000
         },
         {
           "dow": 3,
           "hora": 0,
-          "pedidos": 58,
-          "netaCentavos": 1760700
+          "pedidos": 3,
+          "netaCentavos": 138200
         },
         {
           "dow": 3,
           "hora": 12,
-          "pedidos": 67,
-          "netaCentavos": 2141185
+          "pedidos": 9,
+          "netaCentavos": 246600
         },
         {
           "dow": 3,
           "hora": 13,
-          "pedidos": 62,
-          "netaCentavos": 1723155
+          "pedidos": 3,
+          "netaCentavos": 127400
         },
         {
           "dow": 3,
           "hora": 14,
-          "pedidos": 44,
-          "netaCentavos": 1354600
+          "pedidos": 1,
+          "netaCentavos": 35400
         },
         {
           "dow": 3,
           "hora": 15,
-          "pedidos": 68,
-          "netaCentavos": 2043685
+          "pedidos": 3,
+          "netaCentavos": 75900
         },
         {
           "dow": 3,
           "hora": 17,
-          "pedidos": 67,
-          "netaCentavos": 1975420
+          "pedidos": 6,
+          "netaCentavos": 184600
         },
         {
           "dow": 3,
           "hora": 18,
-          "pedidos": 73,
-          "netaCentavos": 2117500
+          "pedidos": 4,
+          "netaCentavos": 96000
         },
         {
           "dow": 3,
           "hora": 19,
-          "pedidos": 58,
-          "netaCentavos": 1804700
+          "pedidos": 4,
+          "netaCentavos": 145700
         },
         {
           "dow": 3,
           "hora": 20,
-          "pedidos": 58,
-          "netaCentavos": 1662500
+          "pedidos": 1,
+          "netaCentavos": 32000
         },
         {
           "dow": 3,
           "hora": 21,
-          "pedidos": 65,
-          "netaCentavos": 1942450
+          "pedidos": 1,
+          "netaCentavos": 48800
         },
         {
           "dow": 3,
           "hora": 22,
-          "pedidos": 54,
-          "netaCentavos": 1653800
+          "pedidos": 1,
+          "netaCentavos": 37800
         },
         {
           "dow": 3,
           "hora": 23,
-          "pedidos": 62,
-          "netaCentavos": 1655930
-        },
-        {
-          "dow": 4,
-          "hora": 0,
-          "pedidos": 67,
-          "netaCentavos": 1778140
+          "pedidos": 2,
+          "netaCentavos": 52200
         },
         {
           "dow": 4,
           "hora": 12,
-          "pedidos": 67,
-          "netaCentavos": 2048885
+          "pedidos": 4,
+          "netaCentavos": 119700
         },
         {
           "dow": 4,
           "hora": 13,
-          "pedidos": 58,
-          "netaCentavos": 1668105
+          "pedidos": 3,
+          "netaCentavos": 138200
         },
         {
           "dow": 4,
           "hora": 14,
-          "pedidos": 47,
-          "netaCentavos": 1452200
+          "pedidos": 6,
+          "netaCentavos": 180400
         },
         {
           "dow": 4,
           "hora": 15,
-          "pedidos": 54,
-          "netaCentavos": 1596185
+          "pedidos": 8,
+          "netaCentavos": 255300
         },
         {
           "dow": 4,
           "hora": 17,
-          "pedidos": 77,
-          "netaCentavos": 2176080
+          "pedidos": 2,
+          "netaCentavos": 59500
         },
         {
           "dow": 4,
           "hora": 18,
-          "pedidos": 65,
-          "netaCentavos": 1993520
+          "pedidos": 3,
+          "netaCentavos": 93100
         },
         {
           "dow": 4,
           "hora": 19,
-          "pedidos": 60,
-          "netaCentavos": 1692015
+          "pedidos": 5,
+          "netaCentavos": 128000
         },
         {
           "dow": 4,
           "hora": 20,
-          "pedidos": 77,
-          "netaCentavos": 2258400
+          "pedidos": 5,
+          "netaCentavos": 103700
         },
         {
           "dow": 4,
           "hora": 21,
-          "pedidos": 63,
-          "netaCentavos": 1963355
+          "pedidos": 2,
+          "netaCentavos": 41400
         },
         {
           "dow": 4,
           "hora": 22,
-          "pedidos": 71,
-          "netaCentavos": 2115010
+          "pedidos": 4,
+          "netaCentavos": 100200
         },
         {
           "dow": 4,
           "hora": 23,
-          "pedidos": 57,
-          "netaCentavos": 1761900
+          "pedidos": 4,
+          "netaCentavos": 133800
         },
         {
           "dow": 5,
           "hora": 0,
-          "pedidos": 60,
-          "netaCentavos": 1737400
+          "pedidos": 6,
+          "netaCentavos": 159600
         },
         {
           "dow": 5,
           "hora": 12,
-          "pedidos": 73,
-          "netaCentavos": 2201795
+          "pedidos": 3,
+          "netaCentavos": 95800
         },
         {
           "dow": 5,
           "hora": 13,
-          "pedidos": 66,
-          "netaCentavos": 2020650
+          "pedidos": 1,
+          "netaCentavos": 54800
         },
         {
           "dow": 5,
           "hora": 14,
-          "pedidos": 78,
-          "netaCentavos": 2365300
+          "pedidos": 7,
+          "netaCentavos": 225900
         },
         {
           "dow": 5,
           "hora": 15,
-          "pedidos": 77,
-          "netaCentavos": 2401900
+          "pedidos": 5,
+          "netaCentavos": 139100
         },
         {
           "dow": 5,
           "hora": 17,
-          "pedidos": 68,
-          "netaCentavos": 1975420
+          "pedidos": 5,
+          "netaCentavos": 178700
         },
         {
           "dow": 5,
           "hora": 18,
-          "pedidos": 79,
-          "netaCentavos": 2384895
+          "pedidos": 3,
+          "netaCentavos": 111200
         },
         {
           "dow": 5,
           "hora": 19,
-          "pedidos": 74,
-          "netaCentavos": 1950330
+          "pedidos": 6,
+          "netaCentavos": 158430
         },
         {
           "dow": 5,
           "hora": 20,
-          "pedidos": 73,
-          "netaCentavos": 2139755
+          "pedidos": 2,
+          "netaCentavos": 66600
         },
         {
           "dow": 5,
           "hora": 21,
-          "pedidos": 72,
-          "netaCentavos": 2135230
+          "pedidos": 3,
+          "netaCentavos": 96000
         },
         {
           "dow": 5,
           "hora": 22,
-          "pedidos": 65,
-          "netaCentavos": 1958235
+          "pedidos": 2,
+          "netaCentavos": 56400
         },
         {
           "dow": 5,
           "hora": 23,
-          "pedidos": 75,
-          "netaCentavos": 2187760
+          "pedidos": 7,
+          "netaCentavos": 194500
         },
         {
           "dow": 6,
           "hora": 0,
-          "pedidos": 29,
-          "netaCentavos": 753200
+          "pedidos": 3,
+          "netaCentavos": 89400
         },
         {
           "dow": 6,
           "hora": 12,
-          "pedidos": 28,
-          "netaCentavos": 786685
+          "pedidos": 2,
+          "netaCentavos": 58285
         },
         {
           "dow": 6,
           "hora": 13,
-          "pedidos": 118,
-          "netaCentavos": 3369320
+          "pedidos": 8,
+          "netaCentavos": 237700
         },
         {
           "dow": 6,
           "hora": 14,
-          "pedidos": 103,
-          "netaCentavos": 3019880
+          "pedidos": 8,
+          "netaCentavos": 217200
         },
         {
           "dow": 6,
           "hora": 15,
-          "pedidos": 99,
-          "netaCentavos": 2944210
+          "pedidos": 4,
+          "netaCentavos": 102000
         },
         {
           "dow": 6,
           "hora": 16,
-          "pedidos": 81,
-          "netaCentavos": 2195530
-        },
-        {
-          "dow": 6,
-          "hora": 17,
-          "pedidos": 15,
-          "netaCentavos": 361700
+          "pedidos": 5,
+          "netaCentavos": 112200
         },
         {
           "dow": 6,
           "hora": 18,
-          "pedidos": 95,
-          "netaCentavos": 2602680
+          "pedidos": 6,
+          "netaCentavos": 173200
         },
         {
           "dow": 6,
           "hora": 19,
-          "pedidos": 111,
-          "netaCentavos": 3251240
+          "pedidos": 6,
+          "netaCentavos": 200700
         },
         {
           "dow": 6,
           "hora": 20,
-          "pedidos": 106,
-          "netaCentavos": 3187800
+          "pedidos": 8,
+          "netaCentavos": 215000
         },
         {
           "dow": 6,
           "hora": 21,
-          "pedidos": 104,
-          "netaCentavos": 2915080
+          "pedidos": 5,
+          "netaCentavos": 163000
         },
         {
           "dow": 6,
           "hora": 22,
-          "pedidos": 94,
-          "netaCentavos": 2686000
+          "pedidos": 5,
+          "netaCentavos": 110400
         },
         {
           "dow": 6,
           "hora": 23,
-          "pedidos": 21,
-          "netaCentavos": 652800
+          "pedidos": 1,
+          "netaCentavos": 12600
         },
         {
           "dow": 7,
           "hora": 0,
-          "pedidos": 31,
-          "netaCentavos": 894640
-        },
-        {
-          "dow": 7,
-          "hora": 12,
-          "pedidos": 37,
-          "netaCentavos": 929500
+          "pedidos": 3,
+          "netaCentavos": 91100
         },
         {
           "dow": 7,
           "hora": 13,
-          "pedidos": 102,
-          "netaCentavos": 2905900
+          "pedidos": 3,
+          "netaCentavos": 132900
         },
         {
           "dow": 7,
           "hora": 14,
-          "pedidos": 87,
-          "netaCentavos": 2408450
+          "pedidos": 4,
+          "netaCentavos": 109500
         },
         {
           "dow": 7,
           "hora": 15,
-          "pedidos": 105,
-          "netaCentavos": 2961370
+          "pedidos": 8,
+          "netaCentavos": 210000
         },
         {
           "dow": 7,
           "hora": 16,
-          "pedidos": 71,
-          "netaCentavos": 2198300
-        },
-        {
-          "dow": 7,
-          "hora": 17,
-          "pedidos": 29,
-          "netaCentavos": 755300
+          "pedidos": 1,
+          "netaCentavos": 43300
         },
         {
           "dow": 7,
           "hora": 18,
-          "pedidos": 104,
-          "netaCentavos": 3283960
+          "pedidos": 8,
+          "netaCentavos": 212800
         },
         {
           "dow": 7,
           "hora": 19,
-          "pedidos": 125,
-          "netaCentavos": 3544590
+          "pedidos": 10,
+          "netaCentavos": 243600
         },
         {
           "dow": 7,
           "hora": 20,
-          "pedidos": 105,
-          "netaCentavos": 3011270
+          "pedidos": 5,
+          "netaCentavos": 130560
         },
         {
           "dow": 7,
           "hora": 21,
-          "pedidos": 90,
-          "netaCentavos": 2739845
+          "pedidos": 4,
+          "netaCentavos": 127200
         },
         {
           "dow": 7,
           "hora": 22,
-          "pedidos": 112,
-          "netaCentavos": 3166700
+          "pedidos": 4,
+          "netaCentavos": 177900
         },
         {
           "dow": 7,
           "hora": 23,
-          "pedidos": 28,
-          "netaCentavos": 807000
+          "pedidos": 3,
+          "netaCentavos": 92600
         }
       ],
       "formaPago": [

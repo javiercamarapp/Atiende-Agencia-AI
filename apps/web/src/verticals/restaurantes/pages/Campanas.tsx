@@ -5,7 +5,10 @@
 // Todo viene del API real; sin datos inventados. Sin telefonos ni nombres de clientes en pantalla.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Callout, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, Plegado, StatusBadge, Tarjeta, TarjetaDecision, etiquetasTraducidas, notify, useConfirm, useT } from "@atiende/ui";
+import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
+import { PublicoCampana } from "@atiende/ui/plan/PublicoCampana";
 import { restaurantesCampanas } from "@atiende/ui/i18n/restaurantes/campanas";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaCortaEsMx, fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { decidirCampana, ETIQUETA_SEGMENTO, fetchMarketing, guardarConfigMarketing, recompraIncremental } from "../lib/marketing-client.ts";
 import type { CampanaMarketing, ConfigMarketing, EstadoCampana, PanelMarketing } from "../lib/marketing-client.ts";
@@ -102,9 +105,7 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
       <PageHeader titulo={t("restaurantes.campanas.titulo")} descripcion={t("restaurantes.campanas.subtitulo")} />
 
       {!puedeVer ? (
-        <Callout tone="info">
-          {t("restaurantes.campanas.soloDueno")}
-        </Callout>
+        <SinPermiso titulo={t("restaurantes.campanas.sinAcceso")} mensaje={t("restaurantes.campanas.soloDueno")} />
       ) : datos.estado === "cargando" ? (
         <EstadoCargando etiqueta={t("restaurantes.campanas.cargando")} />
       ) : datos.estado === "no_disponible" ? (
@@ -121,6 +122,13 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
       {dialogo}
     </PageContainer>
   );
+}
+
+/** Días completos desde que el agente la preparó. */
+const DIAS_VIEJA = 14;
+function diasDesde(iso: string): number | null {
+  const ms = Date.now() - Date.parse(iso);
+  return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : null;
 }
 
 function Contenido({
@@ -146,6 +154,8 @@ function Contenido({
   const t = useT(restaurantesCampanas);
   const borradores = campanas.filter((c) => c.estado === "borrador");
   const decididas = campanas.filter((c) => c.estado !== "borrador");
+  // Aprobada y con mensajes que aún no salen: cifras del servidor, no un pronóstico.
+  const enCurso = campanas.filter((c) => c.estado === "aprobada" && !c.ventanaCerrada && (c.encolados ?? 0) > c.enviados);
   const requisitosOk = config.tarifaCentavos !== null && config.plantillaAprobada && config.whatsappConectado;
   // Solo se dice lo que falta: lo cumplido no pide nada.
   const faltan = [
@@ -183,12 +193,24 @@ function Contenido({
               tipo={t("restaurantes.campanas.tipoDecision")}
               titulo={t("restaurantes.campanas.propuesta", { conteo: c.conteo, segmento: ETIQUETA_SEGMENTO[c.segmento] })}
               evidencia={
-                <span className="block space-y-0.5">
-                  <span className="block">{`${c.promoNombre} (${c.promoCodigo})`}</span>
-                  <span className="block font-semibold tabular-nums text-foreground">{costo(c.costoEstimadoCentavos)}</span>
+                <div className="grid gap-x-8 gap-y-4 md:grid-cols-[minmax(0,1fr)_auto]">
+                  <PublicoCampana
+                    conMensaje={c.conteo}
+                    sinMensaje={c.conteoControl}
+                    textos={{ conMensaje: t("restaurantes.campanas.publico.con"), sinMensaje: t("restaurantes.campanas.publico.sin"), aria: t("restaurantes.campanas.publico.aria", { con: c.conteo, sin: c.conteoControl }) }}
+                  />
+                  <span className="block space-y-0.5">
+                    <span className="block">{`${c.promoNombre} (${c.promoCodigo})`}</span>
+                    <span className="block font-semibold tabular-nums text-foreground">{costo(c.costoEstimadoCentavos)}</span>
+                  </span>
+                  {c.conteoControl > 0 ? <p className="m-0 text-xs text-muted-foreground md:col-span-2">{t("restaurantes.campanas.publico.ayuda")}</p> : null}
+                </div>
+              }
+              nota={
+                <span title={fecha(c.creadaAt)}>
+                  {(diasDesde(c.creadaAt) ?? 0) > DIAS_VIEJA ? t("restaurantes.campanas.preparadaHace", { n: diasDesde(c.creadaAt)! }) : t("restaurantes.campanas.creadaNota", { fecha: fecha(c.creadaAt) })}
                 </span>
               }
-              nota={t("restaurantes.campanas.creadaNota", { fecha: fecha(c.creadaAt) })}
               ocupado={decidiendo !== null}
               rechazar={{ texto: t("restaurantes.campanas.rechazar"), onClick: () => onDecidir(c, "rechazar") }}
               aprobar={{ texto: t("restaurantes.campanas.aprobar"), onClick: () => onDecidir(c, "aprobar") }}
@@ -196,6 +218,22 @@ function Contenido({
           ))}
         </section>
       )}
+
+      {enCurso.map((c) => (
+        <Tarjeta key={c.id} titulo={t("restaurantes.campanas.enCurso.titulo", { segmento: ETIQUETA_SEGMENTO[c.segmento] })}>
+          <div data-testid={`en-curso-${c.id}`}>
+            <p className="m-0 mb-3 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground">{t("restaurantes.campanas.enCurso.enviados", { enviados: c.enviados, total: c.encolados ?? 0 })}</p>
+            <BarraPartes
+              total={c.encolados ?? 0}
+              texto={t("restaurantes.campanas.enCurso.enviados", { enviados: c.enviados, total: c.encolados ?? 0 })}
+              partes={[
+                { id: "enviados", etiqueta: t("restaurantes.campanas.enCurso.salieron"), valor: c.enviados, tono: "acento" },
+                { id: "faltan", etiqueta: t("restaurantes.campanas.enCurso.porSalir"), valor: (c.encolados ?? 0) - c.enviados, tono: "contorno" },
+              ]}
+            />
+          </div>
+        </Tarjeta>
+      ))}
 
       {campanas.length === 0 && <EstadoVacio imagen="campana" titulo={t("restaurantes.campanas.sinCampanas")} mensaje={t("restaurantes.campanas.sinCampanasMensaje")} />}
 

@@ -4,7 +4,7 @@
 // TODO número sale de un endpoint real: /admin/mapas/{resumen,en-vivo} para el momento y /admin/kpis/* para el periodo. Sin dato =
 // «sin dato»; el delta solo existe con periodo comparable. Lo complementario (zona, voz, bandeja) es "best effort": si falla, su
 // bloque lo dice y el resto no se afecta. El repartidor no tiene Inicio: el marco ya lo manda a /repartidor.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent as TeclaReact, type PointerEvent as PunteroReact, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, Settings2, Users } from "lucide-react";
 import {
@@ -29,48 +29,43 @@ import {
   RadioSegmentado,
   Rejilla,
   StatusBadge,
-  statusTone,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tarjeta,
   useI18n,
+  conPct,
 } from "@atiende/ui";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { fetchDashboardData, formatInt, formatMoney, PERIOD_OPTIONS, periodoConDatos } from "../dashboard-client.ts";
-import type { DashboardData, StatsPeriod } from "../dashboard-client.ts";
+import type { DashboardData, SalesTrendPoint, StatsPeriod } from "../dashboard-client.ts";
 import { fetchProducts } from "../lib/catalog-client.ts";
 import { fetchResumenConfig, guardarResumenConfig, horasAhorradas } from "../lib/resumen-config-client.ts";
 import type { ResumenConfigVista } from "../lib/resumen-config-client.ts";
 import { fetchBranchTimezone } from "../lib/config-client.ts";
 import { fetchBandeja } from "../lib/conversaciones-client.ts";
-import { fetchTransferenciasPorVerificar } from "../lib/orders-client.ts";
+import { fetchIniciosDePedidos, fetchTransferenciasPorVerificar } from "../lib/orders-client.ts";
+import { useEsperaPanel } from "../lib/use-espera-panel.ts";
 import { fetchVozKpi } from "../lib/voz-kpi-client.ts";
 import type { VozKpi } from "../lib/voz-kpi-client.ts";
 import { actividadMasReciente, comparacionEnganosa, cuandoEnZona, deltaDe, fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
 import { etiquetaFecha, hoyLocal } from "../cfo/filtros-url.ts";
-import { etiquetaEstado, textoAntiguedad, textoCentavos, textoMinutos } from "../lib/en-vivo-presentacion.ts";
+import { textoCentavos, textoMinutos } from "../lib/en-vivo-presentacion.ts";
 import { fetchEnVivo, fetchResumenMapas } from "../mapas-client.ts";
 import { useLecturaViva } from "../components/envivo/useLecturaViva.ts";
-import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
+import { PaseEnCurso, type IniciosDePedido } from "../components/pedidos/PaseEnCurso.tsx";
+import type { EnVivo, Lectura } from "../mapas-client.ts";
 import { primerNombreOCorreo } from "../../../lib/greeting.ts";
 import { cargaPerezosa } from "../../../lib/carga-perezosa.tsx";
 import { puedeEn } from "../lib/permisos.ts";
-import { RestaurantesFijadosCopiloto } from "./Copiloto.tsx";
 import { InicioOperativo } from "./InicioOperativo.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
+const RestaurantesFijadosCopiloto = cargaPerezosa(() => import("../components/FijadosCopiloto.tsx"), "RestaurantesFijadosCopiloto");
 const PrimerosPasos = cargaPerezosa(() => import("../components/sucursales/PrimerosPasos.tsx"), "PrimerosPasos");
 
 /** Datos complementarios (best effort): cada campo `null` = no disponible, el bloque se pinta sin metrica. */
 interface Extras {
   readonly zona: string | null;
   readonly voz: VozKpi | null;
-  readonly pendientes: number | null;
   /** Transferencias que nadie ha revisado (últimos 7 días). */
   readonly transferencias: number | null;
   readonly ultimaWhatsapp: string | null;
@@ -80,7 +75,6 @@ interface Extras {
 const EXTRAS_VACIOS: Extras = {
   zona: null,
   voz: null,
-  pendientes: null,
   transferencias: null,
   ultimaWhatsapp: null,
   ultimaVoz: null,
@@ -92,10 +86,9 @@ async function cargarExtras(
   propertyId: string,
   usa: { readonly voz: boolean; readonly transferencias: boolean },
 ): Promise<Extras> {
-  const [tz, voz, pend, wa, vz, tr] = await Promise.allSettled([
+  const [tz, voz, wa, vz, tr] = await Promise.allSettled([
     fetchBranchTimezone(fetch, apiBaseUrl, token, propertyId),
     usa.voz ? fetchVozKpi(fetch, apiBaseUrl, token, propertyId) : null,
-    fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado: "pendiente" }),
     fetchBandeja(fetch, apiBaseUrl, token, propertyId, { canal: "whatsapp" }),
     usa.voz ? fetchBandeja(fetch, apiBaseUrl, token, propertyId, { canal: "voz" }) : null,
     usa.transferencias ? fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId) : null,
@@ -104,13 +97,11 @@ async function cargarExtras(
     r: PromiseSettledResult<Awaited<ReturnType<typeof fetchBandeja>> | null>,
   ) =>
     r.status === "fulfilled" && r.value && r.value.disponible !== false ? r.value : null;
-  const bPend = bandeja(pend);
   const bWa = bandeja(wa);
   const bVz = bandeja(vz);
   return {
     zona: tz.status === "fulfilled" ? tz.value.zonaHoraria : null,
     voz: voz.status === "fulfilled" ? voz.value : null,
-    pendientes: bPend ? bPend.total : null,
     transferencias: tr.status === "fulfilled" && Array.isArray(tr.value?.orders) ? tr.value.orders.length : null,
     ultimaWhatsapp: bWa ? actividadMasReciente(bWa.items) : null,
     ultimaVoz: bVz ? actividadMasReciente(bVz.items) : null,
@@ -119,8 +110,13 @@ async function cargarExtras(
 
 const SONDEO_MS = 20_000;
 const FILAS_EN_CURSO = 6;
+/** En el teléfono las cuatro cifras son una sola tarjeta de dos por dos, sin cuatro marcos. */
+const CIFRAS_JUNTAS = "max-[1180px]:order-4 max-[700px]:overflow-hidden max-[700px]:rounded-card max-[700px]:border max-[700px]:border-border max-[700px]:bg-card max-[700px]:shadow-card max-[700px]:!gap-0 max-[700px]:[&>.kpi]:!rounded-none max-[700px]:[&>.kpi]:!border-0 max-[700px]:[&>.kpi]:!shadow-none max-[700px]:[&>.kpi]:!px-3.5";
 
-const canalTexto = (canal: string): string => (canal === "recoger" ? "restaurantes.resumen.canal.recoger" : "restaurantes.resumen.canal.domicilio");
+interface EnCurso {
+  readonly vivo: EnVivo;
+  readonly inicios: IniciosDePedido;
+}
 
 /** El repartidor no tiene Inicio (el marco ya lo manda a su panel): aquí se repite, y sin pedir ningún dato. */
 export function RestaurantesDashboardPage(ctx: RestaurantesShellContext) {
@@ -130,7 +126,7 @@ export function RestaurantesDashboardPage(ctx: RestaurantesShellContext) {
   return ctx.sucursalInactiva ? <PrimerosPasos {...ctx} /> : <Inicio {...ctx} />;
 }
 
-function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades }: RestaurantesShellContext) {
+function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades, espera: esperaDelMarco }: RestaurantesShellContext) {
   const { t } = useI18n(restaurantesResumen, restaurantesEnVivo);
   /** Solo si la cuenta tiene el agente de voz encendido; sin esa señal (servidor anterior), lo que diga `voz`. */
   const vozEncendida = capacidades?.vozActiva ?? capacidades?.voz === true;
@@ -150,6 +146,8 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   const [loading, setLoading] = useState(false);
   const [configAbierta, setConfigAbierta] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Columna de la gráfica que se está viendo: la cifra grande dice la suya. `null` = el total. */
+  const [elegido, setElegido] = useState<number | null>(null);
 
   const cargar = useCallback(
     async (p: StatsPeriod) => {
@@ -170,6 +168,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
           }
         }
         setVisto({ periodo: p, datos: d });
+        setElegido(null);
       } catch (err) {
         if (vigente()) setError(err instanceof Error ? err.message : t("restaurantes.resumen.errorKpis"));
       } finally {
@@ -204,7 +203,25 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   }, [apiBaseUrl, token, propertyId, cargarCfg, vozEncendida, conTransferencias]);
 
   const { estado: ahora } = useLecturaViva((s) => fetchResumenMapas(fetch, apiBaseUrl, token, propertyId, "sucursal", s), `resumen:${propertyId}`, SONDEO_MS);
-  const { estado: enCurso } = useLecturaViva((s) => fetchEnVivo(fetch, apiBaseUrl, token, propertyId, s), `en-curso:${propertyId}`, SONDEO_MS);
+  // El mapa en vivo no dice si un pedido era programado (cuenta desde que entró a cocina, no desde que se capturó): se busca una vez por pedido nuevo.
+  const inicios = useRef<Map<string, string | null>>(new Map());
+  const { estado: enCurso } = useLecturaViva<EnCurso>(
+    async (s): Promise<Lectura<EnCurso>> => {
+      const l = await fetchEnVivo(fetch, apiBaseUrl, token, propertyId, s);
+      if (l.estado !== "ok") return l;
+      if (l.datos.pedidos.some((p) => !inicios.current.has(p.id))) {
+        // Si no se pudo leer, el renglón sale con su texto y sin riel; se vuelve a intentar en la siguiente consulta.
+        const leidos = await fetchIniciosDePedidos(fetch, apiBaseUrl, token, propertyId).catch(() => null);
+        if (leidos) for (const p of l.datos.pedidos) inicios.current.set(p.id, leidos.get(p.id) ?? inicios.current.get(p.id) ?? null);
+      }
+      return { estado: "ok", datos: { vivo: l.datos, inicios: new Map(inicios.current) } };
+    },
+    `en-curso:${propertyId}`,
+    SONDEO_MS,
+  );
+  const esperaPropia = useEsperaPanel(esperaDelMarco ? null : { apiBaseUrl, token, propertyId, conCola: false });
+  const { conversaciones } = esperaDelMarco ?? esperaPropia;
+  const porTomar = conversaciones.fase === "ok" ? conversaciones.datos.total : null;
 
   const base = `/restaurantes/${orgSlug}`;
 
@@ -235,6 +252,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
 
   const { sales, channels, customers, trend } = visto.datos;
   const periodoVisto = visto.periodo;
+  const tramo = elegido === null ? null : (trend[elegido] ?? null);
   // Con ventas por llamada en el periodo se muestran aunque hoy el agente de voz este apagado: son dinero real.
   const conVoz = vozEncendida || channels.voice.orders > 0;
   const importados = channels.importados?.orders ?? 0;
@@ -261,7 +279,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   const ultimaWa = extras.ultimaWhatsapp ? cuandoEnZona(extras.ultimaWhatsapp, extras.zona) : null;
   const ultimaVz = extras.ultimaVoz ? cuandoEnZona(extras.ultimaVoz, extras.zona) : null;
   // Primero el que más lleva: es el que puede ir tarde.
-  const pedidos = enCurso.fase === "ok" ? [...enCurso.datos.pedidos].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)) : [];
+  const pedidos = enCurso.fase === "ok" ? [...enCurso.datos.vivo.pedidos].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)) : [];
   const infoVentas = {
     titulo: t("restaurantes.resumen.ventasNetas"),
     como: t("restaurantes.resumen.info.ordenesComo"),
@@ -273,8 +291,8 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   };
 
   const pendientes = [
-    ...(extras.pendientes
-      ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: extras.pendientes, n: formatInt(extras.pendientes) }), sub: t(capacidades?.voz === false ? "restaurantes.resumen.atencion.tomaHumanaDetalleWa" : "restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }]
+    ...(porTomar
+      ? [{ id: "toma", icono: HandHelping, titulo: t("restaurantes.resumen.tomaHumanaEsperan", { count: porTomar, n: formatInt(porTomar) }), sub: t(capacidades?.voz === false ? "restaurantes.resumen.atencion.tomaHumanaDetalleWa" : "restaurantes.resumen.atencion.tomaHumanaDetalle"), to: `${base}/conversaciones` }]
       : []),
     ...(extras.transferencias
       ? [{ id: "transferencias", icono: Landmark, titulo: t("restaurantes.resumen.atencion.transferencia", { count: extras.transferencias, n: formatInt(extras.transferencias) }), sub: t("restaurantes.resumen.atencion.transferenciaDetalle"), to: `${base}/pedidos?filtro=transferencia` }]
@@ -283,15 +301,17 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
       ? [{ id: "problema", icono: Package, titulo: t("restaurantes.resumen.atencion.problema", { count: r.pedidosConProblema, n: formatInt(r.pedidosConProblema) }), sub: t("restaurantes.resumen.atencion.problemaDetalle"), to: `${base}/en-vivo?filtro=problema` }]
       : []),
   ];
-  const sabePendientes = extras.pendientes !== null || extras.transferencias !== null || r !== null;
+  /** «Nada pendiente» solo con todo leído: una lectura que falló no es «nada». Lo que la cuenta no tiene (no disponible) no cuenta. */
+  const leyendoPendientes = conversaciones.fase === "cargando" || ahora.fase === "cargando" || extras === EXTRAS_VACIOS;
+  const sabePendientes = conversaciones.fase !== "error" && ahora.fase !== "error" && (!conTransferencias || extras.transferencias !== null);
 
   return (
     <PageContainer>
       {encabezado}
-      {/* En una columna (teléfono y tableta) las dos pilas se deshacen y el orden lo da lo que urge: momento, pendientes, ventas, órdenes en curso. */}
+      {/* En una columna (teléfono y tableta) las dos pilas se deshacen y el orden lo da lo que urge: pendientes, pedidos en curso, ventas y cifras. */}
       <Rejilla cols="g21">
         <Pila className="max-[1180px]:contents">
-          <FilaKpi>
+          <FilaKpi className={CIFRAS_JUNTAS}>
             <CifraKpi etiqueta={t("restaurantes.enVivo.cifra.pendientes")} valor={cifra(r?.pedidosPendientes)} sub={notaVivo ?? t("restaurantes.resumen.ahora.porSalir")} to={`${base}/pedidos`} />
             <CifraKpi
               etiqueta={t("restaurantes.enVivo.cifra.enCamino")}
@@ -308,7 +328,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
           </FilaKpi>
 
           <Tarjeta
-            className="max-[1180px]:order-3"
+            className="max-[1180px]:order-2"
             titulo={t("restaurantes.resumen.enCurso")}
             accion={
               <Button asChild variant="ghost" size="sm">
@@ -326,36 +346,16 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             ) : pedidos.length === 0 ? (
               <EstadoVacio icon={Package} titulo={t("restaurantes.resumen.sinEnCurso")} mensaje={t("restaurantes.resumen.sinEnCursoMensaje")} />
             ) : (
-              <Table aria-label={t("restaurantes.resumen.enCurso")} className="max-[700px]:min-w-0">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">{t("restaurantes.resumen.col.pedido")}</TableHead>
-                    <TableHead scope="col">{t("restaurantes.resumen.col.cliente")}</TableHead>
-                    <TableHead scope="col" className="max-[700px]:hidden">{t("restaurantes.resumen.col.entrega")}</TableHead>
-                    <TableHead scope="col" className="max-[700px]:hidden">{t("restaurantes.resumen.col.repartidor")}</TableHead>
-                    <TableHead scope="col" className="num">{t("restaurantes.resumen.col.hace")}</TableHead>
-                    <TableHead scope="col">{t("restaurantes.resumen.col.estado")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pedidos.slice(0, FILAS_EN_CURSO).map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell className="strong">
-                        <Link to={`${base}/en-vivo?pedido=${encodeURIComponent(p.id)}`} className="hover:underline">
-                          #{p.numero}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{p.cliente ?? "—"}</TableCell>
-                      <TableCell className="max-[700px]:hidden">{t(canalTexto(p.canal) as "restaurantes.resumen.canal.recoger")}</TableCell>
-                      <TableCell className="max-[700px]:hidden">{p.repartidor?.nombre ?? <span className="muted">—</span>}</TableCell>
-                      <TableCell className="num">{textoAntiguedad((Date.now() - Date.parse(p.createdAt)) / 1000)}</TableCell>
-                      <TableCell>
-                        <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.estado as keyof typeof ORDER_STATUS_TONES)}>{etiquetaEstado(p.estado)}</StatusBadge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <>
+                <PaseEnCurso pedidos={pedidos} inicios={enCurso.datos.inicios} max={FILAS_EN_CURSO} enlace={(id) => `${base}/en-vivo?pedido=${encodeURIComponent(id)}`} />
+                {pedidos.length > FILAS_EN_CURSO ? (
+                  <p className="m-0 border-t border-border p-2 text-center">
+                    <Button asChild variant="ghost" size="sm">
+                      <Link to={`${base}/en-vivo`}>{t("restaurantes.resumen.pase.verTodos", { n: formatInt(pedidos.length) })}</Link>
+                    </Button>
+                  </p>
+                ) : null}
+              </>
             )}
           </Tarjeta>
 
@@ -366,24 +366,32 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             </Lista>
           </Tarjeta>
           <div className="max-[1180px]:order-7">
-            <RestaurantesFijadosCopiloto apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orgSlug={orgSlug} />
+            <Suspense fallback={null}>
+              <RestaurantesFijadosCopiloto apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orgSlug={orgSlug} />
+            </Suspense>
           </div>
         </Pila>
 
         <Pila className="max-[1180px]:contents">
-          <Tarjeta variante="dark" className="max-[1180px]:order-2" titulo={t("restaurantes.resumen.ventasNetas")} accion={<InfoCalculo datos={infoVentas} />}>
+          <Tarjeta variante="dark" className="max-[1180px]:order-3" titulo={t("restaurantes.resumen.ventasNetas")} accion={<InfoCalculo datos={infoVentas} />}>
             <div aria-busy={loading || undefined}>
               <b className="kpi-v cifra-g">
-                <CifraTexto texto={formatMoney(sales.revenue)} />
+                <CifraTexto texto={formatMoney(tramo ? tramo.revenue : sales.revenue)} animar={tramo === null} />
               </b>
-              <p className="muted sm">
-                {delta ? (
-                  <span className="delta">
-                    {delta.pct > 0 ? "↑ " : delta.pct < 0 ? "↓ " : ""}
-                    {Math.abs(delta.pct)}%{" · "}
-                  </span>
-                ) : null}
-                {sales.periodLabel}
+              <p className="muted text-sm" data-testid="ventas-de">
+                {tramo ? (
+                  t("restaurantes.resumen.tramoDe", { count: tramo.orders, etiqueta: tramo.label, n: formatInt(tramo.orders) })
+                ) : (
+                  <>
+                    {delta ? (
+                      <span className="delta">
+                        {delta.pct > 0 ? "↑ " : delta.pct < 0 ? "↓ " : ""}
+                        {conPct(Math.abs(delta.pct))}{" · "}
+                      </span>
+                    ) : null}
+                    {sales.periodLabel}
+                  </>
+                )}
               </p>
               {avisoVentas.length > 0 && (
                 <p className="sm" data-testid="aviso-ultima-venta">
@@ -399,15 +407,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                   </button>
                 </p>
               ) : trend.length > 0 ? (
-                <Barras
-                  key={`${periodoVisto}-${trend.length}`}
-                  valores={trend.map((p) => p.revenue)}
-                  etiquetas={trend.map((p) => p.label)}
-                  hi={trend.length - 1}
-                  formato={formatMoney}
-                  textos={trend.map((p) => t("restaurantes.resumen.globoVentas", { count: p.orders, etiqueta: p.label, monto: formatMoney(p.revenue), n: formatInt(p.orders) }))}
-                  aria={t("restaurantes.resumen.ventasSerie")}
-                />
+                <ColumnasDeVentas trend={trend} clave={periodoVisto} elegido={elegido} onElegir={setElegido} />
               ) : (
                 <p className="muted sm">{t("restaurantes.resumen.sinDatosPeriodo")}</p>
               )}
@@ -432,7 +432,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                 ))}
               </Lista>
             ) : (
-              <p className="muted">{t(sabePendientes ? "restaurantes.resumen.atencion.nada" : "restaurantes.resumen.atencion.sinDato")}</p>
+              <p className="muted">{t(leyendoPendientes ? "restaurantes.resumen.cargandoCorto" : sabePendientes ? "restaurantes.resumen.atencion.nada" : "restaurantes.resumen.atencion.sinDato")}</p>
             )}
           </Tarjeta>
 
@@ -452,7 +452,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
               <p className="mb-1" data-testid="agentes-tomaron">
                 <b className="block">{t("restaurantes.resumen.agentes.tomaron", { count: channels.totalOrders, n: formatInt(pedidosIa), total: formatInt(channels.totalOrders) })}</b>
                 <span className="muted sm">
-                  {channels.aiAdoptionPct === null ? "" : `${channels.aiAdoptionPct.toFixed(0)}% · `}
+                  {channels.aiAdoptionPct === null ? "" : `${conPct(channels.aiAdoptionPct.toFixed(0))} · `}
                   {t("restaurantes.resumen.agentes.detalle", { monto: formatMoney(channels.voice.revenue + channels.whatsapp.revenue), periodo: channels.periodo.etiqueta })}
                   {metaPedidos === null ? "" : t("restaurantes.resumen.kpi.tuMeta", { meta: metaPedidos })}
                 </span>
@@ -533,6 +533,47 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
         />
       )}
     </PageContainer>
+  );
+}
+
+/** Las columnas de ventas: pasar, tocar o moverse con las flechas elige una; al salir vuelve el total. */
+function ColumnasDeVentas({ trend, clave, elegido, onElegir }: { readonly trend: readonly SalesTrendPoint[]; readonly clave: string; readonly elegido: number | null; readonly onElegir: (i: number | null) => void }) {
+  const { t } = useI18n(restaurantesResumen);
+  const textos = trend.map((p) => t("restaurantes.resumen.globoVentas", { count: p.orders, etiqueta: p.label, monto: formatMoney(p.revenue), n: formatInt(p.orders) }));
+  const ultimo = trend.length - 1;
+  const alMover = (e: PunteroReact<HTMLDivElement>) => {
+    const m = e.currentTarget.getBoundingClientRect();
+    if (m.width > 0) onElegir(Math.max(0, Math.min(ultimo, Math.floor(((e.clientX - m.left) / m.width) * trend.length))));
+  };
+  const alTeclear = (e: TeclaReact) => {
+    const i = elegido ?? ultimo;
+    const destino = e.key === "ArrowLeft" || e.key === "ArrowDown" ? i - 1 : e.key === "ArrowRight" || e.key === "ArrowUp" ? i + 1 : e.key === "Home" ? 0 : e.key === "End" ? ultimo : null;
+    if (e.key === "Escape") onElegir(null);
+    else if (destino !== null) {
+      e.preventDefault();
+      onElegir(Math.max(0, Math.min(ultimo, destino)));
+    }
+  };
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={t("restaurantes.resumen.ventasSerie")}
+      aria-valuemin={1}
+      aria-valuemax={trend.length}
+      aria-valuenow={(elegido ?? ultimo) + 1}
+      aria-valuetext={textos[elegido ?? ultimo]}
+      className="cursor-pointer touch-pan-y rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+      data-testid="columnas-ventas"
+      onPointerMove={alMover}
+      onPointerDown={alMover}
+      // Con el dedo la columna se queda elegida hasta tocar en otra parte.
+      onPointerLeave={(e) => e.pointerType === "mouse" && onElegir(null)}
+      onBlur={() => onElegir(null)}
+      onKeyDown={alTeclear}
+    >
+      <Barras key={`${clave}-${trend.length}`} valores={trend.map((p) => p.revenue)} etiquetas={trend.map((p) => p.label)} hi={elegido ?? ultimo} formato={formatMoney} textos={textos} />
+    </div>
   );
 }
 

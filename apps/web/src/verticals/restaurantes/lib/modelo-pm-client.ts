@@ -3,7 +3,7 @@
 // cobertura de entrega, número de WhatsApp por sucursal y marcas "no se vende a domicilio".
 // Mismo criterio de `fetchImpl` inyectado que el resto de lib/*.ts (ver admin-client.ts).
 import { deleteJson, fetchJson, sendJson } from "./admin-client.ts";
-import { etiquetasTraducidas, traductorActivo } from "@atiende/ui";
+import { etiquetasTraducidas, traductorActivo, horaReloj } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
 
@@ -141,10 +141,10 @@ export function describirTurno(turno: TurnoHorario): string {
   const dias = turno.dias.length === 7 ? tr("restaurantes.reglas.turno.todosLosDias") : turno.dias.map((d) => NOMBRES_DIAS[d]).join(", ");
   const cruza = turno.cierra <= turno.abre ? tr("restaurantes.reglas.turno.cruza") : "";
   const ultimos = [
-    turno.ultimoPedidoDomicilio ? tr("restaurantes.reglas.turno.ultimoDomicilio", { hora: turno.ultimoPedidoDomicilio }) : null,
-    turno.ultimoPedidoRecoger ? tr("restaurantes.reglas.turno.ultimoRecoger", { hora: turno.ultimoPedidoRecoger }) : null,
+    turno.ultimoPedidoDomicilio ? tr("restaurantes.reglas.turno.ultimoDomicilio", { hora: horaReloj(turno.ultimoPedidoDomicilio) }) : null,
+    turno.ultimoPedidoRecoger ? tr("restaurantes.reglas.turno.ultimoRecoger", { hora: horaReloj(turno.ultimoPedidoRecoger) }) : null,
   ].filter((x) => x !== null);
-  return `${tr("restaurantes.reglas.turno.texto", { dias, abre: turno.abre, cierra: turno.cierra, cruza })}${ultimos.length > 0 ? `; ${ultimos.join(", ")}` : ""}`;
+  return `${tr("restaurantes.reglas.turno.texto", { dias, abre: horaReloj(turno.abre), cierra: horaReloj(turno.cierra), cruza })}${ultimos.length > 0 ? `; ${ultimos.join(", ")}` : ""}`;
 }
 
 // ---- reporte de colonias ambiguas (X42): solo lectura, GET .../admin/config/colonias-ambiguas ----

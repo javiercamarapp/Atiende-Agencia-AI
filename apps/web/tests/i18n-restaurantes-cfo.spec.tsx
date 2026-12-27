@@ -16,7 +16,8 @@ import { describirFiltro } from "../src/verticals/restaurantes/cfo/contexto.ts";
 import { DIAS_CORTOS, diaCorto } from "../src/verticals/restaurantes/cfo/piezas-b.tsx";
 import { PAGINAS_CFO } from "../src/verticals/restaurantes/cfo/paginas.ts";
 import { API, PROPIEDAD, crearApiCfo } from "./test-utils/cfo-api-simulada.ts";
-import { esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { click, esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { olvidarEntradas } from "../../../packages/ui/src/lib/entrada-unica.ts";
 import { prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -63,6 +64,8 @@ function arbol(pestana: string, idioma?: "es" | "en"): ReactElement {
 }
 
 async function montar(pestana: (typeof PESTANAS)[number], idioma?: "es" | "en"): Promise<HTMLElement> {
+  // La entrada animada sale una vez por sesión: cada montaje cuenta como el primero.
+  olvidarEntradas();
   rendered = renderComponent(arbol(pestana, idioma));
   // Lista: su marca de contenido y ningun estado de carga pendiente (SoftRestaurant carga tres bloques por separado).
   await esperarHasta(() => rendered!.container.querySelector(LISTO[pestana]) !== null && rendered!.container.querySelector('[aria-busy="true"]') === null, `pestana ${pestana}`);
@@ -83,7 +86,10 @@ describe("CFO ES/EN", () => {
 
   it.each(PESTANAS)("%s: en ingles no quedan frases fijas del CFO en espanol ni claves crudas", async (pestana) => {
     const c = await montar(pestana, "en");
-    const texto = c.textContent ?? "";
+    // «Comparar contra» y la vista viven en «Filtros».
+    click(c.querySelector<HTMLElement>("[data-testid=filtros-mas-escritorio]")!);
+    await esperarHasta(() => document.body.querySelector("[data-testid=filtros-globo]") !== null, "filtros abiertos");
+    const texto = `${c.textContent ?? ""} ${document.body.querySelector("[data-testid=filtros-globo]")!.textContent ?? ""}`;
     for (const en of ["Sales, branches and results for the period you choose", "Compare with", "Overview", "Sales", "Profit & loss", "Customers", "Dishes", "Customer analysis", "Patterns", "Operations & agent"]) expect(texto, en).toContain(en);
     // «Total / Por sucursal» solo sale en las pestañas que cambian con él.
     expect(texto.includes("By branch"), "By branch").toBe(PAGINAS_CFO.find((p) => p.slug === pestana)!.porSucursal === true);
@@ -103,7 +109,7 @@ describe("etiquetas de lib/ del CFO (siguen al idioma activo)", () => {
     expect(etiquetaMes("2026-10")).toBe("octubre 2026");
     expect(ETIQUETA_CONFIANZA.capturado).toBe("Capturado");
     expect(textoVariacion({ tipo: "pct", valor: null })).toBe("sin comparación");
-    expect(describirFiltro({ canal: "domicilio", dow_negocio: 3, hora_local: 14 })).toEqual(["A domicilio", "Día: miércoles", "Hora: 14 h"]);
+    expect(describirFiltro({ canal: "domicilio", dow_negocio: 3, hora_local: 14 })).toEqual(["A domicilio", "Día: miércoles", "Hora: 2 p.m."]);
     expect([...DIAS_CORTOS]).toEqual(["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]);
     expect(diaCorto("2026-09-21")).toBe("21 sep");
   });
@@ -116,7 +122,7 @@ describe("etiquetas de lib/ del CFO (siguen al idioma activo)", () => {
     expect(etiquetaRango("2026-10-01", "2026-10-07")).toBe("Oct 1 – Oct 7, 2026");
     expect(errorDeRango("2026-10-08", "2026-10-07")).toBe("The start date can't be after the end date.");
     expect(etiquetaMes("2026-10")).toBe("October 2026");
-    expect(describirFiltro({ canal: "domicilio", dow_negocio: 3, hora_local: 14 })).toEqual(["Delivery", "Day: Wednesday", "Hour: 14:00"]);
+    expect(describirFiltro({ canal: "domicilio", dow_negocio: 3, hora_local: 14 })).toEqual(["Delivery", "Day: Wednesday", "Hour: 2 PM"]);
     expect(DIAS_CORTOS[0]).toBe("Mon");
     expect(diaCorto("2026-09-21")).toBe("Sep 21");
   });

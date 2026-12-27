@@ -3,11 +3,19 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { cn } from "../../lib/utils";
+import { RetornoFocoContext, useAlCerrarFoco, useRetornoFoco } from "../../lib/retorno-foco";
 import { BOTON_CIERRE_MODAL, CAJA_MODAL, CAJA_MODAL_MOVIL, CHIP_ICONO_MODAL, OVERLAY_MODAL, TAMANOS_MODAL, type TamanoModal } from "./superficies";
 import { useT } from "../../i18n/proveedor";
 import { comun } from "../../i18n/mensajes/comun.ts";
 
-const Dialog = DialogPrimitive.Root;
+/** Raíz con memoria de quién abrió: al cerrar, el foco vuelve ahí aunque no haya `DialogTrigger`. */
+function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  return (
+    <RetornoFocoContext.Provider value={useRetornoFoco(props.open)}>
+      <DialogPrimitive.Root {...props} />
+    </RetornoFocoContext.Provider>
+  );
+}
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -27,25 +35,29 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideDefaultClose?: boolean; size?: TamanoModal }
->(({ className, children, hideDefaultClose = false, size = "md", ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(CAJA_MODAL, TAMANOS_MODAL[size], CAJA_MODAL_MOVIL, className)}
-      {...props}
-    >
-      {children}
-      {!hideDefaultClose && (
-        // Cierre de 44 px solo en movil (objetivo tactil); en escritorio 32 px como los botones de icono de Likida.
-        <DialogPrimitive.Close className={BOTON_CIERRE_MODAL}>
-          <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
-          <TextoCerrar />
-        </DialogPrimitive.Close>
-      )}
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
+>(({ className, children, hideDefaultClose = false, size = "md", onCloseAutoFocus, ...props }, ref) => {
+  const alCerrarFoco = useAlCerrarFoco(onCloseAutoFocus);
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(CAJA_MODAL, TAMANOS_MODAL[size], CAJA_MODAL_MOVIL, className)}
+        {...props}
+        onCloseAutoFocus={alCerrarFoco}
+      >
+        {children}
+        {!hideDefaultClose && (
+          // Cierre de 44 px solo en movil (objetivo tactil); en escritorio 32 px como los botones de icono de Likida.
+          <DialogPrimitive.Close className={BOTON_CIERRE_MODAL}>
+            <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            <TextoCerrar />
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 /**

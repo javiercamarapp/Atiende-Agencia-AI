@@ -40,6 +40,7 @@ import { restaurantesAvisoEnCaminoConfigRoutes } from "./aviso-en-camino-config.
 import { restaurantesPagoTransferenciaRoutes } from "./pago-transferencia.ts";
 import { restaurantesAdminAgregadosRoutes } from "./admin-agregados.ts";
 import { restaurantesMapasRoutes } from "./mapas.ts";
+import { restaurantesSeguimientoRoutes } from "./seguimiento.ts";
 import { restaurantesReportesOpsRoutes } from "./reportes-ops.ts";
 import { restaurantesAdminCobrosRoutes } from "./admin-cobros.ts";
 import { restaurantesAdminPropuestasRoutes } from "./admin-propuestas.ts";
@@ -80,6 +81,8 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // «Agregados por validar» (migración 099): listar / aceptar / rechazar lo que el cliente pide agregar a un pedido ya enviado.
   app.route("/", restaurantesAdminAgregadosRoutes(deps));
   app.route("/", restaurantesMapasRoutes(deps));
+  // Enlace de seguimiento para el cliente (migración 220): alta y baja del equipo + lectura pública sin sesión.
+  app.route("/", restaurantesSeguimientoRoutes(deps));
   app.route("/", restaurantesReportesOpsRoutes(deps));
   // Cobros y conciliacion (N4) y Automatizaciones con aprobacion humana (N8), migracion 117.
   app.route("/", restaurantesAdminCobrosRoutes(deps));

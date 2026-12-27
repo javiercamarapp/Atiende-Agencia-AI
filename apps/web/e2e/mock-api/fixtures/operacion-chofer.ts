@@ -45,6 +45,15 @@ const entregas = (p: Peticion) => p.estado.obtener<EntregaMock[]>("op.chofer.ent
 const publica = ({ entregadoEn: _a, llamadas: _b, ...e }: EntregaMock): EntregaChofer => e;
 
 export const rutasOperacionChofer: readonly Ruta[] = [
+  // Puntos de sus paradas (GET repartidor/paradas): el pedido 146 queda mas cerca del restaurante que el 145.
+  // Por omision «no disponible» (lista en el orden de siempre, sin mapa); una prueba lo abre con `agregarAEstado("op.chofer.paradas", true)`.
+  { metodo: "GET", patron: "/v1/restaurantes/:id/repartidor/paradas", roles: ["repartidor"], manejador: (p) => {
+      if (p.estado.obtener<unknown[]>("op.chofer.paradas", () => []).length === 0) return { disponible: false, motivo: "sin puntos" };
+      const abiertas = entregas(p).filter((e) => e.estado === "en_camino" || e.estado === "por_salir");
+      const sucursal = { lat: 20.9671, lng: -89.6237 };
+      const puntos: Readonly<Record<string, { lat: number; lng: number; fuente: string }>> = { [ID_ANA]: { lat: 20.9905, lng: -89.6095, fuente: "cliente_ubicacion" }, [ID_LUIS]: { lat: 20.9742, lng: -89.6155, fuente: "zona_centroide" } };
+      return { disponible: true, paradas: abiertas.map((e) => ({ orderId: e.id, destino: puntos[e.id] ?? null, sucursal })) };
+    } },
   { metodo: "GET", patron: RUTAS_OPERACION.entregasChofer.patron, manejador: (p) => {
       if (!habilitado(p)) return respuestaNoImplementada();
       const ahora = Date.now();
@@ -98,8 +107,9 @@ export const rutasOperacionChofer: readonly Ruta[] = [
   { metodo: "GET", patron: RUTAS_OPERACION.hoyChofer.patron, manejador: (p) => {
       if (!habilitado(p)) return respuestaNoImplementada();
       const todas = entregas(p);
-      const hechas = todas.filter((e) => e.estado === "entregado").length;
-      return conContrato(esquemaHoyChoferSalida, { entregasHoy: 4 + hechas, enCamino: todas.filter((e) => e.estado === "en_camino").length, efectivoPorEntregar: null });
+      const hechas = todas.filter((e) => e.estado === "entregado");
+      const efectivo = hechas.reduce((n, e) => n + (e.pago.forma === "efectivo" ? e.total : 0), 0);
+      return conContrato(esquemaHoyChoferSalida, { entregasHoy: 4 + hechas.length, enCamino: todas.filter((e) => e.estado === "en_camino").length, efectivoPorEntregar: 450 + efectivo });
     } },
 ];
 

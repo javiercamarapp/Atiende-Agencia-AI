@@ -2,14 +2,15 @@
 import { expect, test as base } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
 import { ClienteMock } from "../mock-api/cliente.ts";
-import { personaDe, SUPERADMIN } from "../mock-api/personas.ts";
+import { personaDe, personaGrande, SUPERADMIN } from "../mock-api/personas.ts";
 import type { Rol, Vertical } from "../mock-api/tipos.ts";
 import { barraMovil, sidebar } from "./navegacion.ts";
 import { VigilanteConsola } from "./vigilante.ts";
 
 export const URL_API = `http://127.0.0.1:${process.env.E2E_API_PORT ?? "8788"}`;
 
-export type ObjetivoLogin = Vertical | "superadmin";
+/** `grupo` y `siete`: cuentas de tres marcas y de siete sucursales (fixtures/cuentas-grandes.ts). */
+export type ObjetivoLogin = Vertical | "superadmin" | "grupo" | "siete";
 
 interface Fixtures {
   /** Cliente de control del mock con un escenario propio (estado, fallas y registro aislados de otras pruebas). */
@@ -53,9 +54,9 @@ export const test = base.extend<Fixtures>({
 
   iniciarSesion: async ({ page, mock }, use) => {
     await use(async (objetivo, rol = "owner") => {
-      const persona = objetivo === "superadmin" ? SUPERADMIN : personaDe(objetivo, rol);
-      // Cualquier vertical valida sirve de puente para el superadmin: la SPA lo manda a /superadmin.
-      const puente = objetivo === "superadmin" ? "restaurantes" : objetivo;
+      const persona = objetivo === "superadmin" ? SUPERADMIN : objetivo === "grupo" || objetivo === "siete" ? personaGrande(objetivo, rol) : personaDe(objetivo, rol);
+      // El retorno del acceso es el mismo para todas: al superadmin la SPA lo manda a /superadmin.
+      const puente = "restaurantes";
       // Con otra cuenta abierta el panel pregunta antes de cambiarla: cada persona de la prueba entra en un navegador sin sesión.
       if (page.url().startsWith("http")) await page.evaluate(() => window.localStorage.clear());
       // Como si el acceso se hubiera pedido en este navegador: sin la marca la pantalla pregunta antes de abrir la cuenta.

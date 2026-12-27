@@ -4,9 +4,10 @@
 //   - Tabla por rol/agente: gasto de HOY contra su techo diario de turnos por organizacion ("sin techo" si el rol no tiene).
 // Backend real: GET /superadmin/gasto-api/consumo-ia (step-up) y GET /superadmin/consola/resumen. Cada bloque carga y falla POR
 // SEPARADO; un campo sin dato se pinta "—" con su motivo, nunca un cero inventado. Base sin la migracion 0047: "no disponible aun".
-import { AreaChartSimple, Callout, Card, CardContent, CardHeader, CardTitle, ChartCard, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import { AreaChartSimple, Callout, Card, CardContent, CardHeader, CardTitle, ChartCard, EstadoCargando, EstadoError, EstadoVacio, PageContainer, Plegado, StatusBadge, useT } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { DataTableColumna, StatusTone, Traductor } from "@atiende/ui";
@@ -102,7 +103,7 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
   const t = useT(superadminCostos, superadminOperacion);
   const dep = [apiBaseUrl, token] as const;
   const { carga: consumo, recargar: recargarConsumo } = useCarga<RespuestaConsumoIa>(() => fetchJson<RespuestaConsumoIa>(apiBaseUrl, token, "/superadmin/gasto-api/consumo-ia"), dep, "No se pudo cargar el consumo por rol.");
-  const { carga: resumen, recargar: recargarResumen } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), dep, "No se pudo cargar el costo diario.");
+  const { carga: resumen, recargar: recargarResumen } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), dep, mensajeAviso("costoDiario"));
 
   const puntos = resumen.estado === "ok" ? resumen.data.gastoIa.valor?.serie14d.valor : undefined;
 
@@ -135,11 +136,50 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
         </ChartCard>
     ) : null;
 
+  const insights = consumo.estado === "ok" ? [...consumo.data.insights].sort((a, b) => ORDEN_INSIGHT[a.severidad] - ORDEN_INSIGHT[b.severidad]) : [];
+  const roles = consumo.estado === "ok" ? consumo.data.roles : [];
+  const lista = (cuales: readonly InsightConsumo[], etiqueta: string) => (
+    <ul className="lista" aria-label={etiqueta}>
+      {cuales.map((i) => {
+        const { titulo, detalle } = textoInsight(t, i, roles);
+        return (
+          <li key={`${i.codigo}|${i.role ?? ""}|${i.organizationId ?? ""}`} className="li flex-wrap">
+            <div className="sp basis-56">
+              <p className="li-t">{titulo}</p>
+              <p className="li-s">{detalle}</p>
+            </div>
+            {i.severidad === "info" ? null : <StatusBadge tone={TONO_INSIGHT[i.severidad]}>{t(`superadmin.costos.consumo.sev.${i.severidad}`)}</StatusBadge>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const porRevisar = insights.filter((i) => i.severidad !== "info");
+  const paraSaber = insights.filter((i) => i.severidad === "info");
+  const alertas =
+    insights.length > 0 ? (
+      <Card>
+        {porRevisar.length > 0 ? (
+          <CardHeader>
+            <CardTitle>{t("superadmin.costos.consumo.alertas")}</CardTitle>
+          </CardHeader>
+        ) : null}
+        <CardContent className={porRevisar.length > 0 ? undefined : "py-1.5"}>
+          {porRevisar.length > 0 ? lista(porRevisar, t("superadmin.costos.consumo.alertas")) : null}
+          {paraSaber.length > 0 ? (
+            <Plegado titulo={t("superadmin.costos.consumo.paraSaber")} cuenta={paraSaber.length}>
+              {lista(paraSaber, t("superadmin.costos.consumo.paraSaber"))}
+            </Plegado>
+          ) : null}
+        </CardContent>
+      </Card>
+    ) : null;
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
       {!incrustada && <EncabezadoPagina incrustada={false} titulo="Consumo de IA" descripcion={t("superadmin.costos.consumo.descripcion")} />}
 
-      {consumo.estado === "cargando" && <EstadoCargando className="min-h-[188px] content-start" etiqueta="Cargando consumo por rol…" />}
+      {consumo.estado === "cargando" && <EstadoCargando className="min-h-[188px] content-start" />}
       {consumo.estado === "error" && <EstadoError mensaje={consumo.mensaje} onReintentar={recargarConsumo} />}
       {consumo.estado === "ok" && (
         <>
@@ -148,38 +188,11 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
               {t("superadmin.costos.consumo.noDisponible")}
             </Callout>
           )}
-          {consumo.data.insights.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("superadmin.costos.consumo.alertas")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="lista" aria-label={t("superadmin.costos.consumo.alertas")}>
-                  {[...consumo.data.insights]
-                    .sort((a, b) => ORDEN_INSIGHT[a.severidad] - ORDEN_INSIGHT[b.severidad])
-                    .map((i) => {
-                      const { titulo, detalle } = textoInsight(t, i, consumo.data.roles);
-                      return (
-                        <li key={`${i.codigo}|${i.role ?? ""}|${i.organizationId ?? ""}`} className="li flex-wrap">
-                          <div className="sp basis-56">
-                            <p className="li-t">{titulo}</p>
-                            <p className="li-s">{detalle}</p>
-                          </div>
-                          <StatusBadge tone={TONO_INSIGHT[i.severidad]}>{t(`superadmin.costos.consumo.sev.${i.severidad}`)}</StatusBadge>
-                        </li>
-                      );
-                    })}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
         </>
       )}
 
-      <SuperAdminGastoApiPage apiBaseUrl={apiBaseUrl} token={token} incrustada grafica={grafica} hoy={hoy} />
-
-      {/* Calidad junto al gasto: cuántas respuestas del Copiloto marcaron «Útil / No fue útil» y por qué (solo conteos). */}
-      <ValoracionesCopiloto apiBaseUrl={apiBaseUrl} token={token} />
+      {/* Utilidad junto al gasto: cuántas respuestas del Copiloto marcaron «Útil / No fue útil» y por qué (solo conteos). */}
+      <SuperAdminGastoApiPage apiBaseUrl={apiBaseUrl} token={token} incrustada grafica={grafica} alertas={alertas} hoy={hoy} utilidad={<ValoracionesCopiloto apiBaseUrl={apiBaseUrl} token={token} />} />
     </PageContainer>
   );
 }

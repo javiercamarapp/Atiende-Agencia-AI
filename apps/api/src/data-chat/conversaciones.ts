@@ -33,6 +33,7 @@ import type { DataChatAnswer, DataChatAuditEntry, DataChatAuditSink, DataChatBlo
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 import { Errors } from "../errors.ts";
+import { limitadorSinSesion } from "../limite-sin-sesion.ts";
 import type { AppDeps } from "../deps.ts";
 import { COMPACTACION_HISTORIAL_ROLE, TITULOS_RESUMENES_ROLE } from "../production/llm-models.ts";
 import { compactarHistorial } from "./compactacion.ts";
@@ -477,9 +478,9 @@ export function conversacionesRepo(deps: AppDeps, db: TenantDbSession): Conversa
   return deps.dataChat?.conversaciones?.(db) ?? new PostgresConversacionesRepository(db);
 }
 
-async function permiteCompactar(deps: AppDeps, organizationId: string, userId: string): Promise<boolean> {
-  const limitador = deps.dataChat?.rateLimiter;
-  if (!limitador) return true;
+async function permiteCompactar(deps: AppDeps, db: TenantDbSession, organizationId: string, userId: string): Promise<boolean> {
+  if (!deps.dataChat?.rateLimiter) return true;
+  const limitador = limitadorSinSesion(db, deps.dataChat.rateLimiter);
   try {
     return (
       (await limitador.allow(`datachat:compactar:u:${organizationId}:${userId}`, 20, 10 * 60_000)) &&
@@ -513,7 +514,7 @@ export async function beginTurnPersistence(deps: AppDeps, db: TenantDbSession, i
   // MOD-12 -- compactacion: en una conversacion larga la parte vieja se resume (rol `plataforma:compactacion_historial`); si algo falla, el historial tal cual.
   let resumen: string | undefined;
   // El tope de preguntas lo cobra el motor DESPUES; esta llamada tiene el suyo (mismas cifras) para que una pregunta que se va a rechazar no gaste modelo.
-  if (history.length > 0 && completion && input.tool === undefined && input.pregunta?.trim() !== "" && (await permiteCompactar(deps, orgId!, scope.userId))) {
+  if (history.length > 0 && completion && input.tool === undefined && input.pregunta?.trim() !== "" && (await permiteCompactar(deps, db, orgId!, scope.userId))) {
     const compactado = await compactarHistorial(sinRetenerSesion(db, completion(orgId!, COMPACTACION_HISTORIAL_ROLE)), history, (err) => console.error(JSON.stringify({ level: "error", event: "data_chat_compactacion_error", message: err instanceof Error ? err.message.slice(0, 200) : "error" })), input.signal);
     history = compactado.history;
     resumen = compactado.resumen;

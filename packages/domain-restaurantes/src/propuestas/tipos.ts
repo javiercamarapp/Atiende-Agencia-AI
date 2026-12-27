@@ -25,6 +25,8 @@ export interface Propuesta {
   readonly venceAt: string;
   readonly decididaAt: string | null;
   readonly motivo: string | null;
+  /** Foto del producto de un agotado, por su id y dentro de la organización. `null` = no tiene; ausente = no aplica o un API anterior. */
+  readonly imagenUrl?: string | null;
 }
 
 export interface ResultadoDecision {

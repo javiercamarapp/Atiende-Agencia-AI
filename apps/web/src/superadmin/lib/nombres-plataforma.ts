@@ -34,6 +34,13 @@ const ROLES = {
   "restaurantes:transcripcion": "superadmin.operacion.rol.transcripcion",
   "restaurantes:extraccion_menu": "superadmin.operacion.rol.menu",
   "plataforma:titulos_resumenes": "superadmin.operacion.rol.titulos",
+  "plataforma:enrutador_turno": "superadmin.operacion.rol.enrutador",
+  "plataforma:compuerta_escalamiento": "superadmin.operacion.rol.compuerta",
+  "plataforma:compactacion_historial": "superadmin.operacion.rol.compactacion",
+  "reportes:analisis_financiero": "superadmin.operacion.rol.repAnalisisFin",
+  "reportes:analisis_general": "superadmin.operacion.rol.repAnalisisGen",
+  "reportes:redaccion_financiero": "superadmin.operacion.rol.repRedaccionFin",
+  "reportes:redaccion_general": "superadmin.operacion.rol.repRedaccionGen",
 } as const;
 
 const tiene = <T extends object>(o: T, k: PropertyKey): k is keyof T => Object.hasOwn(o, k);
@@ -47,6 +54,44 @@ export function nombreTarea(t: Traductor, ruta: string): string {
 
 export function nombreRol(t: Traductor, rol: string): string {
   return tiene(ROLES, rol) ? t(ROLES[rol]) : rol;
+}
+
+// Qué pasa al detener cada cosa: una frase escrita y comprobada contra el código que lo consulta (gateway de IA y `withHeartbeat`), no deducida del nombre.
+const EFECTOS = {
+  llm: "superadmin.operacion.int.efecto.todaIa",
+  crons: "superadmin.operacion.int.efecto.todasTareas",
+  "restaurantes:whatsapp_agent": "superadmin.operacion.int.efecto.whatsapp",
+  "restaurantes:whatsapp_clasificador": "superadmin.operacion.int.efecto.clasificador",
+  "restaurantes:data_chat": "superadmin.operacion.int.efecto.copiloto",
+  "restaurantes:transcripcion": "superadmin.operacion.int.efecto.transcripcion",
+  "restaurantes:extraccion_menu": "superadmin.operacion.int.efecto.menu",
+  "reportes:analisis_financiero": "superadmin.operacion.int.efecto.reporte",
+  "reportes:analisis_general": "superadmin.operacion.int.efecto.reporte",
+  "reportes:redaccion_financiero": "superadmin.operacion.int.efecto.reporte",
+  "reportes:redaccion_general": "superadmin.operacion.int.efecto.reporte",
+  "plataforma:enrutador_turno": "superadmin.operacion.int.efecto.auxiliar",
+  "plataforma:compuerta_escalamiento": "superadmin.operacion.int.efecto.auxiliar",
+  "plataforma:compactacion_historial": "superadmin.operacion.int.efecto.auxiliar",
+  "plataforma:titulos_resumenes": "superadmin.operacion.int.efecto.titulos",
+  "/internal/restaurantes/email-dispatch": "superadmin.operacion.int.efecto.correo",
+  "/internal/whatsapp/dispatch": "superadmin.operacion.int.efecto.envioWhatsapp",
+  "/internal/whatsapp/plantillas": "superadmin.operacion.int.efecto.plantillas",
+  "/internal/superadmin/resumen-diario": "superadmin.operacion.int.efecto.resumenDiario",
+  "/internal/superadmin/mantenimiento": "superadmin.operacion.int.efecto.mantenimiento",
+  "/internal/superadmin/alertas-cfo": "superadmin.operacion.int.efecto.alertasCfo",
+  "/internal/restaurantes/promover-programados": "superadmin.operacion.int.efecto.programados",
+  "/internal/restaurantes/whatsapp/turnos-huerfanos": "superadmin.operacion.int.efecto.turnosHuerfanos",
+  "/internal/restaurantes/voz-huerfanas": "superadmin.operacion.int.efecto.llamadas",
+  "/internal/restaurantes/privacidad-retencion": "superadmin.operacion.int.efecto.retencion",
+  "/internal/plataforma/privacidad-retencion": "superadmin.operacion.int.efecto.retencion",
+  "/internal/restaurantes/cierres-dia": "superadmin.operacion.int.efecto.cierres",
+  "/internal/restaurantes/repartidor-licencias": "superadmin.operacion.int.efecto.licencias",
+  "/internal/plataforma/prueba-avisos": "superadmin.operacion.int.efecto.pruebas",
+} as const;
+
+/** Efecto de detener un interruptor; `null` si es nuevo y nadie ha escrito qué hace (la pantalla no lo adivina). */
+export function efectoDeDetener(t: Traductor, target: string): string | null {
+  return tiene(EFECTOS, target) ? t(EFECTOS[target]) : null;
 }
 
 export function nombreCanal(t: Traductor, cola: string): string {

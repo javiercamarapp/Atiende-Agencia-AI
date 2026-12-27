@@ -1,5 +1,6 @@
 // Fixtures del back office de plataforma (/superadmin/*). Solo la persona `plataforma-superadmin` ve estas rutas.
 // La plataforma solo opera restaurantes: tres cuentas sinteticas (la de las personas de prueba y dos mas).
+import { SWITCHABLE_AGENT_ROLES, SWITCHABLE_CRONS } from "../../../../api/src/platform-switches.ts";
 import { fallo } from "../respuestas.ts";
 import { orgDe } from "../personas.ts";
 import type { Ruta } from "../tipos.ts";
@@ -62,6 +63,9 @@ function resumenConsola() {
   };
 }
 
+/** Relativo a la peticion: una fecha fija haria leer «hace 88 días» en una tarea que corre cada cinco minutos. */
+const haceMin = (min: number): string => new Date(Date.now() - min * 60_000).toISOString();
+
 function agentesConsola() {
   return {
     disponible: true,
@@ -74,9 +78,9 @@ function agentesConsola() {
     },
     ultimaCorrida: {
       valor: [
-        { cron: "/internal/restaurantes/cierres-dia", vertical: "restaurantes", nombre: "Cierre del día", estado: "ok", terminoEn: "2026-09-30T05:00:12.000Z", duracionMs: 12_000, fallosConsecutivos: 0, tareas: "no medido" },
-        { cron: "/internal/restaurantes/promover-programados", vertical: "restaurantes", nombre: "Promoción de pedidos programados", estado: "error", terminoEn: "2026-09-30T17:45:01.000Z", duracionMs: 900, fallosConsecutivos: 2, tareas: "no medido" },
-        { cron: "/internal/superadmin/resumen-diario", vertical: "plataforma", nombre: "Parte diario", estado: "ok", terminoEn: "2026-09-30T15:00:11.000Z", duracionMs: 11_000, fallosConsecutivos: 0, tareas: "no medido" },
+        { cron: "/internal/restaurantes/cierres-dia", vertical: "restaurantes", nombre: "Cierre del día", estado: "ok", terminoEn: haceMin(6 * 60), duracionMs: 12_000, fallosConsecutivos: 0, tareas: "no medido" },
+        { cron: "/internal/restaurantes/promover-programados", vertical: "restaurantes", nombre: "Promoción de pedidos programados", estado: "error", terminoEn: haceMin(15), duracionMs: 900, fallosConsecutivos: 2, tareas: "no medido" },
+        { cron: "/internal/superadmin/resumen-diario", vertical: "plataforma", nombre: "Parte diario", estado: "ok", terminoEn: haceMin(3 * 60), duracionMs: 11_000, fallosConsecutivos: 0, tareas: "no medido" },
       ],
     },
     notas: ["«tareas x/y» no se mide: el latido de cron no registra tareas; la bitácora de corridas real es SA-L-07."],
@@ -162,10 +166,18 @@ const CORRIDAS_AGENTES = [
 const campoOrg = <T,>(valor: T) => ({ valor, razon: null });
 const sinDatoOrg = (razon: string) => ({ valor: null, razon });
 
+/** Sin logos: la API simulada no sirve imágenes y un logo que no carga cae al monograma. */
+const CARAS = [
+  { sucursales: { total: 3, logos: [] }, pideMano: null },
+  { sucursales: { total: 7, logos: [] }, pideMano: "pago_pendiente" },
+  { sucursales: { total: 1, logos: [] }, pideMano: "sin_plan" },
+] as const;
+
 function filasResumenOrg() {
   return organizaciones().map((o, i) => ({
     id: o.id, nombre: o.name, slug: o.slug, vertical: o.vertical, estado: o.status, creadaEn: o.createdAt, staff: o.staffCount,
     plan: i < 2 ? campoOrg({ id: "plan-restaurantes", nombre: "Plan restaurantes" }) : sinDatoOrg("Sin plan asignado: no hay ingreso esperado contra el cual calcular el margen."),
+    ...CARAS[i],
     operaciones30d: campoOrg(140 - i * 45),
     costoIa30dUsd: campoOrg(Math.round((12 - i * 3.4) * 100) / 100),
     onboarding: campoOrg({ hechos: 6 - i * 2, total: 6, noMedibles: 0 }),
@@ -178,6 +190,7 @@ function fichaOrg(id: string) {
   return {
     disponible: true, mensaje: null, mes: "2026-09", ventanaDias: 30,
     organizacion: { id: o.id, nombre: o.name, slug: o.slug, vertical: o.vertical, estado: o.status, creadaEn: o.createdAt },
+    sucursales: CARAS[CUENTAS.findIndex((x) => x.id === id)]?.sucursales,
     uso: { operaciones30d: campoOrg(52), conversaciones30d: campoOrg(130), minutosVoz30d: campoOrg(8.5) },
     costo: { llm30dUsd: campoOrg(9.8), eventos30dUsd: campoOrg(1.2), costoPorEventoUsd: campoOrg(0.4) },
     membresias: { porRol: [{ rol: "owner / staff", cantidad: 1 }, { rol: "member / staff", cantidad: 3 }], ultimosAccesos: campoOrg([{ rol: "member", ultimoAcceso: "2026-09-30T16:00:00.000Z" }]) },
@@ -261,7 +274,7 @@ export const rutasSuperadmin: readonly Ruta[] = [
   { metodo: "GET", patron: "/superadmin/model-ops", manejador: () => modelOps() },
   { metodo: "GET", patron: "/superadmin/interruptores", manejador: (p) => ({
       disponible: true,
-      catalogo: { globales: ["llm", "crons"], agentes: ["restaurantes:whatsapp_agent", "restaurantes:data_chat"], crons: ["/internal/restaurantes/cierres-dia", "/internal/restaurantes/promover-programados"] },
+      catalogo: { globales: ["llm", "crons"], agentes: SWITCHABLE_AGENT_ROLES, crons: SWITCHABLE_CRONS },
       interruptores: p.estado.obtener("sa.interruptores", () => [] as unknown[]),
     }) },
   { metodo: "PUT", patron: "/superadmin/interruptores", manejador: (p) => {

@@ -35,8 +35,11 @@ describe("<CfoClientes />", () => {
     await listo();
     const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
     expect(titulos).toEqual(["¿Cuántos vuelven a pedir?", "Quién pidió en el periodo", "Cuánto valen y cada cuánto vuelven"]);
-    expect(b.qa("[data-testid=plegado] > h3 > button").map((x) => x.textContent)).toEqual(["Ticket por tipo de cliente", "A qué hora piden"]);
+    expect(b.qa("[data-testid=plegado] > h3 > button").map((x) => x.textContent)).toEqual(["Más datos", "Ticket por tipo de cliente", "A qué hora piden"]);
     expect(b.q("[data-testid=recompra-titular]")!.textContent).toBe("De cada 100 que piden por primera vez, 73 vuelven en 30 días");
+    expect(b.qa("[data-testid=cien-puntos] [data-pintado]")).toHaveLength(73);
+    // En el teléfono cada mes trae sus tres plazos.
+    expect(b.qa("[data-testid=cohorte-mes]").every((m) => m.querySelectorAll("dd").length === 3)).toBe(true);
     // Con una sola semana no hay gráfica: es un renglón.
     expect(b.q("[data-testid=clientes-resumen]")!.textContent).toMatch(/Nuevos en la semana del 21 sep/);
     expect(b.q("[data-testid=clientes-base]")!.textContent).toMatch(/Activos1,405.*Dormidos173.*Perdidos49/);

@@ -23,6 +23,9 @@ import {
   Selector,
   PageContainer,
   PageHeader,
+  Sheet,
+  SheetContent,
+  SheetTitle,
   StatusBadge,
   statusTone,
   useConfirm,
@@ -31,6 +34,7 @@ import {
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesHistorial } from "@atiende/ui/i18n/restaurantes/historial";
+import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "lucide-react";
 import { etiquetaFolio, fetchOrders, ORDER_STATUS_LABELS, updateOrderStatus } from "../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary } from "../lib/orders-client.ts";
@@ -40,11 +44,13 @@ import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarHistorial } from "../lib/exportar-client.ts";
 import { fetchAdminBranches } from "../lib/branches-client.ts";
 import type { BranchDetail } from "../lib/branches-client.ts";
-import { hora24EsMx, hoyFechaSolo, medianocheLocalUTC, sumarDiasFechaSolo } from "../../../lib/formato-fecha.ts";
+import { horaEsMx, hoyFechaSolo, medianocheLocalUTC, sumarDiasFechaSolo } from "../../../lib/formato-fecha.ts";
 import { PedidoDetalle } from "../components/pedidos/PedidoDetalle.tsx";
 import { HistorialPedidoDialogo } from "../components/HistorialPedidoDialogo.tsx";
-import { useTelefono } from "../components/operacion/useEscritorio.ts";
-import { diaDePedido, montoFila, telefonoLegible, tituloDia } from "../components/pedidos/formato.ts";
+import { useAngosto, useTelefono } from "../components/operacion/useEscritorio.ts";
+import { FotoPedido } from "../components/pedidos/FotoPedido.tsx";
+import { useFotosCatalogo } from "../lib/use-fotos-catalogo.ts";
+import { diaDePedido, montoFila, resumenProductos, telefonoLegible, tituloDia } from "../components/pedidos/formato.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 /** Periodos rapidos (chip «Periodo» del original): fijan «Desde» y vacian «Hasta»; editar las fechas a mano pasa a «Personalizado». */
@@ -57,11 +63,16 @@ const PERIODOS: ReadonlyArray<{ readonly id: string; readonly clave: Clave; read
 ];
 const BUSQUEDA_MIN = 2;
 
+/** Lo que terminó bien va en gris: en un historial casi todo está completado y el color queda para lo que no. */
+const tonoDe = (s: OrderStatus) => (s === "completado" ? "neutral" : statusTone(ORDER_STATUS_TONES, s));
+
 const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "en_camino", "entregado", "no_recogido", "cancelado", "completado", "problema"];
 
 export function HistorialPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesHistorial);
   const enTelefono = useTelefono();
+  const angosto = useAngosto();
+  const fotos = useFotosCatalogo(apiBaseUrl, token, propertyId);
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "">("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -124,8 +135,8 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     }
     try {
       // Bug real (revisión de PR #164, "no bloqueante" #2, punto 4 del encargo original):
-      // `new Date(dateFrom).toISOString()` sobre "YYYY-MM-DD" de estos `<input
-      // type="date">` daba la medianoche UTC de ese día -- 18:00 CDMX del día ANTERIOR
+      // `new Date(dateFrom).toISOString()` sobre "YYYY-MM-DD" de estos campos de
+      // fecha daba la medianoche UTC de ese día -- 18:00 CDMX del día ANTERIOR
       // (UTC-6). El servidor filtra `created_at >= dateFrom`/`created_at < dateTo`
       // (postgres-repository.ts) contra el día de calendario del NEGOCIO: "hasta el 15"
       // debía incluir TODO el 15 local y en cambio excluía el día completo. `dateTo` usa
@@ -197,9 +208,8 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     }
   }
 
-  if (detalleId) {
-    return (
-      <PageContainer padding="none">
+  const detalle = detalleId ? (
+      <>
         <PedidoDetalle
           apiBaseUrl={apiBaseUrl}
           token={token}
@@ -218,9 +228,10 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
           token={token}
           propertyId={propertyId}
         />
-      </PageContainer>
-    );
-  }
+      </>
+  ) : null;
+  // En pantallas angostas el detalle es la página; en escritorio se abre a un lado y la lista y la búsqueda se quedan.
+  if (detalle && angosto) return <PageContainer padding="none">{detalle}</PageContainer>;
 
   const porDia = [...orders.reduce((m, o) => {
     const dia = diaDePedido(o.createdAt);
@@ -237,22 +248,26 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     </span>
   );
   const columnas: readonly DataTableColumna<OrderSummary>[] = [
-    { id: "fecha", encabezado: t("restaurantes.historial.col.hora"), className: "w-[88px] whitespace-nowrap tabular-nums text-muted-foreground", celda: (o) => hora24EsMx(o.createdAt) },
+    { id: "fecha", encabezado: t("restaurantes.historial.col.hora"), className: "w-[92px] whitespace-nowrap tabular-nums text-muted-foreground", celda: (o) => horaEsMx(o.createdAt) },
     {
       id: "cliente",
       encabezado: t("restaurantes.historial.col.cliente"),
       principal: true,
       celda: (o) => (
-        <span className="block">
-          <span className="block truncate font-medium text-foreground">{o.customerName}</span>
-          {o.customerPhone ? <span className="block text-xs tabular-nums text-muted-foreground">{telefonoLegible(o.customerPhone)}</span> : null}
+        <span className="flex min-w-0 items-center gap-4">
+          <FotoPedido items={o.items} canal={o.canal} fotos={fotos} />
+          <span className="block min-w-0">
+            <span className="block truncate font-medium text-foreground">{o.customerName}</span>
+            {o.items.length > 0 ? <span className="block truncate text-ui font-normal text-foreground" title={resumenProductos(o.items)}>{resumenProductos(o.items)}</span> : null}
+            {o.customerPhone ? <span className="block text-xs font-normal tabular-nums text-muted-foreground">{telefonoLegible(o.customerPhone)}</span> : null}
+          </span>
         </span>
       ),
     },
     { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "w-[130px] whitespace-nowrap text-xs text-muted-foreground", celda: (o) => etiquetaFolio(o) },
     { id: "sucursal", encabezado: t("restaurantes.historial.col.sucursal"), celda: (o) => o.branch ?? "—" },
     { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "w-[110px] font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
-    { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
+    { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
     // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
     ...(!orders.some((o) => o.status === "entregado") ? [] : [{ id: "acciones", encabezado: t("restaurantes.historial.col.acciones"), alinear: "right" as const, className: "w-[330px]", celda: (o: OrderSummary) => (o.status === "entregado" ? acciones(o) : null) }]),
   ];
@@ -309,11 +324,11 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.desde")}</span>
-                <Input id="restaurantes-historial-desde" aria-label={t("restaurantes.historial.desde")} type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
+                <CampoFecha id="restaurantes-historial-desde" etiqueta={t("restaurantes.historial.desde")} valor={dateFrom || null} max={dateTo || undefined} borrable alCambiar={(dia) => { setDateFrom(dia ?? ""); setPeriodo("custom"); }} className="w-auto rounded-full" />
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.hasta")}</span>
-                <Input id="restaurantes-historial-hasta" aria-label={t("restaurantes.historial.hasta")} type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
+                <CampoFecha id="restaurantes-historial-hasta" etiqueta={t("restaurantes.historial.hasta")} valor={dateTo || null} min={dateFrom || undefined} borrable alCambiar={(dia) => { setDateTo(dia ?? ""); setPeriodo("custom"); }} className="w-auto rounded-full" />
               </span>
             </>
           ) : null}
@@ -382,14 +397,18 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                 tituloDia={tituloDia}
                 fila={(o) => (
                   <div className="w-full">
-                    <button type="button" className="block w-full text-left" onClick={() => abrirPedido(o.id)}>
+                    <button type="button" className="flex w-full items-center gap-4 text-left" onClick={() => abrirPedido(o.id)}>
+                      <FotoPedido items={o.items} canal={o.canal} fotos={fotos} />
+                      <span className="block min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="min-w-0 truncate font-medium text-foreground">{o.customerName}</span>
                         <span className="shrink-0 font-semibold tabular-nums text-foreground">{montoFila(o.total)}</span>
                       </span>
+                      {o.items.length > 0 ? <span className="block truncate text-ui text-foreground">{resumenProductos(o.items)}</span> : null}
                       <span className="mt-1 flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), hora24EsMx(o.createdAt), o.customerPhone ? telefonoLegible(o.customerPhone) : null].filter(Boolean).join(" · ")}</span>
-                        <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge>
+                        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), horaEsMx(o.createdAt), o.customerPhone ? telefonoLegible(o.customerPhone) : null].filter(Boolean).join(" · ")}</span>
+                        <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge>
+                      </span>
                       </span>
                     </button>
                     {o.status === "entregado" ? <div className="mt-2">{acciones(o)}</div> : null}
@@ -428,6 +447,12 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
         </Button>
       )}
 
+      <Sheet open={detalle !== null} onOpenChange={(v) => !v && cerrarDetalle()}>
+        <SheetContent aria-describedby={undefined} hideCloseButton className="w-[min(960px,78vw)] overflow-y-auto bg-background p-6 sm:max-w-none">
+          <SheetTitle className="sr-only">{t("restaurantes.historial.detalle")}</SheetTitle>
+          {detalle}
+        </SheetContent>
+      </Sheet>
       {dialogo}
     </PageContainer>
   );

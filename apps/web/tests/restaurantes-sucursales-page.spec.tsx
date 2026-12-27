@@ -122,7 +122,7 @@ describe("SucursalesPage (restaurantes)", () => {
     const text = rendered.container.textContent!;
     expect(text).toContain("Sucursal Centro");
     expect(text).toContain("Activa");
-    expect(text).toContain("5511112222");
+    expect(text).toContain("551 111 2222");
     expect(text).toContain("Av. Reforma 123");
     expect(text).toContain("Sucursal Norte");
     expect(text).toContain("Inactiva");
@@ -159,7 +159,7 @@ describe("SucursalesPage (restaurantes)", () => {
     await act(async () => { click(cancelBtn); });
 
     expect(fetchMock.mock.calls.length).toBe(callsAntes);
-    expect(rendered.container.textContent).toContain("5511112222"); // el valor real, sin tocar
+    expect(rendered.container.textContent).toContain("551 111 2222"); // el valor real, sin tocar
   });
 
   it("guardar sucursal real: PATCH .../sucursales/prop-1 con teléfono/dirección exactos, cierra edición y recarga", async () => {

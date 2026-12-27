@@ -1,6 +1,6 @@
 // CFO-08 · piezas compartidas de las pestañas Clientes, Platillos, Patrones, Operación y SoftRestaurant.
 import type { ReactNode } from "react";
-import { ChevronRight, ClipboardList } from "lucide-react";
+import { ChevronRight, ClipboardList, TriangleAlert } from "lucide-react";
 import { Barras, Button, CeldaConBarra, cn, idiomaActivo, traductorActivo } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
@@ -66,12 +66,21 @@ export function BarrasCfo({ datos, formato, sinDatos, hi, alto = 150 }: { readon
 export interface RenglonCfo {
   readonly id: string;
   readonly etiqueta: string;
+  /** Antes del nombre: la foto del platillo o el logo de la sucursal. */
+  readonly icono?: ReactNode;
   readonly sub?: string;
+  /** Tercera línea, solo si algo se sale de lo normal: en ámbar y con ícono. */
+  readonly aviso?: string;
   readonly valor: number | null;
   readonly texto: string;
   /** Abre los pedidos que respaldan la cifra. */
   readonly onClick?: () => void;
   readonly ariaLabel?: string;
+  /** Se elige en vez de abrir algo: sin flecha. */
+  readonly sinFlecha?: boolean;
+  readonly titulo?: string;
+  /** Sus pedidos están abiertos al lado: queda en acento y los demás bajan. */
+  readonly abierto?: boolean;
 }
 
 /** Renglones con su cifra y, con `barra`, su tamaño frente al mayor (el mayor lleva el acento). El renglón abre sus pedidos. */
@@ -85,27 +94,30 @@ export function RenglonesCfo({ filas, aria, sinDatos, barra = false, max: tope }
   }
   const mayor = Math.max(...filas.map((f) => f.valor ?? 0), 0);
   const primera = filas.findIndex((f) => f.valor === mayor && mayor > 0);
+  const hayAbierto = filas.some((f) => f.abierto);
   const conEnlace = filas.some((f) => f.onClick);
   return (
     <ul className="lista" aria-label={aria} data-testid="renglones-cfo">
       {filas.map((f, i) => {
         const cuerpo = (
           <>
+            {f.icono}
             <span className="sp">
               <span className="li-t block text-ui">{f.etiqueta}</span>
               {f.sub ? <span className="li-s block">{f.sub}</span> : null}
+              {f.aviso ? <span className="mt-0.5 flex items-start gap-1 text-xs font-medium text-warning" data-testid="renglon-aviso"><TriangleAlert aria-hidden="true" className="mt-0.5 !size-3.5 shrink-0" />{f.aviso}</span> : null}
             </span>
-            <span className="shrink-0 text-right text-ui font-semibold tabular-nums text-foreground [&_.celda-barra]:min-w-24">
-              {barra ? <CeldaConBarra valor={f.valor} max={tope ?? mayor} texto={f.texto} resaltada={i === primera} /> : f.texto}
+            <span className="shrink-0 text-right text-ui font-semibold tabular-nums text-foreground [&_.celda-barra]:min-w-20 sm:[&_.celda-barra]:min-w-24">
+              {barra ? <CeldaConBarra valor={f.valor} max={tope ?? mayor} texto={f.texto} resaltada={hayAbierto ? f.abierto === true : i === primera} /> : f.texto}
             </span>
           </>
         );
         return (
-          <li key={f.id} data-testid="renglon-cfo" className="border-b border-border last:border-0">
+          <li key={f.id} data-testid="renglon-cfo" className={cn("border-b border-border last:border-0 motion-safe:transition-opacity motion-safe:duration-[160ms]", hayAbierto && !f.abierto && "opacity-45")}>
             {f.onClick ? (
-              <button type="button" onClick={f.onClick} aria-label={f.ariaLabel ? `${f.ariaLabel}: ${f.texto}` : undefined} className="li min-h-11 w-full border-0 text-left hover:[&_.li-t]:underline">
+              <button type="button" onClick={f.onClick} aria-label={f.ariaLabel ? `${f.ariaLabel}: ${f.texto}` : undefined} aria-pressed={f.abierto || undefined} title={f.titulo} className={cn("li min-h-11 w-full border-0 text-left hover:[&_.li-t]:underline", f.abierto && "[&_.li-t]:text-primary")}>
                 {cuerpo}
-                <ChevronRight aria-hidden="true" />
+                {f.sinFlecha ? null : <ChevronRight aria-hidden="true" />}
               </button>
             ) : (
               <div className={cn("li min-h-11 border-0", conEnlace && "pr-[30px]")}>{cuerpo}</div>

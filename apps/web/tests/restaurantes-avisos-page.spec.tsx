@@ -5,6 +5,7 @@
 import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cambiosDe, reglaDe } from "../src/verticals/restaurantes/components/EntregaTardia.tsx";
 import { AvisosStaffPage } from "../src/verticals/restaurantes/pages/AvisosStaff.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
@@ -65,16 +66,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("AvisosStaffPage -- Mis avisos", () => {
-  it("el staff ve SOLO 'Mis avisos' (sin matriz del equipo ni tiempo de gracia)", async () => {
+describe("AvisosStaffPage -- Lo que me llega", () => {
+  it("el staff ve SOLO 'Lo que me llega' (sin matriz del equipo ni tiempo de gracia)", async () => {
     conGet(STAFF_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} role="staff" />);
     await esperar();
     const texto = rendered.container.textContent!;
-    expect(texto).toContain("Mis avisos");
+    expect(texto).toContain("Lo que me llega");
     expect(texto).toContain("Pedido nuevo");
     expect(texto).not.toContain("Avisos del equipo");
-    expect(texto).not.toContain("Entrega tardía por sucursal");
+    expect(texto).not.toContain("Minutos");
     expect(fetchMock.mock.calls[0]![0]).toBe(RUTA);
   });
 
@@ -138,7 +139,7 @@ describe("AvisosStaffPage -- Mis avisos", () => {
     fetchMock.mockImplementation(async () => json(STAFF_BODY));
     click(reintentar!);
     await esperar();
-    expect(rendered.container.textContent).toContain("Mis avisos");
+    expect(rendered.container.textContent).toContain("Lo que me llega");
   });
 });
 
@@ -154,7 +155,7 @@ describe("AvisosStaffPage -- owner/admin", () => {
     expect((q("input[aria-label='Entrega tardía para Beto']") as HTMLInputElement).checked).toBe(false);
   });
 
-  it("la fila propia se guarda como preferencia propia (sin userId) y refresca 'Mis avisos'", async () => {
+  it("la fila propia se guarda como preferencia propia (sin userId) y refresca 'Lo que me llega'", async () => {
     conGet(OWNER_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} />);
     await esperar();
@@ -172,31 +173,66 @@ describe("AvisosStaffPage -- owner/admin", () => {
     expect((q("input[aria-label='Entrega tardía para Beto']") as HTMLInputElement).disabled).toBe(false);
   });
 
-  it("guarda el tiempo de gracia de una sucursal (PUT con propertyId y minutos) y recarga", async () => {
+  const boton = (texto: string) => Array.from(rendered!.container.querySelectorAll("button")).find((b) => b.textContent === texto);
+
+  it("entrega tardía: una regla para todas y aparte solo la distinta; un solo «Guardar» manda únicamente lo que cambió y recarga", async () => {
     const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     conGet(OWNER_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} />);
     await esperar();
-    const input = q("input[aria-label='Minutos para avisar en Norte']") as HTMLInputElement;
-    expect(input.placeholder).toBe("45");
-    changeValue(input, "60");
-    const guardar = Array.from(rendered.container.querySelectorAll("section[aria-label='Entrega tardía por sucursal'] button")).filter((b) => b.textContent === "Guardar")[1]!;
-    click(guardar);
+    // Centro avisa a los 30 y Norte a los de fábrica (45): la regla es 45 y Centro es la distinta.
+    expect((q("input[aria-label='Minutos para avisar en todas las sucursales']") as HTMLInputElement).value).toBe("45");
+    expect((q("input[aria-label='Minutos para avisar en Centro']") as HTMLInputElement).value).toBe("30");
+    expect(q("input[aria-label='Minutos para avisar en Norte']")).toBeNull();
+    expect(boton("Guardar")).toBeUndefined();
+    changeValue(q("input[aria-label='Minutos para avisar en Centro']") as HTMLInputElement, "60");
+    click(boton("Guardar")!);
     await esperar();
+    expect(puts()).toHaveLength(1);
     expect(String(puts()[0]![0])).toBe(`${RUTA}/umbral`);
-    expect(cuerpo(puts()[0]!)).toEqual({ propertyId: "p2", minutos: 60 });
-    expect(aviso).toHaveBeenCalledWith("Minutos guardados.");
-    expect(fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method !== "PUT").length).toBeGreaterThanOrEqual(2);
+    expect(cuerpo(puts()[0]!)).toEqual({ propertyId: "p1", minutos: 60 });
+    expect(aviso).toHaveBeenCalledWith("Cambio guardado.");
+    expect(fetchMock.mock.calls.filter((c) => c[0] === RUTA)).toHaveLength(2);
   });
 
-  it("un valor que no es entero no llega al servidor", async () => {
+  it("un valor que no es entero o sale del rango no llega al servidor y «Descartar» vuelve a lo guardado", async () => {
     conGet(OWNER_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} />);
     await esperar();
-    changeValue(q("input[aria-label='Minutos para avisar en Norte']") as HTMLInputElement, "abc");
-    click(Array.from(rendered.container.querySelectorAll("section[aria-label='Entrega tardía por sucursal'] button")).filter((b) => b.textContent === "Guardar")[1]!);
+    const todas = () => q("input[aria-label='Minutos para avisar en todas las sucursales']") as HTMLInputElement;
+    changeValue(todas(), "");
+    click(boton("Guardar")!);
     await esperar();
+    expect(rendered.container.querySelector("#gracia-error-todas")?.textContent).toContain("número entero");
+    changeValue(todas(), "5");
+    click(boton("Guardar")!);
+    await esperar();
+    expect(rendered.container.querySelector("#gracia-error-todas")?.textContent).toBe("Escribe de 10 a 240 minutos.");
     expect(puts()).toHaveLength(0);
-    expect(rendered.container.querySelector("#gracia-error-p2")?.textContent).toContain("número entero");
+    click(boton("Descartar")!);
+    expect(todas().value).toBe("45");
+    expect(boton("Guardar")).toBeUndefined();
+  });
+
+  it("si falla a la mitad dice en qué sucursal se detuvo y conserva lo escrito", async () => {
+    let n = 0;
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => (init?.method === "PUT" ? (n++ === 0 ? json({ ok: true }) : json({ error: "forbidden", message: "No tienes permiso." }, 403)) : json(OWNER_BODY)));
+    rendered = renderComponent(<AvisosStaffPage {...CTX} />);
+    await esperar();
+    changeValue(q("input[aria-label='Minutos para avisar en todas las sucursales']") as HTMLInputElement, "50");
+    changeValue(q("input[aria-label='Minutos para avisar en Centro']") as HTMLInputElement, "60");
+    click(boton("Guardar")!);
+    await esperar();
+    expect(q("[data-testid='barra-guardar']")!.textContent).toMatch(/Norte: .*Guardadas 1 de 2\./);
+    expect((q("input[aria-label='Minutos para avisar en Centro']") as HTMLInputElement).value).toBe("60");
+  });
+
+  it("la regla es la que más sucursales comparten y solo se mandan las que cambian", () => {
+    const u = (propertyId: string, entregaTardiaMin: number | null) => ({ propertyId, nombre: propertyId, entregaTardiaMin });
+    const siete = [u("a", 40), u("b", 40), u("c", 40), u("d", 40), u("e", null), u("f", 60), u("g", 40)];
+    expect(reglaDe(siete, 45)).toEqual({ todas: "40", distintas: { e: "45", f: "60" } });
+    expect(cambiosDe(siete, 45, reglaDe(siete, 45))).toEqual([]);
+    expect(cambiosDe(siete, 45, { todas: "40", distintas: { f: "60" } })).toEqual([{ propertyId: "e", minutos: 40 }]);
+    expect(reglaDe([], 45)).toEqual({ todas: "45", distintas: {} });
   });
 });

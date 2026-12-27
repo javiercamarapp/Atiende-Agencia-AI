@@ -51,16 +51,16 @@ describe("formato puro", () => {
 
   it("conteo y porcentaje", () => {
     expect(formatearCifra(5400000)).toBe("5,400,000");
-    expect(formatearCifra(25, { variante: "porcentaje" })).toBe("25%");
-    expect(formatearCifra(12.34, { variante: "porcentaje" })).toBe("12.3%");
-    expect(formatearCifra(8, { variante: "porcentaje", conSigno: true })).toBe("+8%");
+    expect(formatearCifra(25, { variante: "porcentaje" })).toBe("25 %");
+    expect(formatearCifra(12.34, { variante: "porcentaje" })).toBe("12.3 %");
+    expect(formatearCifra(8, { variante: "porcentaje", conSigno: true })).toBe("+8 %");
   });
 
   it("negativos: el signo menos va primero y aparte («-$1,200.00»)", () => {
     const p = partesCifra(-1200, { variante: "dinero" });
     expect(p.texto).toBe("-$1,200.00");
     expect(p.signo).toBe("-");
-    expect(formatearCifra(-8, { variante: "porcentaje", conSigno: true })).toBe("-8%");
+    expect(formatearCifra(-8, { variante: "porcentaje", conSigno: true })).toBe("-8 %");
     // -0 no pinta «-0».
     expect(formatearCifra(-0)).toBe("0");
   });

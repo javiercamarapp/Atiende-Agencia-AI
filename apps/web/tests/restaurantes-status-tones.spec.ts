@@ -20,8 +20,8 @@ describe("restaurantes — tablas de tono para StatusBadge", () => {
   it("incidencias y pedidos no recogidos son peligro; entregado/completado son exito", () => {
     expect(ORDER_STATUS_TONES.problema).toBe("danger");
     expect(ORDER_STATUS_TONES.no_recogido).toBe("danger");
-    expect(ORDER_STATUS_TONES.entregado).toBe("success");
-    expect(ORDER_STATUS_TONES.completado).toBe("success");
+    expect(ORDER_STATUS_TONES.entregado).toBe("neutral");
+    expect(ORDER_STATUS_TONES.completado).toBe("neutral");
   });
 
   it("un estado desconocido cae a neutral", () => {

@@ -1,6 +1,6 @@
 // Reglas puras de la pantalla «Mis entregas» del chofer (PLAN-PANEL-OPERADOR §5, boceto E). Sin React ni red: se prueban solas.
 // Aqui viven las decisiones de presentacion que NO debe duplicar el servidor: cuanto tiempo se queda visible un pedido recien
-// entregado, cuanto falta para que expire el «Deshacer», el cambio que lleva el chofer y el destino del boton «Navegar».
+// entregado, cuanto falta para que expire el «Deshacer», el cambio que lleva el chofer y el destino de los botones para navegar.
 import type { EntregaChofer, MotivoProblemaChofer, Semaforo } from "@atiende/domain-restaurantes/operacion";
 import { VENTANA_DESHACER_ENTREGA_SEG } from "@atiende/domain-restaurantes/operacion";
 import { etiquetasTraducidas } from "@atiende/ui";
@@ -62,11 +62,27 @@ export function visiblesEnPantalla(entregas: readonly EntregaChofer[], cerradosV
   });
 }
 
-/** Destino del boton «Navegar»: busqueda por la direccion escrita (el pin del cliente ya no viaja al chofer en las notas libres). */
-export function urlNavegar(direccion: { readonly texto: string; readonly colonia: string | null }): string | null {
+export interface EnlacesNavegar {
+  readonly google: string;
+  readonly waze: string;
+}
+
+/**
+ * Destino de «Google Maps» y «Waze». Con el pin del cliente o el link de su domicilio se va al punto; con el centro de la colonia NO (llevaria a otra
+ * calle): se busca la direccion escrita. Sin punto ni direccion, null.
+ */
+export function enlacesNavegar(
+  direccion: { readonly texto: string; readonly colonia: string | null },
+  destino: { readonly lat: number; readonly lng: number; readonly fuente: string } | null = null,
+): EnlacesNavegar | null {
+  if (destino && destino.fuente !== "zona_centroide" && Math.abs(destino.lat) <= 90 && Math.abs(destino.lng) <= 180) {
+    const punto = `${destino.lat},${destino.lng}`;
+    return { google: `https://www.google.com/maps/dir/?api=1&destination=${punto}&travelmode=driving`, waze: `https://waze.com/ul?ll=${encodeURIComponent(punto)}&navigate=yes` };
+  }
   const partes = [direccion.texto.trim(), direccion.colonia?.trim() ?? ""].filter((p) => p.length > 0);
   if (partes.length === 0) return null;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(partes.join(", "))}`;
+  const q = encodeURIComponent(partes.join(", "));
+  return { google: `https://www.google.com/maps/search/?api=1&query=${q}`, waze: `https://waze.com/ul?q=${q}&navigate=yes` };
 }
 
 /** `tel:` solo con un E.164 estricto (`+`, sin 0 inicial, 8 a 15 digitos); se toleran espacios, parentesis, puntos y guiones. Cualquier otra cosa se rechaza (nunca se arma un enlace con texto del servidor sin validar). */

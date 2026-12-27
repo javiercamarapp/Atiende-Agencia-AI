@@ -5,12 +5,17 @@
 //      `encolarComandaParaPedido` no hace NADA y el comportamiento actual queda intacto.
 //   2. Modo `sombra`: la comanda se encola en paralelo y NUNCA bloquea ni cambia lo que
 //      el agente le dice al cliente (`agente = null`).
-//   3. Modo `activo`: se encola y se intenta UNA vez en linea con timeout. El agente solo
+//   3. Modo `activo`: se encola y, YA CONFIRMADO el pedido, se intenta UNA vez en linea con timeout. El agente solo
 //      puede decir lo que devuelve `respuestaAgenteComanda`: folio si el POS lo devolvio;
 //      en cualquier otro caso "pendiente de confirmar" y NUNCA un folio inventado.
 //   4. Si el POS no responde o rechaza, la comanda pasa por reintento con backoff y, al
 //      agotarse, a captura manual con alerta al staff.
-//   5. Nada de esto puede romper el pedido: todo fallo aqui se traga (con log) despues de
+//   5. El POS NUNCA se llama con una transaccion abierta: un tramo corto reclama la comanda (dueno y vencimiento), se
+//      llama al POS sin conexion y otro tramo corto comprueba que sigue siendo de ese dueno y guarda el resultado
+//      (`enviarReclamada`). Los tramos los da `abrirUnidad`; sin el, la comanda solo se encola.
+//   6. Si nadie sabe si la comanda entro al POS (el proceso murio, o el adaptador no contesto) la revisa una persona
+//      (`esPorConfirmar`): nunca se reenvia a ciegas.
+//   7. Nada de esto puede romper el pedido: todo fallo aqui se traga (con log) despues de
 //      que el store recupero la sesion con SAVEPOINT.
 import { descripcionSeguraDeError } from "../log-seguro.ts";
 import type { Order } from "../types.ts";
@@ -19,12 +24,14 @@ import type { ResolverCodigosPos } from "./catalog-map.ts";
 import {
   POLITICA_REINTENTO_DEFAULT,
   decidirTransicion,
+  esPorConfirmar,
   respuestaAgenteComanda,
   type DecisionTransicion,
   type PoliticaReintento,
   type RespuestaAgenteComanda,
+  type ResultadoEnvioPos,
 } from "./outbox-state.ts";
-import type { ComandaOutboxStore, FilaComandaOutbox, ModoSoftRestaurant } from "./outbox-store.ts";
+import type { ComandaOutboxStore, ComandaReclamada, FilaComandaOutbox, ModoSoftRestaurant } from "./outbox-store.ts";
 import {
   esSucursalPos,
   validarComandaInput,
@@ -53,16 +60,34 @@ export function crearResolverSucursalPos(mapa: Readonly<Record<string, SucursalP
 
 export type AlertarCapturaManual = (fila: FilaComandaOutbox, motivo: string) => Promise<void>;
 
-export interface DepsComandaPos {
+export interface ContextoUnidadComanda {
   readonly store: ComandaOutboxStore;
+  readonly alertar?: AlertarCapturaManual;
+}
+
+/**
+ * Abre una UNIDAD DE TRABAJO aislada y corta: al resolver, lo que hizo `fn` ya esta confirmado y NO queda conexion ni transaccion tomada
+ * (en produccion `engine.withAppSession({ userId: null }, ...)`, o un tramo de la sesion del turno). Si no puede garantizarlo, debe lanzar.
+ */
+export type AbrirUnidadComanda = <T>(fn: (ctx: ContextoUnidadComanda) => Promise<T>) => Promise<T>;
+
+/** Lo que hace falta para hablar con el POS. No incluye un store a proposito: cada paso con la base abre su propia unidad. */
+export interface DepsEnvioComanda {
   readonly port: SoftRestaurantPort;
-  readonly resolverCodigos: ResolverCodigosPos;
-  readonly resolverSucursal: ResolverSucursalPos;
+  readonly abrirUnidad: AbrirUnidadComanda;
   readonly politica?: PoliticaReintento;
   readonly ahora?: () => Date;
-  /** Tope del intento en linea (modo activo). Default 4000 ms. */
+  /** Tope de cada llamada al POS. Default 4000 ms. */
   readonly timeoutInlineMs?: number;
-  readonly alertar?: AlertarCapturaManual;
+}
+
+export interface DepsComandaPos extends Omit<DepsEnvioComanda, "abrirUnidad"> {
+  /** Store de la transaccion del LLAMADOR: solo encola. */
+  readonly store: ComandaOutboxStore;
+  /** Tramos para el envio en linea. Ausente = solo encolar (el llamador sigue dentro de su transaccion, o no hay quien confirme el pedido). */
+  readonly abrirUnidad?: AbrirUnidadComanda;
+  readonly resolverCodigos: ResolverCodigosPos;
+  readonly resolverSucursal: ResolverSucursalPos;
   /** Si el llamador puede correr trabajo despues de responder (post-commit), el envio de `sombra` se programa aqui. */
   readonly programarEnvio?: (tarea: () => Promise<void>) => void;
 }
@@ -74,7 +99,7 @@ export interface PedidoParaComanda {
   readonly colonia?: string;
   readonly propina?: number;
   readonly horaCompromiso?: string;
-  /** Intentar el envio al POS dentro de la misma llamada (modo `activo`) o programarlo (`sombra`). Default `true`.
+  /** Intentar el envio al POS dentro de la misma llamada (modo `activo`) o programarlo (`sombra`). Default `true`; exige `abrirUnidad`.
    * `false` = solo encolar: la fila queda `pendiente` y la drena el despachador (`drenarComandas`). Lo usa la
    * promocion de pedidos programados, que corre fuera de un turno de agente y no debe bloquearse en el POS. */
   readonly envioEnLinea?: boolean;
@@ -138,10 +163,11 @@ export function motivoComandaInvalida(input: ComandaInput): string | null {
   return validarComandaInput(input).length > 0 ? "entrada_invalida" : null;
 }
 
-async function conTimeout(p: Promise<ComandaResultado>, ms: number): Promise<ComandaResultado> {
+/** Dejar de esperar no cancela la llamada: la comanda pudo haber entrado, asi que el resultado es «sin respuesta», no «no disponible». */
+async function conTimeout(p: Promise<ComandaResultado>, ms: number): Promise<ResultadoEnvioPos> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limite = new Promise<ComandaResultado>((resolve) => {
-    timer = setTimeout(() => resolve({ status: "no_disponible", causa: "timeout" }), ms);
+  const limite = new Promise<ResultadoEnvioPos>((resolve) => {
+    timer = setTimeout(() => resolve({ status: "sin_respuesta", causa: "tiempo_agotado" }), ms);
   });
   try {
     return await Promise.race([p, limite]);
@@ -150,7 +176,7 @@ async function conTimeout(p: Promise<ComandaResultado>, ms: number): Promise<Com
   }
 }
 
-async function alertarSeguro(deps: DepsComandaPos, fila: FilaComandaOutbox, motivo: string): Promise<void> {
+async function alertarSeguro(deps: { readonly alertar?: AlertarCapturaManual }, fila: FilaComandaOutbox, motivo: string): Promise<void> {
   if (!deps.alertar) return;
   try {
     await deps.alertar(fila, motivo);
@@ -162,49 +188,56 @@ async function alertarSeguro(deps: DepsComandaPos, fila: FilaComandaOutbox, moti
 export interface ResultadoProcesoFila {
   readonly fila: FilaComandaOutbox;
   readonly decision: DecisionTransicion;
+  /** false = al guardar, el reclamo ya no era de este proceso (vencio y paso a revision humana): su resultado no se escribe. */
+  readonly guardada: boolean;
+}
+
+/** Llama al POS. Se invoca SIEMPRE sin transaccion abierta. Nunca lanza. */
+async function preguntarAlPos(deps: DepsEnvioComanda, fila: ComandaReclamada): Promise<ResultadoEnvioPos> {
+  try {
+    return await conTimeout(deps.port.crearComanda(fila.payload), deps.timeoutInlineMs ?? 4000);
+  } catch (err) {
+    // El contrato pide no lanzar; si aun asi lanza, no se sabe en que punto fallo: la comanda pudo haber entrado.
+    console.error("softrestaurant: el adaptador lanzo en crearComanda (la comanda queda por confirmar):", descripcionSeguraDeError(err));
+    return { status: "sin_respuesta", causa: "fallo_del_adaptador" };
+  }
 }
 
 /**
- * Envia UNA fila ya reclamada (`enviada`) al POS y cierra el intento. Nunca lanza por
- * fallas del POS: un adaptador que lance se trata como `no_disponible`.
+ * Envia UNA comanda YA reclamada y confirmada en su propia unidad: POS sin conexion y, despues, una unidad corta que guarda el resultado solo si el
+ * reclamo sigue siendo de este proceso. Lanza unicamente si esa ultima unidad falla: la fila queda `enviada` y al vencer pasa a revision humana.
  */
-export async function procesarFilaReclamada(deps: DepsComandaPos, fila: FilaComandaOutbox): Promise<ResultadoProcesoFila> {
-  const politica = deps.politica ?? POLITICA_REINTENTO_DEFAULT;
+async function enviarReclamada(deps: DepsEnvioComanda, fila: ComandaReclamada): Promise<ResultadoProcesoFila> {
   const ahora = deps.ahora ?? (() => new Date());
   const invalida = motivoComandaInvalida(fila.payload);
+  const decision: DecisionTransicion = invalida
+    ? // Reintentar el mismo payload no sirve: captura manual directa, sin molestar al POS.
+      { estado: "captura_manual", folio: null, ultimoError: `rechazada:${invalida}`, proximoIntentoEn: null, alertarCapturaManual: true }
+    : decidirTransicion(await preguntarAlPos(deps, fila), fila.intentos, ahora(), {
+        ...(deps.politica ?? POLITICA_REINTENTO_DEFAULT),
+        // `fila.maxIntentos` (persistido al encolar) manda sobre la politica por defecto.
+        maxIntentos: fila.maxIntentos,
+      });
 
-  let decision: DecisionTransicion;
-  if (invalida) {
-    // Reintentar el mismo payload no sirve: captura manual directa, sin molestar al POS.
-    decision = { estado: "captura_manual", folio: null, ultimoError: `rechazada:${invalida}`, proximoIntentoEn: null, alertarCapturaManual: true };
-  } else {
-    let resultado: ComandaResultado;
-    try {
-      resultado = await conTimeout(deps.port.crearComanda(fila.payload), deps.timeoutInlineMs ?? 4000);
-    } catch (err) {
-      console.error("softrestaurant: el adaptador lanzo en crearComanda (se trata como no_disponible):", descripcionSeguraDeError(err));
-      resultado = { status: "no_disponible", causa: "desconocida" };
+  return deps.abrirUnidad(async (ctx) => {
+    const guardada = await ctx.store.completar(fila.id, fila.reclamo, decision);
+    if (!guardada) {
+      console.error(`softrestaurant: el reclamo de la comanda ${fila.id} ya no era de este proceso; no se guarda su resultado (${decision.estado}${decision.folio ? `, folio ${decision.folio}` : ""})`);
+      return { fila, decision, guardada };
     }
-    decision = decidirTransicion(resultado, fila.intentos, ahora(), {
-      ...politica,
-      // `fila.maxIntentos` (persistido al encolar) manda sobre la politica por defecto.
-      maxIntentos: fila.maxIntentos,
-    });
-  }
-
-  const cerrada = await deps.store.completar(fila.id, decision);
-  const actual: FilaComandaOutbox = {
-    ...fila,
-    estado: cerrada ? decision.estado : fila.estado,
-    folio: cerrada ? decision.folio : fila.folio,
-    ultimoError: cerrada ? decision.ultimoError : fila.ultimoError,
-    proximoIntentoEn: cerrada && decision.proximoIntentoEn ? decision.proximoIntentoEn.toISOString() : fila.proximoIntentoEn,
-  };
-  if (cerrada && decision.alertarCapturaManual) {
-    console.error(`softrestaurant: comanda ${fila.id} (pedido ${fila.orderId}) requiere captura manual: ${decision.ultimoError}`);
-    await alertarSeguro(deps, actual, decision.ultimoError ?? "captura_manual");
-  }
-  return { fila: actual, decision };
+    const actual: FilaComandaOutbox = {
+      ...fila,
+      estado: decision.estado,
+      folio: decision.folio,
+      ultimoError: decision.ultimoError,
+      proximoIntentoEn: decision.proximoIntentoEn ? decision.proximoIntentoEn.toISOString() : fila.proximoIntentoEn,
+    };
+    if (decision.alertarCapturaManual) {
+      console.error(`softrestaurant: comanda ${fila.id} (pedido ${fila.orderId}) requiere captura manual: ${decision.ultimoError}`);
+      await alertarSeguro(ctx, actual, decision.ultimoError ?? "captura_manual");
+    }
+    return { fila: actual, decision, guardada };
+  });
 }
 
 /**
@@ -239,19 +272,14 @@ export async function encolarComandaParaPedido(deps: DepsComandaPos, pedido: Ped
     if (!enc.disponible) return { modo: "apagado", fila: null, agente: null, motivo: "no_disponible" };
     fila = enc.fila;
 
-    const ahora = deps.ahora ?? (() => new Date());
-    if (pedido.envioEnLinea === false) {
-      // Solo encolar (ver `PedidoParaComanda.envioEnLinea`): el despachador la envia con su backoff.
+    const { abrirUnidad } = deps;
+    if (pedido.envioEnLinea === false || !abrirUnidad) {
+      // Solo encolar (ver `PedidoParaComanda.envioEnLinea`): la envia quien confirme el pedido (`enviarComandaEncolada`) o el despachador.
     } else if (modo === "activo") {
-      // Un reintento del mismo pedido que ya estaba confirmado no vuelve a enviarse.
-      const reclamada = await deps.store.reclamarPorId(fila.id, ahora(), politica.leaseMs);
-      if (reclamada) fila = (await procesarFilaReclamada(deps, reclamada)).fila;
+      return await enviarComandaEncolada({ ...deps, abrirUnidad }, fila);
     } else if (deps.programarEnvio) {
-      const id = fila.id;
-      deps.programarEnvio(async () => {
-        const r = await deps.store.reclamarPorId(id, ahora(), politica.leaseMs);
-        if (r) await procesarFilaReclamada(deps, r);
-      });
+      const encolada = fila;
+      deps.programarEnvio(async () => void (await enviarComandaEncolada({ ...deps, abrirUnidad }, encolada)));
     }
   } catch (err) {
     console.error("softrestaurant: fallo best-effort al encolar/enviar la comanda (el pedido NO se ve afectado):", descripcionSeguraDeError(err));
@@ -263,21 +291,19 @@ export async function encolarComandaParaPedido(deps: DepsComandaPos, pedido: Ped
 }
 
 /**
- * Envio EN LINEA de una comanda que ya quedo ENCOLADA (`encolarComandaParaPedido` con `envioEnLinea: false`) en una
- * transaccion YA CONFIRMADA. Existe para que el envio al POS (efecto externo) ocurra DESPUES del COMMIT del pedido:
- * enviarlo dentro de la transaccion dejaba una comanda en cocina de un pedido que, si el COMMIT fallaba, no existia
- * (y el reintento del cliente creaba otro pedido con otra llave). Reclama la fila por id (un reintento que ya la tomo
- * no la reenvia). Nunca lanza: un fallo deja la fila `pendiente` para el despachador, y se devuelve el estado real
- * (el agente solo puede decir un folio que el POS devolvio).
+ * Envio EN LINEA de una comanda que ya quedo ENCOLADA en una transaccion YA CONFIRMADA: enviarla antes dejaria una comanda en cocina de
+ * un pedido que, si el COMMIT fallaba, no existiria. Reclama la fila por id en su propia unidad (si otro proceso la tomo, no la reenvia), llama al
+ * POS sin conexion y guarda en otra. Nunca lanza, y devuelve el estado real (el agente solo puede decir un folio que el POS devolvio).
  */
-export async function enviarComandaEncolada(deps: DepsComandaPos, fila: FilaComandaOutbox): Promise<Extract<ResultadoEncolarPedido, { modo: "activo" }>> {
+export async function enviarComandaEncolada(deps: DepsEnvioComanda, fila: FilaComandaOutbox): Promise<Extract<ResultadoEncolarPedido, { modo: "activo" }>> {
   try {
-    const politica = deps.politica ?? POLITICA_REINTENTO_DEFAULT;
+    const { leaseMs } = deps.politica ?? POLITICA_REINTENTO_DEFAULT;
     const ahora = deps.ahora ?? (() => new Date());
-    const reclamada = await deps.store.reclamarPorId(fila.id, ahora(), politica.leaseMs);
-    if (reclamada) fila = (await procesarFilaReclamada(deps, reclamada)).fila;
+    const reclamada = await deps.abrirUnidad((ctx) => ctx.store.reclamarPorId(fila.id, ahora(), leaseMs));
+    if (reclamada) fila = (await enviarReclamada(deps, reclamada)).fila;
   } catch (err) {
-    console.error("softrestaurant: fallo best-effort al enviar la comanda encolada (queda pendiente para el despachador):", descripcionSeguraDeError(err));
+    // Fallo antes del POS: sigue `pendiente` y la toma el despachador. Fallo al guardar: queda `enviada` y, al vencer, la revisa una persona.
+    console.error("softrestaurant: fallo best-effort al enviar la comanda encolada (el pedido NO se ve afectado):", descripcionSeguraDeError(err));
   }
   return { modo: "activo", fila, agente: respuestaAgenteComanda(fila) };
 }
@@ -293,6 +319,7 @@ export const NOTA_COMANDA_CORTADA_POR_CANCELACION = "Pedido cancelado antes de l
  *
  * Solo toca filas `pendiente`/`fallida`/`captura_manual` de ESE pedido (lectura filtrada por order_id); una `enviada` (en vuelo) o `confirmada`
  * (ya en el POS) no se modifica: esas ya estan en cocina y el POS no expone una cancelacion (limite documentado en docs/CICLO-PUNTA-A-PUNTA-RESTAURANTES.md).
+ * Una «por confirmar» tampoco: pudo haber entrado al POS y alguien debe buscarla ahi; cerrarla como «ya no se envia» lo ocultaria.
  * Best-effort: nunca lanza ni revierte la cancelacion. Corre en sesion de STAFF (la funcion SQL exige un actor autenticado).
  * Base sin la migracion 024: `listar` responde `disponible: false` y no hace nada.
  */
@@ -307,6 +334,7 @@ export async function cortarComandaDePedidoCancelado(
     if (!lectura.disponible) return { cortadas: 0 };
     let cortadas = 0;
     for (const fila of lectura.filas) {
+      if (esPorConfirmar(fila)) continue;
       const r = await store.marcarCapturada(organizationId, fila.id, actorUserId, NOTA_COMANDA_CORTADA_POR_CANCELACION);
       if (r.resultado === "ok") cortadas += 1;
       else console.warn(`softrestaurant: no se pudo cortar la comanda ${fila.id} del pedido cancelado ${order.id} (resultado: ${r.resultado}); puede seguir su curso hacia el POS`);
@@ -370,25 +398,6 @@ export async function encolarComandasDePromovidos(
   return { intentados, encoladas, omitidas, errores };
 }
 
-export interface ContextoUnidadComanda {
-  readonly store: ComandaOutboxStore;
-  readonly alertar?: AlertarCapturaManual;
-}
-
-export interface DepsDrenaje {
-  readonly port: SoftRestaurantPort;
-  /**
-   * Abre una UNIDAD DE TRABAJO aislada (una transaccion por unidad: un envio fallido o
-   * venenoso nunca revierte a los demas). En produccion: `engine.withAppSession({ userId: null }, ...)`.
-   */
-  readonly abrirUnidad: <T>(fn: (ctx: ContextoUnidadComanda) => Promise<T>) => Promise<T>;
-  readonly resolverCodigos?: ResolverCodigosPos;
-  readonly resolverSucursal?: ResolverSucursalPos;
-  readonly politica?: PoliticaReintento;
-  readonly ahora?: () => Date;
-  readonly timeoutInlineMs?: number;
-}
-
 export interface ResumenDrenaje {
   readonly reclamadas: number;
   readonly confirmadas: number;
@@ -397,36 +406,43 @@ export interface ResumenDrenaje {
   readonly errores: number;
 }
 
-/** Drena un lote del outbox (cron). Reclama en una unidad y procesa CADA fila en su propia unidad. */
-export async function drenarComandas(deps: DepsDrenaje, limite = 10): Promise<ResumenDrenaje> {
-  const politica = deps.politica ?? POLITICA_REINTENTO_DEFAULT;
+/** Pasa a «por confirmar» los envios vencidos y avisa al staff de cada uno. Corre dentro de una unidad con la base; no toca el POS. */
+export async function revisarEnviosVencidos(ctx: ContextoUnidadComanda, ahora: Date): Promise<number> {
+  const vencidas = await ctx.store.vencerEnvios(ahora);
+  for (const fila of vencidas) {
+    console.error(`softrestaurant: el envio de la comanda ${fila.id} (pedido ${fila.orderId}) quedo sin respuesta: hay que revisarla en el POS`);
+    await alertarSeguro(ctx, fila, fila.ultimoError ?? "por_confirmar");
+  }
+  return vencidas.length;
+}
+
+/** Pasado este tiempo el drenaje ya no toma otra comanda: la funcion que lo corre muere a los 30 s y una comanda en vuelo quedaria en duda sin necesidad. */
+export const PRESUPUESTO_DRENAJE_MS = 20_000;
+
+/**
+ * Drena el outbox (cron). Reclama y envia de UNA en UNA: asi el vencimiento corre solo para la comanda que esta en vuelo, y si el proceso muere a la
+ * mitad solo esa queda por confirmar (reclamar el lote entero dejaria en duda comandas que nunca se mandaron).
+ */
+export async function drenarComandas(deps: DepsEnvioComanda, limite = 10): Promise<ResumenDrenaje> {
+  const { leaseMs } = deps.politica ?? POLITICA_REINTENTO_DEFAULT;
   const ahora = deps.ahora ?? (() => new Date());
-  const reclamadas = await deps.abrirUnidad((ctx) => ctx.store.reclamarLote(limite, ahora(), politica.leaseMs));
-  const resumen = { reclamadas: reclamadas.length, confirmadas: 0, fallidas: 0, capturaManual: 0, errores: 0 };
-  for (const fila of reclamadas) {
+  const resumen = { reclamadas: 0, confirmadas: 0, fallidas: 0, capturaManual: 0, errores: 0 };
+  resumen.capturaManual += await deps.abrirUnidad((ctx) => revisarEnviosVencidos(ctx, ahora()));
+  const inicio = Date.now();
+  while (resumen.reclamadas < limite && Date.now() - inicio < PRESUPUESTO_DRENAJE_MS) {
+    const [fila] = await deps.abrirUnidad((ctx) => ctx.store.reclamarLote(1, ahora(), leaseMs));
+    if (!fila) break;
+    resumen.reclamadas += 1;
     try {
-      const r = await deps.abrirUnidad((ctx) =>
-        procesarFilaReclamada(
-          {
-            store: ctx.store,
-            port: deps.port,
-            resolverCodigos: deps.resolverCodigos ?? { codigoDeProducto: () => null, productoDeCodigo: () => null },
-            resolverSucursal: deps.resolverSucursal ?? crearResolverSucursalPos(),
-            politica,
-            ahora,
-            timeoutInlineMs: deps.timeoutInlineMs,
-            alertar: ctx.alertar,
-          },
-          fila,
-        ),
-      );
-      if (r.decision.estado === "confirmada") resumen.confirmadas += 1;
+      const r = await enviarReclamada(deps, fila);
+      if (!r.guardada) resumen.errores += 1;
+      else if (r.decision.estado === "confirmada") resumen.confirmadas += 1;
       else if (r.decision.estado === "fallida") resumen.fallidas += 1;
       else if (r.decision.estado === "captura_manual") resumen.capturaManual += 1;
     } catch (err) {
-      // La fila queda `enviada`: el lease la hace reclamable de nuevo (idempotente en el POS).
+      // No se pudo guardar: la fila queda `enviada` y, al vencer su reclamo, la revisa una persona. No se reenvia.
       resumen.errores += 1;
-      console.error(`softrestaurant: error procesando la comanda ${fila.id} (se reintenta al vencer el lease):`, descripcionSeguraDeError(err));
+      console.error(`softrestaurant: error guardando el resultado de la comanda ${fila.id} (quedara por confirmar):`, descripcionSeguraDeError(err));
     }
   }
   return resumen;
@@ -442,7 +458,9 @@ export function crearAlertaCapturaManual(repo: RestaurantesRepository): AlertarC
         fila.propertyId,
         fila.orderId,
         "order.problema",
-        `La comanda del pedido de ${nombre} no llego a SoftRestaurant (${motivo}): captura manual requerida.`,
+        esPorConfirmar(fila)
+          ? `La comanda del pedido de ${nombre} pudo haber llegado a SoftRestaurant, pero no hubo respuesta: buscala en el punto de venta antes de capturarla.`
+          : `La comanda del pedido de ${nombre} no llego a SoftRestaurant (${motivo}): captura manual requerida.`,
       ),
     );
   };

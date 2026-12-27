@@ -36,3 +36,25 @@ export async function elegirOpcion(fila: Locator, nombre: string | RegExp): Prom
   await page.getByRole("menu").getByRole("menuitem", typeof nombre === "string" ? { name: nombre, exact: true } : { name: nombre }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
+
+/** Un filtro de estado de Pedidos: a la vista si tiene pedidos; si no (o mientras se cuentan), en «Más filtros». */
+export async function elegirFiltroPedidos(page: Page, nombre: string): Promise<void> {
+  const aLaVista = page.locator("main .chips").getByRole("button", { name: new RegExp(`^${nombre}\\s*\\d*$`) });
+  const guardado = page.getByRole("menuitem", { name: nombre, exact: true });
+  await expect(async () => {
+    if ((await aLaVista.count()) > 0) await aLaVista.click({ timeout: 1000 });
+    else {
+      await page.getByTestId("mas-filtros").click({ timeout: 1000 });
+      await guardado.click({ timeout: 1000 });
+    }
+    await expect(aLaVista).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+}
+
+/** El mapa de Pedidos: en pantallas angostas se abre con «Ver ruta»; en escritorio ya está. */
+export async function abrirRutaDePedido(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1280) > 860) return;
+  const boton = page.getByTestId("ver-ruta");
+  await expect(boton).toBeVisible();
+  if ((await boton.getAttribute("aria-expanded")) !== "true") await boton.click();
+}

@@ -2,11 +2,11 @@
 // —incidencia, ticket, historial, cancelar— vive en «Más». Las transiciones ofrecidas son las de la máquina de estados real.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Bike, ChefHat, CheckCircle2, Clock, Ellipsis, Eye, History, Printer, ShoppingBag, Truck, X } from "lucide-react";
+import { AlertTriangle, Bike, ChefHat, CheckCircle2, Clock, Ellipsis, Eye, History, Printer, Truck, X } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Selector, StatusBadge, cn, statusTone, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
-import { fechaAnioHoraEsMx, hora24EsMx } from "../../../../lib/formato-fecha.ts";
+import { fechaCortaHoraEsMx, fechaHoraEsMx, horaEsMx } from "../../../../lib/formato-fecha.ts";
 import { idCortoPedido, nextStatusesForCanal, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary, RepartidorSugerido } from "../../lib/orders-client.ts";
 import { ETIQUETA_ESTADO_COMANDA, etiquetaInsigniaPedido } from "../../lib/pos-comandas-client.ts";
@@ -14,7 +14,8 @@ import type { EstadoComandaWire } from "../../lib/pos-comandas-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
 import { ETIQUETA_SEMAFORO } from "../../lib/semaforo.ts";
-import { montoFila, resumenProductos, tiempoDePedido } from "./formato.ts";
+import { FotoPedido } from "./FotoPedido.tsx";
+import { esDeOtroDia, montoFila, resumenProductos, tiempoDePedido } from "./formato.ts";
 import { BotonesTransferencia, InsigniaTransferencia, transferenciaPorRevisar } from "./Transferencia.tsx";
 import type { DecisionTransferencia } from "./Transferencia.tsx";
 
@@ -28,6 +29,8 @@ export interface FilaPedidoProps {
   readonly vista: "recibidas" | "enviadas";
   readonly seleccionado: boolean;
   readonly ahoraMs: number;
+  /** Fotos del catálogo por id de producto. */
+  readonly fotos: Readonly<Record<string, string>>;
   readonly orgSlug: string;
   /** Sucursal en la que está la persona: el renglón solo nombra la suya cuando es otra. */
   readonly nombreSucursal?: string | undefined;
@@ -66,7 +69,8 @@ export function FilaPedido(props: FilaPedidoProps) {
   const marcas = proximos.filter((s) => s !== "en_camino" && s !== "cancelado" && s !== "problema");
   const repartidor = order.assignedRepartidorId ? repartidores?.find((r) => r.id === order.assignedRepartidorId) : undefined;
   const demorado = esDemorado(order, ahoraMs);
-  const { texto: haceCuanto, semaforo } = tiempoDePedido(order, ahoraMs);
+  // De otro día: su fecha, en gris. «Hace 87 días» en rojo entre los de hoy escondía lo urgente.
+  const { texto: haceCuanto, semaforo } = esDeOtroDia(order, ahoraMs) ? { texto: fechaCortaHoraEsMx(order.promovidoAt ?? order.createdAt), semaforo: null } : tiempoDePedido(order, ahoraMs);
   const productos = resumenProductos(order.items);
   const etiquetaConfirmar = t(order.status === "preparando" ? "restaurantes.pedidos.fila.confirmarEnvio" : "restaurantes.pedidos.fila.asignar");
 
@@ -80,8 +84,7 @@ export function FilaPedido(props: FilaPedidoProps) {
   };
   const detener = (e: { stopPropagation: () => void }): void => e.stopPropagation();
 
-  const llega = order.estimatedDeliveryAt ? t(demorado ? "restaurantes.pedidos.fila.demorado" : "restaurantes.pedidos.fila.llega", { hora: hora24EsMx(order.estimatedDeliveryAt) }) : null;
-  const Icono = order.canal === "recoger" ? ShoppingBag : Bike;
+  const llega = order.estimatedDeliveryAt ? t(demorado ? "restaurantes.pedidos.fila.demorado" : "restaurantes.pedidos.fila.llega", { hora: horaEsMx(order.estimatedDeliveryAt) }) : null;
   const imprimir = t(props.impreso ? "restaurantes.pedidos.fila.reimprimirTicket" : "restaurantes.pedidos.fila.imprimirTicket");
   const [principal, ...otras] = marcas;
   // El estado visible no cambia: «Listo» solo guarda la hora en que cocina terminó un pedido a domicilio.
@@ -89,8 +92,8 @@ export function FilaPedido(props: FilaPedidoProps) {
 
   return (
     <div onClick={() => props.onAbrir(order)} data-testid={`pedido-${order.id}`} data-seleccionado={seleccionado ? "true" : "false"} className={cn("ped cursor-pointer", seleccionado && "bg-primary-soft/60")}>
-      <span className="ico" aria-hidden="true">
-        <Icono />
+      <span className="max-[860px]:self-start max-[860px]:pt-1">
+        <FotoPedido items={order.items} canal={order.canal} fotos={props.fotos} />
       </span>
       <div className="min-w-0">
         <div className="ped-t">
@@ -121,10 +124,10 @@ export function FilaPedido(props: FilaPedidoProps) {
           {order.canal ? <span data-testid={`canal-${order.id}`}>{t(order.canal === "recoger" ? "restaurantes.canal.recoger" : "restaurantes.canal.domicilio")}</span> : null}
           {order.customerAddress ? <span className="max-w-full truncate">{order.customerAddress}</span> : null}
           {order.branch && order.branch !== props.nombreSucursal ? <span>{order.branch}</span> : null}
-          {order.horaRecogida ? <span data-testid={`recoger-${order.id}`}>{t("restaurantes.pedidos.fila.recogeA", { hora: hora24EsMx(order.horaRecogida) })}</span> : null}
+          {order.horaRecogida ? <span data-testid={`recoger-${order.id}`}>{t("restaurantes.pedidos.fila.recogeA", { hora: horaEsMx(order.horaRecogida) })}</span> : null}
           {order.listoAt && order.status === "preparando" ? (
             <span className="font-semibold text-success" data-testid={`listo-${order.id}`}>
-              {t("restaurantes.pedidos.fila.listoDesde", { hora: hora24EsMx(order.listoAt) })}
+              {t("restaurantes.pedidos.fila.listoDesde", { hora: horaEsMx(order.listoAt) })}
             </span>
           ) : null}
           {vista === "enviadas" || repartidor ? <span>{repartidor?.fullName || repartidor?.email || t("restaurantes.repartidor")}</span> : null}
@@ -144,7 +147,7 @@ export function FilaPedido(props: FilaPedidoProps) {
       <div className="ped-a" onClick={detener}>
         <div className="ped-m max-[860px]:mr-0 max-[860px]:flex max-[860px]:w-full max-[860px]:items-baseline max-[860px]:justify-between">
           <b className="tabular-nums">{montoFila(order.total)}</b>
-          <span title={fechaAnioHoraEsMx(order.createdAt)} data-testid={`hace-${order.id}`} data-semaforo={semaforo ?? undefined} className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular-nums", semaforo === "rojo" ? "font-semibold !text-destructive" : semaforo === "amarillo" && "font-semibold !text-warning")}>
+          <span title={fechaHoraEsMx(order.createdAt)} data-testid={`hace-${order.id}`} data-semaforo={semaforo ?? undefined} className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular-nums", semaforo === "rojo" ? "font-semibold !text-destructive" : semaforo === "amarillo" && "font-semibold !text-warning")}>
             {semaforo === "rojo" ? <AlertTriangle className="size-3.5" aria-hidden="true" /> : semaforo === "amarillo" ? <Clock className="size-3.5" aria-hidden="true" /> : null}
             {haceCuanto}
             {semaforo === "rojo" || semaforo === "amarillo" ? <span className="sr-only"> · {ETIQUETA_SEMAFORO[semaforo]}</span> : null}

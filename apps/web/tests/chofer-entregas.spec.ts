@@ -8,7 +8,7 @@ import {
   minutosEnCamino,
   registrarCerrados,
   segundosParaDeshacer,
-  urlNavegar,
+  enlacesNavegar,
   visiblesEnPantalla,
 } from "../src/verticals/restaurantes/lib/chofer-entregas.ts";
 
@@ -84,10 +84,15 @@ describe("desaparicion a los 2 min", () => {
   });
 });
 
-describe("urlNavegar y enlaceTelefono", () => {
+describe("enlacesNavegar y enlaceTelefono", () => {
   it("arma la busqueda de mapa con texto y colonia, y rechaza una direccion vacia", () => {
-    expect(urlNavegar({ texto: "Calle 60 #320", colonia: "Centro" })).toBe("https://www.google.com/maps/search/?api=1&query=Calle%2060%20%23320%2C%20Centro");
-    expect(urlNavegar({ texto: "  ", colonia: null })).toBeNull();
+    const dir = { texto: "Calle 60 #320", colonia: "Centro" };
+    const porDireccion = { google: "https://www.google.com/maps/search/?api=1&query=Calle%2060%20%23320%2C%20Centro", waze: "https://waze.com/ul?q=Calle%2060%20%23320%2C%20Centro&navigate=yes" };
+    expect(enlacesNavegar(dir)).toEqual(porDireccion);
+    expect(enlacesNavegar({ texto: "  ", colonia: null })).toBeNull();
+    // Con el pin se va al punto; el centro de la colonia llevaría a otra calle y se ignora.
+    expect(enlacesNavegar(dir, { lat: 20.98, lng: -89.61, fuente: "cliente_ubicacion" })).toEqual({ google: "https://www.google.com/maps/dir/?api=1&destination=20.98,-89.61&travelmode=driving", waze: "https://waze.com/ul?ll=20.98%2C-89.61&navigate=yes" });
+    expect(enlacesNavegar(dir, { lat: 20.98, lng: -89.61, fuente: "zona_centroide" })).toEqual(porDireccion);
   });
   it("solo acepta telefonos con digitos", () => {
     expect(enlaceTelefono("+52 999 123 4567")).toBe("tel:+529991234567");

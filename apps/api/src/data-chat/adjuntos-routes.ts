@@ -10,10 +10,10 @@ import type { Context, Hono } from "hono";
 import { assertVerticalRole } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import type { DataChatAuditSink } from "@atiende/agent-core/data-chat";
-import { rateLimit } from "@atiende/core-ratelimit";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import type { AppDeps } from "../deps.ts";
 import { Errors } from "../errors.ts";
+import { rateLimitSinSesion } from "../limite-sin-sesion.ts";
 import { ADJUNTO_MAX_BYTES, analizarAdjunto } from "./adjuntos-analisis.ts";
 
 const LIMITE = { max: 10, windowMs: 10 * 60_000 } as const;
@@ -54,7 +54,7 @@ async function leerCuerpo(c: Context<CoreAuthHonoEnv>): Promise<{ nombre: string
 }
 
 export async function procesarAdjunto(c: Context<CoreAuthHonoEnv>, p: ProcesoAdjunto): Promise<Response> {
-  const permitido = await rateLimit(`copiloto:adjunto:${p.vertical}:${p.userId}`, LIMITE.max, LIMITE.windowMs, { category: "admin" }).catch(() => false);
+  const permitido = await rateLimitSinSesion(c, `copiloto:adjunto:${p.vertical}:${p.userId}`, LIMITE.max, LIMITE.windowMs, { category: "admin" }).catch(() => false);
   if (!permitido) throw Errors.tooManyRequests("Adjuntaste muchos archivos en poco tiempo. Espera unos minutos e inténtalo de nuevo.");
   const { nombre, bytes } = await leerCuerpo(c);
   const inicio = Date.now();

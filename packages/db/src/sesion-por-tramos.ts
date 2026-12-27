@@ -32,6 +32,7 @@ class DescarteDeTramo extends Error {}
 
 const SAVEPOINT_RE = /^\s*(savepoint|release\s+savepoint|rollback\s+to\s+savepoint)\s+([a-z0-9_"]+)/i;
 const soltarPorSesion = new WeakMap<TenantDbSession, () => Promise<void>>();
+const tomadaPorSesion = new WeakMap<TenantDbSession, () => boolean>();
 
 export interface OpcionesPorTramos {
   /** Corre al REABRIR (tras un `soltar`), dentro del tramo nuevo y antes de su primera consulta: comprueba que el trabajo aun puede seguir. Si lanza, el tramo se
@@ -42,6 +43,12 @@ export interface OpcionesPorTramos {
 /** Suelta la conexion de `db` si es una sesion por tramos; con cualquier otra sesion no hace nada. */
 export async function soltarSesion(db: TenantDbSession): Promise<void> {
   await soltarPorSesion.get(db)?.();
+}
+
+/** Como `soltarSesion`, para quien va a hablar con un servicio externo: `true` solo si la conexion quedo suelta de verdad. `false` con una sesion que no es por tramos o con un savepoint a la mitad. */
+export async function soltarSesionDelTodo(db: TenantDbSession): Promise<boolean> {
+  await soltarSesion(db);
+  return tomadaPorSesion.get(db)?.() === false;
 }
 
 /** Corre `fn` con una sesion por tramos: confirma lo pendiente al terminar y revierte el tramo abierto si `fn` lanza. Al salir, la sesion ya no acepta consultas. */
@@ -141,6 +148,7 @@ export async function conSesionPorTramos<T>(engine: TenancyEngine, claims: { use
     await cerrarActual();
   };
   soltarPorSesion.set(db, soltar);
+  tomadaPorSesion.set(db, () => actual !== null);
 
   return new Promise<T>((ok, mal) => {
     const correr = async (): Promise<void> => {

@@ -167,8 +167,7 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = render();
     await esperar();
-    const entrar = rendered.container.querySelector('[data-accion="entrar"]')!;
-    expect(entrar.querySelector("button")?.textContent).toContain("Entrar como la cuenta");
-    expect(entrar.querySelector("a")?.getAttribute("href")).toBe("/superadmin/organizaciones?tab=entradas");
+    expect(rendered.container.querySelector('button[data-accion="entrar"]')?.textContent).toContain("Entrar como la cuenta");
+    expect([...rendered.container.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/superadmin/organizaciones?tab=entradas")).toBe(true);
   });
 });

@@ -94,7 +94,7 @@ describe("reglas de pedido por sucursal (UI)", () => {
     click(botonReglas()!);
     await settle();
     const text = rendered!.container.textContent!;
-    expect(text).toContain("Lun, Mar 12:00 a 01:00 (cierra al día siguiente)");
+    expect(text).toContain("Lun, Mar 12 p.m. a 1 a.m. (cierra al día siguiente)");
     expect((rendered!.container.querySelector("#min-dom-prop-1") as HTMLInputElement).value).toBe("200");
     expect((rendered!.container.querySelector("#min-rec-prop-1") as HTMLInputElement).value).toBe("");
     expect(valorDe(rendered!.container.querySelector("#propina-prop-1"))).toBe("solo_tarjeta");

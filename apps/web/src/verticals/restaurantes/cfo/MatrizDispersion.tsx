@@ -2,7 +2,8 @@
 // mediana de cada eje y dividen los cuadrantes Estrella / Caballo / Puzzle / Perro (la misma regla que usa el servicio). SIN margen: el cuadrante
 // no usa el costo del platillo hasta que se capture (fase 2); el rótulo lo dice. Cada punto lleva su nombre en `<title>` y en el texto cuando cabe.
 import type { PuntoMatriz } from "@atiende/domain-restaurantes/cfo";
-import { etiquetasTraducidas, useAnchoMedido, useT } from "@atiende/ui";
+import { FotoPlatillo, cn, etiquetasTraducidas, useAnchoMedido, useT } from "@atiende/ui";
+import { FichaPunto } from "@atiende/ui/plan/FichaPunto";
 import { restaurantesCfoPlatillos } from "@atiende/ui/i18n/restaurantes/cfoPlatillos";
 
 type Cuadrante = PuntoMatriz["cuadrante"];
@@ -38,9 +39,13 @@ export interface MatrizDispersionProps {
   readonly formatoIngreso: (centavos: number) => string;
   readonly formatoUnidades: (n: number) => string;
   readonly sinDatos?: string;
+  /** El platillo elegido (aquí o en la lista): sus vecinos bajan y su foto sale junto al punto. */
+  readonly elegido?: string | null;
+  readonly alElegir?: (productoRef: string | null) => void;
+  readonly fotoDe?: (productoRef: string) => string | null;
 }
 
-export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinDatos }: MatrizDispersionProps) {
+export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinDatos, elegido = null, alElegir, fotoDe }: MatrizDispersionProps) {
   const t = useT(restaurantesCfoPlatillos);
   const [refSvg, ancho] = useAnchoMedido<SVGSVGElement>(ANCHO_INICIAL);
   if (puntos.length === 0) {
@@ -90,12 +95,17 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
       }
     }
   }
+  const sel = elegido === null ? undefined : puntos.find((p) => p.productoRef === elegido);
+  const foto = sel ? (fotoDe?.(sel.productoRef) ?? null) : null;
+  // La ficha del elegido va del lado con más lugar y no se sale del marco.
+  const ficha = sel ? { x: x(sel.unidades), y: Math.min(Math.max(y(sel.ingresoCentavos), MARGEN.arr + 26), MARGEN.arr + h - 26), izq: x(sel.unidades) > ancho / 2 } : null;
   const resumen = (["estrella", "popular", "rentable", "revisar"] as const)
     .map((c) => `${ETIQUETA_CUADRANTE[c]}: ${puntos.filter((p) => p.cuadrante === c).map((p) => p.nombre).join(", ") || t("restaurantes.cfoPlatillos.ninguno")}`)
     .join("; ");
   return (
     <div data-testid="matriz-dispersion" className="min-w-0">
-      <svg ref={refSvg} viewBox={`0 0 ${ancho} ${ALTO}`} role="img" aria-label={t("restaurantes.cfoPlatillos.matrizAria", { resumen })} className="block h-auto w-full">
+      <div className="relative">
+      <svg ref={refSvg} viewBox={`0 0 ${ancho} ${ALTO}`} role={alElegir ? "group" : "img"} aria-label={t("restaurantes.cfoPlatillos.matrizAria", { resumen })} className="block h-auto w-full">
         <rect x={MARGEN.izq} y={MARGEN.arr} width={w} height={h} fill="none" stroke={TENUE} strokeOpacity={0.3} />
         <line x1={x(medX)} x2={x(medX)} y1={MARGEN.arr} y2={MARGEN.arr + h} stroke={TENUE} strokeOpacity={0.5} strokeDasharray="4 3" data-testid="matriz-mediana-x" />
         <line x1={MARGEN.izq} x2={MARGEN.izq + w} y1={y(medY)} y2={y(medY)} stroke={TENUE} strokeOpacity={0.5} strokeDasharray="4 3" data-testid="matriz-mediana-y" />
@@ -121,11 +131,19 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
           const fuerte = p.cuadrante === "estrella";
           const rotulo = rotulos.get(p.productoRef);
           return (
-            <g key={p.productoRef} data-testid="matriz-punto" data-cuadrante={p.cuadrante}>
-              <circle cx={x(p.unidades)} cy={y(p.ingresoCentavos)} r={fuerte ? 6 : 5} fill={fuerte ? TRAZO : "var(--serie-2)"} stroke="var(--panel)" strokeWidth={1.5}>
+            <g
+              key={p.productoRef}
+              data-testid="matriz-punto"
+              data-cuadrante={p.cuadrante}
+              className={cn("motion-safe:transition-opacity motion-safe:duration-[160ms]", sel && sel !== p && "opacity-45", alElegir && "cursor-pointer")}
+              onClick={alElegir ? () => alElegir(sel === p ? null : p.productoRef) : undefined}
+            >
+              {/* Área de toque: el punto mide 12 px. */}
+              {alElegir ? <circle cx={x(p.unidades)} cy={y(p.ingresoCentavos)} r={16} fill="transparent" /> : null}
+              <circle cx={x(p.unidades)} cy={y(p.ingresoCentavos)} r={sel === p ? 8 : fuerte ? 6 : 5} fill={fuerte || sel === p ? TRAZO : "var(--serie-2)"} stroke="var(--panel)" strokeWidth={1.5}>
                 <title>{t("restaurantes.cfoPlatillos.puntoTitulo", { nombre: p.nombre, unidades: formatoUnidades(p.unidades), ingreso: formatoIngreso(p.ingresoCentavos), cuadrante: ETIQUETA_CUADRANTE[p.cuadrante], descripcion: DESCRIPCION[p.cuadrante] })}</title>
               </circle>
-              {rotulo && (
+              {rotulo && sel !== p && (
                 <text x={rotulo.x} y={rotulo.y} textAnchor={rotulo.ancla} fontSize={12} fill={TENUE}>
                   {corto(p.nombre)}
                 </text>
@@ -134,6 +152,16 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
           );
         })}
       </svg>
+      {sel && ficha ? (
+        <FichaPunto izq={ficha.izq} x={ficha.x} y={ficha.y} ancho={ancho} alto={ALTO}>
+          <FotoPlatillo src={foto} nombre={sel.nombre} />
+          <span className="min-w-0">
+            <span className="block truncate text-xs font-semibold text-foreground">{sel.nombre}</span>
+            <span className="block whitespace-nowrap text-xs tabular-nums text-muted-foreground">{`${formatoUnidades(sel.unidades)} · ${formatoIngreso(sel.ingresoCentavos)}`}</span>
+          </span>
+        </FichaPunto>
+      ) : null}
+      </div>
       <p className="mt-1 text-xs text-muted-foreground" data-testid="matriz-sin-margen">
         {t("restaurantes.cfoPlatillos.matrizNota")}
       </p>

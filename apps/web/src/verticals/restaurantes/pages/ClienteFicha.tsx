@@ -18,6 +18,7 @@ import {
   EstadoVacio,
   FilasEje,
   FormField,
+  FotoPlatillo,
   Input,
   PageContainer,
   PageHeader,
@@ -39,6 +40,7 @@ import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesClienteFicha } from "@atiende/ui/i18n/restaurantes/clienteFicha";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { ArrowLeft, User } from "lucide-react";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import {
   ETIQUETA_TIPO_GUSTO,
@@ -58,6 +60,7 @@ import {
 } from "../lib/customers-client.ts";
 import type { CustomerDetail, DomicilioFicha, FichaCliente, GustoFicha, MetricasCliente, PoliticaReincidencia, TipoGusto } from "../lib/customers-client.ts";
 import { esEnlaceDeMapa } from "../lib/enlace-mapa.ts";
+import { useFotosCatalogo } from "../lib/use-fotos-catalogo.ts";
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, ORDER_STATUS_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import { ORDER_STATUS_LABELS } from "../lib/orders-client.ts";
@@ -286,7 +289,45 @@ function FichaBasica({ detalle }: { readonly detalle: CustomerDetail }) {
   );
 }
 
+const SUELE_PEDIR = 3;
+
+/** Los platillos que más se repiten en los pedidos que llegaron con la ficha (sin cancelados ni no recogidos). Uno por pedido: pedir seis de golpe no es costumbre. */
+export function platillosRepetidos(pedidos: FichaCliente["orders"]): { readonly de: number; readonly filas: readonly { readonly nombre: string; readonly veces: number; readonly id?: string }[] } {
+  const cumplidos = pedidos.filter((p) => !NO_CUMPLIDO.has(p.status) && p.items.length > 0);
+  const veces = new Map<string, number>();
+  const ids = new Map<string, string>();
+  for (const p of cumplidos) for (const i of p.items) if (i.id && !ids.has(i.name)) ids.set(i.name, i.id);
+  for (const p of cumplidos) for (const n of new Set(p.items.map((i) => i.name))) veces.set(n, (veces.get(n) ?? 0) + 1);
+  const filas = [...veces].map(([nombre, v]) => ({ nombre, veces: v, ...(ids.has(nombre) ? { id: ids.get(nombre)! } : {}) })).filter((x) => x.veces > 1).sort((a, b) => b.veces - a.veces || (a.nombre < b.nombre ? -1 : 1));
+  return { de: cumplidos.length, filas: filas.slice(0, SUELE_PEDIR) };
+}
+
+function LoQueSuelePedir({ pedidos, fotos }: { readonly pedidos: FichaCliente["orders"]; readonly fotos: Readonly<Record<string, string>> }) {
+  const t = useT(restaurantesClienteFicha);
+  const { de, filas } = platillosRepetidos(pedidos);
+  if (filas.length === 0) return null;
+  return (
+    <Seccion titulo={t("restaurantes.clienteFicha.suelePedir")}>
+      <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.clienteFicha.suelePedirDe", { n: de })}</p>
+      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3" data-testid="suele-pedir">
+        {filas.map((x) => (
+          <li key={x.nombre} className="flex min-w-0 items-center gap-3">
+            <FotoPlatillo src={(x.id && fotos[x.id]) || null} nombre={x.nombre} />
+            <span className="min-w-0">
+              <span className="block truncate text-ui font-semibold text-foreground" title={x.nombre}>
+                {x.nombre}
+              </span>
+              <span className="block text-xs text-muted-foreground">{t("restaurantes.clienteFicha.enPedidos", { n: x.veces })}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Seccion>
+  );
+}
+
 function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly ficha: FichaCliente; readonly puedeAdministrar: boolean; readonly ejecutar: Ejecutar; readonly api: Api }) {
+  const fotos = useFotosCatalogo(api.apiBaseUrl, api.token, api.propertyId);
   const t = useT(restaurantesClienteFicha);
   const { confirmar, dialogo } = useConfirm();
   const { customer, reliability } = ficha;
@@ -301,6 +342,11 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
   }, [ficha]);
   const [metricas, reintentar] = useMetricas(api);
   const ritmo = metricas === null || metricas === "error" || metricas.pedidos === 0 ? null : metricas.frecuenciaDias === null ? t("restaurantes.clienteFicha.unaCompra") : t("restaurantes.clienteFicha.cadaDias", { dias: metricas.frecuenciaDias });
+  // La misma última compra que se escribe abajo.
+  const ultima = (metricas !== null && metricas !== "error" ? metricas.ultimaCompra : null) ?? customer.lastOrderAt;
+  const ultimoMs = ultima === null ? Number.NaN : Date.parse(ultima);
+  const hace = Number.isFinite(ultimoMs) ? Math.max(0, Math.floor((Date.now() - ultimoMs) / DIA_MS)) : null;
+  const principal = ficha.addresses.find((d) => d.isDefault) ?? null;
   const iniciales = (customer.name ?? "").trim().split(/\s+/).slice(0, 2).map((x) => x[0] ?? "").join("");
   const reincidente = reliability.umbral > 0 && reliability.noRecogidos90d + reliability.pedidosFalsos >= reliability.umbral;
 
@@ -329,27 +375,43 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
 
       <Card>
         <CardContent className="p-[18px]">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="mb-4 flex items-center gap-3">
             <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-ui font-semibold uppercase text-primary">
               {iniciales || <User className="size-5" strokeWidth={1.75} />}
             </span>
             <span className="min-w-0">
-              <span className="block text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid={ritmo === null ? undefined : "compras-frecuencia"}>{ritmo ?? t("restaurantes.clienteFicha.pedidosNum", { n: customer.orderCount })}</span>
-              <span className="block text-ui text-muted-foreground">{customer.phone}</span>
+              <span className="block text-xl font-semibold leading-snug tracking-[-.4px] text-foreground">
+                <span data-testid={ritmo === null ? undefined : "compras-frecuencia"}>{ritmo ?? t("restaurantes.clienteFicha.pedidosNum", { n: customer.orderCount })}</span>
+                {hace !== null ? <span data-testid="ultimo-hace">{`; ${hace === 0 ? t("restaurantes.clienteFicha.ultimoHoy") : t("restaurantes.clienteFicha.ultimoHace", { count: hace, n: hace })}`}</span> : null}
+              </span>
+              <span className="block text-ui text-muted-foreground">{telefonoLegible(customer.phone)}</span>
+              {principal ? (
+                <span className="block text-ui text-muted-foreground" data-testid="domicilio-principal">
+                  {principal.address}
+                  {principal.colonia && !principal.address.toLowerCase().includes(principal.colonia.toLowerCase()) ? `, ${principal.colonia}` : ""}
+                </span>
+              ) : null}
             </span>
           </div>
           <Ritmo pedidos={ficha.orders} />
           <ComprasCuerpo metricas={metricas} reintentar={reintentar} respaldo={customer.lastOrderAt} sinFrecuencia>
             {(metricas === null || metricas === "error" || metricas.pedidos !== customer.orderCount) && <Dato etiqueta={t("restaurantes.clienteFicha.pedidosTotales")}>{customer.orderCount}</Dato>}
-            <Dato etiqueta={t("restaurantes.clienteFicha.noRecogidos", { dias: reliability.ventanaDias })} data-testid="no-recogidos">
-              {reliability.noRecogidos90d}
-            </Dato>
-            <Dato etiqueta={t("restaurantes.clienteFicha.pedidosFalsos")} data-testid="pedidos-falsos">
-              {reliability.pedidosFalsos}
-            </Dato>
+            {/* Un cero aquí no dice nada: solo sale lo que pasó. */}
+            {reliability.noRecogidos90d > 0 && (
+              <Dato etiqueta={t("restaurantes.clienteFicha.noRecogidos", { dias: reliability.ventanaDias })} data-testid="no-recogidos">
+                {reliability.noRecogidos90d}
+              </Dato>
+            )}
+            {reliability.pedidosFalsos > 0 && (
+              <Dato etiqueta={t("restaurantes.clienteFicha.pedidosFalsos")} data-testid="pedidos-falsos">
+                {reliability.pedidosFalsos}
+              </Dato>
+            )}
           </ComprasCuerpo>
         </CardContent>
       </Card>
+
+      <LoQueSuelePedir pedidos={ficha.orders} fotos={fotos} />
 
       <Rejilla cols="g2">
       <Pila>
@@ -371,31 +433,30 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
       <Domicilios domicilios={ficha.addresses} ejecutar={ejecutar} api={api} confirmar={confirmar} />
       <Gustos gustos={ficha.preferences} ejecutar={ejecutar} api={api} confirmar={confirmar} />
 
-      <Seccion titulo={t("restaurantes.clienteFicha.conversaciones")}>
-        <p className="m-0 text-ui text-foreground">
-          {t("restaurantes.clienteFicha.whatsapp", {
-            estado: ficha.whatsapp.conversaciones === 0 ? t("restaurantes.clienteFicha.sinConversacion") : t("restaurantes.clienteFicha.mensajes", { count: ficha.whatsapp.mensajes }),
-          })}
-          {ficha.whatsapp.ultimaActividad ? t("restaurantes.clienteFicha.ultimaActividad", { fecha: fechaHoraEsMx(ficha.whatsapp.ultimaActividad) }) : ""}
-        </p>
-        {ficha.llamadas.length === 0 ? (
-          <p className="mt-2 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinLlamadas")}</p>
-        ) : (
-          <ul className="mt-2 list-disc pl-5 text-ui text-foreground">
-            {ficha.llamadas.map((l) => (
-              <li key={l.id}>
-                {fechaHoraEsMx(l.startedAt)} · {l.durationS === null ? t("restaurantes.clienteFicha.enCurso") : t("restaurantes.clienteFicha.minutos", { min: Math.max(1, Math.round(l.durationS / 60)) })} · {l.resultado ? (etiquetaResultado(l.resultado as ResultadoConversacion) ?? l.resultado) : t("restaurantes.clienteFicha.sinResultado")}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Seccion>
-
       <Tarjeta variante="flush" etiqueta={t("restaurantes.clienteFicha.datosYNotas")}>
+        <Plegado titulo={t("restaurantes.clienteFicha.conversaciones")}>
+          <p className="m-0 text-ui text-foreground">
+            {t("restaurantes.clienteFicha.whatsapp", {
+              estado: ficha.whatsapp.conversaciones === 0 ? t("restaurantes.clienteFicha.sinConversacion") : t("restaurantes.clienteFicha.mensajes", { count: ficha.whatsapp.mensajes }),
+            })}
+            {ficha.whatsapp.ultimaActividad ? t("restaurantes.clienteFicha.ultimaActividad", { fecha: fechaHoraEsMx(ficha.whatsapp.ultimaActividad) }) : ""}
+          </p>
+          {ficha.llamadas.length === 0 ? (
+            <p className="mt-2 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinLlamadas")}</p>
+          ) : (
+            <ul className="mt-2 list-disc pl-5 text-ui text-foreground">
+              {ficha.llamadas.map((l) => (
+                <li key={l.id}>
+                  {fechaHoraEsMx(l.startedAt)} · {l.durationS === null ? t("restaurantes.clienteFicha.enCurso") : t("restaurantes.clienteFicha.minutos", { min: Math.max(1, Math.round(l.durationS / 60)) })} · {l.resultado ? (etiquetaResultado(l.resultado as ResultadoConversacion) ?? l.resultado) : t("restaurantes.clienteFicha.sinResultado")}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Plegado>
         <PerfilForm key={borrados} ficha={ficha} ejecutar={ejecutar} api={api} />
         <Politica puedeAdministrar={puedeAdministrar} api={api} />
+        {puedeAdministrar && <Arco api={api} ejecutar={ejecutar} confirmar={confirmar} onBorrado={() => setBorrarAlRecargar(true)} />}
       </Tarjeta>
-      {puedeAdministrar && <Arco api={api} ejecutar={ejecutar} confirmar={confirmar} onBorrado={() => setBorrarAlRecargar(true)} />}
       </Pila>
       </Rejilla>
       {dialogo}
@@ -945,7 +1006,7 @@ function Arco({ api, ejecutar, confirmar, onBorrado }: { readonly api: Api; read
   };
 
   return (
-    <Seccion titulo={t("restaurantes.clienteFicha.arco")}>
+    <Plegado titulo={t("restaurantes.clienteFicha.arco")}>
       <p className="m-0 mb-2 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.arcoAyuda")}</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={ocupado} onClick={exportar}>
@@ -956,6 +1017,6 @@ function Arco({ api, ejecutar, confirmar, onBorrado }: { readonly api: Api; read
 
         </Button>
       </div>
-    </Seccion>
+    </Plegado>
   );
 }

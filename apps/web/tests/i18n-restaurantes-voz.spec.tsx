@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { IdiomaProvider, cargarIdioma } from "@atiende/ui";
 import { fijarIdiomaActivo } from "../../../packages/ui/src/i18n/activo.ts";
 import { AgenteVozPage } from "../src/verticals/restaurantes/pages/AgenteVoz.tsx";
+import { MemoryRouter } from "react-router-dom";
 import { AjustesAgentePage } from "../src/verticals/restaurantes/pages/AjustesAgente.tsx";
 import { ESTILOS, PRESETS_AMBIENTE, RITMOS, costoPorMil, etiquetaNivel, rotuloTemperatura } from "../src/verticals/restaurantes/voz/formato-ajustes.ts";
 import { PestanaIndicadores } from "../src/verticals/restaurantes/voz/PestanaIndicadores.tsx";
@@ -166,12 +167,12 @@ const LISTA: readonly ConversacionVoz[] = [
   { id: "c1", iniciadaEn: "2026-09-30T18:00:00Z", duracionSegundos: 125, costoUsd: 0.0425, resultado: "pedido_creado" },
   { id: "c2", iniciadaEn: "2026-09-30T19:00:00Z", duracionSegundos: 30, costoUsd: 0, resultado: null },
 ];
-const ajustes = () => <AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} />;
+const ajustes = () => <MemoryRouter><AjustesAgentePage {...CTX} crearAudio={() => ({ play: () => undefined, pause: () => undefined, onended: null, onerror: null })} /></MemoryRouter>;
 const conversaciones = () => <PestanaConversaciones conversaciones={{ estado: "listo", datos: LISTA }} onReintentar={() => undefined} />;
 
 describe("Agente de voz ES/EN", () => {
   it("en espanol el DOM es identico con y sin IdiomaProvider (Resumen, Voz, Mensaje inicial y Herramientas)", async () => {
-    for (const tab of ["Resumen", "Voz", "Mensaje inicial", "Herramientas"]) {
+    for (const tab of ["Resumen", "Voz y saludo", "Qué sabe y qué hace"]) {
       const sin = await (async () => {
         const c = await montar(agente());
         if (tab !== "Resumen") await irA(c, tab);
@@ -195,24 +196,23 @@ describe("Agente de voz ES/EN", () => {
   it("en ingles sale en ingles, sin claves crudas; el saludo de ejemplo y los nombres de voz quedan tal cual", async () => {
     const c = await montar(<IdiomaProvider idiomaInicial="en">{agente()}</IdiomaProvider>);
     const tabs = Array.from(c.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
-    expect(tabs).toEqual(["Overview", "Voice", "Knowledge", "Behavior", "Opening message", "Tools", "Conversations", "Metrics"]);
+    expect(tabs).toEqual(["Overview", "Voice and greeting", "What it knows and does", "Calls"]);
     let texto = c.textContent ?? "";
-    for (const en of ["Kore, firm", "Open test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
+    for (const en of ["Kore, firm", "Test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
     for (const es of ["Servicio de voz", "Voz elegida", "Antes de salir en vivo", "Firme", "Pedidos completados"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Last 30 days");
     expect(texto).not.toContain("Últimos 30 días");
 
-    await irA(c, "Voice");
+    await irA(c, "Voice and greeting");
     texto = c.textContent ?? "";
     for (const en of ["Answer this branch’s calls", "Voices (30 of 30)", "Phone call voice"]) expect(texto, en).toContain(en);
     expect(c.querySelector("input[aria-label='Search voices']")?.getAttribute("placeholder")).toBe("Search by name or tone…");
 
-    await irA(c, "Opening message");
     texto = c.textContent ?? "";
     expect(texto).toContain("Transparency:");
     expect(c.querySelector("#voz-mensaje-inicial")?.getAttribute("placeholder")).toBe("Hola, le atiende el asistente virtual de …");
 
-    await irA(c, "Tools");
+    await irA(c, "What it knows and does");
     texto = c.textContent ?? "";
     expect(texto).toContain("What the agent can do during a call.");
     expect(texto).toContain("Find product");
@@ -282,14 +282,14 @@ describe("Ajustes del agente ES/EN", () => {
       "Estimated cost: ≈ US$0.80 per 1,000 messages",
       "Recommended restaurant voice",
       "Normal pace, Warm style and variety 0.4.",
-      "«Taqueria kitchen» ambience at 7 % and typing at 12 %.",
+      "«Taqueria kitchen» ambience at 7% and typing at 12%.",
       "Voice (calls)",
       "On calls the maximum is 0.4: the 0.6 you chose is used as 0.4",
       "Restaurant background sound",
       "Typing while taking notes: on",
       "Save settings",
       "Voice and greeting for this branch",
-      "Copy your own voice",
+      "Advanced options",
     ])
       expect(texto, en).toContain(en);
     for (const es of ["Agente de WhatsApp", "Sonido de fondo de restaurante", "Guardar ajustes", "Voz y saludo de esta sucursal", "Copiar una voz propia", "Cocina de taquería"]) expect(texto, es).not.toContain(es);
@@ -307,7 +307,7 @@ describe("etiquetas de lib/ del agente de voz", () => {
     expect(VOCES_TELEFONO[0]!.estilo).toBe("Femenina mexicana, de centro de atención (recomendada)");
     expect(etiquetaResultado("escalado")).toBe("Escalada a una persona");
     expect(etiquetaResultado(null)).toBe("Sin clasificar");
-    expect(etiquetaAlerta("tasa_error", 40, 20)).toBe("Las fallas del servicio (40%) llegaron a tu límite de 20%.");
+    expect(etiquetaAlerta("tasa_error", 40, 20)).toBe("Las fallas del servicio (40 %) llegaron a tu límite de 20 %.");
     expect(formatoDia("2026-03-10")).toBe("10 mar");
     expect(new VozNoDisponibleError(404).message).toBe("El servicio de voz todavía no está activo en tu cuenta.");
     expect(costoPorMil(800, "minutos")).toBe("≈ US$0.80 por 1,000 minutos");
@@ -317,7 +317,7 @@ describe("etiquetas de lib/ del agente de voz", () => {
     expect(ESTILOS.find((e) => e.id === "calido")?.rotulo).toBe("Cálido");
     expect(PRESETS_AMBIENTE[0]!.rotulo).toBe("Cocina de taquería");
     expect(etiquetaNivel("economico")).toBe("Económico");
-    expect(rotuloTemperatura("auto")).toBe("Automática");
+    expect(rotuloTemperatura("auto")).toBe("Automático");
   });
 
   it("en ingles siguen al idioma activo", () => {

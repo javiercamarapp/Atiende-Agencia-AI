@@ -30,6 +30,7 @@ import type { TenantDbSession } from "@atiende/core-tenancy";
 import { runWithSavepointFallback, soltarSesion } from "@atiende/db";
 import { ApiError } from "@atiende/core-auth";
 import { Errors } from "../errors.ts";
+import { limitadorSinSesion } from "../limite-sin-sesion.ts";
 import type { AppDeps } from "../deps.ts";
 import { logEvent } from "../logger.ts";
 import {
@@ -149,8 +150,9 @@ export async function conTablasDelMensaje(
   // Limite de uso (por usuario y por organizacion), fail-closed: cada descarga re-consulta datos (y el PDF puede gastar IA).
   let permitido = false;
   try {
-    const u = await dataChat.rateLimiter.allow(`${descarga.clave}:u:${organizationId}:${userId}`, descarga.usuario.limit, descarga.usuario.windowMs);
-    permitido = u && (await dataChat.rateLimiter.allow(`${descarga.clave}:o:${organizationId}`, descarga.organizacion.limit, descarga.organizacion.windowMs));
+    const limitador = limitadorSinSesion(db, dataChat.rateLimiter);
+    const u = await limitador.allow(`${descarga.clave}:u:${organizationId}:${userId}`, descarga.usuario.limit, descarga.usuario.windowMs);
+    permitido = u && (await limitador.allow(`${descarga.clave}:o:${organizationId}`, descarga.organizacion.limit, descarga.organizacion.windowMs));
   } catch {
     permitido = false;
   }

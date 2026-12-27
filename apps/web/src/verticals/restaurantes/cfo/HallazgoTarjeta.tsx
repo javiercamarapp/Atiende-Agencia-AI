@@ -3,20 +3,24 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import type { Hallazgo, Urgencia } from "@atiende/domain-restaurantes/cfo";
+import type { Hallazgo, PruebaHallazgo, Urgencia } from "@atiende/domain-restaurantes/cfo";
 import { CifraTexto, Semaforo } from "@atiende/ui";
 import type { EstadoSemaforo } from "@atiende/ui";
 import { cn, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
+import { ParBarras } from "@atiende/ui/plan/ParBarras";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { ChipDeCifra } from "./piezas.tsx";
-import { pesos } from "./formato.ts";
+import { minutos, pesos, pesosExactos, porcentaje } from "./formato.ts";
 
 const SEMAFORO_URGENCIA: Readonly<Record<Urgencia, { readonly estado: EstadoSemaforo; readonly clave: Clave }>> = {
   alta: { estado: "rojo", clave: "restaurantes.cfo.urgencia.alta" },
   media: { estado: "ambar", clave: "restaurantes.cfo.urgencia.media" },
   baja: { estado: "sin_dato", clave: "restaurantes.cfo.urgencia.baja" },
 };
+
+const TEXTO_PRUEBA = { centavos: pesosExactos, pct: porcentaje, minutos } as const;
+const CONTRA: Readonly<Record<PruebaHallazgo["contra"], Clave>> = { normal: "restaurantes.cfo.prueba.normal", limite: "restaurantes.cfo.prueba.limite", minimo: "restaurantes.cfo.prueba.minimo" };
 
 export interface HallazgoTarjetaProps {
   readonly hallazgo: Hallazgo;
@@ -53,12 +57,26 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
         </button>
       </h3>
       <div id={id} hidden={!abierto} className="px-[18px] pb-4 md:pl-[calc(18px+9.5rem)]">
-        <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <span className="font-display text-[22px] font-semibold tracking-[-.6px] tabular-nums text-foreground" data-testid="hallazgo-cifra">
-            <CifraTexto texto={h.cifraTexto} />
-          </span>
-          <ChipDeCifra cifra={h.cifra} />
-        </p>
+        {h.prueba ? (
+          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="hallazgo-prueba">
+            <div className="w-full max-w-[34rem]">
+              <ParBarras
+                filas={[
+                  { id: "actual", etiqueta: t("restaurantes.cfo.prueba.actual"), valor: h.prueba.actual, texto: TEXTO_PRUEBA[h.prueba.unidad](h.prueba.actual), acento: true },
+                  { id: "referencia", etiqueta: t(CONTRA[h.prueba.contra]), valor: h.prueba.referencia, texto: TEXTO_PRUEBA[h.prueba.unidad](h.prueba.referencia) },
+                ]}
+              />
+            </div>
+            <ChipDeCifra cifra={h.cifra} />
+          </div>
+        ) : (
+          <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <span className="font-display text-[22px] font-semibold tracking-[-.6px] tabular-nums text-foreground" data-testid="hallazgo-cifra">
+              <CifraTexto texto={h.cifraTexto} />
+            </span>
+            <ChipDeCifra cifra={h.cifra} />
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">{h.comparacion}</p>
         <p className="mt-2 max-w-[80ch] text-ui">
           <span className="font-medium">{t("restaurantes.cfo.porQueImporta")}</span>

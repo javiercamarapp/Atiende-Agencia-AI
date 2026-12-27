@@ -19,23 +19,34 @@ const MARINO = "#0F1F4B";
 const TEXTO = "#475578";
 const LINEA = "#E3E9F6";
 const FONDO = "#F4F7FE";
+/** La linea punteada del ticket: mas marcada que las divisiones, porque separa lo pedido del total. */
+const LINEA_TICKET = "#A9B7D6";
+
+/** Una dirección o un enlace largo se parte: sin esto el correo se ensancha y se mueve de lado en el celular. */
+const PARTIBLE = "overflow-wrap:anywhere;word-break:break-word;";
 
 /** Colores de la etiqueta superior: el tono comunica la urgencia, el texto siempre la dice con palabras. */
 export const COLOR_ETIQUETA = { azul: AZUL, ambar: "#B45309", rojo: "#B91C1C" } as const;
 const FONDO_ETIQUETA: Readonly<Record<string, string>> = { [AZUL]: "#E8EFFE", "#B45309": "#FEF3E2", "#B91C1C": "#FDECEC" };
 
-/** Encabezados 1200x514 que se muestran a 600x257 (apps/web/public/email/<nombre>.jpg). Una alerta va SIN imagen: lo urgente se lee de
- * entrada. `alerta` queda para los avisos de conversacion del agente (cerebro-v2) y para los correos que ya salieron con ella. */
-export type ImagenCorreo = "acceso" | "bienvenida" | "pedido" | "resumen" | "prueba" | "alerta" | "seguridad";
+/** Franjas 1200x280 que se muestran a 600x140 (apps/web/public/email/<nombre>.jpg): un objeto centrado, sin datos. Lo urgente, el acceso, los
+ * pedidos y los resúmenes van SIN imagen: se leen de entrada. Los .jpg anteriores (acceso, bienvenida, pedido, resumen, prueba, seguridad) se
+ * quedan publicados para los correos que ya salieron con ellos. */
+export type ImagenCorreo = "correo-seguridad" | "correo-equipo" | "correo-mostrador" | "correo-reparto" | "correo-fachada" | "correo-prueba";
 const ALT_IMAGEN: Readonly<Record<ImagenCorreo, string>> = {
-  acceso: "Acceso a atiende",
-  bienvenida: "Bienvenida a atiende",
-  pedido: "Pedido del restaurante",
-  resumen: "Resumen de operación",
-  prueba: "Prueba de atiende",
-  alerta: "Aviso de atiende",
-  seguridad: "Seguridad de la cuenta",
+  "correo-seguridad": "Seguridad de la cuenta",
+  "correo-equipo": "Equipo del restaurante",
+  "correo-mostrador": "Mostrador del restaurante",
+  "correo-reparto": "Reparto a domicilio",
+  "correo-fachada": "Bienvenida a atiende",
+  "correo-prueba": "Prueba de atiende",
 };
+
+/** ¿El lector del correo podría volver enlace este texto (un dominio, una ruta o una dirección)? Un nombre que escribió otra persona y que lo parezca no se
+ *  pone en un correo que sale con el remitente de Atiende hacia alguien de fuera de la cuenta. */
+export function pareceEnlace(texto: string): boolean {
+  return /[\p{L}\p{N}_-][.。．｡]\p{L}[\p{L}\p{N}-]+|[\p{L}\p{N}]\/[\p{L}\p{N}]|@/u.test(texto);
+}
 
 export function escapeHtml(t: string): string {
   return t
@@ -63,6 +74,24 @@ export interface BotonPlantilla {
   readonly url: string;
 }
 
+/** Quien firma el correo cuando no es Atiende: el restaurante. Su nombre va siempre escrito; el logo solo lo acompaña. */
+export interface MarcaCorreo {
+  readonly nombre: string;
+  readonly logoUrl?: string | null;
+}
+
+/** Pedido como ticket. Los importes llegan ya con formato: aqui no se suma nada. */
+export interface TicketCorreo {
+  readonly renglones: readonly { readonly cantidad: number; readonly nombre: string; readonly importe: string }[];
+  readonly total: FilaPlantilla;
+}
+
+/** Barras horizontales hechas con celdas de tabla. `peso` va de 0 a 1 (parte del mayor); 0 no pinta barra. */
+export interface BarrasCorreo {
+  readonly titulo: string;
+  readonly filas: readonly { readonly etiqueta: string; readonly valor: string; readonly peso: number }[];
+}
+
 export interface SeccionPlantilla {
   readonly titulo: string;
   /** Texto de avance que la bandeja muestra junto al asunto. */
@@ -75,6 +104,12 @@ export interface SeccionPlantilla {
   readonly boton?: BotonPlantilla;
   /** Muestra la direccion del boton escrita, para quien no pueda pulsarlo (enlaces de acceso). */
   readonly enlaceVisible?: boolean;
+  /** Encabezado con la marca del restaurante en lugar del logotipo de Atiende (que pasa al pie). */
+  readonly marca?: MarcaCorreo;
+  /** La cifra que manda en el correo (32 px); `kpis` la acompañan en una linea. */
+  readonly cifra?: FilaPlantilla;
+  readonly ticket?: TicketCorreo;
+  readonly barras?: BarrasCorreo;
   /** Cifras principales, a lo mas tres. */
   readonly kpis?: readonly FilaPlantilla[];
   readonly tabla?: { readonly titulo?: string; readonly filas: readonly FilaPlantilla[] };
@@ -132,6 +167,62 @@ function tablaHtml(t: NonNullable<SeccionPlantilla["tabla"]>): string {
         </table>`;
 }
 
+/** Logo que un correo SI puede mostrar: https y formato de mapa de bits. Un SVG (Gmail no lo pinta) o cualquier otra cosa da null. */
+export function logoParaCorreo(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && /\.(png|jpe?g|gif|webp)$/i.test(u.pathname) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function encabezadoHtml(marca: MarcaCorreo | undefined): string {
+  if (!marca) return `<img src="${URL_IMAGENES}/atiende-logo.png" width="124" height="40" alt="atiende" class="enlace" style="display:block;border:0;outline:none;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:40px;font-weight:700;color:${AZUL};">`;
+  const nombre = escapeHtml(marca.nombre);
+  const logo = logoParaCorreo(marca.logoUrl);
+  const texto = `<td valign="middle" class="t1" style="${PARTIBLE}font-family:${FUENTE};font-size:${logo ? 20 : 26}px;line-height:${logo ? 26 : 32}px;font-weight:700;color:${MARINO};">${nombre}</td>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${logo ? `<td width="70" valign="middle" style="width:70px;"><img src="${escapeHtml(logo)}" width="56" height="56" alt="" style="display:block;border:0;outline:none;border-radius:12px;background-color:#ffffff;object-fit:contain;"></td>` : ""}${texto}</tr></table>`;
+}
+
+function cifraHtml(cifra: FilaPlantilla, datos: readonly FilaPlantilla[]): string {
+  const linea = datos.map((d) => `${escapeHtml(d.etiqueta)} <strong class="t1" style="color:${MARINO};">${escapeHtml(d.valor)}</strong>`).join("&nbsp;&nbsp;·&nbsp;&nbsp;");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${FONDO}" class="caja" style="margin:4px 0 24px 0;background-color:${FONDO};border-radius:14px;"><tr><td style="padding:20px 22px;font-family:${FUENTE};"><span class="t2" style="display:block;font-size:14px;line-height:20px;font-weight:600;color:${TEXTO};">${escapeHtml(cifra.etiqueta)}</span><span class="t1" style="display:block;font-size:32px;line-height:40px;font-weight:700;color:${MARINO};">${escapeHtml(cifra.valor)}</span>${linea ? `<span class="t2" style="display:block;padding-top:6px;font-size:14px;line-height:20px;color:${TEXTO};">${linea}</span>` : ""}</td></tr></table>`;
+}
+
+function ticketHtml(t: TicketCorreo): string {
+  const filas = t.renglones
+    .map(
+      (r) =>
+        `<tr><td valign="top" width="36" class="t2" style="width:36px;padding:7px 0;font-family:${FUENTE};font-size:15px;line-height:22px;font-weight:700;color:${TEXTO};">${r.cantidad}</td><td valign="top" class="t1" style="${PARTIBLE}padding:7px 12px 7px 0;font-family:${FUENTE};font-size:15px;line-height:22px;color:${MARINO};">${escapeHtml(r.nombre)}</td><td valign="top" align="right" class="t1" style="padding:7px 0;font-family:${FUENTE};font-size:15px;line-height:22px;color:${MARINO};white-space:nowrap;">${escapeHtml(r.importe)}</td></tr>`,
+    )
+    .join("\n          ");
+  // El total va en su propia tabla: en la misma, su ancho le quitaria espacio a los nombres en el telefono.
+  return `${filas ? `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 10px 0;">
+          ${filas}
+        </table>` : ""}<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px 0;">
+          <tr><td valign="middle" class="t1 punteada" style="padding:14px 12px 0 0;border-top:2px dashed ${LINEA_TICKET};font-family:${FUENTE};font-size:16px;line-height:30px;font-weight:700;color:${MARINO};">${escapeHtml(t.total.etiqueta)}</td><td valign="middle" align="right" class="t1 punteada" style="padding:14px 0 0 0;border-top:2px dashed ${LINEA_TICKET};font-family:${FUENTE};font-size:24px;line-height:30px;font-weight:700;color:${MARINO};white-space:nowrap;">${escapeHtml(t.total.valor)}</td></tr>
+        </table>`;
+}
+
+/** El valor queda escrito fuera de la barra: con estilos o imagenes bloqueados se lee igual. */
+function barrasHtml(b: BarrasCorreo): string {
+  const filas = b.filas
+    .map((f) => {
+      const ancho = Math.round(Math.max(0, Math.min(1, f.peso)) * 100);
+      const barra =
+        ancho === 0
+          ? ""
+          : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:6px 0 0 0;"><tr><td width="${ancho}%" height="12" bgcolor="${AZUL}" style="width:${ancho}%;height:12px;font-size:1px;line-height:12px;background-color:${AZUL};border-radius:3px;">&nbsp;</td>${ancho < 100 ? `<td height="12" style="height:12px;font-size:1px;line-height:12px;">&nbsp;</td>` : ""}</tr></table>`;
+      return `<tr><td style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td valign="top" class="t1" style="${PARTIBLE}padding:0 12px 0 0;font-family:${FUENTE};font-size:15px;line-height:21px;font-weight:600;color:${MARINO};">${escapeHtml(f.etiqueta)}</td><td valign="top" align="right" class="t2" style="font-family:${FUENTE};font-size:14px;line-height:21px;color:${TEXTO};">${escapeHtml(f.valor)}</td></tr></table>${barra}</td></tr>`;
+    })
+    .join("\n          ");
+  return `<p class="t1" style="margin:0 0 12px 0;font-family:${FUENTE};font-size:15px;line-height:20px;font-weight:700;color:${MARINO};">${escapeHtml(b.titulo)}</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 8px 0;">
+          ${filas}
+        </table>`;
+}
+
 function enlaceVisibleHtml(url: string): string {
   const u = escapeHtml(urlSegura(url));
   return `<p class="t2" style="margin:0 0 20px 0;font-family:${FUENTE};font-size:13px;line-height:20px;color:${TEXTO};">Si el botón no funciona, esta es la dirección para abrir en el navegador:<br><a href="${u}" target="_blank" class="enlace" style="color:${AZUL};text-decoration:underline;word-break:break-all;">${u}</a></p>`;
@@ -157,15 +248,13 @@ const ESTILO = `
     .t2{color:#B9C5E4 !important;}
     .linea{border-color:#26346A !important;}
     .kpi{border-color:#26346A !important;}
+    .punteada{border-color:#5B6CA3 !important;}
     .caja{background-color:#1B2856 !important;}
     .enlace{color:#9DBBFF !important;}
   }
   [data-ogsc] .t1{color:#F4F7FE !important;}
   [data-ogsc] .t2{color:#B9C5E4 !important;}
   [data-ogsc] .enlace{color:#9DBBFF !important;}`;
-
-/** Una dirección o un enlace largo se parte: sin esto el correo se ensancha y se mueve de lado en el celular. */
-const PARTIBLE = "overflow-wrap:anywhere;word-break:break-word;";
 
 const TAGLINE = "Pedidos por WhatsApp y voz para restaurantes";
 
@@ -196,12 +285,12 @@ export function renderCorreo(s: SeccionPlantilla): string {
     <!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600"><tr><td><![endif]-->
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;">
       <tr><td align="left" style="padding:0 0 16px 0;">
-        <img src="${URL_IMAGENES}/atiende-logo.png" width="124" height="40" alt="atiende" class="enlace" style="display:block;border:0;outline:none;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:40px;font-weight:700;color:${AZUL};">
+        ${encabezadoHtml(s.marca)}
       </td></tr>
       <tr><td class="tarjeta" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid ${LINEA};border-radius:20px;overflow:hidden;">
         ${
           s.imagen
-            ? `<img src="${URL_IMAGENES}/${s.imagen}.jpg" width="600" height="257" alt="${ALT_IMAGEN[s.imagen]}" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;border-radius:19px 19px 0 0;background-color:#DFE9FE;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:150px;font-weight:700;text-align:center;color:${MARINO};">`
+            ? `<img src="${URL_IMAGENES}/${s.imagen}.jpg" width="600" height="140" alt="${ALT_IMAGEN[s.imagen]}" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;border-radius:19px 19px 0 0;background-color:#DFE9FE;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:80px;font-weight:700;text-align:center;color:${MARINO};">`
             : ""
         }
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="cuerpo" style="padding:32px 40px 16px 40px;">
@@ -212,7 +301,9 @@ export function renderCorreo(s: SeccionPlantilla): string {
         }
         <h1 class="titulo t1" style="margin:0 0 14px 0;font-family:${FUENTE};font-size:28px;line-height:35px;font-weight:700;color:${MARINO};">${titulo}</h1>
         ${s.parrafosHtml.map((p) => `<p class="t2" style="${PARTIBLE}margin:0 0 18px 0;font-family:${FUENTE};font-size:16px;line-height:25px;color:${TEXTO};">${p}</p>`).join("\n        ")}
-        ${s.kpis && s.kpis.length > 0 ? kpisHtml(s.kpis) : ""}
+        ${s.cifra ? cifraHtml(s.cifra, s.kpis ?? []) : s.kpis && s.kpis.length > 0 ? kpisHtml(s.kpis) : ""}
+        ${s.ticket ? ticketHtml(s.ticket) : ""}
+        ${s.barras && s.barras.filas.length > 0 ? barrasHtml(s.barras) : ""}
         ${(s.enlaceVisible ? [boton, tabla, enlace] : [tabla, boton]).join("\n        ")}
         ${
           s.nota
@@ -249,9 +340,12 @@ function htmlATexto(h: string): string {
 export function renderCorreoTexto(s: SeccionPlantilla): string {
   const filas = (f: readonly FilaPlantilla[]) => f.map((x) => `${x.etiqueta}: ${x.valor}`).join("\n");
   const bloques = [
+    s.marca ? s.marca.nombre : "",
     s.titulo,
     ...s.parrafosHtml.map(htmlATexto),
-    s.kpis && s.kpis.length > 0 ? filas(s.kpis) : "",
+    s.cifra || (s.kpis && s.kpis.length > 0) ? filas([...(s.cifra ? [s.cifra] : []), ...(s.kpis ?? [])]) : "",
+    s.ticket ? `${s.ticket.renglones.map((r) => `${r.cantidad} × ${r.nombre}: ${r.importe}`).join("\n")}\n${filas([s.ticket.total])}` : "",
+    s.barras && s.barras.filas.length > 0 ? `${s.barras.titulo}\n${filas(s.barras.filas)}` : "",
     s.tabla && s.tabla.filas.length > 0 ? `${s.tabla.titulo ? `${s.tabla.titulo}\n` : ""}${filas(s.tabla.filas)}` : "",
     s.boton ? `${s.boton.texto}:\n${s.boton.url}` : "",
     s.nota ? htmlATexto(s.nota) : "",

@@ -1,9 +1,10 @@
-// Textos y estilos de la pagina de notificaciones. Las categorias son las del catalogo compartido
+// Textos, íconos y orden de las notificaciones (la página y el panel de la campana). Las categorias son las del catalogo compartido
 // (`CATEGORIAS_NOTIFICACION` de @atiende/db); `apps/web/tests/notificaciones-presentacion.spec.ts` falla si
 // el catalogo agrega una categoria sin su rotulo aqui.
 import { etiquetasTraducidas, localeActivo, traductorActivo } from "@atiende/ui";
 import { notif } from "@atiende/ui/i18n/notif";
-import type { NotificacionSeveridad } from "./notificaciones-client.ts";
+import { AlertTriangle, BadgeCheck, Bot, CalendarCheck, ClipboardList, CreditCard, FileText, LineChart, Rocket, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import type { NotificacionFila, NotificacionSeveridad } from "./notificaciones-client.ts";
 
 const CATEGORIAS = ["onboarding", "operacion", "agentes", "aprobaciones", "automatizaciones", "cobranza", "fiscal", "seguridad", "salud", "cierres", "cfo"] as const;
 
@@ -32,4 +33,53 @@ export function formatoRelativo(iso: string, ahoraMs: number = Date.now()): stri
   const dias = Math.floor(horas / 24);
   if (dias < 7) return t("notif.hace.dias", { n: dias });
   return new Date(ms).toLocaleDateString(localeActivo(), { day: "numeric", month: "short", timeZone: "America/Mexico_City" });
+}
+
+/** Ícono del tema (la severidad va aparte, en su color y con su palabra). */
+const ICONOS: Readonly<Record<(typeof CATEGORIAS)[number], LucideIcon>> = {
+  onboarding: Rocket,
+  operacion: ClipboardList,
+  agentes: Bot,
+  aprobaciones: BadgeCheck,
+  automatizaciones: Sparkles,
+  cobranza: CreditCard,
+  fiscal: FileText,
+  seguridad: ShieldCheck,
+  salud: AlertTriangle,
+  cierres: CalendarCheck,
+  cfo: LineChart,
+};
+export function iconoCategoria(categoria: string | null): LucideIcon {
+  return ICONOS[categoria as (typeof CATEGORIAS)[number]] ?? ClipboardList;
+}
+
+/** Lo que hay al otro lado del enlace: el botón dice a dónde lleva, porque ahí no se resuelve nada. Gana la primera que coincide. */
+const DESTINOS = [
+  [/[?&]pedido=/, "pedido"],
+  [/\/operacion\/agregados/, "agregado"],
+  [/\/(pedidos|en-vivo|historial|reparto)\b/, "pedidos"],
+  [/\/conversaciones\?ver=llamadas/, "llamadas"],
+  [/\/conversaciones\b/, "conversacion"],
+  [/\/agentes\/automatizaciones/, "propuesta"],
+  [/\/cierres\b/, "cierre"],
+  [/\/plan\b|tab=(planes|contratos)/, "plan"],
+  [/\/agente-(voz|whatsapp|ajustes)|\/superadmin\/agentes/, "agente"],
+  [/\/configuracion\b|\/whatsapp$/, "ajuste"],
+  [/\/campanas\b/, "campana"],
+  [/\/cfo\b/, "estadisticas"],
+  [/\/comandas-pos/, "comanda"],
+  [/\/staff\b/, "equipo"],
+  [/\/sucursales\b/, "sucursal"],
+  [/\/superadmin\/(salud|operacion)/, "tarea"],
+  [/\/costos-facturacion/, "costo"],
+  [/\/superadmin\/organizaciones/, "cuenta"],
+] as const;
+export function accionDeEnlace(enlace: string): string {
+  return t(`notif.ir.${DESTINOS.find(([re]) => re.test(enlace))?.[1] ?? "abrir"}`);
+}
+
+/** Lo crítico sin leer arriba; lo demás, por hora. */
+export function ordenarNotificaciones(filas: readonly NotificacionFila[]): NotificacionFila[] {
+  const urge = (n: NotificacionFila) => Number(n.severidad === "critica" && n.readAt === null);
+  return [...filas].sort((a, b) => urge(b) - urge(a) || Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }

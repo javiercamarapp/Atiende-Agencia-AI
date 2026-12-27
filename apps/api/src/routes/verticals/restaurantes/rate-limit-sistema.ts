@@ -9,7 +9,9 @@
 // nunca un valor del cuerpo; lo unico que cambia es QUE sesion de base ejecuta el contador. El contador cuenta aunque el request termine
 // luego en 4xx/5xx (igual que las rutas publicas): es un tope de uso, no de exito.
 import { consumeRateLimit } from "@atiende/domain-restaurantes";
+import type { TenantDbSession } from "@atiende/core-tenancy";
 import type { AppDeps } from "../../../deps.ts";
+import { soltarParaContar } from "../../../limite-sin-sesion.ts";
 
 export interface TopeDeSistema {
   readonly scope: string;
@@ -20,9 +22,10 @@ export interface TopeDeSistema {
 
 /**
  * Consume uno o varios topes EN ORDEN dentro de UNA sesion de sistema. Se detiene en el primero que se agota (los siguientes no
- * consumen) y devuelve su indice, o `null` si todos permitieron.
+ * consumen) y devuelve su indice, o `null` si todos permitieron. `sesion` = la del request, si la hay: se devuelve antes, para no ocupar dos conexiones.
  */
-export async function consumirTopesEnSesionDeSistema(deps: Pick<AppDeps, "engine" | "restaurantesRepo">, topes: readonly TopeDeSistema[]): Promise<number | null> {
+export async function consumirTopesEnSesionDeSistema(deps: Pick<AppDeps, "engine" | "restaurantesRepo">, topes: readonly TopeDeSistema[], sesion?: TenantDbSession): Promise<number | null> {
+  await soltarParaContar(sesion);
   return deps.engine.withAppSession({ userId: null }, async (db) => {
     const repo = deps.restaurantesRepo(db);
     for (const [i, t] of topes.entries()) {

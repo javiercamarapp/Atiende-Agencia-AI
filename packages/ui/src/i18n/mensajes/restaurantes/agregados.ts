@@ -78,4 +78,5 @@ export const restaurantesAgregados = {
   "restaurantes.agregados.tarjeta.rechazarAria": "Rechazar agregado al pedido {folio}",
   "restaurantes.agregados.tarjeta.rechazar": "Rechazar",
   "restaurantes.agregados.tarjeta.cambio": "El total pasa de {antes} a {ahora}",
+  "restaurantes.agregados.masAntiguo": "El más antiguo espera {tiempo}",
 } as const satisfies ModuloEs;

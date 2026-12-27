@@ -43,12 +43,14 @@ export interface ActivacionSucursalProps {
   readonly sinUbicacion?: boolean;
   /** Ofrece conectar WhatsApp como siguiente paso (restaurante nuevo). */
   readonly conWhatsapp?: boolean;
+  /** La cuenta ya tiene un número conectado. `undefined` = no se sabe. */
+  readonly whatsappConectado?: boolean;
   /** Se guardó algo: quien la pinta vuelve a leer. */
   readonly onCambio: () => void;
   readonly onActivada: () => void;
 }
 
-export function ActivacionSucursal({ apiBaseUrl, token, orgSlug, propertyId, sucursal, origenes, sinUbicacion, conWhatsapp = false, onCambio, onActivada }: ActivacionSucursalProps) {
+export function ActivacionSucursal({ apiBaseUrl, token, orgSlug, propertyId, sucursal, origenes, sinUbicacion, conWhatsapp = false, whatsappConectado, onCambio, onActivada }: ActivacionSucursalProps) {
   const t = useT(restaurantesAltaSucursal);
   const [paso, setPaso] = useState<PasoAsistente | null>(null);
   const [activando, setActivando] = useState(false);
@@ -112,13 +114,16 @@ export function ActivacionSucursal({ apiBaseUrl, token, orgSlug, propertyId, suc
         {sinUbicacion !== undefined && <FilaLista icono={sinUbicacion ? MapPin : Check} titulo={t("restaurantes.alta.falta.ubicacion")} sub={t("restaurantes.alta.falta.ubicacionNota")} fin={boton("ubicacion", !sinUbicacion, t("restaurantes.alta.falta.ubicacion"))} />}
         {conWhatsapp && (
           <FilaLista
-            icono={MessageCircle}
+            icono={whatsappConectado ? Check : MessageCircle}
             titulo={t("restaurantes.alta.falta.whatsapp")}
             sub={t("restaurantes.alta.falta.whatsappNota")}
             fin={
-              <Button asChild size="sm" variant="outline" className="shrink-0 max-md:h-11">
-                <Link to={`/restaurantes/${orgSlug}/configuracion`}>{t("restaurantes.alta.falta.abrir")}</Link>
-              </Button>
+              <span className="flex shrink-0 items-center gap-2">
+                {whatsappConectado ? <StatusBadge tone="neutral" dot={false}>{t("restaurantes.alta.falta.hecho")}</StatusBadge> : null}
+                <Button asChild size="sm" variant={whatsappConectado ? "ghost" : "outline"} className="max-md:h-11">
+                  <Link to={`/restaurantes/${orgSlug}/configuracion`}>{t(whatsappConectado ? "restaurantes.alta.falta.cambiar" : "restaurantes.alta.falta.abrir")}</Link>
+                </Button>
+              </span>
             }
           />
         )}

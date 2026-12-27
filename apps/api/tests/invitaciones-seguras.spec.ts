@@ -134,8 +134,8 @@ describe("invitación para una cuenta que ya existe", () => {
     const t = await setup();
     const existente = await t.sembrar({ email: t.staff.otroOrgOwner.email, rol: "staff", por: t.staff.owner.id });
     const nueva = await t.sembrar({ email: NUEVO, rol: "staff", por: t.staff.owner.id });
-    expect(await t.json(t.consultar(existente.token))).toEqual({ cuenta: "existente", correo: expect.stringMatching(/^o\*\*\*@/u), organizacion: "Los Taquitos de PM" });
-    expect(await t.json(t.consultar(nueva.token))).toEqual({ cuenta: "nueva", correo: "p***@ejemplo.test", organizacion: "Los Taquitos de PM" });
+    expect(await t.json(t.consultar(existente.token))).toEqual({ cuenta: "existente", correo: expect.stringMatching(/^o\*\*\*@/u), organizacion: "Los Taquitos de PM", rol: "staff", sucursales: null });
+    expect(await t.json(t.consultar(nueva.token))).toEqual({ cuenta: "nueva", correo: "p***@ejemplo.test", organizacion: "Los Taquitos de PM", rol: "staff", sucursales: null });
     expect((await t.consultar("inexistente")).status).toBe(400);
     expect(await t.pendientes()).toHaveLength(2);
   });

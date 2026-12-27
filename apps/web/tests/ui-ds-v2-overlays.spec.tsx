@@ -328,8 +328,8 @@ describe("motion de overlays (keyframes de 4.4)", () => {
     keydown(trigger, "Enter");
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.className).toContain("data-[state=open]:animate-popover-in");
-    // Sin animación de salida: mientras se desvanecía se quedaba con el Escape del diálogo que abre una opción.
-    expect(menu.className).not.toContain("data-[state=closed]");
+    // Sin animación de salida: mientras se desvanecía se quedaba con el Escape del diálogo que abre una de sus opciones.
+    expect(menu.className).not.toContain("data-[state=closed]:animate");
     keydown(menu, "Escape");
     expect(document.body.querySelector('[role="menu"]')).toBeNull();
   });

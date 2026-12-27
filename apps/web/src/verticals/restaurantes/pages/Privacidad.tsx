@@ -6,9 +6,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
+import { SinPermiso } from "../components/SinPermiso.tsx";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { actualizarEstadoSolicitudArco, fetchConfiguracionPrivacidad, fetchSolicitudesArco, guardarConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
 import type { ConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -102,6 +104,14 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
     );
   }
 
+  const sucio =
+    responsable !== (config.responsable ?? "") ||
+    avisoUrl !== (config.avisoUrl ?? "") ||
+    avisoVersion !== config.avisoVersion ||
+    diasConv !== String(config.retencionConversacionesDias) ||
+    diasVoz !== String(config.retencionVozDias) ||
+    exigirConsentimiento !== config.exigirConsentimientoGrabacion;
+
   return (
     <Card>
       <CardHeader>
@@ -146,7 +156,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
           )}
           {guardado && <span className="text-xs text-muted-foreground">{t("restaurantes.privacidad.guardada")}</span>}
           <div>
-            <Button type="submit" size="sm" loading={guardando}>
+            <Button type="submit" className="max-md:h-11" variant={sucio ? "default" : "outline"} loading={guardando}>
               {t("restaurantes.privacidad.guardar")}
             </Button>
           </div>
@@ -224,9 +234,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
     <PageContainer padding="none" className="min-w-0 *:min-w-0">
       <PageHeader titulo={t("restaurantes.privacidad.titulo")} descripcion={t("restaurantes.privacidad.descripcion")} />
       {!puedeLeer ? (
-        <Callout tone="info">
-          {t("restaurantes.privacidad.soloRoles.inicio")}
-        </Callout>
+        <SinPermiso titulo={t("restaurantes.privacidad.sinAcceso")} mensaje={t("restaurantes.privacidad.soloRoles.inicio")} />
       ) : (
         <>
           <div role="group" aria-label={t("restaurantes.privacidad.filtros")} className="flex flex-wrap items-end gap-3">
@@ -270,7 +278,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
           ) : null}
           {!error && items !== null && !(disponible && items.length === 0 && estado === "" && derecho === "") && (
             <div className="min-w-0 overflow-x-auto p-0.5 [&_.overflow-x-auto]:overflow-x-visible" tabIndex={0} role="region" aria-label={t("restaurantes.privacidad.region.aria")}>
-              <SolicitudesArcoPanel solicitudes={items} disponible={disponible} puedeGestionar respuestaDias={plazos.respuestaDias} ejecucionDias={plazos.ejecucionDias} onCambiarEstado={cambiarEstado} />
+              <SolicitudesArcoPanel solicitudes={items.map((s) => ({ ...s, telefono: telefonoLegible(s.telefono) }))} disponible={disponible} puedeGestionar respuestaDias={plazos.respuestaDias} ejecucionDias={plazos.ejecucionDias} onCambiarEstado={cambiarEstado} />
             </div>
           )}
           {!error && items !== null && disponible && items.length > 0 && (

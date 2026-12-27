@@ -26,8 +26,11 @@ export const comun = {
   "comun.error.integracion": "No se pudo conectar con {integracion}. Verifica la conexión e inténtalo de nuevo.",
   "comun.error.pendienteCredenciales": "{integracion} está pendiente de credenciales. Conecta la integración para ver datos reales aquí.",
   "comun.error.etiquetaPendiente": "Pendiente de credenciales",
-  "comun.error.explicacionTecnica": "No está disponible ahora. Vuelve a intentarlo en un momento.",
+  "comun.error.explicacionTecnica": "Vuelve a intentarlo en un momento.",
   "comun.error.verDetalle": "Ver detalle técnico",
   "comun.error.ocultarDetalle": "Ocultar detalle técnico",
   "comun.comoLeerEsto": "¿Cómo leer esto?",
+  "comun.campo.obligatorio": "{campo} es obligatorio.",
+  "comun.campo.minimo": "{campo} debe tener al menos {n} caracteres.",
+  "comun.campo.maximo": "{campo} no puede pasar de {n} caracteres.",
 } as const satisfies ModuloEs;

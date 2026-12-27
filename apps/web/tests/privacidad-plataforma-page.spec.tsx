@@ -85,10 +85,10 @@ describe("PrivacidadOrganizacionPage", () => {
   it("muestra cargando y luego ARCO con plazos, retencion con su defecto, bloqueo, purgas y aviso", async () => {
     stubOrg(RESUMEN_ORG);
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
-    expect(rendered.container.textContent).toContain("Cargando privacidad");
+    expect(rendered.container.textContent).toContain("Cargando…");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("20 días para responder y 15 más para ejecutar");
+    expect(t).toContain("20 días para responder y 15 más para cumplir");
     expect(t).toContain("1 vencida");
     expect(t).toContain("AAAAAAAA");
     expect(t).toContain("Venció hace 3 días");
@@ -223,7 +223,7 @@ describe("SuperAdminPrivacidadPage", () => {
     disponible: true,
     plazos: { respuestaDias: 20, ejecucionDias: 15, porVencerDias: 5 },
     total: 2,
-    solicitudes: [solicitud("cccccccc-1111-4111-8111-111111111111", "vencida", { organizacion: "Org Uno" }), solicitud("dddddddd-2222-4222-8222-222222222222", "en_plazo", { organizacion: "Org Dos" })],
+    solicitudes: [solicitud("cccccccc-1111-4111-8111-111111111111", "vencida", { organizacion: "Org Uno", abiertaEnMs: Date.now() - 23 * 86_400_000, plazo: { estado: "vencida", diasRestantes: -3, venceEnMs: Date.now() - 3 * 86_400_000 } }), solicitud("dddddddd-2222-4222-8222-222222222222", "en_plazo", { organizacion: "Org Dos", abiertaEnMs: Date.now() - 8 * 86_400_000, plazo: { estado: "en_plazo", diasRestantes: 12, venceEnMs: Date.now() + 12 * 86_400_000 } })],
   };
   const PURGAS_SA = { disponible: true, purgas: [{ seq: 5, organizacionId: "o1", organizacion: "Org Uno", claseDato: "restaurantes_voz_transcripciones", estado: "ok", retencionDias: 30, corteEnMs: null, filasAfectadas: 4, filasAnonimizadas: 1, filasProtegidas: 2, motivoBloqueo: null, ocurrioEnMs: Date.UTC(2026, 8, 3) }] };
 
@@ -241,7 +241,7 @@ describe("SuperAdminPrivacidadPage", () => {
   it("resumen por organizacion con vencidas, aviso, bloqueos y ultima purga; aviso de vencidas arriba", async () => {
     stubSa();
     rendered = renderComponent(<SuperAdminPrivacidadPage apiBaseUrl="https://api.test" token="tok" seccion="cuentas" />);
-    expect(rendered.container.textContent).toContain("Cargando privacidad");
+    expect(rendered.container.textContent).toContain("Cargando privacidad…");
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("2 solicitudes ARCO vencidas");
@@ -273,6 +273,10 @@ describe("SuperAdminPrivacidadPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("CCCCCCCC");
     expect(t).toContain("DDDDDDDD");
+    expect(t).toContain("1 cuenta sin aviso de privacidad publicado");
+    const pistas = [...rendered.container.querySelectorAll('[data-testid="pista-plazo"]')];
+    expect(pistas).toHaveLength(2);
+    expect(pistas.map((p) => p.hasAttribute("data-vencido"))).toEqual([true, false]);
     const check = rendered.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     click(check);
     expect(rendered.container.textContent).not.toContain("DDDDDDDD");

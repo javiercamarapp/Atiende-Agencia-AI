@@ -76,8 +76,11 @@ export const restaurantesSucursalesEn: Traduccion<typeof restaurantesSucursales>
   "restaurantes.sucursales.mapa.cargando": "Loading the map",
   "restaurantes.sucursales.mas": "More actions for {sucursal}",
   "restaurantes.sucursales.horarios.siempreAbierta": "Counts as always open",
-  "restaurantes.sucursales.horarios.sinHorario": "No hours loaded. Add them in “Edit hours and rules”.",
   "restaurantes.sucursales.horarios.eje": "Hours for each day, from 0 to 24",
   "restaurantes.sucursales.horarios.diaHoy": "{dia} · Today",
   "restaurantes.sucursales.horarios.notaCruza": "+1: closes after midnight.",
+  "restaurantes.sucursales.horarios.poner": "Set hours",
+  "restaurantes.sucursales.horarios.todoElDia": "All day",
+  "restaurantes.sucursales.horarios.ultimoDomicilio": "Last delivery order",
+  "restaurantes.sucursales.horarios.ultimoRecoger": "Last pickup order",
 };

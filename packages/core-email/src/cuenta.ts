@@ -27,9 +27,9 @@ export function describirDispositivo(userAgent: string | null | undefined): stri
 }
 
 function filasFecha(etiqueta: string, s: SolicitudAcceso, conDispositivo: boolean): FilaPlantilla[] {
-  const fecha = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(s.fecha);
+  const fecha = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(s.fecha);
   const dispositivo = conDispositivo ? describirDispositivo(s.userAgent) : null;
-  return [{ etiqueta, valor: `${fecha} h (centro de México)` }, ...(dispositivo ? [{ etiqueta: "Dispositivo", valor: dispositivo }] : [])];
+  return [{ etiqueta, valor: `${fecha} (centro de México)` }, ...(dispositivo ? [{ etiqueta: "Dispositivo", valor: dispositivo }] : [])];
 }
 
 const filasSolicitud = (s: SolicitudAcceso): FilaPlantilla[] => filasFecha("Solicitado", s, true);
@@ -39,7 +39,6 @@ export function correoEnlaceAcceso(c: { readonly nombre: string; readonly para: 
   return componerCorreo(`Tu enlace para entrar a ${c.nombre}`, {
     titulo: "Entra a tu panel",
     preheader: `Vence en ${vigencia} y funciona una sola vez.`,
-    imagen: "acceso",
     etiqueta: { texto: "Acceso sin contraseña", color: COLOR_ETIQUETA.azul },
     parrafosHtml: [`Pediste entrar a <strong>${escapeHtml(c.nombre)}</strong>. El enlace vence en <strong>${vigencia}</strong> y funciona una sola vez.`],
     boton: { texto: "Entrar a mi panel", url: c.url },
@@ -55,7 +54,7 @@ export function correoRestablecerContrasena(c: { readonly nombre: string; readon
   return componerCorreo(`Restablece tu contraseña de ${c.nombre}`, {
     titulo: "Restablece tu contraseña",
     preheader: `El enlace vence en ${vigencia} y funciona una sola vez.`,
-    imagen: "seguridad",
+    imagen: "correo-seguridad",
     etiqueta: { texto: "Seguridad de la cuenta", color: COLOR_ETIQUETA.azul },
     parrafosHtml: [`Pediste una contraseña nueva para <strong>${escapeHtml(c.nombre)}</strong>. El enlace vence en <strong>${vigencia}</strong> y funciona una sola vez.`],
     boton: { texto: "Elegir contraseña nueva", url: c.url },
@@ -71,7 +70,7 @@ export function correoVerificacion(c: { readonly nombre: string; readonly para: 
   return componerCorreo(`Confirma tu correo en ${c.nombre}`, {
     titulo: "Confirma tu correo",
     preheader: `El enlace vence en ${vigencia} y funciona una sola vez.`,
-    imagen: "seguridad",
+    imagen: "correo-seguridad",
     etiqueta: { texto: "Verificación de correo", color: COLOR_ETIQUETA.azul },
     parrafosHtml: [`Confirma que <strong>${escapeHtml(c.para)}</strong> es tu correo en <strong>${escapeHtml(c.nombre)}</strong>. El enlace vence en <strong>${vigencia}</strong> y funciona una sola vez.`],
     boton: { texto: "Confirmar mi correo", url: c.url },
@@ -86,7 +85,7 @@ export function correoEnlaceRegistro(c: { readonly para: string; readonly nombre
   return componerCorreo("Confirma tu correo para crear tu restaurante en atiende", {
     titulo: "Crea tu restaurante",
     preheader: `Confirma tu correo: el enlace vence en ${vigencia}.`,
-    imagen: "bienvenida",
+    imagen: "correo-fachada",
     etiqueta: { texto: "Bienvenida", color: COLOR_ETIQUETA.azul },
     parrafosHtml: [`Confirma tu correo para crear <strong>${escapeHtml(c.nombreNegocio)}</strong> en atiende. Empiezas con 14 días de prueba.`, `El enlace vence en <strong>${vigencia}</strong> y funciona una sola vez.`],
     boton: { texto: "Crear mi restaurante", url: c.url },
@@ -100,7 +99,6 @@ export function correoYaTienesCuenta(c: { readonly para: string; readonly url: s
   return componerCorreo("Ya tienes una cuenta en atiende", {
     titulo: "Ya tienes una cuenta",
     preheader: "Entra con tu correo o con Google.",
-    imagen: "acceso",
     etiqueta: { texto: "Registro", color: COLOR_ETIQUETA.azul },
     parrafosHtml: ["Se pidió registrar un restaurante con este correo, pero ya tienes una cuenta. Entra con tu correo o con Google."],
     boton: { texto: "Iniciar sesión", url: c.url },
@@ -142,7 +140,7 @@ export function correoCambioDeCuenta(c: { readonly cambio: CambioDeCuenta; reado
   return componerCorreo(asunto, {
     titulo: asunto,
     preheader: "Si no fuiste tú, protege tu cuenta ahora.",
-    imagen: "seguridad",
+    imagen: "correo-seguridad",
     etiqueta: { texto: "Seguridad de la cuenta", color: COLOR_ETIQUETA.azul },
     parrafosHtml: [c.porOtro ? "Otra persona de administración restableció tu verificación en dos pasos. Vuelve a activarla en Seguridad de tu cuenta." : c.consola && c.cambio === "dos_pasos_activada" ? "Desde ahora, las acciones sensibles de la consola piden un código de tu app de autenticación." : k.texto],
     tabla: { filas: [{ etiqueta: "Cuenta", valor: c.para }, ...filasFecha("Fecha", c.solicitud, c.porOtro !== true)] },

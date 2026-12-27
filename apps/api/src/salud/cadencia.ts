@@ -105,3 +105,37 @@ export function rutasDeCronDeclaradas(): readonly string[] {
   const crons = (vercelConfig as VercelConfigShape).crons ?? [];
   return crons.map((c) => c.path);
 }
+
+/** Expresion cron por ruta, tal como la declara `vercel.json`. */
+export function expresionPorRuta(): Readonly<Record<string, string>> {
+  return Object.fromEntries(((vercelConfig as VercelConfigShape).crons ?? []).map((c) => [c.path, c.schedule]));
+}
+
+const MINUTO_MS = 60_000;
+/** Un poco mas de un mes: cubre el cron mas espaciado que se sabe leer (mensual). */
+const BUSQUEDA_MAX_MIN = 32 * 24 * 60;
+
+function coincide(campo: CampoCron, valor: number): boolean {
+  if (campo === "wildcard") return true;
+  if (campo === "unsupported") return false;
+  return "step" in campo ? valor % campo.step === 0 : campo.fixed === valor;
+}
+
+/**
+ * Hora (UTC) a la que el cron tocaba o toca: la primera ESTRICTAMENTE posterior a `desde` (`siguiente`) o la ultima en o antes de `desde` (`previa`).
+ * `null` si la expresion no se sabe leer (listas, rangos, meses) o no cae dentro de un mes: la pantalla no dibuja una hora inventada.
+ */
+export function horaDeCron(expresion: string, desde: Date, sentido: "siguiente" | "previa"): Date | null {
+  if (minutosEsperadosDeCron(expresion) === 0 || Number.isNaN(desde.getTime())) return null;
+  const [minuto, hora, diaMes, , diaSemana] = expresion.trim().split(/\s+/) as [string, string, string, string, string];
+  const campos = { minuto: parseCampo(minuto, 59), hora: parseCampo(hora, 23), diaMes: parseCampo(diaMes, 31), diaSemana: parseCampo(diaSemana, 7) };
+  const base = Math.floor(desde.getTime() / MINUTO_MS);
+  const paso = sentido === "siguiente" ? 1 : -1;
+  for (let i = sentido === "siguiente" ? 1 : 0; i <= BUSQUEDA_MAX_MIN; i++) {
+    const d = new Date((base + i * paso) * MINUTO_MS);
+    if (!coincide(campos.minuto, d.getUTCMinutes()) || !coincide(campos.hora, d.getUTCHours()) || !coincide(campos.diaMes, d.getUTCDate())) continue;
+    // 0 y 7 son domingo en la sintaxis cron.
+    if (coincide(campos.diaSemana, d.getUTCDay()) || (d.getUTCDay() === 0 && coincide(campos.diaSemana, 7))) return d;
+  }
+  return null;
+}

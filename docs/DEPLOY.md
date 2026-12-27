@@ -132,10 +132,18 @@ secreto de voz, ese secreto deja de servir sin ventana de gracia y se avisa a ow
 tiempo transcurrido en vez de preguntarle a la base. Con el código nuevo ninguna conexión queda tomada mientras el modelo, Meta, el correo o Google contestan, y el barredor de turnos
 huérfanos cubre a todas las organizaciones: necesita la 192. Durante el despliegue pueden convivir funciones viejas y nuevas: comparten el mismo arrendamiento.
 
+**Comanda al punto de venta sin transacción (migración 218).** Cualquier orden es seguro. Sin ella las comandas se encolan y no se manda ninguna (quedan `pendiente`, visibles en el
+panel): aplícala antes de encender un adaptador real. Un envío del que no se sabe el resultado pasa a captura manual «por confirmar» con aviso al staff; nunca se repite solo.
+Verificación: `scripts/verify-restaurantes-comanda-sin-transaccion`.
+
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.
 Rollback: `drop index concurrently if exists <esquema>.<nombre>;` por índice.
+
+**Velocidad de propuestas y Estadísticas (migraciones 224, 225 y 226).** Mismas firmas y mismos resultados; el código funciona con y sin ellas. En producción, **antes** de
+`supabase db push`: `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/224_propuestas_sin_recorrer_pedidos.sql` (dos índices parciales chicos). La 225 depende de
+la 224. Verificación: `scripts/verify-restaurantes-velocidad`. Rollback: en la cabecera de cada archivo.
 
 **¿La base va por detrás? (migración 0101).** `core.migraciones_aplicadas()` devuelve, solo a sesión de sistema, las versiones que registró
 la CLI. El detalle de `GET /health` (con el secreto interno) las trae; el `/health` público no. A mano:

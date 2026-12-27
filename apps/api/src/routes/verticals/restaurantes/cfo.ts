@@ -33,6 +33,7 @@ import {
   renglonesSqlResumen,
 } from "@atiende/domain-restaurantes/cfo";
 import type { CfoRepository, ConsultaCfo, VistaPreviaSr, ImportacionSrVista, AlcanceSucursales, SucursalApi } from "@atiende/domain-restaurantes/cfo";
+import { motorPorTramos } from "@atiende/db";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
@@ -140,7 +141,7 @@ export async function construirContextoCfo(deps: AppDeps, c: Context<CoreAuthHon
 
 export function restaurantesCfoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
-  app.use(`${BASE}/*`, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  app.use(`${BASE}/*`, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
 
   // ---- infraestructura ---------------------------------------------------------------------------------------------------------------------
 
@@ -149,7 +150,7 @@ export function restaurantesCfoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
   async function limitar(c: Context<CoreAuthHonoEnv>, scope: string, max: number, ventanaSeg: number): Promise<void> {
     // `consume_api_rate_limit` es de SOLO sistema (auth.uid() nulo): en la sesion del staff lanzaba 42501 (500). Sesion de sistema propia.
-    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope, actor: `${c.get("organizationId")}:${c.get("userId")}`, maxRequests: max, windowSeconds: ventanaSeg }]);
+    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope, actor: `${c.get("organizationId")}:${c.get("userId")}`, maxRequests: max, windowSeconds: ventanaSeg }], c.get("db"));
     if (agotado !== null) throw Errors.tooManyRequests();
   }
 

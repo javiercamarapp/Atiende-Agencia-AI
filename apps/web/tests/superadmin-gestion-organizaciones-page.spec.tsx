@@ -51,11 +51,11 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Los Taquitos de PM");
-    expect(t).toContain("Pasar a prueba");
-    // Suspender no es un boton rojo en cada fila: vive en «Más», a un toque.
-    expect([...rendered.container.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Suspender");
+    // Ningún cambio de estado queda a un toque accidental: todos viven en «Más».
+    const visibles = [...rendered.container.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    for (const cambio of ["Pasar a prueba", "Suspender", "Reactivar"]) expect(visibles).not.toContain(cambio);
     expect(rendered.container.querySelector('button[aria-label="Más acciones: Los Taquitos de PM"]')).not.toBeNull();
-    expect(t).toContain("Reactivar"); // la suspendida
+    expect(rendered.container.querySelector('button[aria-label="Más acciones: Cocina Sur"]')).not.toBeNull();
     expect(t).toContain("Dar de alta una cuenta");
   });
 
@@ -139,7 +139,7 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     // Confirmar ejecuta la suspension: primero pide confirmacion y no llama al servidor.
     expect(dialogo()).not.toBeNull();
     expect(posts).toHaveLength(0);
-    click(botonDialogo("Aplicar cambio"));
+    click(botonDialogo("Suspender Los Taquitos de PM"));
     await esperar();
     expect(posts).toContain("https://api.test/superadmin/organizaciones/acciones/a1/confirmar");
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancelar")!);

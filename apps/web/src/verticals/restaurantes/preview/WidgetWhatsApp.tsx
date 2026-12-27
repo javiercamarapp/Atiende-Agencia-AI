@@ -1,4 +1,4 @@
-// Probador de conversación del Agente de WhatsApp: gemelo del probador de voz (voz/GloboLlamada.tsx + VistaPreviaLlamada de @atiende/ui).
+// Probador de conversación del Agente de WhatsApp: gemelo del probador de voz (VistaPreviaLlamada de @atiende/ui).
 //  · GLOBO flotante «Probar conversación» (glifo de WhatsApp) abajo a la derecha, mismas medidas y entrada que el de voz; se oculta mientras
 //    la vista previa está abierta.
 //  · VISTA PREVIA a pantalla completa (fija, montada en <body>): cabecera «‹ Atrás», panel decorativo a la izquierda y el CHAT a
@@ -37,6 +37,8 @@ interface Props {
   readonly nombreNegocio?: string;
   /** Configuración del formulario (sin guardar): si se pasa, aparece «Probar con los cambios sin guardar» en las opciones. */
   readonly borrador?: ConfigAgenteForm;
+  /** Cada vez que sube se abre el chat: otro botón de la página lleva a la misma prueba. */
+  readonly abrir?: number;
 }
 
 type Mensaje =
@@ -77,10 +79,13 @@ function Palomitas({ leido, entregado }: { readonly leido: boolean; readonly ent
 const nuevaSesion = (): string => crypto.randomUUID();
 const inicial = (nombre: string): string => (nombre.trim().charAt(0) || "A").toLocaleUpperCase("es-MX");
 
-export function WidgetWhatsApp({ apiBaseUrl, token, propertyId, nombreNegocio: nombreNegocioProp, borrador }: Props) {
+export function WidgetWhatsApp({ apiBaseUrl, token, propertyId, nombreNegocio: nombreNegocioProp, borrador, abrir = 0 }: Props) {
   const t = useT(restaurantesPreview);
   const nombreNegocio = nombreNegocioProp ?? t("restaurantes.preview.agente");
   const [abierto, setAbierto] = useState(false);
+  useEffect(() => {
+    if (abrir > 0) setAbierto(true);
+  }, [abrir]);
   const [opcionesAbiertas, setOpcionesAbiertas] = useState(false);
   const [sesionId, setSesionId] = useState(nuevaSesion);
   const [mensajes, setMensajes] = useState<readonly Mensaje[]>([]);
@@ -425,8 +430,9 @@ export function WidgetWhatsApp({ apiBaseUrl, token, propertyId, nombreNegocio: n
 
   return (
     <>
-      {abierto ? null : createPortal(
-        <div className="wa-widget">
+      {/* En su lugar, al final de la página: flotando tapaba los renglones y las tarjetas. */}
+      {abierto ? null : (
+        <div className="wa-widget flex justify-end pt-3">
           <button
             ref={globo}
             type="button"
@@ -440,8 +446,7 @@ export function WidgetWhatsApp({ apiBaseUrl, token, propertyId, nombreNegocio: n
             </span>
             <span>{t("restaurantes.preview.globo")}</span>
           </button>
-        </div>,
-        document.body,
+        </div>
       )}
       {abierto ? (destino ? createPortal(vista, destino) : vista) : null}
     </>

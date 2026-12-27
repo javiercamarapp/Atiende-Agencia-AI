@@ -5,7 +5,7 @@
 // si el JSON versionado deja de coincidir con lo que genera este módulo (`ACTUALIZAR_FIXTURE_CFO=1` lo reescribe).
 // Nada de esto toca una base real: son datos «SINTÉTICO», con alias de cliente y sin nombres, teléfonos ni direcciones.
 import { InMemoryCfoRepository, ServicioCfo, type ConsultaCfo, type FilaPedidoDetalle } from "@atiende/domain-restaurantes/cfo";
-import { SUCURSALES_PM_SINTETICAS, costosCapturadosSinteticos, generarDatasetSintetico, type PedidoSintetico } from "../../../../packages/domain-restaurantes/tests/fixtures/cfo-pm-sintetico.ts";
+import { SUCURSALES_PM_SINTETICAS, agregarVentasHora, costosCapturadosSinteticos, generarDatasetSintetico, type PedidoSintetico } from "../../../../packages/domain-restaurantes/tests/fixtures/cfo-pm-sintetico.ts";
 
 export const ORG_SINTETICA = "org-sintetica";
 export const RANGO_ACTUAL = { desde: "2026-09-21", hasta: "2026-09-27" } as const;
@@ -24,6 +24,8 @@ export const ID_T4 = SUC.find((s) => s.codigo === "T4")!.propertyId;
 export const SELECCIONES: Readonly<Record<string, readonly string[] | null>> = { todas: null, t1: [ID_T1], t3: [ID_T3], t4: [ID_T4], t1t2: [ID_T1, ID_T2] };
 
 const D = generarDatasetSintetico({ diasRango: 120 });
+/** Las filas por hora no traen día (como `cfo_ventas_hora`, que ya recibe las fechas): aquí se agregan solo las del periodo para que el mapa sume la semana. */
+export const ventasHoraDe = (r: { readonly desde: string; readonly hasta: string }) => agregarVentasHora(D.pedidos.filter((p) => p.diaNegocio >= r.desde && p.diaNegocio <= r.hasta));
 const COBERTURA = IDS.map((id) => ({ propertyId: id, primerDia: "2026-05-01", ultimoDia: "2026-09-27", zona: "America/Merida", corte: "01:00:00" }));
 const PERCENTILES = [
   ...IDS.map((id, i) => ({ propertyId: id, alcance: "sucursal" as const, entregados: 100, p50Min: 35, p90Min: 50 + i * 3 })),
@@ -69,7 +71,7 @@ async function servicioPara(ids: readonly string[] | null, conNominaT3: boolean)
     sucursales: IDS,
     ahora: () => AHORA,
     dataset: {
-      ventasDiarias: D.ventasDiarias, cortesias: D.cortesias, ventasHora: D.ventasHora, productos: D.productos, agenteDiario: D.agenteDiario, comandasPos: D.comandasPos,
+      ventasDiarias: D.ventasDiarias, cortesias: D.cortesias, ventasHora: ventasHoraDe(RANGO_ACTUAL), productos: D.productos, agenteDiario: D.agenteDiario, comandasPos: D.comandasPos,
       clientesResumen: D.clientes, agotados: D.agotados, cobertura: COBERTURA, entregasPercentiles: PERCENTILES,
     },
   });

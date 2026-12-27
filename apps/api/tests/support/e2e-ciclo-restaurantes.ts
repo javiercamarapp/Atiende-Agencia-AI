@@ -38,7 +38,7 @@ import { buildApp } from "../../src/app.ts";
 import { crearPuertoNotasDeVoz } from "../../src/routes/verticals/restaurantes/transcripcion-voz.ts";
 import { RESTAURANTES_TRANSCRIPCION_ROLE } from "../../src/production/llm-models.ts";
 import type { AppDeps } from "../../src/deps.ts";
-import { softRestaurantComandaDeps } from "../../src/routes/verticals/restaurantes/softrestaurant-wiring.ts";
+import { softRestaurantComandaDeps, unidadesDeComanda } from "../../src/routes/verticals/restaurantes/softrestaurant-wiring.ts";
 import { TEST_ENV } from "../fixtures.ts";
 import { buildRestaurantesKpiTestContext } from "../restaurantes-admin-kpis-fixtures.ts";
 import type { RestaurantesKpiTestContext } from "../restaurantes-admin-kpis-fixtures.ts";
@@ -269,7 +269,7 @@ export async function startCicloStack(opts: { readonly now?: string; /** R-32: s
         createLlmWhatsAppTurnHandler(repo, gateway, {
           defaultRole: "e2e-default",
           escalatedRole: "e2e-escalated",
-          encolarComanda: (pedido) => encolarComandaParaPedido(softRestaurantComandaDeps(holder.deps!, db, repo), pedido),
+          encolarComanda: (pedido) => encolarComandaParaPedido({ ...softRestaurantComandaDeps(holder.deps!, db), abrirUnidad: unidadesDeComanda(holder.deps!) }, pedido),
         }).handleInboundMessage(args),
       ),
   };

@@ -36,10 +36,13 @@ export function etiquetaChofer(c: Chofer): string {
 /** Hasta este número los choferes se ven todos, con su carga; con más, lista desplegable. */
 export const MAX_CHOFERES_A_LA_VISTA = 6;
 
-/** Lo que decide a quién mandar, en corto: «Sugerido · Lleva 1», «Libre» o «Fuera de turno». */
-export function cargaChofer(c: Chofer): string {
+/**
+ * Lo que decide a quién mandar, en corto: «Sugerido · Libre», «Lleva 2: #141, #143» o «Fuera de turno». `llevando` son los folios que van en camino con
+ * él; se escriben solo si están todos (si la lista no cuadra con su cuenta, va nada más la cuenta).
+ */
+export function cargaChofer(c: Chofer, llevando: readonly number[] = []): string {
   if (!c.disponible) return tr("restaurantes.viajes.fueraDeTurno");
-  const carga = c.activos > 0 ? tr("restaurantes.viajes.lleva", { n: c.activos }) : tr("restaurantes.viajes.libre");
+  const carga = c.activos === 0 ? tr("restaurantes.viajes.libre") : llevando.length === c.activos ? tr("restaurantes.viajes.llevaFolios", { n: c.activos, lista: lista(llevando) }) : tr("restaurantes.viajes.lleva", { n: c.activos });
   return c.sugerido ? `${tr("restaurantes.viajes.sugeridoCorto")} · ${carga}` : carga;
 }
 

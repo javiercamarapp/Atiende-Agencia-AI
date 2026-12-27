@@ -2,8 +2,9 @@
 // cierre pasada la medianoche), pedido mínimo por canal, propina, zonas de reparto y número de
 // WhatsApp propio. Solo owner/admin (el servidor, admin-modelo-pm.ts + RLS, es el enforcement
 // real). Se monta bajo demanda desde Sucursales.tsx: no carga nada hasta que se abre.
-import { useEffect, useState } from "react";
-import { Button, Checkbox, EstadoCargando, EstadoError, Input, Label, notify, Selector, useConfirm, useT } from "@atiende/ui";
+import { useEffect, useRef, useState } from "react";
+import { Button, Checkbox, EstadoCargando, EstadoError, Input, Label, cn, horaReloj, notify, Selector, useConfirm, useT } from "@atiende/ui";
+import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
 import { etiquetaFecha as fechaPuente } from "../cfo/filtros-url.ts";
 import { fetchKnownZones } from "../lib/config-client.ts";
@@ -36,7 +37,12 @@ interface Props {
   readonly token: string;
   readonly propertyId: string;
   readonly branchId: string;
+  /** Los turnos tal como se van escribiendo y cuál se está editando: la semana dibujada los sigue. */
+  readonly alEditarTurnos?: (turnos: readonly TurnoHorario[], enfocado: number | null) => void;
 }
+
+/** Lunes primero (0 = domingo en el contrato). */
+const SEMANA = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** Un fallo de guardado se pinta DENTRO de su seccion (junto al boton que lo causo) y su "Reintentar" repite
  * exactamente esa escritura (QA-restaurantes-R1-botones-12). */
@@ -47,7 +53,7 @@ interface Fallo {
   readonly reintentar?: () => void;
 }
 
-export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Props) {
+export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId, alEditarTurnos }: Props) {
   const t = useT(restaurantesReglas);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +62,12 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
   const { confirmar, dialogo } = useConfirm();
 
   const [turnos, setTurnos] = useState<TurnoHorario[]>([]);
+  const [enfocado, setEnfocado] = useState<number | null>(null);
+  const avisarTurnos = useRef(alEditarTurnos);
+  avisarTurnos.current = alEditarTurnos;
+  useEffect(() => {
+    if (loaded) avisarTurnos.current?.(turnos, enfocado);
+  }, [loaded, turnos, enfocado]);
   const [minDomicilio, setMinDomicilio] = useState("");
   const [minRecoger, setMinRecoger] = useState("");
   const [propina, setPropina] = useState<PropinaPolitica | "">("");
@@ -242,10 +254,6 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       setFallo({ seccion: "puente", mensaje: t("restaurantes.reglas.puente.errorDatos") });
       return;
     }
-    if (puenteHasta < puenteDesde) {
-      setFallo({ seccion: "puente", mensaje: t("restaurantes.reglas.puente.errorFechas") });
-      return;
-    }
     setSaving(true);
     setFallo(null);
     try {
@@ -274,7 +282,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
   async function handleBorrarPuente(puente: Puente) {
     const ok = await confirmar({
       titulo: t("restaurantes.reglas.puente.quitarTitulo"),
-      descripcion: t(puente.horario.length === 0 ? "restaurantes.reglas.puente.quitarCierre" : "restaurantes.reglas.puente.quitarPuente", { desde: puente.fechaDesde, hasta: puente.fechaHasta }),
+      descripcion: t(puente.horario.length === 0 ? "restaurantes.reglas.puente.quitarCierre" : "restaurantes.reglas.puente.quitarPuente", { desde: fechaPuente(puente.fechaDesde), hasta: fechaPuente(puente.fechaHasta) }),
       tono: "danger",
       confirmar: t("restaurantes.reglas.puente.quitar"),
       cancelar: t("restaurantes.reglas.volver"),
@@ -309,11 +317,29 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
           {t("restaurantes.reglas.horarioAyuda")}
         </p>
         {turnos.map((turno, index) => (
-          <div key={index} className="flex flex-col gap-2 sub">
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t("restaurantes.reglas.diasTurno", { n: index + 1 })}>
-              {NOMBRES_DIAS.map((nombre, dia) => (
-                <Checkbox key={dia} label={nombre} wrapperClassName="text-xs" checked={turno.dias.includes(dia)} onChange={() => toggleDia(index, dia)} />
-              ))}
+          <div
+            key={index}
+            className="flex flex-col gap-3 sub"
+            onFocus={() => setEnfocado(index)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setEnfocado(null);
+            }}
+          >
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("restaurantes.reglas.diasTurno", { n: index + 1 })}>
+              {SEMANA.map((dia) => {
+                const puesto = turno.dias.includes(dia);
+                return (
+                  <button
+                    key={dia}
+                    type="button"
+                    aria-pressed={puesto}
+                    onClick={() => toggleDia(index, dia)}
+                    className={cn("h-11 min-w-11 rounded-full border px-2.5 text-sm font-semibold", puesto ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card text-muted-foreground")}
+                  >
+                    {NOMBRES_DIAS[dia]}
+                  </button>
+                );
+              })}
             </div>
             <div className="flex flex-wrap items-end gap-2">
               <div className="flex flex-col gap-1">
@@ -340,7 +366,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
                 </Label>
                 <Input id={`ultimo-recoger-${branchId}-${index}`} type="time" value={turno.ultimoPedidoRecoger ?? ""} onChange={(e) => updateTurno(index, { ultimoPedidoRecoger: e.target.value || undefined })} className="w-[120px]" />
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setTurnos((prev) => prev.filter((_, i) => i !== index))}>
+              <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => setTurnos((prev) => prev.filter((_, i) => i !== index))}>
                 {t("restaurantes.reglas.quitarTurno")}
               </Button>
             </div>
@@ -348,7 +374,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
           </div>
         ))}
         <div>
-          <Button type="button" variant="outline" size="sm" onClick={() => setTurnos((prev) => [...prev, { dias: [0, 1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "01:00" }])}>
+          <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => setTurnos((prev) => [...prev, { dias: [0, 1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "01:00" }])}>
             {t("restaurantes.reglas.agregarTurno")}
           </Button>
         </div>
@@ -413,7 +439,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       </section>
 
       <div>
-        <Button type="button" size="sm" onClick={() => void handleGuardarReglas()} loading={saving}>
+        <Button type="button" size="sm" className="max-md:h-11" onClick={() => void handleGuardarReglas()} loading={saving}>
           {t("restaurantes.reglas.guardarReglas")}
         </Button>
       </div>
@@ -433,26 +459,30 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         {puentes.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-2 text-xs text-foreground">
             <span>
-              {p.fechaDesde === p.fechaHasta ? fechaPuente(p.fechaDesde) : `${fechaPuente(p.fechaDesde)} – ${fechaPuente(p.fechaHasta)}`}: {p.horario.length === 0 ? t("restaurantes.reglas.cerradoTodoElDia") : p.horario.map((tu) => `${tu.abre}–${tu.cierra}`).filter((v, i, a) => a.indexOf(v) === i).join(t("restaurantes.reglas.horarioY"))}
+              {p.fechaDesde === p.fechaHasta ? fechaPuente(p.fechaDesde) : `${fechaPuente(p.fechaDesde)} – ${fechaPuente(p.fechaHasta)}`}: {p.horario.length === 0 ? t("restaurantes.reglas.cerradoTodoElDia") : p.horario.map((tu) => `${horaReloj(tu.abre)} – ${horaReloj(tu.cierra)}`).filter((v, i, a) => a.indexOf(v) === i).join(t("restaurantes.reglas.horarioY"))}
               {p.motivo ? ` (${p.motivo})` : ""}
             </span>
-            <Button type="button" variant="danger" size="sm" onClick={() => void handleBorrarPuente(p)} disabled={saving}>
+            <Button type="button" variant="danger" size="sm" className="max-md:h-11" onClick={() => void handleBorrarPuente(p)} disabled={saving}>
               {t("restaurantes.reglas.quitar")}
             </Button>
           </div>
         ))}
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`puente-desde-${branchId}`} className="text-xs text-muted-foreground">
-              {t("restaurantes.reglas.desde")}
+            <Label htmlFor={`puente-fechas-${branchId}`} className="text-xs text-muted-foreground">
+              {t("restaurantes.reglas.fechas")}
             </Label>
-            <Input id={`puente-desde-${branchId}`} type="date" value={puenteDesde} onChange={(e) => setPuenteDesde(e.target.value)} className="w-[150px]" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={`puente-hasta-${branchId}`} className="text-xs text-muted-foreground">
-              {t("restaurantes.reglas.hasta")}
-            </Label>
-            <Input id={`puente-hasta-${branchId}`} type="date" value={puenteHasta} onChange={(e) => setPuenteHasta(e.target.value)} className="w-[150px]" />
+            <CampoFecha
+              id={`puente-fechas-${branchId}`}
+              rango
+              etiqueta={t("restaurantes.reglas.fechas")}
+              valor={puenteDesde && puenteHasta ? { desde: puenteDesde, hasta: puenteHasta } : null}
+              alCambiar={(r) => {
+                setPuenteDesde(r.desde);
+                setPuenteHasta(r.hasta);
+              }}
+              className="w-[230px]"
+            />
           </div>
           <Checkbox label={t("restaurantes.reglas.cerradoTodoElDia")} wrapperClassName="text-xs" checked={puenteCerrado} onChange={() => setPuenteCerrado((v) => !v)} />
           {!puenteCerrado && puenteTurnos.map((tu, i) => (
@@ -472,7 +502,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
             </Label>
             <Input id={`puente-motivo-${branchId}`} value={puenteMotivo} onChange={(e) => setPuenteMotivo(e.target.value)} className="w-[180px]" />
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => void handleCrearPuente()} disabled={saving}>
+          <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => void handleCrearPuente()} disabled={saving}>
             {t("restaurantes.reglas.guardarPuente")}
           </Button>
         </div>
@@ -513,7 +543,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
           </Label>
           <Input id={`wa-${branchId}`} inputMode="numeric" placeholder={t("restaurantes.reglas.wa.sinNumero")} value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className="w-[240px]" />
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void handleGuardarWhatsapp()} disabled={saving}>
+        <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => void handleGuardarWhatsapp()} disabled={saving}>
           {t("restaurantes.reglas.wa.guardar")}
         </Button>
         {falloDe("whatsapp")}

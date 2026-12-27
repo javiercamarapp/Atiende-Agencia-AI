@@ -56,7 +56,7 @@ export type { SeedTenancyProperty, SeedTenancyMembership } from "./in-memory-ten
 export { openManagedPostgres, AbortedTransactionCommitError, DatabaseBusyError, SessionClosedError, admissionLimits } from "./managed-postgres-engine.ts";
 export type { ManagedPostgresConfig, ManagedPostgresEngine } from "./managed-postgres-engine.ts";
 export { runWithSavepointFallback } from "./savepoint-fallback.ts";
-export { conSesionPorTramos, motorPorTramos, soltarSesion } from "./sesion-por-tramos.ts";
+export { conSesionPorTramos, motorPorTramos, soltarSesion, soltarSesionDelTodo } from "./sesion-por-tramos.ts";
 export type { OpcionesPorTramos, SesionPorTramos } from "./sesion-por-tramos.ts";
 export { conConsultasExternas, consultaExterna, ConsultaExternaPendienteError, sesionConConsultasExternas } from "./consulta-externa.ts";
 export * from "./notificaciones/index.ts";

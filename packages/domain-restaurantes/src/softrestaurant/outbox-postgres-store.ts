@@ -1,10 +1,11 @@
-// ComandaOutboxStore sobre Postgres (migracion 024). REGLA DURA de compatibilidad con
+// ComandaOutboxStore sobre Postgres (migraciones 024 y 218). REGLA DURA de compatibilidad con
 // la base SIN migrar: cada operacion corre dentro de `runWithSavepointFallback`
 // (SAVEPOINT / ROLLBACK TO SAVEPOINT), porque la sesion es UNA transaccion compartida
 // por request o por lote: un 42883/42P01/42703 sin SAVEPOINT la dejaria abortada
 // (25P02) y el COMMIT devolveria ROLLBACK en silencio. Sin la migracion:
 //   - la bandera efectiva es "apagado" (comportamiento actual intacto),
 //   - encolar devuelve `disponible: false`, reclamar devuelve vacio,
+//   - sin la 218 se encola igual, pero no hay nada reclamable: no se manda NADA al POS (la 024 sola reenviaria un envio muerto),
 //   - listar/resumen devuelven `disponible: false` (vacio honesto, nunca un 500).
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { runWithSavepointFallback } from "@atiende/db";
@@ -12,6 +13,7 @@ import { esEstadoComanda, type DecisionTransicion } from "./outbox-state.ts";
 import { esModoSoftRestaurant, resumenVacio } from "./outbox-store.ts";
 import type {
   ComandaOutboxStore,
+  ComandaReclamada,
   EntradaEncolar,
   FilaComandaOutbox,
   FiltroListarComandas,
@@ -38,9 +40,9 @@ function advertirBaseSinMigrar(err: unknown): void {
   if (advertido) return;
   advertido = true;
   console.warn(
-    "PostgresComandaOutboxStore: la base no tiene la migracion 024 (SQLSTATE 42883/42P01/42703) -- SoftRestaurant " +
-      "queda APAGADO y el outbox no disponible. Aplica packages/domain-restaurantes/migrations/024_softrestaurant_comanda_outbox.sql " +
-      "(o su espejo en supabase/migrations/).",
+    "PostgresComandaOutboxStore: la base no tiene la migracion 024 o la 218 (SQLSTATE 42883/42P01/42703) -- SoftRestaurant " +
+      "no recibe comandas: sin la 024 queda apagado; sin la 218 se encolan y esperan. Aplica packages/domain-restaurantes/migrations/024_softrestaurant_comanda_outbox.sql " +
+      "y 218_comanda_pos_sin_transaccion.sql (o sus espejos en supabase/migrations/).",
     err,
   );
 }
@@ -72,6 +74,8 @@ interface RawFila {
   nota_captura: string | null;
   creado_en: unknown;
   actualizado_en: unknown;
+  /** Solo la devuelven las funciones de sistema de la 218; el panel no tiene GRANT sobre ella. */
+  reclamo_token?: string | null;
 }
 
 export function mapFilaComanda(r: RawFila): FilaComandaOutbox {
@@ -162,12 +166,15 @@ export class PostgresComandaOutboxStore implements ComandaOutboxStore {
     });
   }
 
-  private async reclamar(id: string | null, limite: number, leaseMs: number): Promise<FilaComandaOutbox[]> {
-    return runWithSavepointFallback<FilaComandaOutbox[]>({
+  private async reclamar(id: string | null, limite: number, leaseMs: number): Promise<ComandaReclamada[]> {
+    return runWithSavepointFallback<ComandaReclamada[]>({
       session: this.db,
       primary: async () => {
-        const r = await this.db.query<RawFila>("select * from restaurantes.pos_comanda_reclamar($1, $2, $3)", [id, limite, Math.max(1, Math.ceil(leaseMs / 1000))]);
-        return r.rows.map(mapFilaComanda);
+        const r = await this.db.query<RawFila>("select * from restaurantes.pos_comanda_reclamar_envio($1, $2, $3)", [id, limite, Math.max(1, Math.ceil(leaseMs / 1000))]);
+        return r.rows.map((fila) => {
+          if (!fila.reclamo_token) throw new Error("pos_comanda_reclamar_envio no devolvio el dueno del reclamo");
+          return { ...mapFilaComanda(fila), reclamo: fila.reclamo_token };
+        });
       },
       isRecoverable: esBaseSinMigrar,
       fallback: (err) => {
@@ -177,20 +184,33 @@ export class PostgresComandaOutboxStore implements ComandaOutboxStore {
     });
   }
 
-  async reclamarPorId(id: string, _ahora: Date, leaseMs: number): Promise<FilaComandaOutbox | null> {
+  async reclamarPorId(id: string, _ahora: Date, leaseMs: number): Promise<ComandaReclamada | null> {
     return (await this.reclamar(id, 1, leaseMs))[0] ?? null;
   }
 
-  async reclamarLote(limite: number, _ahora: Date, leaseMs: number): Promise<readonly FilaComandaOutbox[]> {
+  async reclamarLote(limite: number, _ahora: Date, leaseMs: number): Promise<readonly ComandaReclamada[]> {
     return this.reclamar(null, limite, leaseMs);
   }
 
-  async completar(id: string, d: DecisionTransicion): Promise<boolean> {
+  async vencerEnvios(_ahora: Date): Promise<readonly FilaComandaOutbox[]> {
+    return runWithSavepointFallback<readonly FilaComandaOutbox[]>({
+      session: this.db,
+      primary: async () => (await this.db.query<RawFila>("select * from restaurantes.pos_comanda_vencer_envios()")).rows.map(mapFilaComanda),
+      isRecoverable: esBaseSinMigrar,
+      fallback: (err) => {
+        advertirBaseSinMigrar(err);
+        return Promise.resolve([]);
+      },
+    });
+  }
+
+  async completar(id: string, reclamo: string, d: DecisionTransicion): Promise<boolean> {
     return runWithSavepointFallback<boolean>({
       session: this.db,
       primary: async () => {
-        const r = await this.db.query<{ ok: boolean }>("select restaurantes.pos_comanda_completar($1, $2, $3, $4, $5) as ok", [
+        const r = await this.db.query<{ ok: boolean }>("select restaurantes.pos_comanda_cerrar_envio($1, $2, $3, $4, $5, $6) as ok", [
           id,
+          reclamo,
           d.estado,
           d.folio,
           d.ultimoError,

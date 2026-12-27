@@ -37,9 +37,9 @@ function mensajeDeEnlace(err: unknown, vencido: string, respaldo: string): strin
 function IrAIniciarSesion({ vertical }: { readonly vertical: VerticalCuenta }) {
   const t = useT(cuenta);
   return (
-    <Link to={`/${vertical}/login`} className="toque inline-block text-sm underline underline-offset-2">
-      {t("cuenta.enlace.irALogin")}
-    </Link>
+    <Button asChild>
+      <Link to={`/${vertical}/login`}>{t("cuenta.enlace.irALogin")}</Link>
+    </Button>
   );
 }
 
@@ -50,6 +50,7 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
   const [confirmacion, setConfirmacion] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const vencido = error === t("cuenta.enlace.vencido");
   const [listo, setListo] = useState(false);
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
@@ -75,7 +76,7 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
   if (!token) {
     return (
       <MarcoPublico titulo={t("cuenta.enlace.incompleto")}>
-        <p className="text-sm text-muted-foreground">{t("cuenta.enlace.incompletoNota")}</p>
+        <Callout tone="warning">{t("cuenta.enlace.incompletoNota")}</Callout>
         <IrAIniciarSesion vertical={vertical} />
       </MarcoPublico>
     );
@@ -95,14 +96,15 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
   return (
     <MarcoPublico titulo={t("cuenta.enlace.elige")} descripcion={t("cuenta.enlace.eligeNota")}>
       <form onSubmit={(e) => void enviar(e)} className="flex flex-col gap-3" noValidate>
-        {error && <Callout tone="danger">{error}</Callout>}
+        {error && <Callout tone={vencido ? "warning" : "danger"}>{error}</Callout>}
+        {vencido ? <IrAIniciarSesion vertical={vertical} /> : null}
         <FormField label={t("cuenta.pass.nueva")} required>
           <Input id="restablecer-nueva" type="password" autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} />
         </FormField>
         <FormField label={t("cuenta.pass.repite")} required>
           <Input id="restablecer-confirmar" type="password" autoComplete="new-password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} />
         </FormField>
-        <Button type="submit" loading={ocupado}>
+        <Button type="submit" variant={vencido ? "outline" : "default"} loading={ocupado}>
           {t("cuenta.enlace.guardar")}
         </Button>
       </form>
@@ -138,7 +140,7 @@ export function VerificarCorreoPage({ apiBaseUrl, vertical }: CuentaEnlacesProps
           {t("cuenta.enlace.verListo")}
         </p>
       )}
-      {estado === "error" && <Callout tone="danger">{error ?? t("cuenta.enlace.verError")}</Callout>}
+      {estado === "error" && <Callout tone="warning">{error ?? t("cuenta.enlace.verError")}</Callout>}
       <IrAIniciarSesion vertical={vertical} />
     </MarcoPublico>
   );

@@ -38,7 +38,7 @@ function callback(id: string, nombre: string, estado: "nuevo" | "en_curso") {
 
 async function abrirConversacion(page: Page) {
   await ir(page, "/conversaciones");
-  await main(page).getByRole("button", { name: /WhatsApp · \+529995550101/ }).click();
+  await main(page).getByRole("button", { name: /999 555 0101/ }).click();
 }
 
 test.describe("restaurantes R2 botones: Conversaciones y Callbacks @recorrido", () => {

@@ -30,6 +30,14 @@ describe("PDF del CFO", () => {
     expect(texto.split("Grupo Demo").length - 1).toBe(doc.getPageCount());
   });
 
+  it("con siete sucursales la primera hoja lleva una barra por cada una y su aviso completo, sin empujar nada a la segunda", async () => {
+    const texto = textoDelPdf(await generar({ n: 7 }));
+    const primera = texto.slice(0, texto.indexOf("Más hallazgos"));
+    for (const t of ["Ventas netas por sucursal", "Chicxulub", "nunca se muestra como cero"]) expect(primera, t).toContain(t);
+    expect(primera).not.toContain("Página 2 de");
+    expect(texto.split("Ventas netas por sucursal")).toHaveLength(2); // no se repite en «Ventas»
+  });
+
   it("solo quita las marcas que la oración declara: otro corchete es texto y se respeta", () => {
     expect(narrativaSinMarcas({ texto: "Vendió $10 [ventas_netas] con la promo [martes].", oraciones: [{ refs: ["ventas_netas"] }] })).toBe("Vendió $10 con la promo [martes].");
     expect(narrativaSinMarcas({ texto: "En el periodo del 2026-08-31 al 2026-09-27.", oraciones: [] })).toBe("En el periodo del 31 de agosto al 27 de septiembre de 2026.");

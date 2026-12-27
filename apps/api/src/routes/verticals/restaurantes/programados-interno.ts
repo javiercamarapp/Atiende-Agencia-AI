@@ -52,7 +52,7 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
       if (resultado.promovidos.length > 0) {
         try {
           comandas = await deps.engine.withAppSession({ userId: null }, (db) =>
-            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, deps.restaurantesRepo(db)), resultado.promovidos),
+            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), resultado.promovidos),
           );
         } catch (err) {
           logEvent(c, "error", "restaurantes_programados_comanda_fallida", { error: descripcionSeguraDeError(err) });
@@ -69,7 +69,7 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         );
         if (pendientes.length > 0) {
           reconciliacion = await deps.engine.withAppSession({ userId: null }, (db) =>
-            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, deps.restaurantesRepo(db)), pendientes, { cualquierEstadoVivo: true }),
+            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), pendientes, { cualquierEstadoVivo: true }),
           );
           logEvent(c, "info", "restaurantes_programados_comandas_reconciliadas", { ...reconciliacion });
         }

@@ -19,9 +19,10 @@ import {
 import type { CreateOrderInput, Order, RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped, requestActor } from "../../../http-security.ts";
-import { encolarComandaParaPedido } from "@atiende/domain-restaurantes/softrestaurant";
+import { encolarComandaParaPedido, enviarComandaEncolada } from "@atiende/domain-restaurantes/softrestaurant";
 import { avisarPedidoRecibido } from "./autopiloto-recibido.ts";
-import { softRestaurantComandaDeps } from "./softrestaurant-wiring.ts";
+import type { ResultadoEncolarPedido } from "@atiende/domain-restaurantes/softrestaurant";
+import { softRestaurantComandaDeps, softRestaurantPortFor, unidadesDeComanda } from "./softrestaurant-wiring.ts";
 import { auditVoice, authenticateVoiceTool, enforceVoiceLimits, hasVoiceCredentials } from "./voice-auth.ts";
 import { runVoiceToolRoute, voiceToolContext, voiceTurnFromRequest } from "./voice-tools.ts";
 import type { AppDeps } from "../../../deps.ts";
@@ -113,6 +114,12 @@ async function resolveOrganizationOrNotFound(repo: RestaurantesRepository, orgSl
   return org;
 }
 
+/** Pedido de voz ya guardado con su comanda encolada en modo `activo`: falta mandarla al POS, fuera de la transaccion. */
+interface PedidoConComanda {
+  readonly order: unknown;
+  readonly comanda: Extract<ResultadoEncolarPedido, { modo: "activo" }>;
+}
+
 /** Espera maxima en linea de la comanda al POS en el camino de voz (la tool de voz expira a los 4000 ms). */
 export const VOICE_COMANDA_INLINE_MS = 1500;
 
@@ -129,7 +136,7 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
     if (!hasVoiceCredentials(c)) throw Errors.unauthorized();
 
     // Crear a domicilio puede medir la ruta con un servicio externo: la peticion entera se revierte, mide SIN conexion y se repite con el dato (ver `consultaExterna`).
-    return sesionConConsultasExternas(deps.engine, { userId: null }, async (db): Promise<Response> => {
+    const salida = await sesionConConsultasExternas(deps.engine, { userId: null }, async (db): Promise<Response | PedidoConComanda> => {
       const repo = deps.restaurantesRepo(db);
       const org = await resolveOrganizationOrNotFound(repo, c.req.param("orgSlug"));
 
@@ -182,18 +189,18 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
           // OJO (conocido, anterior a R5): `voiceInput.propina` es la propina del BODY (en pesos; 0 si el modelo mando propina_porcentaje); el pedido guarda la propina calculada
           // con el porcentaje. El `Order` del repositorio no expone la propina guardada, asi que la comanda POS puede llevar 0 mientras el pedido guarda el 15 %. Pendiente: exponerla.
           const voiceInput = mapCreateOrderBody(org.id, incoming, "voice");
-          // Presupuesto de voz: el POS lento no puede consumir toda la espera de la tool (4 s). Pasado el tope la comanda queda pendiente y
-          // el cron del outbox la reintenta (misma ruta que cualquier caida del POS).
-          const comanda = await encolarComandaParaPedido({ ...softRestaurantComandaDeps(deps, db, repo), timeoutInlineMs: VOICE_COMANDA_INLINE_MS }, {
+          // Aqui solo se ENCOLA, junto con el pedido: al POS se le habla cuando esta transaccion ya confirmo (abajo).
+          const comanda = await encolarComandaParaPedido(softRestaurantComandaDeps(deps, db), {
             order: outcome.raw as unknown as Parameters<typeof encolarComandaParaPedido>[1]["order"],
             tipo: voiceInput.canal,
             colonia: voiceInput.colonia,
             propina: voiceInput.propina,
+            envioEnLinea: false,
           });
           // Autopiloto: confirmacion inmediata al cliente de voz (solo con plantilla aprobada; idempotente por pedido).
           await avisarPedidoRecibido(deps, db, repo, outcome.raw as Order);
           if (comanda.modo === "activo") {
-            return c.json({ order: outcome.raw, comanda: { estado: comanda.agente.estado, folio: comanda.agente.folio, mensaje: comanda.agente.mensaje } });
+            return { order: outcome.raw, comanda };
           }
           return c.json({ order: outcome.raw });
         } catch (err) {
@@ -210,6 +217,14 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
         }
       }
     });
+    if (salida instanceof Response) return salida;
+    // Pedido y comanda ya confirmados: el POS se llama SIN conexion ni transaccion. Presupuesto de voz: un POS lento no puede consumir toda la espera de la tool (4 s);
+    // pasado el tope la comanda queda por confirmar y la revisa la sucursal (nunca se reenvia a ciegas).
+    const { fila } = salida.comanda;
+    const { agente } = fila
+      ? await enviarComandaEncolada({ port: softRestaurantPortFor(deps), abrirUnidad: unidadesDeComanda(deps), timeoutInlineMs: VOICE_COMANDA_INLINE_MS }, fila)
+      : salida.comanda;
+    return c.json({ order: salida.order, comanda: { estado: agente.estado, folio: agente.folio, mensaje: agente.mensaje } });
   });
 
   // §4.2 — POST /v1/restaurantes/:orgSlug/customers/lookup (== customer-lookup del

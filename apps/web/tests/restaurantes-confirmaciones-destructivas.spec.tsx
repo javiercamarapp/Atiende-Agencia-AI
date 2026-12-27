@@ -98,10 +98,10 @@ describe("Staff (restaurantes) — baja con ConfirmDialog", () => {
       </MemoryRouter>,
     );
     await esperar();
-    // La baja vive en el menú de la persona.
-    keydown(rendered.container.querySelector("button[aria-label^='Más acciones de']")!, "Enter");
+    // La baja vive en la hoja de la persona.
+    click(rendered.container.querySelector("button[data-persona='user-1']")!);
     await esperar();
-    click([...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")].find((b) => b.textContent?.trim() === "Dar de baja")!);
+    click([...document.body.querySelectorAll<HTMLElement>("[data-testid='hoja-persona'] button")].find((b) => b.textContent?.trim() === "Dar de baja")!);
     await esperar();
   }
 
@@ -304,7 +304,7 @@ describe("Repartidor (restaurantes) — reportar incidencia con useConfirm().ped
     });
     rendered = renderComponent(<RepartidorPedidosView apiBaseUrl="https://api.test" token="tok-123" propertyId="prop-1" />);
     await esperar();
-    const boton = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Reportar incidencia"))!;
+    const boton = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("No pude entregar"))!;
     click(boton);
     await esperar();
   }
@@ -313,7 +313,7 @@ describe("Repartidor (restaurantes) — reportar incidencia con useConfirm().ped
     await abrirIncidencia();
     expect(dialogo()).not.toBeNull();
     expect(dialogo()!.textContent).toContain("Nota para administración");
-    const reportar = [...dialogo()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Reportar incidencia") as HTMLButtonElement;
+    const reportar = [...dialogo()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Reportar problema") as HTMLButtonElement;
     expect(reportar.disabled).toBe(true);
     expect(patches()).toHaveLength(0);
   });
@@ -342,7 +342,7 @@ describe("Repartidor (restaurantes) — reportar incidencia con useConfirm().ped
       changeValue(campo, "  no abrió y no contesta  ");
       await flushMicrotasks();
     });
-    await pulsarEnDialogo("Reportar incidencia");
+    await pulsarEnDialogo("Reportar problema");
     expect(patches()).toHaveLength(1);
     expect(JSON.parse((patches()[0]![1] as RequestInit).body as string)).toEqual({ status: "problema", incidentNote: "no abrió y no contesta" });
   });

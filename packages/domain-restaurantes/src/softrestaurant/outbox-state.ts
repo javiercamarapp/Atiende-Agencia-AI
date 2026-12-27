@@ -3,9 +3,13 @@
 //   pendiente --(reclamada)--> enviada --(POS crea)-------------> confirmada
 //                                 |--(POS no responde, quedan intentos)--> fallida --(reintento)--> enviada
 //                                 |--(POS no responde, sin intentos)-----> captura_manual
-//                                 `--(POS rechaza: reintentar no sirve)--> captura_manual
+//                                 |--(POS rechaza: reintentar no sirve)--> captura_manual
+//                                 `--(nadie sabe si entro al POS)--------> captura_manual, «por confirmar» (`esPorConfirmar`)
 //   captura_manual --(staff la captura a mano)--> capturada_manual
 //   pendiente/fallida --(staff la captura a mano antes del reintento)--> capturada_manual (corta los reintentos)
+//
+// REGLA DURA: una comanda de la que no se sabe si entro al POS (el proceso murio a la mitad, o el
+// adaptador no contesto) NUNCA se reenvia sola: la revisa una persona en el POS antes de capturarla.
 //
 // REGLA DURA: el agente NUNCA inventa un folio. El unico origen de un folio es la
 // respuesta `creada` del POS (estado `confirmada`). En cualquier otro estado la
@@ -43,7 +47,7 @@ export interface PoliticaReintento {
   readonly maxIntentos: number;
   readonly baseMs: number;
   readonly maxMs: number;
-  /** Tiempo tras el cual una fila `enviada` (proceso muerto a medio envio) vuelve a ser reclamable. */
+  /** Vencimiento del reclamo: pasado este tiempo sin cerrarse, el envio se da por muerto y pasa a revision humana. Debe superar con holgura el tope de la llamada al POS. */
   readonly leaseMs: number;
 }
 
@@ -58,6 +62,16 @@ export const POLITICA_REINTENTO_DEFAULT: PoliticaReintento = {
 export function backoffMs(intentosRealizados: number, politica: PoliticaReintento = POLITICA_REINTENTO_DEFAULT): number {
   const n = Math.max(1, Math.trunc(intentosRealizados));
   return Math.min(politica.maxMs, politica.baseMs * 2 ** (n - 1));
+}
+
+/** Lo que se sabe del envio. `sin_respuesta`: se dejo de esperar, o el adaptador lanzo; la comanda pudo haber entrado al POS. */
+export type ResultadoEnvioPos = ComandaResultado | { readonly status: "sin_respuesta"; readonly causa: "tiempo_agotado" | "fallo_del_adaptador" };
+
+const PREFIJO_POR_CONFIRMAR = "por_confirmar:";
+
+/** Comanda «por confirmar»: espera a que una persona la busque en el POS, porque nadie sabe si entro. La base usa el mismo prefijo (migracion 218). */
+export function esPorConfirmar(fila: { readonly estado: EstadoComanda; readonly ultimoError: string | null }): boolean {
+  return fila.estado === "captura_manual" && fila.ultimoError?.startsWith(PREFIJO_POR_CONFIRMAR) === true;
 }
 
 export interface DecisionTransicion {
@@ -76,7 +90,7 @@ export interface DecisionTransicion {
  * `intentosRealizados` ya cuenta el intento que acaba de terminar.
  */
 export function decidirTransicion(
-  resultado: ComandaResultado,
+  resultado: ResultadoEnvioPos,
   intentosRealizados: number,
   ahora: Date,
   politica: PoliticaReintento = POLITICA_REINTENTO_DEFAULT,
@@ -94,6 +108,10 @@ export function decidirTransicion(
       alertarCapturaManual: true,
     };
   }
+  if (resultado.status === "sin_respuesta") {
+    return { estado: "captura_manual", folio: null, ultimoError: `${PREFIJO_POR_CONFIRMAR}${resultado.causa}`, proximoIntentoEn: null, alertarCapturaManual: true };
+  }
+  // El adaptador SI contesto que no pudo: reintentar es seguro porque el contrato lo obliga a ser idempotente por llave.
   const error = `no_disponible:${resultado.causa}`;
   if (intentosRealizados >= politica.maxIntentos) {
     return { estado: "captura_manual", folio: null, ultimoError: `${error}:intentos_agotados`, proximoIntentoEn: null, alertarCapturaManual: true };
@@ -110,17 +128,11 @@ export function decidirTransicion(
 export interface FilaReclamable {
   readonly estado: EstadoComanda;
   readonly proximoIntentoEn: Date;
-  /** Cuando se reclamo por ultima vez (estado `enviada`). */
-  readonly reclamadaEn: Date | null;
 }
 
-/** true si el worker puede reclamar la fila ahora (nuevo intento, reintento o lease vencido). */
-export function estaReclamable(fila: FilaReclamable, ahora: Date, politica: PoliticaReintento = POLITICA_REINTENTO_DEFAULT): boolean {
-  if (fila.estado === "pendiente" || fila.estado === "fallida") return fila.proximoIntentoEn.getTime() <= ahora.getTime();
-  if (fila.estado === "enviada") {
-    return fila.reclamadaEn !== null && fila.reclamadaEn.getTime() + politica.leaseMs <= ahora.getTime();
-  }
-  return false;
+/** true si el worker puede reclamar la fila ahora (nuevo intento o reintento). Una `enviada` nunca: reclamarla otra vez seria reenviarla a ciegas. */
+export function estaReclamable(fila: FilaReclamable, ahora: Date): boolean {
+  return (fila.estado === "pendiente" || fila.estado === "fallida") && fila.proximoIntentoEn.getTime() <= ahora.getTime();
 }
 
 export type RespuestaAgenteComanda =

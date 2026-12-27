@@ -32,6 +32,11 @@ export function tiempoDePedido(o: Pick<OrderSummary, "status" | "canal" | "creat
   return { texto: haceTexto(minutos), semaforo };
 }
 
+/** Más de 24 h abierto: ya no es de hoy, va aparte y con su fecha. */
+export function esDeOtroDia(o: Pick<OrderSummary, "createdAt" | "promovidoAt">, ahoraMs: number): boolean {
+  return minutosDesde(o.promovidoAt ?? o.createdAt, ahoraMs) >= MIN_DIA;
+}
+
 /** «2× Tacos al pastor, 2× Horchata»; con muchos renglones, los primeros y cuántos faltan. */
 export function resumenProductos(items: OrderSummary["items"]): string {
   const vistos = items.slice(0, PRODUCTOS_VISTOS).map((i) => `${i.quantity}× ${i.name}`);

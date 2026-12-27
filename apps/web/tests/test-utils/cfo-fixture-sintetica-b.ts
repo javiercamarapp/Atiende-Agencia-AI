@@ -23,7 +23,7 @@ import type {
 import { parsearCsvSr } from "@atiende/domain-restaurantes/cfo";
 import { zipSync, strToU8 } from "fflate";
 import { CSV_SR_SINTETICO, ETIQUETA_SINTETICO, SUCURSALES_PM_SINTETICAS, filasXlsxSrSintetico, costosCapturadosSinteticos, generarDatasetSintetico, type PedidoSintetico } from "../../../../packages/domain-restaurantes/tests/fixtures/cfo-pm-sintetico.ts";
-import { AHORA, AVISO_SINTETICO, ID_T1, ID_T2, MES, ORG_SINTETICA, RANGO_ACTUAL } from "./cfo-fixture-sintetica.ts";
+import { AHORA, AVISO_SINTETICO, ID_T1, ID_T2, MES, ORG_SINTETICA, RANGO_ACTUAL, ventasHoraDe } from "./cfo-fixture-sintetica.ts";
 
 const SUC = SUCURSALES_PM_SINTETICAS;
 const IDS = SUC.map((s) => s.propertyId);
@@ -239,7 +239,7 @@ async function servicioPara(ids: readonly string[] | null, conSr: boolean, coman
     sucursales: IDS,
     ahora: () => AHORA,
     dataset: {
-      ventasDiarias: D.ventasDiarias, cortesias: D.cortesias, ventasHora: D.ventasHora, productos: D.productos, agenteDiario: D.agenteDiario,
+      ventasDiarias: D.ventasDiarias, cortesias: D.cortesias, ventasHora: ventasHoraDe(RANGO_ACTUAL), productos: D.productos, agenteDiario: D.agenteDiario,
       comandasPos: comandasModo === "apagado" ? D.comandasPos.map((f) => ({ ...f, modo: "apagado" })) : D.comandasPos,
       clientesResumen: D.clientes, agotados: agotados(), cobertura, entregasPercentiles: percentiles,
       clientesCohortes: [...SUC.flatMap((s) => cohortes(s.propertyId, todosCli.filter((p) => p.propertyId === s.propertyId))), ...cohortes(null, todosCli)],

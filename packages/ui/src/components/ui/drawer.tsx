@@ -7,6 +7,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useRetornoFoco } from "../../lib/retorno-foco";
 import { useT } from "../../i18n/proveedor";
 import { comun } from "../../i18n/mensajes/comun.ts";
 
@@ -63,26 +64,6 @@ function enfocarInicial(e: Event, contenido: HTMLElement | null): void {
   }
 }
 
-/**
- * Retorno del foco al disparador. Radix solo lo devuelve si el panel se abrio con su `Trigger`; aqui el panel es controlado
- * (`open`), asi que se recuerda el elemento enfocado al abrir (efecto de layout: corre ANTES de que la trampa mueva el foco) y se
- * le devuelve al cerrar.
- */
-function useRetornoDeFoco(open: boolean): (e: Event) => void {
-  const previo = React.useRef<HTMLElement | null>(null);
-  React.useLayoutEffect(() => {
-    if (open && typeof document !== "undefined") previo.current = document.activeElement as HTMLElement | null;
-  }, [open]);
-  return React.useCallback((e: Event) => {
-    const destino = previo.current;
-    previo.current = null;
-    if (destino && destino.isConnected && destino !== document.body) {
-      e.preventDefault();
-      destino.focus();
-    }
-  }, []);
-}
-
 function Cabecera({ titulo, subtitulo }: { titulo: React.ReactNode; subtitulo?: React.ReactNode }) {
   return (
     <header className="capa-h shrink-0">
@@ -126,7 +107,7 @@ export interface DrawerProps extends BaseProps {
 export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, tamano = "sm", children, className }: DrawerProps) {
   const contenido = React.useRef<HTMLDivElement>(null);
   const arrastre = React.useRef<{ y: number; id: number } | null>(null);
-  const devolverFoco = useRetornoDeFoco(open);
+  const devolverFoco = useRetornoFoco(open);
 
   const moverPanel = (dy: number | null) => {
     const panel = contenido.current;
@@ -198,7 +179,7 @@ export interface ModalProps extends BaseProps {
 /** Ventana centrada con la misma anatomia del Drawer (sin logo): confirmaciones y formularios cortos. */
 export function Modal({ open, onOpenChange, titulo, subtitulo, pie, notaPie, tamano = "sm", children, className }: ModalProps) {
   const contenido = React.useRef<HTMLDivElement>(null);
-  const devolverFoco = useRetornoDeFoco(open);
+  const devolverFoco = useRetornoFoco(open);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>

@@ -2,7 +2,7 @@
 // validación de query, bitácora ANTES de responder (con vista, formato y rango; si falla, 503 y ningún archivo), encabezados de descarga sin datos personales,
 // tope por persona y respuesta honesta con la base sin migrar.
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCfoRepository } from "@atiende/domain-restaurantes/cfo";
 import { buildApp } from "../src/app.ts";
 import type { AppDeps } from "../src/deps.ts";
@@ -21,7 +21,7 @@ function remap<T extends Fila>(filas: readonly T[], mapa: ReadonlyMap<string, st
   return filas.filter((f) => f.propertyId === null || mapa.has(f.propertyId)).map((f) => (f.propertyId === null ? f : { ...f, propertyId: mapa.get(f.propertyId)! }));
 }
 
-async function construir(op: { m083?: boolean; falloBitacora?: boolean; nombre?: string } = {}) {
+async function construir(op: { m083?: boolean; falloBitacora?: boolean; nombre?: string; ajustar?: (d: AppDeps) => AppDeps } = {}) {
   const ctx = await buildRestaurantesKpiTestContext(buildApp);
   const A = ctx.propertyIdA;
   const B = ctx.propertyIdB;
@@ -50,7 +50,7 @@ async function construir(op: { m083?: boolean; falloBitacora?: boolean; nombre?:
   };
   const base: AppDeps = { ...ctx.deps, cfoRestaurantesRepo: () => repo };
   const deps = op.nombre ? conNombreDeOrganizacion(base, op.nombre) : base;
-  const app = buildApp(deps);
+  const app = buildApp(op.ajustar ? op.ajustar(deps) : deps);
   const url = (query: string, propertyId = A) => `/v1/restaurantes/${propertyId}/admin/cfo/exportar?${query}`;
   return { ctx, repo, app, url, A, B, llamadas };
 }
@@ -185,5 +185,48 @@ describe("GET /admin/cfo/exportar", () => {
     for (let i = 0; i < 7; i += 1) estados.push((await app.request(url(`formato=xlsx&vista=resumen&${Q}`), authedGet(ctx.staff.owner.token))).status);
     expect(estados.slice(0, 6).every((s) => s === 200)).toBe(true);
     expect(estados[6]).toBe(429);
+  });
+});
+
+describe("logo del negocio en el PDF", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("se descarga sin retener una conexión de base, y si no llega el PDF sale igual", async () => {
+    let abiertas = 0;
+    const alDescargar: number[] = [];
+    vi.stubGlobal("fetch", async () => {
+      alDescargar.push(abiertas);
+      return new Response("no", { status: 404 });
+    });
+    const logoUrl = "https://abcdefgh.supabase.co/storage/v1/object/public/logos-sucursales/uno.png";
+    const { ctx, app, url } = await construir({
+      ajustar: (d) => ({
+        ...d,
+        engine: {
+          withAppSession: async (claims, fn) => {
+            abiertas += 1;
+            try {
+              return await d.engine.withAppSession(claims, fn);
+            } finally {
+              abiertas -= 1;
+            }
+          },
+        },
+        restaurantesRepo: (db) => {
+          const repo = d.restaurantesRepo(db);
+          return new Proxy(repo, {
+            get: (o, k) => {
+              if (k === "listBranchesForOrganization") return async (id: string) => (await repo.listBranchesForOrganization(id)).map((b) => ({ ...b, logoUrl }));
+              const v = Reflect.get(o, k) as unknown;
+              return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(o) : v;
+            },
+          });
+        },
+      }),
+    });
+    const r = await app.request(url(`formato=pdf&${Q}`), authedGet(ctx.staff.owner.token));
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("application/pdf");
+    expect(alDescargar).toEqual([0]);
   });
 });

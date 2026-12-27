@@ -57,7 +57,10 @@ describe("Historial: paridad con el original", () => {
     click(fila);
     await esperar();
     expect(peticiones.some((u) => /\/admin\/orders\/ord-1(\?|$)/.test(u))).toBe(true);
-    const volver = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Volver"));
+    // En escritorio el detalle se abre a un lado: la lista sigue ahí.
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(rendered.container.querySelectorAll("th").length).toBeGreaterThan(0);
+    const volver = [...document.body.querySelectorAll("button")].find((b) => b.textContent?.includes("Volver"));
     expect(volver).toBeTruthy();
     click(volver!);
     await esperar();

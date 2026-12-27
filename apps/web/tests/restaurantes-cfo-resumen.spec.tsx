@@ -42,10 +42,12 @@ describe("<CfoResumen /> · con datos", () => {
     const primera = tarjetas[0]!;
     expect(primera.getAttribute("data-destacada")).toBe("1");
     expect(tarjetas[1]!.getAttribute("data-destacada")).toBeNull();
-    expect(primera.textContent).toContain("En juego");
+    // Lo urgente va arriba aunque no tenga dinero en juego; las demás siguen por monto.
+    expect(tarjetas.map((x) => x.getAttribute("data-urgencia") === "alta")).toEqual([...tarjetas.map((x) => x.getAttribute("data-urgencia") === "alta")].sort((a, b) => Number(b) - Number(a)));
+    const conDinero = tarjetas.find((x) => x.querySelector("[data-testid=hallazgo-impacto]"))!;
+    expect(conDinero.getAttribute("data-tipo")).toBe("compensaciones_inusuales");
     expect(primera.textContent).toContain("Por qué importa");
-    expect(primera.querySelector("[data-testid=hallazgo-impacto]")!.textContent).toMatch(/En juego\$/);
-    expect(tarjetas[1]!.querySelector("[data-testid=hallazgo-impacto]")!.textContent).toMatch(/En juego\$/);
+    expect(conDinero.querySelector("[data-testid=hallazgo-impacto]")!.textContent).toMatch(/En juego\$/);
     const boton = (t: Element) => t.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
     expect(boton(primera).getAttribute("aria-expanded")).toBe("true");
     expect(boton(tarjetas[1]!).getAttribute("aria-expanded")).toBe("false");
@@ -56,9 +58,26 @@ describe("<CfoResumen /> · con datos", () => {
     // Semáforo con texto (nunca solo color).
     expect(primera.querySelector("[data-testid=semaforo]")!.textContent).toMatch(/Urgencia (alta|media|baja)/);
     // Acción: enlace al drill-down de Ventas con el filtro de la tarjeta.
-    const enlace = primera.querySelector<HTMLAnchorElement>("a[data-testid=hallazgo-accion]")!;
+    const enlace = conDinero.querySelector<HTMLAnchorElement>("a[data-testid=hallazgo-accion]")!;
     expect(enlace.getAttribute("href")).toContain("/restaurantes/demo/cfo/ventas?");
     expect(enlace.getAttribute("href")).toContain("pedidos=1");
+  });
+
+  it("la prueba de un hallazgo son dos barras a la misma escala con sus números; sin prueba (respuesta de antes) queda la cifra y la frase", async () => {
+    await pintar(crearApiCfo());
+    await listo();
+    const comp = q("[data-testid=hallazgo][data-tipo=compensaciones_inusuales]")!;
+    expect([...comp.querySelectorAll("[data-testid=par-barras] dt")].map((x) => x.textContent)).toEqual(["Este periodo", "Lo normal"]);
+    expect([...comp.querySelectorAll("[data-testid=par-barras] dd")].map((x) => x.textContent)).toEqual(["$468.60", "$70.58"]);
+    // Una comanda vencida con la captura sobre el mínimo: dos barras dirían que va bien, así que no hay.
+    expect(q("[data-testid=hallazgo][data-destacada='1']")!.querySelector("[data-testid=par-barras]")).toBeNull();
+    rendered?.unmount();
+    const base = await respuestaBase<ResumenVista>("/resumen");
+    const viejos = base.hallazgos.map(({ prueba: _p, ...h }) => h);
+    await pintar(crearApiCfo({ "GET /resumen": { status: 200, cuerpo: { ...base, hallazgos: viejos } } }));
+    await listo();
+    expect(q("[data-testid=par-barras]")).toBeNull();
+    expect(q("[data-testid=hallazgo][data-tipo=compensaciones_inusuales] [data-testid=hallazgo-cifra]")!.textContent).toBe("$468.60");
   });
 
   it("las acciones hacia las pestañas de CFO-08 (SoftRestaurant, Operación, Platillos, Clientes) son enlaces reales, sin «llega pronto»", async () => {
@@ -196,18 +215,22 @@ describe("<CfoResumen /> · estados", () => {
 describe("<CfoResumen /> · conmutadores", () => {
   const impactoDe = (h: Hallazgo) => h.impactoCentavos;
   it("«Ordenar por impacto / urgencia»: vuelve a pedir con orden=urgencia y las tarjetas cambian de orden", async () => {
-    const base = await respuestaBase<ResumenVista>("/resumen");
+    const base = (await respuestaBase<ResumenVista>("/resumen")) as { -readonly [K in keyof ResumenVista]: ResumenVista[K] };
+    // Dos de media contra una baja con más dinero: es donde el orden elegido cambia algo, porque lo urgente ya va arriba en los dos.
+    const [una, otra] = base.hallazgos.filter((h) => h.urgencia === "media");
+    base.hallazgos = [...base.hallazgos.filter((h) => h.urgencia === "alta"), { ...una!, urgencia: "baja" as const }, otra!];
     const porUrgencia = [...base.hallazgos].sort((a, b) => ["alta", "media", "baja"].indexOf(a.urgencia) - ["alta", "media", "baja"].indexOf(b.urgencia) || (impactoDe(b) ?? -1) - (impactoDe(a) ?? -1));
     const api = crearApiCfo({ "GET /resumen": (p) => ({ status: 200, cuerpo: { ...base, orden: p.consulta.get("orden"), hallazgos: p.consulta.get("orden") === "urgencia" ? porUrgencia : base.hallazgos } }) });
     await pintar(api);
     await listo();
     const antes = qa("[data-testid=hallazgo]").map((e) => e.getAttribute("data-tipo") + "|" + e.getAttribute("data-urgencia"));
     expect(q("[data-testid=hallazgos]")!.getAttribute("data-orden")).toBe("impacto");
-    expect(antes[0]).toContain("media"); // primero el de mayor impacto $ (una compensación de urgencia media)
+    expect(antes[0]).toContain("alta");
+    expect(antes.at(-1)).toContain("media");
     click(q("input[name=cfo-orden-hallazgos][value=urgencia]")!);
     await esperarHasta(() => api.peticiones("GET", "/resumen").length === 2, "segunda petición");
     expect(api.peticiones("GET", "/resumen")[1]!.consulta.get("orden")).toBe("urgencia");
-    await esperarHasta(() => q("[data-testid=hallazgos]")?.getAttribute("data-orden") === "urgencia" && qa("[data-testid=hallazgo]")[0]?.getAttribute("data-urgencia") === "alta", "orden por urgencia");
+    await esperarHasta(() => q("[data-testid=hallazgos]")?.getAttribute("data-orden") === "urgencia" && qa("[data-testid=hallazgo]").at(-1)?.getAttribute("data-urgencia") === "baja", "orden por urgencia");
     const despues = qa("[data-testid=hallazgo]").map((e) => e.getAttribute("data-tipo") + "|" + e.getAttribute("data-urgencia"));
     expect(despues).not.toEqual(antes);
   });

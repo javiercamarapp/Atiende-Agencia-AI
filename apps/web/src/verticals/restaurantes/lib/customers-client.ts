@@ -133,7 +133,8 @@ export interface PedidoFicha {
   readonly createdAt: string;
   readonly status: string;
   readonly total: number;
-  readonly items: readonly { readonly name: string; readonly quantity: number }[];
+  /** `id` es el del producto en el catálogo (para su foto); un pedido viejo puede no traerlo. */
+  readonly items: readonly { readonly id?: string; readonly name: string; readonly quantity: number }[];
   readonly branch: string | null;
   readonly source: string;
   readonly paymentMethod: string | null;

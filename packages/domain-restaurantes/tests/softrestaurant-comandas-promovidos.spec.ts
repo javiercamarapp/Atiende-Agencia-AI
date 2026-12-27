@@ -43,7 +43,6 @@ async function preparar(opciones: { codigos?: boolean; sucursal?: boolean; modo?
     resolverCodigos: mapa,
     resolverSucursal: crearResolverSucursalPos(opciones.sucursal === false ? {} : { [fx.propertyId]: "T2" }),
     ahora,
-    alertar,
     politica: { maxIntentos: 3, baseMs: 30_000, maxMs: 900_000, leaseMs: 120_000 },
   };
   return {
@@ -57,7 +56,7 @@ async function preparar(opciones: { codigos?: boolean; sucursal?: boolean; modo?
       reloj = new Date(reloj.getTime() + ms);
     },
     drenar: (limite = 10) =>
-      drenarComandas({ port, abrirUnidad: async (fn) => fn({ store, alertar }), resolverCodigos: mapa, politica: deps.politica, ahora }, limite),
+      drenarComandas({ port, abrirUnidad: async (fn) => fn({ store, alertar }), politica: deps.politica, ahora }, limite),
   };
 }
 

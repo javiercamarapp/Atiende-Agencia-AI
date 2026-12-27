@@ -132,7 +132,12 @@ describe("resumen general: pagina", () => {
     // De mayor a menor venta, con el acento solo en la que más aporta.
     expect(filas[0]).toBe("Prolongación Montejo");
     expect(filas.at(-1)).toBe("Chicxulub");
-    expect([...c.querySelectorAll("tr .celda-barra.on")].map((e) => e.closest("tr")!.getAttribute("data-sucursal"))).toEqual(["Prolongación Montejo"]);
+    expect([...c.querySelectorAll("tr [data-testid=barra-con-marca] .bg-chart-1")].map((e) => e.closest("tr")!.getAttribute("data-sucursal"))).toEqual(["Prolongación Montejo"]);
+    // Cada barra trae la raya de su periodo anterior y el nombre entra a las estadísticas de esa sucursal, con las mismas fechas.
+    expect(c.querySelectorAll("tr [data-testid=barra-antes]")).toHaveLength(7);
+    const enlace = c.querySelector<HTMLAnchorElement>("tr[data-sucursal='Galerías'] a")!.getAttribute("href")!;
+    expect(enlace).toContain("/restaurantes/pm/cfo/resumen?desde=2026-09-21&hasta=2026-09-27");
+    expect(enlace).toContain(`sucursales=${GALERIAS}`);
     expect(filas).toHaveLength(7);
   });
 

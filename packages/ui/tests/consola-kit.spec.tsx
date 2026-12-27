@@ -79,7 +79,7 @@ describe("Dona", () => {
     const arcos = el.querySelectorAll<SVGCircleElement>(".arc");
     expect([arcos[0]!.style.stroke, arcos[1]!.style.stroke]).toEqual(["var(--ink)", ""]);
     expect(el.querySelector<HTMLElement>(".leyenda i")!.style.background).toBe("var(--ink)");
-    expect(el.querySelector(".donut-n")!.textContent + " " + el.querySelector(".donut-s")!.textContent).toBe("75% Blue");
+    expect(el.querySelector(".donut-n")!.textContent + " " + el.querySelector(".donut-s")!.textContent).toBe("75 % Blue");
   });
 });
 
@@ -97,10 +97,10 @@ describe("SparklineConsola y Tendencia", () => {
   it("tendencia: null dice 'sin historia suficiente'; sube en verde y baja en rojo", () => {
     expect(montar(<Tendencia valor={null} />).textContent).toBe("sin historia suficiente");
     const sube = montar(<Tendencia valor={12} />);
-    expect(sube.textContent).toContain("↑ 12%");
+    expect(sube.textContent).toContain("↑ 12 %");
     expect(sube.querySelector("span")?.className).toContain("text-success");
     const baja = montar(<Tendencia valor={-4} />);
-    expect(baja.textContent).toContain("↓ 4%");
+    expect(baja.textContent).toContain("↓ 4 %");
     expect(baja.querySelector("span")?.className).toContain("text-destructive");
   });
 });
@@ -120,7 +120,7 @@ describe("KpiTile", () => {
     const con = montar(<KpiTile icono={<Activity />} etiqueta="Costo" valor={12345.5} formato="mxn" sparkline={[1, 2, 3]} tendencia={8} />);
     expect(con.querySelector('[data-testid="kpi-tile-valor"]')?.textContent).toBe("$12,345.50");
     expect(con.querySelector('[data-testid="sparkline"]')).not.toBeNull();
-    expect(con.textContent).toContain("↑ 8%");
+    expect(con.textContent).toContain("↑ 8 %");
     const sin = montar(<KpiTile icono={<Activity />} etiqueta="Costo" valor={5} sparkline={[1]} tendencia={8} />);
     expect(sin.querySelector('[data-testid="sparkline"]')).toBeNull();
     expect(sin.textContent).not.toContain("↑");
@@ -161,8 +161,8 @@ describe("rango 7d / 30d / Todo", () => {
 describe("resolverFormato", () => {
   it("presets con separador de miles es-MX", () => {
     expect(resolverFormato("entero")(42350.4)).toBe("42,350");
-    expect(resolverFormato("porcentajeSigno")(22)).toBe("+22%");
-    expect(resolverFormato("porcentajeSigno")(-8)).toBe("-8%");
+    expect(resolverFormato("porcentajeSigno")(22)).toBe("+22 %");
+    expect(resolverFormato("porcentajeSigno")(-8)).toBe("-8 %");
     expect(resolverFormato("usd")(1234.5)).toBe("US$1,234.50");
   });
 

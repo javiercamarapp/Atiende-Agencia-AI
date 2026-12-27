@@ -35,18 +35,27 @@ describe("Sucursales y Horarios", () => {
     expect(puntosDeSucursales([{ ...base, propertyId: "a", lat: 21, lng: -89 }, { ...base, propertyId: "b", lat: 21, lng: null }]).map((p) => p.id)).toEqual(["a"]);
   });
 
+  const TEXTOS = { cerrado: "Cerrado", ultimoDomicilio: "Domicilio", ultimoRecoger: "Recoger", nombre: String };
+
   it("un turno que pasa de medianoche se parte donde ocurre, lleva «+1» y el día cerrado no tiene tramo propio", () => {
-    const filas = filasDeSemana([{ dias: [5], abre: "19:30", cierra: "01:00" }], 5, { cerrado: "Cerrado", nombre: String });
+    const filas = filasDeSemana([{ dias: [5], abre: "19:30", cierra: "01:00" }], 5, TEXTOS);
     const viernes = filas.find((f) => f.id === "5")!;
-    expect(viernes).toMatchObject({ texto: "19:30–01:00 +1", resaltada: true, tramos: [{ desde: 19.5, hasta: 24, tono: "acento" }] });
+    expect(viernes).toMatchObject({ texto: "7:30 p.m. – 1 a.m. +1", resaltada: true, tramos: [{ desde: 19.5, hasta: 24, tono: "acento" }] });
     expect(filas.find((f) => f.id === "6")).toMatchObject({ texto: "Cerrado", tramos: [{ desde: 0, hasta: 1, tono: "suave" }] });
     expect(filas.find((f) => f.id === "1")!.tramos).toEqual([]);
   });
 
   it("cerrar a las 00:00 llena el día y no deja nada en el siguiente", () => {
-    const filas = filasDeSemana([{ dias: [6], abre: "12:00", cierra: "00:00" }], 1, { cerrado: "Cerrado", nombre: String });
+    const filas = filasDeSemana([{ dias: [6], abre: "12:00", cierra: "00:00" }], 1, TEXTOS);
     expect(filas.find((f) => f.id === "6")!.tramos).toEqual([{ desde: 12, hasta: 24, tono: "suave" }]);
     expect(filas.find((f) => f.id === "0")!.tramos).toEqual([]);
+  });
+
+  it("el turno que se está tocando va en acento, y el último pedido de la madrugada se marca al día siguiente", () => {
+    const horario = [{ dias: [5], abre: "12:00", cierra: "01:00", ultimoPedidoDomicilio: "23:15", ultimoPedidoRecoger: "00:30" }, { dias: [5], abre: "08:00", cierra: "10:00" }];
+    const filas = filasDeSemana(horario, 5, TEXTOS, 1);
+    expect(filas.find((f) => f.id === "5")).toMatchObject({ tramos: [{ desde: 8, tono: "acento" }, { desde: 12, tono: "suave" }], marcas: [{ valor: 23.25, tipo: "punto" }] });
+    expect(filas.find((f) => f.id === "6")!.marcas).toEqual([{ valor: 0.5, tipo: "hueco", etiqueta: "Recoger: 12:30 a.m." }]);
   });
 });
 

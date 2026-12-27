@@ -48,7 +48,8 @@ describe("PanelChofer", () => {
 
   it("mientras la primera lista no responde, la vista anterior es la visible; al responder bien cambia al panel nuevo con Historial del dia", async () => {
     let resolver: (r: Response) => void = () => undefined;
-    montar(vi.fn(() => new Promise<Response>((r) => (resolver = r))) as unknown as typeof fetch);
+    // Los puntos de las paradas van en otra consulta: un servidor que aún no los tiene no detiene la lista.
+    montar(vi.fn((url: string) => (url.includes("/paradas") ? Promise.resolve(json(404, {})) : new Promise<Response>((r) => (resolver = r)))) as unknown as typeof fetch);
     await esperar();
     expect(visible("VISTA ANTERIOR")).toBe(true);
     expect(visible("En camino")).toBe(false);

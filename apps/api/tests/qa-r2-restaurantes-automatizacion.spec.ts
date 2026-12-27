@@ -6,9 +6,8 @@
 // scripts/verify-restaurantes-qa-r2-automatizacion-caos contra Postgres efimero.
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TenantDbSession } from "@atiende/core-tenancy";
-import { InMemoryAutopilotoRepository, InMemoryCierreRepository, InMemoryRepartidorPerfilRepository, InMemoryRestaurantesRepository, avanzarDesdePos } from "@atiende/domain-restaurantes";
-import type { AutopilotoServicioDeps, PedidoMemoria } from "@atiende/domain-restaurantes";
+import { InMemoryAutopilotoRepository, InMemoryCierreRepository, InMemoryRepartidorPerfilRepository, consultarEstadosPos } from "@atiende/domain-restaurantes";
+import type { ComandaParaAvance, PedidoMemoria } from "@atiende/domain-restaurantes";
 import { FakeSoftRestaurantAdapter, InMemoryComandaOutboxStore, type SoftRestaurantPort } from "@atiende/domain-restaurantes/softrestaurant";
 import type { InMemorySaludRepository } from "@atiende/db";
 import { conBaseSinMigrar } from "./support/base-sin-migrar.ts";
@@ -106,7 +105,7 @@ describe("QA-restaurantes-R2-automatizacion-06: un paso del autopiloto que falla
 
 // ---------------------------------------------------------------------------------------------------------------
 describe("QA-restaurantes-R2-automatizacion-07: el avance desde el POS no tiene tope de tiempo por consulta", () => {
-  // avanzarDesdePos llama port.obtenerEstadoComanda en serie (hasta 50 comandas) DENTRO de la transaccion del paso y sin timeout; crearComanda
+  // Antes port.obtenerEstadoComanda se llamaba en serie (hasta 50 comandas) DENTRO de la transaccion del paso y sin timeout; crearComanda
   // si tiene `conTimeout` (4 s). Con el adaptador real (solo falta la credencial) un POS lento cuelga el tick: la funcion de Vercel muere a los
   // 30 s (maxDuration), la transaccion del paso se revierte y la siguiente corrida vuelve a tomar las MISMAS comandas (order by actualizado_en):
   // ningun pedido avanza nunca. Aqui el POS no responde: el paso debe rendirse y seguir.
@@ -120,9 +119,8 @@ describe("QA-restaurantes-R2-automatizacion-07: el avance desde el POS no tiene 
     } as PedidoMemoria;
     auto.pedidos.set(p.id, p);
     const port = { esReal: true, obtenerEstadoComanda: () => new Promise(() => {}) } as unknown as SoftRestaurantPort;
-    const deps = { auto, repo: new InMemoryRestaurantesRepository(), db: {} as TenantDbSession } as AutopilotoServicioDeps;
     const resultado = await Promise.race([
-      avanzarDesdePos(deps, port, () => ({ id: "sr-1" }) as never).then(() => "termino"),
+      consultarEstadosPos((await auto.comandasParaAvance(50) as { valor: readonly ComandaParaAvance[] }).valor, port, () => ({ id: "sr-1" }) as never).then((r) => (r.consultadas === 1 ? "termino" : "no pregunto")),
       new Promise<string>((r) => setTimeout(() => r("colgado"), 10_000)),
     ]);
     expect(resultado, "el tick queda colgado esperando al POS (en Vercel: muere por maxDuration y revierte el paso)").toBe("termino");

@@ -16,13 +16,16 @@
 //  - lista con datos -- tabla + "cargar más" (paginado por `nextOffset`, nunca
 //    trae todo el historial en un solo request).
 import { useEffect, useRef, useState } from "react";
-import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, Input, Label, ListaPorDia, Selector, PageContainer, PageHeader, Tarjeta, localeActivo, useT } from "@atiende/ui";
+import { Button, EstadoCargando, EstadoError, EstadoVacio, Label, ListaPorDia, Selector, PageContainer, PageHeader, Tarjeta, localeActivo, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
+import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { restaurantesAuditoria } from "@atiende/ui/i18n/restaurantes/auditoria";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { AUDIT_LOG_ENTITY_TYPE_LABELS, AUDIT_LOG_ENTITY_TYPES, fetchAuditoria } from "../lib/auditoria-client.ts";
 import type { AuditLogEntityType, AuditLogEntry } from "../lib/auditoria-client.ts";
 import { fetchBranches } from "../dashboard-client.ts";
-import { textoAccion, textoCambio, textoCampo } from "../lib/auditoria-presentacion.ts";
+import { fetchProducts } from "../lib/catalog-client.ts";
+import { lineasCambio, productoDe, textoAccion } from "../lib/auditoria-presentacion.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const AUDITORIA_LECTURA_ROLES = new Set(["owner", "admin"]);
@@ -89,6 +92,20 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
     };
   }, [apiBaseUrl, token, orgSlug, puedeLeer]);
 
+  // Nombre de cada producto, igual que el de las sucursales: del menú que esta persona ya puede leer. Uno borrado se queda en «un producto».
+  const [productos, setProductos] = useState<ReadonlyMap<string, string>>(new Map());
+  const hayProductos = items?.some((i) => productoDe(i) !== null) ?? false;
+  useEffect(() => {
+    if (!hayProductos) return;
+    let cancelado = false;
+    fetchProducts(fetch, apiBaseUrl, token, propertyId)
+      .then((ps) => !cancelado && setProductos(new Map(ps.map((p) => [p.id, p.name]))))
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, [apiBaseUrl, token, propertyId, hayProductos]);
+
   const conFiltros = tipo !== "" || desde !== "" || hasta !== "";
   const alReves = desde !== "" && hasta !== "" && hasta < desde;
 
@@ -145,9 +162,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
       <PageHeader titulo={t("restaurantes.auditoria.titulo")} descripcion={t("restaurantes.auditoria.descripcion")} />
 
       {!puedeLeer ? (
-        <Callout tone="info">
-          {t("restaurantes.auditoria.soloRoles.inicio")}
-        </Callout>
+        <SinPermiso titulo={t("restaurantes.auditoria.sinAcceso")} mensaje={t("restaurantes.auditoria.soloRoles.inicio")} />
       ) : (
         <>
           <div role="group" aria-label={t("restaurantes.auditoria.filtros")} className="flex flex-wrap items-end gap-3">
@@ -164,11 +179,11 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
               </Label>
               <Label className={`${LABEL_CLASES} min-w-[160px]`}>
                 {t("restaurantes.auditoria.desde")}
-                <Input type="date" value={desde} max={hasta || undefined} aria-invalid={alReves || undefined} onChange={(e) => setDesde(e.target.value)} />
+                <CampoFecha etiqueta={t("restaurantes.auditoria.desde")} valor={desde || null} max={hasta || undefined} borrable alCambiar={(d) => setDesde(d ?? "")} />
               </Label>
               <Label className={`${LABEL_CLASES} min-w-[160px]`}>
                 {t("restaurantes.auditoria.hasta")}
-                <Input type="date" value={hasta} min={desde || undefined} aria-invalid={alReves || undefined} onChange={(e) => setHasta(e.target.value)} />
+                <CampoFecha etiqueta={t("restaurantes.auditoria.hasta")} valor={hasta || null} min={desde || undefined} borrable alCambiar={(d) => setHasta(d ?? "")} />
               </Label>
           </div>
 
@@ -228,7 +243,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
                 idDe={(item) => item.id}
                 diaDe={(item) => diaLocal(item.creadoEn)}
                 tituloDia={(dia) => (dia === diaLocal(new Date().toISOString()) ? t("restaurantes.auditoria.hoy", { fecha: tituloDeDia(dia) }) : tituloDeDia(dia))}
-                fila={(item) => <Cambio item={item} sucursales={sucursales} />}
+                fila={(item) => <Cambio item={item} sucursales={sucursales} productos={productos} />}
               />
             </Tarjeta>
           )}
@@ -249,13 +264,10 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
   );
 }
 
-/** «Dueña de Prueba · Precio actualizado» y debajo «Precio: $90.00 → $95.00». Sin colores: un cambio no es bueno ni malo. */
-function Cambio({ item, sucursales }: { readonly item: AuditLogEntry; readonly sucursales: ReadonlyMap<string, string> }) {
+/** «Dueña de Prueba · Precio actualizado» y debajo «Precio de Cochinita pibil: $90.00 → $95.00». Sin colores: un cambio no es bueno ni malo. */
+function Cambio({ item, sucursales, productos }: { readonly item: AuditLogEntry; readonly sucursales: ReadonlyMap<string, string>; readonly productos: ReadonlyMap<string, string> }) {
   const t = useT(restaurantesAuditoria);
   const { nombre, nota } = quien(item, t);
-  const { antes, despues } = textoCambio(item, sucursales);
-  const campo = textoCampo(item.campo);
-  const cambio = antes !== null || despues !== null ? `${antes ?? "—"} → ${despues ?? "—"}` : null;
   return (
     <div className="flex gap-3 text-ui">
       <time dateTime={item.creadoEn} className="w-20 shrink-0 tabular-nums text-muted-foreground">
@@ -269,13 +281,11 @@ function Cambio({ item, sucursales }: { readonly item: AuditLogEntry; readonly s
           {nota ? <span className="text-muted-foreground"> ({nota})</span> : null} · <span title={item.action}>{textoAccion(item.action)}</span>
           <span className="text-muted-foreground"> · {AUDIT_LOG_ENTITY_TYPE_LABELS[item.entityType as AuditLogEntityType] ?? item.entityType}</span>
         </p>
-        {campo || cambio ? (
-          <p className="m-0 mt-0.5 text-foreground [overflow-wrap:anywhere] first-letter:uppercase">
-            {campo}
-            {campo && cambio ? ": " : ""}
-            {cambio}
+        {lineasCambio(item, sucursales, productos).map((linea) => (
+          <p key={linea} className="m-0 mt-0.5 text-foreground [overflow-wrap:anywhere] first-letter:uppercase">
+            {linea}
           </p>
-        ) : null}
+        ))}
       </div>
     </div>
   );

@@ -9,11 +9,12 @@ import { flushSync } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Bell, ChevronDown, Ellipsis, LogOut, MessageCircle, Search, ShieldCheck } from "lucide-react";
 import { AtiendeMark, AtiendeWordmark } from "./AtiendeLogo";
+import { CentroNotificaciones } from "./CentroNotificaciones";
 import { EstadoCargando } from "./EstadoCargando";
 import { EstadoError } from "./EstadoError";
 import { EstadoVacio } from "./EstadoVacio";
 import { SelectorIdioma } from "./SelectorIdioma";
-import type { BottomNavItem, CampanaMovilProps, SidebarItem, SidebarPiePildora, SidebarSection, SidebarUser } from "./navegacion/tipos";
+import type { AvisoMenu, BottomNavItem, CampanaMovilProps, SidebarItem, SidebarPiePildora, SidebarSection, SidebarUser } from "./navegacion/tipos";
 import { I18nContexto, useT, type ContextoI18n } from "../i18n/proveedor";
 import { shell } from "../i18n/mensajes/shell.ts";
 import { GrupoNavContext } from "./PageHeader";
@@ -23,6 +24,7 @@ import { moverFocoConFlechas } from "./navegacion/foco";
 import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorGlobal";
 import { Prensa } from "./vivo/Prensa";
 import { Drawer } from "./ui/drawer";
+import { Comandera } from "../plan/Comandera";
 import { cn } from "../lib/utils";
 import { useEntradaUnica } from "../lib/entrada-unica";
 
@@ -208,12 +210,15 @@ export interface AccionRiel {
 
 /** Medidor del riel (carga de cocina). Solo con dato real. */
 export interface MedidorRiel {
-  /** Fraccion 0..1. */
-  readonly valor: number;
-  /** Nombre accesible completo, p. ej. «Carga de cocina: 6 de 9 pedidos abiertos». */
-  readonly etiqueta: string;
-  /** Cifra corta dentro del anillo. */
+  readonly abiertos: number;
+  readonly capacidad: number;
+  /** «Cocina» y «2 de 6», bajo el dibujo. */
+  readonly titulo: string;
   readonly texto: string;
+  /** «Casi llena» o «Llena»; `null` = va bien. */
+  readonly aviso: string | null;
+  /** Nombre accesible completo, p. ej. «Cocina: 6 de 9 pedidos abiertos». */
+  readonly etiqueta: string;
   readonly to?: string;
 }
 
@@ -223,6 +228,10 @@ export interface VerticalShellProps {
   readonly sections: SidebarSection[];
   /** Destinos del dock movil (hasta 4; despues van «Preguntar» y «Más»). */
   readonly mobileItems: BottomNavItem[];
+  /** Lo que más usa ese rol, en grande al abrir el cajón «Más» (hasta cuatro). */
+  readonly accesosMas?: readonly (AccionRiel & { readonly aviso?: AvisoMenu | null })[];
+  /** Lo que espera dentro del cajón «Más»: su número sale en ese botón. */
+  readonly avisoMas?: AvisoMenu | null;
   readonly user: SidebarUser | null;
   /** Filas del menu de cuenta con destino real. */
   readonly sidebarPie?: SidebarPiePildora[];
@@ -256,6 +265,7 @@ export interface VerticalShellProps {
   /** Pantallas fuera del menu que el buscador tambien ofrece (p. ej. las pestañas del superadmin). */
   readonly destinosBusqueda?: BuscadorGlobalProps["destinos"];
   readonly buscarRemoto?: BuscadorGlobalProps["buscarRemoto"];
+  readonly recientes?: BuscadorGlobalProps["recientes"];
   readonly children: React.ReactNode;
 }
 
@@ -281,16 +291,27 @@ function Contador({ n }: { n: number }) {
   ) : null;
 }
 
-function Anillo({ valor, texto }: { valor: number; texto: string }) {
-  const pct = Math.round(Math.min(1, Math.max(0, valor)) * 100);
+/** Lo que espera a alguien, sobre un ícono del dock. Al subir da un golpe de escala, una vez. */
+function NumeroAviso({ aviso }: { aviso: AvisoMenu }) {
+  const previo = React.useRef(aviso.n);
+  const subio = aviso.n > previo.current;
+  React.useEffect(() => {
+    previo.current = aviso.n;
+  }, [aviso.n]);
   return (
-    <svg className="anillo" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="16" />
-      <circle className="v" data-nivel={pct >= 85 ? "alto" : undefined} cx="20" cy="20" r="16" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
-      <text x="20" y="20" dominantBaseline="central" textAnchor="middle" data-corto={texto.length <= 3 ? "" : undefined}>
-        {texto}
-      </text>
-    </svg>
+    <em
+      key={aviso.n}
+      aria-hidden="true"
+      data-testid="numero-aviso"
+      data-urgente={aviso.urgente || undefined}
+      className={cn(
+        "absolute left-1/2 top-0 ml-2 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-xs font-bold not-italic leading-none text-white ring-2 ring-card",
+        aviso.urgente ? "bg-destructive" : "bg-primary",
+        subio && "motion-safe:animate-[casilla_200ms_cubic-bezier(.2,.8,.2,1)_both]",
+      )}
+    >
+      {aviso.n > 9 ? "9+" : aviso.n}
+    </em>
   );
 }
 
@@ -300,6 +321,14 @@ function EnlaceMenu({ item, activo, onIr }: { item: SidebarItem; activo: boolean
     <Link to={item.to} className={cn("sk-link", activo && "on")} aria-current={activo ? "page" : undefined} onClick={onIr}>
       <Icono aria-hidden="true" />
       <span>{item.label}</span>
+      {item.aviso ? (
+        <>
+          <em className={cn("contador", !item.aviso.urgente && "!bg-primary")} aria-hidden="true">
+            {item.aviso.n > 99 ? "99+" : item.aviso.n}
+          </em>
+          <span className="sr-only">{item.aviso.etiqueta}</span>
+        </>
+      ) : null}
     </Link>
   );
 }
@@ -426,6 +455,8 @@ export function VerticalShell({
   vertical,
   sections,
   mobileItems,
+  accesosMas = [],
+  avisoMas,
   user,
   onLogout,
   loggingOut = false,
@@ -447,6 +478,7 @@ export function VerticalShell({
   medidor,
   destinosBusqueda = [],
   buscarRemoto,
+  recientes,
   children,
 }: VerticalShellProps) {
   const t = useT(shell);
@@ -540,7 +572,7 @@ export function VerticalShell({
           </div>
           <BarraGrupos sections={sections} activo={item} />
           {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
-          {branchSelector ? <div className="sk-suc max-[860px]:hidden">{branchSelector}</div> : null}
+          {branchSelector ? <div className="sk-suc !min-w-20 !flex-[0_1_auto] max-[860px]:hidden">{branchSelector}</div> : null}
           {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
           <button type="button" className="sk-search" aria-label={t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
             <Search aria-hidden="true" />
@@ -553,10 +585,23 @@ export function VerticalShell({
             </NavLink>
           ) : null}
           {notificaciones ? (
-            <NavLink to={notificaciones.to} className="sk-iconb" aria-label={etiquetaCampana} title={t("shell.notificaciones")} data-testid="barra-campana">
+            <NavLink to={notificaciones.to} className={cn("sk-iconb", notificaciones.centro && "min-[861px]:hidden")} aria-label={etiquetaCampana} title={t("shell.notificaciones")} data-testid="barra-campana">
               <Bell aria-hidden="true" />
               <Contador n={sinLeer} />
             </NavLink>
+          ) : null}
+          {notificaciones?.centro ? (
+            <CentroNotificaciones
+              {...notificaciones.centro}
+              href={notificaciones.to}
+              hayNoLeidas={sinLeer > 0 || notificaciones.hayNoLeidas === true}
+              disparador={
+                <button type="button" className="sk-iconb max-[860px]:hidden" aria-label={etiquetaCampana} title={t("shell.notificaciones")} data-testid="barra-campana-panel">
+                  <Bell aria-hidden="true" />
+                  <Contador n={sinLeer} />
+                </button>
+              }
+            />
           ) : null}
           <div className="sk-user" ref={cuentaRef}>
             <button type="button" aria-haspopup="true" aria-expanded={cuentaAbierta} aria-label={`${t("shell.nav.cuenta")}: ${nombre}`} onClick={() => setCuentaEn(cuentaAbierta ? null : pathname)}>
@@ -639,8 +684,13 @@ export function VerticalShell({
         {medidor ? (
           <>
             <i />
-            <Link to={medidor.to ?? inicio} className="med" data-tip={medidor.etiqueta} aria-label={`${medidor.etiqueta} (${medidor.texto})`} data-testid="riel-medidor">
-              <Anillo valor={medidor.valor} texto={medidor.texto} />
+            <Link to={medidor.to ?? inicio} className="!grid !h-auto !w-[50px] justify-items-center gap-0.5 !rounded-xl py-1.5 text-center text-xs font-semibold leading-tight" data-tip={medidor.etiqueta} aria-label={[medidor.etiqueta, medidor.aviso].filter(Boolean).join(", ")} data-testid="riel-medidor">
+              <Comandera abiertos={medidor.abiertos} capacidad={medidor.capacidad} fondo="oscuro" />
+              <span aria-hidden="true" className="text-white">
+                {medidor.titulo}
+                <span className="block whitespace-nowrap">{medidor.texto}</span>
+              </span>
+              {medidor.aviso ? <span aria-hidden="true" className="text-warning-tint">{medidor.aviso}</span> : null}
             </Link>
           </>
         ) : null}
@@ -650,9 +700,15 @@ export function VerticalShell({
         {mobileItems.slice(0, preguntarHref ? 3 : 4).map((d) => {
           const on = d.end ? pathname === d.to : pathname === d.to || pathname.startsWith(`${d.to}/`);
           return (
-            <Link key={d.to} to={d.to} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+            <Link key={d.to} to={d.to} className={cn("relative", on && "on")} aria-current={on ? "page" : undefined}>
               <d.icon aria-hidden="true" />
               <span>{d.label}</span>
+              {d.aviso ? (
+                <>
+                  <NumeroAviso aviso={d.aviso} />
+                  <span className="sr-only">{d.aviso.etiqueta}</span>
+                </>
+              ) : null}
             </Link>
           );
         })}
@@ -662,18 +718,49 @@ export function VerticalShell({
             <span>{t("shell.preguntar")}</span>
           </Link>
         ) : null}
-        <button type="button" aria-haspopup="dialog" aria-label={t("shell.abrirMasSecciones")} className={!enDock ? "on" : undefined} onClick={() => setMasEn(pathname)}>
+        <button type="button" aria-haspopup="dialog" aria-label={[t("shell.abrirMasSecciones"), avisoMas?.etiqueta].filter(Boolean).join(", ")} className={cn("relative", !enDock && "on")} onClick={() => setMasEn(pathname)}>
           <Ellipsis aria-hidden="true" />
           <span>{t("shell.mas")}</span>
+          {avisoMas ? <NumeroAviso aviso={avisoMas} /> : null}
         </button>
       </nav>
 
       <Drawer open={masEn === pathname} onOpenChange={(v) => setMasEn(v ? pathname : null)} titulo={t("shell.masSecciones")}>
+        {accesosMas.length > 0 ? (
+          <nav aria-label={t("shell.accesos")} className="grid grid-cols-2 gap-2">
+            {accesosMas.slice(0, 4).map((a) => (
+              <Link key={a.id} to={a.to} onClick={cerrarMas} aria-current={pathname === a.to ? "page" : undefined} className="relative flex h-[72px] min-w-0 flex-col justify-center gap-1 rounded-xl border border-border bg-muted/50 px-3.5 text-sm font-semibold text-foreground hover:bg-muted">
+                <a.icono aria-hidden="true" className="size-5 text-primary" strokeWidth={1.8} />
+                <span className="truncate">{a.titulo}</span>
+                {a.aviso ? (
+                  <>
+                    <em aria-hidden="true" className={cn("absolute right-3 top-3 grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold not-italic text-white", a.aviso.urgente ? "bg-destructive" : "bg-primary")}>
+                      {a.aviso.n > 99 ? "99+" : a.aviso.n}
+                    </em>
+                    <span className="sr-only">{a.aviso.etiqueta}</span>
+                  </>
+                ) : null}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
         {sections.map((s) => (
           <div key={s.title}>
             {sections.length > 1 ? <p className="sk-grp-t">{s.title}</p> : null}
             {s.items.map((it) => (
-              <EnlaceMenu key={it.to} item={it} activo={it.to === item?.to} onIr={cerrarMas} />
+              <div key={it.to}>
+                <EnlaceMenu item={it} activo={it.to === item?.to} onIr={cerrarMas} />
+                {/* Las pantallas hermanas, a la vista: antes había que entrar para saber que existían. */}
+                {it.pestanas && it.pestanas.length > 1 ? (
+                  <div className="flex flex-wrap gap-x-1.5 pb-1 pl-9">
+                    {it.pestanas.filter((p) => p.to !== it.to).map((p) => (
+                      <Link key={p.to} to={p.to} onClick={cerrarMas} aria-current={pathname === p.to ? "page" : undefined} className={cn("inline-flex min-h-11 items-center rounded-lg px-2 text-ui", pathname === p.to ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground")}>
+                        {p.label}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             ))}
           </div>
         ))}
@@ -690,7 +777,7 @@ export function VerticalShell({
         </div>
       </Drawer>
 
-      <BuscadorGlobal abierto={buscador} onOpenChange={setBuscador} sections={sections} destinos={[...pie.flatMap((p) => (p.to ? [{ titulo: p.label, detalle: t("shell.cuenta"), to: p.to }] : [])), ...destinosBusqueda]} buscarRemoto={buscarRemoto} />
+      <BuscadorGlobal abierto={buscador} onOpenChange={setBuscador} sections={sections} destinos={[...pie.flatMap((p) => (p.to ? [{ titulo: p.label, detalle: t("shell.cuenta"), to: p.to }] : [])), ...destinosBusqueda]} buscarRemoto={buscarRemoto} recientes={recientes} />
       {panelLateral}
       {historialChat ? (
         <div data-testid="ranura-historial-chat" className="contents">

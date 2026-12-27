@@ -139,12 +139,12 @@ describe("NotificacionesPagina", () => {
     expect(t[1]!.textContent).toContain("Requiere atención");
   });
 
-  it("'Resolver' solo existe si hay enlace interno y apunta a la pantalla origen", async () => {
+  it("el botón dice a dónde lleva: solo existe si hay enlace interno y apunta a la pantalla origen", async () => {
     filas = [fila("a", { enlace: "/restaurantes/mi-negocio/pedidos", createdAt: "2026-10-01T11:00:00.000Z" }), fila("b", { enlace: null })];
     await montar();
     const [conEnlace, sinEnlace] = tarjetas();
     expect(conEnlace!.querySelector("a")?.getAttribute("href")).toBe("/restaurantes/mi-negocio/pedidos");
-    expect(conEnlace!.querySelector("a")?.textContent).toContain("Resolver");
+    expect(conEnlace!.querySelector("a")?.textContent).toContain("Ver pedidos");
     expect(sinEnlace!.querySelector("a")).toBeNull();
   });
 

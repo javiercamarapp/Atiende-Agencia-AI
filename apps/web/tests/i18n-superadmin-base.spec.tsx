@@ -200,7 +200,7 @@ const PANTALLAS: ReadonlyArray<{
       </MemoryRouter>
     ),
     es: ["Todas las cuentas", "Costo IA 30 d", "Gestión"],
-    en: ["All accounts", "AI cost 30 d", "Management", "Customers", "Profile"],
+    en: ["All accounts", "AI cost 30 d", "Management", "Customers", "Enter"],
     fuera: ["Todas las cuentas", "Gestión"],
     datos: ["Los Taquitos de PM", "taquitos"],
   },

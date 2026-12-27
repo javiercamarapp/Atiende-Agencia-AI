@@ -58,7 +58,6 @@ export const restaurantesReglas = {
   "restaurantes.reglas.puente.errorDatos": "Pon la fecha inicial, la final y al menos un turno, o marca «Cerrado todo el día».",
   "restaurantes.reglas.puente.faltaCierre": "Al turno {n} le falta la hora de cierre.",
   "restaurantes.reglas.puente.faltaApertura": "Al turno {n} le falta la hora de apertura.",
-  "restaurantes.reglas.puente.errorFechas": "La fecha final no puede ser anterior a la inicial.",
   "restaurantes.reglas.puente.cierreGuardado": "Cierre de fecha guardado.",
   "restaurantes.reglas.puente.guardado": "Puente guardado.",
   "restaurantes.reglas.puente.errorGuardar": "No se pudo guardar el puente.",
@@ -96,8 +95,6 @@ export const restaurantesReglas = {
   "restaurantes.reglas.cerradoTodoElDia": "Cerrado todo el día",
   "restaurantes.reglas.horarioY": " y ",
   "restaurantes.reglas.quitar": "Quitar",
-  "restaurantes.reglas.desde": "Desde",
-  "restaurantes.reglas.hasta": "Hasta",
   "restaurantes.reglas.turnoN": "Turno {n} (abre / cierra)",
   "restaurantes.reglas.cierreTurno": "Cierre del turno {n}",
   "restaurantes.reglas.motivo": "Motivo (opcional)",
@@ -159,4 +156,5 @@ export const restaurantesReglas = {
   "restaurantes.reglas.envio.sinCobertura": "No se lleva",
   "restaurantes.reglas.envio.sinRecargo": "Sin recargo",
   "restaurantes.reglas.minimosTitulo": "Pedido mínimo y propina",
+  "restaurantes.reglas.fechas": "Fechas",
 } as const satisfies ModuloEs;

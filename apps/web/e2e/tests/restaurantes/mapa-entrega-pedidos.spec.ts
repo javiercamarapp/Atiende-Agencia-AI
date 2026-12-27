@@ -1,6 +1,7 @@
 // Mapa «Entrega en curso» de Pedidos con datos reales (migracion 112, API simulada): en camino = linea de tiempo del pedido + posicion del
 // repartidor de En vivo; centro de colonia = «aproximado»; sin coordenadas = «Sin ubicacion de entrega» sin mapa. Las capturas (1440 y 390 px)
 // solo se escriben si CAPTURAS_MAPA_ENTREGA_DIR apunta a una carpeta; entonces se espera a que el mapa (teselas de OpenFreeMap) termine de pintar.
+import { abrirRutaDePedido } from "../../helpers/listas.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
@@ -46,6 +47,7 @@ test.describe("mapa de entrega en Pedidos", () => {
   test("el lienzo del mapa llena su caja en En vivo y en Pedidos (la hoja de MapLibre no lo deja sin altura)", async ({ page }) => {
     for (const sub of ["/en-vivo", "/pedidos"]) {
       await ir(page, sub);
+      if (sub === "/pedidos") await abrirRutaDePedido(page);
       const lienzo = main(page).locator(".at-mapa-lienzo.maplibregl-map").first();
       await expect(lienzo).toBeAttached({ timeout: 25_000 });
       const caja = main(page).locator(".at-mapa-caja").first();
@@ -61,6 +63,7 @@ test.describe("mapa de entrega en Pedidos", () => {
     await mock.agregarAEstado("rest.ordenes", enCamino);
     await mock.limpiarRegistro();
     await main(page).getByRole("tab", { name: "Enviadas" }).click();
+    await abrirRutaDePedido(page);
     const tarjeta = main(page).getByTestId("mapa-entrega");
     await expect(tarjeta.getByText("Pedro Chan")).toBeVisible();
     await expect(tarjeta.getByTestId("mapa-entrega-estado")).toHaveText("Ramon Uc · ubicación de hace 30 s");
@@ -75,6 +78,7 @@ test.describe("mapa de entrega en Pedidos", () => {
   test("recibidas: el destino del centro de colonia se marca aproximado", async ({ page }, info) => {
     const ancho = await vista(page, info.project.name.startsWith("movil"));
     await ir(page, "/pedidos");
+    await abrirRutaDePedido(page);
     const tarjeta = main(page).getByTestId("mapa-entrega");
     await expect(tarjeta.getByText("Marisol Pech")).toBeVisible();
     await expect(tarjeta.getByText("Ubicación aproximada: centro de la colonia del cliente.")).toBeVisible();

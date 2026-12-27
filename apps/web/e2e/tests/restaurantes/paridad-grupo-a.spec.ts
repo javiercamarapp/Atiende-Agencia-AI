@@ -4,6 +4,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../../helpers/humo.ts";
+import { esMovil } from "../../helpers/navegacion.ts";
 import { ir } from "../../helpers/recorrido.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
@@ -46,9 +47,12 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await page.keyboard.press("Escape");
 
     await main(page).getByText("Marisol Pech").first().click();
-    await expect(main(page).getByRole("button", { name: /Volver/ }).first()).toBeVisible();
-    await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
-    await main(page).getByRole("button", { name: /Volver/ }).first().click();
+    // En el telefono el detalle es la pagina; en escritorio se abre a un lado y la lista se queda.
+    const detalle = page.getByTestId("pedido-detalle");
+    await expect(detalle.getByText("Marisol Pech").first()).toBeVisible();
+    expect(await main(page).getByTestId("historial-conteo").count()).toBe(esMovil(page) ? 0 : 1);
+    await detalle.getByRole("button", { name: /Volver/ }).click();
+    await expect(detalle).toHaveCount(0);
     await expect(main(page).getByTestId("historial-conteo")).toBeVisible();
     vigilante.verificar();
   });
@@ -69,7 +73,7 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await expect(dlg).toBeHidden();
     expect((await mock.buscar({ metodo: "PUT", ruta: "/resumen/config" })).length).toBe(1);
     await expect(main(page).getByText(/conversaciones × 6 min; estimación con tu supuesto/)).toBeVisible();
-    await expect(main(page).getByText("Tu meta: 80%", { exact: false })).toBeVisible();
+    await expect(main(page).getByText("Tu meta: 80 %", { exact: false })).toBeVisible();
     vigilante.verificar();
   });
 });
@@ -89,7 +93,6 @@ test.describe("restaurantes paridad grupo A: Resumen, teclado del dialogo de con
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(dlg).toBeHidden();
-    // Que el foco VUELVA al boton al cerrar es el defecto conocido BUG-E2E-001 de FormDialog (hay test.fail en humo-restaurantes y recorrido-dialogos);
-    // no se afirma aqui para no duplicarlo ni esconderlo: cuando se arregle ese defecto, esos test.fail avisaran.
+    await expect(boton).toBeFocused();
   });
 });

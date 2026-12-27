@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
-import { elegirValor, elegirEtiqueta, elegirOpcion } from "../../helpers/listas.ts";
+import { elegirFiltroPedidos, elegirValor, elegirEtiqueta, elegirOpcion } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
@@ -52,7 +52,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
   test("Pedidos: los filtros de estado y Actualizar ahora piden con GET real", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
     await mock.limpiarRegistro();
-    await main(page).getByRole("button", { name: "Preparando", exact: true }).click();
+    await elegirFiltroPedidos(page, "Preparando");
     await expect(main(page).getByText("Jorge Canul").first()).toBeVisible();
     await expect(main(page).getByText("Marisol Pech")).toHaveCount(0);
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/orders?status=preparando" })).length).toBeGreaterThan(0);
@@ -141,7 +141,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await d.getByRole("button", { name: "Crear promoción" }).click();
     const [crear] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/promotions" });
     expect(cuerpoDe(crear)).toMatchObject({ code: "TACOS20", name: "Martes de tacos", value: 20 });
-    await expect(main(page).getByText("TACOS20")).toBeVisible();
+    await expect(main(page).getByText("TACOS20", { exact: true })).toBeVisible();
 
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Desactivar", exact: true }).first().click();
@@ -176,7 +176,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await main(page).getByRole("button", { name: "Guardar" }).click();
     const [patch] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/sucursales/" });
     expect(cuerpoDe(patch)).toMatchObject({ phone: "+529995550111" });
-    await expect(main(page).getByText("+529995550111")).toBeVisible();
+    await expect(main(page).getByText("999 555 0111")).toBeVisible();
     // Cancelar no escribe.
     await main(page).getByRole("button", { name: "Editar" }).click();
     await mock.limpiarRegistro();
@@ -202,10 +202,14 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await expect(main(page).getByText("El correo para nuevo.staff@example.test no pudo salir")).toBeVisible();
 
     await mock.limpiarRegistro();
+    await page.locator("[data-persona]", { hasText: "Lucia Xool" }).click();
     await elegirValor(page.getByLabel("Rol de Lucia Xool"), "admin");
     await page.getByRole("alertdialog").getByRole("button", { name: "Cambiar rol" }).click();
     const [rol] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/staff/miembros/usr-1" });
     expect(cuerpoDe(rol)).toEqual({ verticalRole: "admin" });
+    await expect(page.getByRole("alertdialog")).toBeHidden();
+    await page.getByTestId("hoja-persona").getByRole("button", { name: "Cerrar" }).click();
+    await expect(page.getByTestId("hoja-persona")).toBeHidden();
 
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Revocar" }).click();
@@ -216,7 +220,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Configuracion: guardar WhatsApp y zona horaria (PUT/PATCH), agregar zona (POST)", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
-    for (const ajuste of [/^WhatsApp/, /^Zona horaria/, /^Zonas conocidas/]) await page.getByRole("button", { name: ajuste }).click();
+    for (const ajuste of [/^Ya tengo el identificador/, /^Zona horaria/, /^Zonas conocidas/]) await page.getByRole("button", { name: ajuste }).click();
     await page.locator("#config-whatsapp-phone-number-id, [name=config-whatsapp-phone-number-id]").first().fill("109876543210");
     await mock.limpiarRegistro();
     await page.getByRole("button", { name: "Guardar" }).first().click();
@@ -225,6 +229,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
     await mock.limpiarRegistro();
     await page.getByLabel("Nombre", { exact: true }).fill("Itzimna");
+    await page.getByRole("button", { name: "Escribir latitud y longitud" }).click();
     await page.getByLabel("Latitud").fill("21.0100");
     await page.getByLabel("Longitud").fill("-89.6000");
     await page.getByRole("button", { name: "Agregar zona" }).click();
@@ -242,7 +247,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Conversaciones: Tomar conversacion hace POST /tomar y la nota se agrega", async ({ page, mock, vigilante }) => {
     await ir(page, "/conversaciones");
-    await main(page).getByRole("button", { name: /WhatsApp · \+529995550101/ }).click();
+    await main(page).getByRole("button", { name: /999 555 0101/ }).click();
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Tomar conversación" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/conversaciones/whatsapp/conv-1/tomar" });

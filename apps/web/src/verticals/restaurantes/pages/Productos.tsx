@@ -36,7 +36,8 @@ import {
 } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
-import { CircleAlert, FileUp, FolderPlus, Pencil, Plus } from "lucide-react";
+import { restaurantesFotos } from "@atiende/ui/i18n/restaurantes/fotos";
+import { CircleAlert, FileUp, FolderPlus, ImagePlus, Pencil, Plus } from "lucide-react";
 import {
   createCategory,
   createProduct,
@@ -48,8 +49,10 @@ import type { Category, Product } from "../lib/catalog-client.ts";
 import { AliasChips } from "../components/AliasChips.tsx";
 import { CategoriasCatalogo } from "../components/CategoriasCatalogo.tsx";
 import { EditarProductoDialog } from "../components/EditarProductoDialog.tsx";
+import { FotosPlatillosDialogo } from "../components/FotosPlatillosDialogo.tsx";
 import { ImportarMenuDialog } from "../components/ImportarMenuDialog.tsx";
 import { marcarAgotadoHastaManana } from "../lib/autopiloto-client.ts";
+import { fetchFotosCatalogo } from "../lib/fotos-platillo.ts";
 import { fetchNoDomicilio, setNoDomicilio } from "../lib/modelo-pm-client.ts";
 import type { NoDomicilioMarks } from "../lib/modelo-pm-client.ts";
 import { puedeEn } from "../lib/permisos.ts";
@@ -65,10 +68,11 @@ export function ordenarCatalogo(productos: readonly Product[]): Product[] {
 /** Filtros propios del catálogo; el resto de los valores es el `id` de una categoría. */
 const TODOS = "*";
 const AGOTADOS = "!";
+const SIN_FOTO = "?";
 
 export function ProductosPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   // PL-23: el staff (cajero/cocina) ve el menu y marca agotado/disponible; precios y alta/edicion del catalogo son de owner/admin.
-  const t = useT(restaurantesProductos);
+  const t = useT(restaurantesProductos, restaurantesFotos);
   const puedeEditarCatalogo = puedeEn(role, "catalogo.precio");
   const formatos = useFormatos();
   /** `YYYY-MM-DD` -> «28 dic» (al mediodia: sin corrimiento de zona). */
@@ -80,6 +84,9 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   const [savingId, setSavingId] = useState<string | null>(null);
   // Alta autoservicio: importar el menu completo (PDF, foto o CSV) con revision antes de guardar.
   const [dialogoImportar, setDialogoImportar] = useState(false);
+  // Fotos: `puedeSubir` lo dice el servidor (base con la migracion 223); sin eso no se ofrece un boton que fallaria.
+  const [puedeSubir, setPuedeSubir] = useState(false);
+  const [fotos, setFotos] = useState<Product | "todas" | null>(null);
   // Marcas "no se vende a domicilio" (modelo PM, migración 023). `null` = no disponibles (base sin
   // migrar o sin permiso): la UI oculta esos controles en vez de mostrar un estado falso.
   const [marks, setMarks] = useState<NoDomicilioMarks | null>(null);
@@ -120,6 +127,15 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   useEffect(() => {
     void load();
   }, [apiBaseUrl, token, propertyId]);
+
+  useEffect(() => {
+    if (!puedeEditarCatalogo) return undefined;
+    let vivo = true;
+    void fetchFotosCatalogo(fetch, apiBaseUrl, token, propertyId).then((f) => vivo && setPuedeSubir(f.subida));
+    return () => {
+      vivo = false;
+    };
+  }, [apiBaseUrl, token, propertyId, puedeEditarCatalogo]);
 
   function abrirCategoria() {
     setNewCatName("");
@@ -284,12 +300,14 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   const todos = products ?? [];
   // Solo categorías con productos: un filtro que no lleva a nada estorba. Agotados se ofrece cuando hay.
   const agotados = todos.filter(estaAgotado).length;
+  const sinFoto = todos.filter((p) => !p.imageUrl).length;
   const filtros = [
     { id: TODOS, texto: t("restaurantes.productos.filtro.todos"), n: todos.length },
     ...(agotados > 0 || filtro === AGOTADOS ? [{ id: AGOTADOS, texto: t("restaurantes.productos.filtro.agotados"), n: agotados }] : []),
+    ...(puedeSubir && (sinFoto > 0 || filtro === SIN_FOTO) ? [{ id: SIN_FOTO, texto: t("restaurantes.fotos.sinFoto"), n: sinFoto }] : []),
     ...(categories ?? []).map((c) => ({ id: c.id, texto: c.name, n: todos.filter((p) => p.categoryId === c.id).length })).filter((c) => c.n > 0 || c.id === filtro),
   ];
-  const visibles = filtro === TODOS ? todos : todos.filter((p) => (filtro === AGOTADOS ? estaAgotado(p) : p.categoryId === filtro));
+  const visibles = filtro === TODOS ? todos : todos.filter((p) => (filtro === AGOTADOS ? estaAgotado(p) : filtro === SIN_FOTO ? !p.imageUrl : p.categoryId === filtro));
 
   return (
     <PageContainer padding="none">
@@ -302,6 +320,12 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                 <FileUp />
                 {t("restaurantes.productos.importarMenu")}
               </Button>
+              {puedeSubir && todos.length > 0 ? (
+                <Button type="button" variant="outline" onClick={() => setFotos("todas")}>
+                  <ImagePlus />
+                  {t("restaurantes.fotos.subir")}
+                </Button>
+              ) : null}
               <Button type="button" variant="outline" onClick={abrirCategoria}>
                 <FolderPlus />
                 {t("restaurantes.productos.nuevaCategoria")}
@@ -364,7 +388,16 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                   valorOrden: (p) => p.name,
                   celda: (p) => (
                     <span className="flex items-center gap-3">
-                      <FotoPlatillo src={p.imageUrl} />
+                      {puedeSubir ? (
+                        <button type="button" className="foto-boton" aria-label={t(p.imageUrl ? "restaurantes.fotos.cambiarDe" : "restaurantes.fotos.ponerA", { nombre: p.name })} onClick={() => setFotos(p)}>
+                          <FotoPlatillo src={p.imageUrl} tamano={56} nombre={p.name} categoria={p.categoryName} />
+                          <span className="foto-boton-i" aria-hidden="true">
+                            {p.imageUrl ? <Pencil /> : <Plus />}
+                          </span>
+                        </button>
+                      ) : (
+                        <FotoPlatillo src={p.imageUrl} tamano={56} nombre={p.name} categoria={p.categoryName} />
+                      )}
                       <span className="min-w-0">
                         <span className="block font-medium text-foreground">{p.name}</span>
                         <span className="block text-xs text-muted-foreground">{p.categoryName ?? t("restaurantes.productos.sinCategoriaFila")}</span>
@@ -567,6 +600,8 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
           <AliasChips alias={newProdAlias} onChange={setNewProdAlias} disabled={creatingProduct} onBorradorChange={setNewProdBorradorAlias} />
         </div>
       </FormDialog>
+
+      <FotosPlatillosDialogo abierto={fotos} productos={todos} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} onCerrar={() => setFotos(null)} onGuardado={load} />
 
       <EditarProductoDialog
         producto={productoEditando}

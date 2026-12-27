@@ -179,11 +179,11 @@ export function EnvioDomicilioSucursal({ apiBaseUrl, token, propertyId, branchId
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => tarifaBorrador && void guardar(tarifaBorrador)} disabled={!tarifaBorrador} loading={guardando}>
+            <Button type="button" size="sm" className="max-md:h-11" onClick={() => tarifaBorrador && void guardar(tarifaBorrador)} disabled={!tarifaBorrador} loading={guardando}>
               {t("restaurantes.reglas.envio.guardar")}
             </Button>
             {config.tarifa && (
-              <Button type="button" size="sm" variant="danger" onClick={() => void quitar()} disabled={guardando}>
+              <Button type="button" size="sm" className="max-md:h-11" variant="danger" onClick={() => void quitar()} disabled={guardando}>
                 {t("restaurantes.reglas.envio.quitar")}
               </Button>
             )}

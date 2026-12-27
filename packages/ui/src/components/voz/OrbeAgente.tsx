@@ -1,22 +1,15 @@
-import { useEffect, useRef } from "react";
-import type { CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n/proveedor";
+import { restaurantesAgenteVoz } from "../../i18n/mensajes/restaurantes/agenteVoz.ts";
 import { suavizarConAtaque } from "./medidor-volumen.js";
 import type { ModoOrb } from "./tipos.js";
 
-/** Etiquetas accesibles por estado (el orbe es una imagen con rol, no un botón). */
-export const ETIQUETA_MODO_ORB: Readonly<Record<ModoOrb, string>> = {
-  reposo: "en reposo",
-  conectando: "conectando",
-  escuchando: "escuchando",
-  pensando: "pensando",
-  hablando: "hablando",
-  error: "con un error",
-};
+const BASE = "/media/esfera-agente";
+/** Prefijo de las claves con que se nombra cada estado. */
+const ETIQUETA_MODO_ORB = "restaurantes.agenteVoz.llamada.modo";
 
 /**
- * Qué nivel de audio mueve al orbe en cada estado: el del usuario mientras el
- * agente escucha, el del agente mientras habla, y nada en los demás (reposo,
- * conectando, pensando y error tienen animación propia, no reactiva).
+ * Qué nivel de audio mueve a la esfera en cada estado: el del usuario mientras el agente escucha, el del agente mientras habla, y nada en los demás.
  */
 export function volumenObjetivo(modo: ModoOrb, volumenEntrada: number, volumenSalida: number): number {
   if (modo === "escuchando") return volumenEntrada;
@@ -24,39 +17,31 @@ export function volumenObjetivo(modo: ModoOrb, volumenEntrada: number, volumenSa
   return 0;
 }
 
+const conMovimiento = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export interface OrbeAgenteProps {
   readonly modo: ModoOrb;
   /** Nivel del micrófono, 0..1. */
   readonly volumenEntrada?: number;
   /** Nivel del audio del agente, 0..1. */
   readonly volumenSalida?: number;
-  /** Diámetro en px (el original usaba 224 = w-56). */
+  /** Diámetro en px. */
   readonly size?: number;
-  /** Colores del degradado [principal, secundario]. Por defecto #1d4ed8 y #0ea5e9. */
-  readonly colores?: readonly [string, string];
-  /**
-   * Video del orbe original (boomerang de 4 s generado con Higgsfield). Se muestra
-   * como cargador en reposo/conectando; si no se pasa, el orbe es solo CSS.
-   */
-  readonly videoSrc?: string;
-  /**
-   * El video se ve en TODOS los estados (como el orbe del original, que nunca lo cambia por una animación CSS); el halo, las ondas y el anillo
-   * siguen reaccionando al audio y al estado alrededor y encima de él. Sin esta bandera el video solo se ve en reposo/conectando.
-   */
-  readonly videoSiempre?: boolean;
   readonly className?: string;
 }
 
 /**
- * Orbe del agente de voz. Presentación pura: no sabe de proveedores, solo de
- * `modo` y de dos niveles 0..1. El nivel se suaviza (media móvil con ataque
- * rápido) y se escribe en la variable CSS `--vol` desde un requestAnimationFrame,
- * sin pasar por el estado de React (evita re-renderizar 60 veces por segundo).
- * `data-volumen` refleja el mismo valor para pruebas y depuración.
+ * La esfera del agente de voz, de vidrio blanco con una corriente azul. Quieta mientras no hay llamada; escuchando y hablando la corriente corre y el tamaño
+ * sigue el volumen real. Presentación pura: el nivel se suaviza y se escribe en `--vol` desde un requestAnimationFrame, sin pasar por el estado de React.
+ * Con movimiento reducido (o si el video no carga) queda la imagen fija, del mismo tamaño siempre.
  */
-export function OrbeAgente({ modo, volumenEntrada = 0, volumenSalida = 0, size = 224, colores, videoSrc, videoSiempre = false, className }: OrbeAgenteProps) {
+export function OrbeAgente({ modo, volumenEntrada = 0, volumenSalida = 0, size = 224, className }: OrbeAgenteProps) {
+  const t = useT(restaurantesAgenteVoz);
   const raizRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [mueve] = useState(conMovimiento);
+  const [falla, setFalla] = useState(false);
+  const corre = modo === "escuchando" || modo === "hablando" || modo === "pensando" || modo === "conectando";
   // Los niveles viajan por ref: el bucle de rAF lee siempre el último sin reiniciarse.
   const objetivoRef = useRef(0);
   objetivoRef.current = volumenObjetivo(modo, volumenEntrada, volumenSalida);
@@ -86,63 +71,40 @@ export function OrbeAgente({ modo, volumenEntrada = 0, volumenSalida = 0, size =
     };
   }, []);
 
-  const videoVisible = Boolean(videoSrc) && (videoSiempre || modo === "reposo" || modo === "conectando");
-
-  // Boomerang del video original: adelante hasta el final, luego hacia atrás hasta
-  // el inicio, repite; se maneja currentTime a mano vía rAF para que nunca haya un
-  // salto brusco (el video de 4 s no cierra en loop perfecto). Solo corre mientras
-  // el video está visible.
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !videoVisible) return undefined;
-    let direccion = 1;
-    let raf = 0;
-    const paso = 1 / 30;
-    const tick = () => {
-      if (video.duration && !Number.isNaN(video.duration)) {
-        let t = video.currentTime + direccion * paso;
-        if (t >= video.duration) {
-          direccion = -1;
-          t = video.duration;
-        } else if (t <= 0) {
-          direccion = 1;
-          t = 0;
-        }
-        video.currentTime = t;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    try {
-      video.pause();
-    } catch {
-      // entornos sin reproducción de medios (pruebas): el boomerang es solo decoración
+    const v = videoRef.current;
+    if (!v) return;
+    if (!corre) {
+      v.pause();
+      return;
     }
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [videoVisible]);
+    v.playbackRate = modo === "hablando" ? 1.6 : 1;
+    void v.play()?.catch(() => setFalla(true));
+  }, [corre, modo]);
 
+  const capa = "absolute inset-0 size-full scale-110 object-cover";
   return (
     <div
       ref={raizRef}
       role="img"
-      aria-label={`Agente de voz ${ETIQUETA_MODO_ORB[modo]}`}
+      aria-label={t("restaurantes.agenteVoz.llamada.esfera", { estado: t(`${ETIQUETA_MODO_ORB}.${modo}` as const) })}
       data-modo={modo}
-      data-video={videoVisible ? "visible" : "oculto"}
+      data-video={mueve && !falla && corre ? "visible" : "oculto"}
       data-volumen="0.000"
       className={`voz-orbe${className ? ` ${className}` : ""}`}
-      style={{
-        width: size,
-        height: size,
-        ...(colores ? ({ "--orbe-c1": colores[0], "--orbe-c2": colores[1] } as CSSProperties) : null),
-      }}
+      style={{ width: size, height: size }}
     >
-      <div className="voz-orbe__halo" aria-hidden />
-      <div className="voz-orbe__nucleo" aria-hidden>
-        <div className="voz-orbe__onda voz-orbe__onda--a" />
-        <div className="voz-orbe__onda voz-orbe__onda--b" />
-        {videoSrc ? <video ref={videoRef} className="voz-orbe__video" src={videoSrc} autoPlay muted playsInline tabIndex={-1} /> : null}
-      </div>
-      <div className="voz-orbe__anillo" aria-hidden />
+      {/* El anillo dice de quién es el turno sin depender solo del movimiento. */}
+      <span aria-hidden="true" className={`absolute -inset-2 rounded-full border-2 ${modo === "error" ? "border-destructive" : modo === "hablando" ? "border-primary" : modo === "escuchando" ? "border-dashed border-primary" : "border-transparent"}`} />
+      <span aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-full bg-card shadow-[0_18px_40px_-18px_hsl(var(--primary)/0.55)] motion-safe:[transform:scale(calc(1+var(--vol)*0.12))]">
+        <img src={`${BASE}.webp`} width={480} height={480} alt="" draggable={false} className={capa} />
+        {mueve && !falla ? (
+          <video ref={videoRef} muted loop playsInline preload="auto" tabIndex={-1} className={`${capa} transition-opacity duration-300 ${corre ? "opacity-100" : "opacity-0"}`} onError={() => setFalla(true)}>
+            <source src={`${BASE}.webm`} type="video/webm" />
+            <source src={`${BASE}.mp4`} type="video/mp4" />
+          </video>
+        ) : null}
+      </span>
     </div>
   );
 }

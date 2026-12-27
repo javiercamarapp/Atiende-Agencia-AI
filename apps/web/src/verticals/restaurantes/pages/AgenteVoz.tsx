@@ -3,18 +3,18 @@
 // sin filtros de acento ni gráficas fantasma) y con el motor elegido: Gemini Live,
 // 30 voces predefinidas, sin clonación.
 //
-// Pestañas: Resumen, Voz, Conocimiento, Comportamiento, Mensaje inicial,
-// Herramientas y Conversaciones (nueva). La config y las conversaciones vienen de
+// Cuatro pestañas: Resumen, Voz y saludo, Qué sabe y qué hace, y Llamadas. La config y las conversaciones vienen de
 // endpoints de la API propia que construye otra tarea (lib/voz-client.ts): si
 // responden 404/503 la pantalla lo dice, nunca inventa datos. La vista previa es una
 // llamada REAL de prueba con Gemini Live por token efímero (voz/adaptador-gemini-live.ts);
 // sin credencial en el servidor dice "no disponible: falta GEMINI_API_KEY" en vez de simular.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { BookOpen, CheckCircle2, Circle, Lock, PlayCircle } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, useT } from "@atiende/ui";
+import { BookOpen, CheckCircle2, Circle, PlayCircle } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, cn, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import { VozNoDisponibleError, crearSesionPreviewVoz, ejecutarHerramientaPreviewVoz, fetchConversacionesVoz, fetchConversacionVoz, fetchSaludVoz, fetchVozConfig, updateVozConfig } from "../lib/voz-client.ts";
 import { pedidoSimuladoDe } from "../lib/voz-client.ts";
 import type { ConversacionVoz, PedidoSimulado, VozConfig, VozConfigInput } from "../lib/voz-client.ts";
@@ -31,27 +31,27 @@ import { formatoCostoUsd, formatoDuracion } from "../voz/formato-voz.ts";
 import { PestanaConversaciones } from "../voz/PestanaConversaciones.tsx";
 import { ResumenKpisVoz } from "../voz/ResumenKpisVoz.tsx";
 import { PestanaIndicadores } from "../voz/PestanaIndicadores.tsx";
-import { GloboLlamada } from "../voz/GloboLlamada.tsx";
+import { SecretoLlamadas } from "../voz/SecretoLlamadas.tsx";
 import { SelectorVoz } from "../voz/SelectorVoz.tsx";
 import { ConocimientoNegocio } from "../components/ConocimientoNegocio.tsx";
 import type { MuestraAudio } from "../voz/SelectorVoz.tsx";
 import { useSesionVoz } from "../../../lib/voz/useSesionVoz.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
-type PestanaId = "resumen" | "voz" | "conocimiento" | "comportamiento" | "mensaje" | "herramientas" | "conversaciones" | "indicadores";
+type PestanaId = "resumen" | "voz" | "conocimiento" | "conversaciones";
 
 const PESTANAS: readonly { readonly id: PestanaId; readonly clave: Clave }[] = [
   { id: "resumen", clave: "restaurantes.agenteVoz.pestana.resumen" },
   { id: "voz", clave: "restaurantes.agenteVoz.pestana.voz" },
   { id: "conocimiento", clave: "restaurantes.agenteVoz.pestana.conocimiento" },
-  { id: "comportamiento", clave: "restaurantes.agenteVoz.pestana.comportamiento" },
-  { id: "mensaje", clave: "restaurantes.agenteVoz.pestana.mensaje" },
-  { id: "herramientas", clave: "restaurantes.agenteVoz.pestana.herramientas" },
   { id: "conversaciones", clave: "restaurantes.agenteVoz.pestana.conversaciones" },
-  { id: "indicadores", clave: "restaurantes.agenteVoz.pestana.indicadores" },
 ];
 
-const PESTANAS_EDITABLES: ReadonlySet<PestanaId> = new Set(["voz", "comportamiento", "mensaje"]);
+/** Lo que falta por configurar vive en «Voz y saludo»: cada pendiente lleva a su campo. */
+type Seccion = "voz" | "comportamiento" | "mensaje";
+const CAMPO_DE: Readonly<Record<Seccion, string>> = { voz: "voz-habilitado", comportamiento: "voz-prompt", mensaje: "voz-mensaje-inicial" };
+
+const PESTANAS_EDITABLES: ReadonlySet<PestanaId> = new Set(["voz"]);
 
 const BORRADOR_VACIO: VozConfigInput = { vozId: null, promptSistema: "", mensajeInicial: "", mensajeInicialInterrumpible: true, habilitado: false };
 
@@ -84,7 +84,7 @@ export function AgenteVozPage(props: AgenteVozPageProps) {
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.agenteVoz.titulo")} />
-      <EstadoVacio icon={Lock} titulo={t("restaurantes.agenteVoz.sinAcceso")} mensaje={t("restaurantes.agenteVoz.soloGestion")} />
+      <SinPermiso titulo={t("restaurantes.agenteVoz.sinAcceso")} mensaje={t("restaurantes.agenteVoz.soloGestion")} />
     </PageContainer>
   );
 }
@@ -112,11 +112,11 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
     document.body.appendChild(marco);
     return () => marco.remove();
   }, [marco]);
-  // «Vista previa» vive en la barra superior de la página (escritorio), como en el original; en móvil (sin esa barra) queda el botón del encabezado de la página.
-  const botonVistaPrevia = (
-    <Button type="button" variant="outline" size="sm" onClick={() => setVistaPrevia(true)}>
+  // La única entrada a la llamada de prueba.
+  const botonProbar = (
+    <Button type="button" className="max-md:h-11" data-testid="probar-llamada" onClick={() => setVistaPrevia(true)}>
       <PlayCircle aria-hidden="true" />
-      {t("restaurantes.agenteVoz.vistaPrevia")}
+      {t("restaurantes.agenteVoz.probar")}
     </Button>
   );
 
@@ -193,16 +193,28 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
     document.getElementById(`pestana-${siguiente.id}`)?.focus();
   }
 
+  const destino = useRef<Seccion | null>(null);
+  const irASeccion = useCallback((seccion: Seccion) => {
+    destino.current = seccion;
+    setPestana("voz");
+  }, []);
+  useEffect(() => {
+    if (pestana !== "voz" || !destino.current) return;
+    const campo = document.getElementById(CAMPO_DE[destino.current]);
+    destino.current = null;
+    campo?.focus({ preventScroll: true });
+    campo?.scrollIntoView?.({ block: "center" });
+  }, [pestana]);
+
   const ejecuciones = useMemo(() => contarEjecuciones(conversaciones.estado === "listo" ? conversaciones.datos : null), [conversaciones]);
 
   return (
     <div className="relative min-h-[620px] h-full">
       <PageContainer padding="none" className="pb-24">
-        {/* «Vista previa» arriba a la derecha de la página, como en el original (píldora compacta con PlayCircle); en escritorio vive en la barra. */}
         <PageHeader
           titulo={t("restaurantes.agenteVoz.titulo")}
           descripcion={t("restaurantes.agenteVoz.subtitulo")}
-          acciones={botonVistaPrevia}
+          acciones={botonProbar}
         />
 
         <div role="tablist" aria-label={t("restaurantes.agenteVoz.secciones")} onKeyDown={alTeclearPestanas} className="tabs tabs-linea">
@@ -231,10 +243,10 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
         ) : null}
         {config.estado === "error" ? <EstadoError mensaje={config.mensaje} onReintentar={reintentar} /> : null}
 
-        <div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`}>
+        <div role="tabpanel" className="stack" id={`panel-${pestana}`} aria-labelledby={`pestana-${pestana}`}>
           {config.estado === "cargando" && PESTANAS_EDITABLES.has(pestana) ? <EstadoCargando etiqueta={t("restaurantes.agenteVoz.cargandoConfig")} /> : null}
 
-          {pestana === "resumen" ? <Resumen onIr={setPestana} config={config} borrador={guardado} conversaciones={conversaciones} onVistaPrevia={() => setVistaPrevia(true)} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} /> : null}
+          {pestana === "resumen" ? <Resumen onIr={irASeccion} config={config} borrador={guardado} conversaciones={conversaciones} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} nombreSucursal={nombreSucursal ?? t("restaurantes.agenteVoz.secreto.estaSucursal")} /> : null}
 
           {pestana === "voz" && config.estado !== "cargando" ? (
             <div className="card space-y-3 p-[18px]">
@@ -271,42 +283,7 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
             </div>
           ) : null}
 
-          {pestana === "conocimiento" ? (
-            <div className="space-y-4">
-              {role === "owner" || role === "admin" ? (
-                <ConocimientoNegocio apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} canal="voz" />
-              ) : (
-                <p role="note" data-testid="aviso-conocimiento" className="nota">
-                  {t("restaurantes.agenteVoz.avisoConocimiento")}
-                </p>
-              )}
-              <div>
-                <p className="mb-1.5 text-ui font-semibold text-foreground flex items-center gap-1.5">
-                  <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-                  {t("restaurantes.agenteVoz.datosEnVivo")}
-                </p>
-                <p className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.datosEnVivo.nota")}</p>
-              </div>
-            </div>
-          ) : null}
-
-          {pestana === "comportamiento" && config.estado !== "cargando" ? (
-            <div className="card space-y-3 p-[18px]">
-              <label htmlFor="voz-prompt" className="block mb-1.5 text-ui font-semibold text-foreground">
-                {t("restaurantes.agenteVoz.comportamiento")}
-              </label>
-              <Textarea
-                id="voz-prompt"
-                value={borrador.promptSistema}
-                onChange={(e) => setBorrador({ ...borrador, promptSistema: e.target.value })}
-                rows={14}
-                placeholder={t("restaurantes.agenteVoz.comportamiento.placeholder")}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.agenteVoz.comportamiento.nota")}</p>
-            </div>
-          ) : null}
-
-          {pestana === "mensaje" && config.estado !== "cargando" ? (
+          {pestana === "voz" && config.estado !== "cargando" ? (
             <div className="card space-y-3 p-[18px]">
               <div role="note" data-testid="aviso-asistente-virtual" className="nota">
                 <strong>{t("restaurantes.agenteVoz.transparencia")}</strong> {t("restaurantes.agenteVoz.transparencia.texto")}
@@ -343,8 +320,44 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
             </div>
           ) : null}
 
-          {pestana === "herramientas" ? (
-            <div className="space-y-3">
+          {pestana === "voz" && config.estado !== "cargando" ? (
+            <div className="card space-y-3 p-[18px]">
+              <label htmlFor="voz-prompt" className="block mb-1.5 text-ui font-semibold text-foreground">
+                {t("restaurantes.agenteVoz.comportamiento")}
+              </label>
+              <Textarea
+                id="voz-prompt"
+                value={borrador.promptSistema}
+                onChange={(e) => setBorrador({ ...borrador, promptSistema: e.target.value })}
+                rows={8}
+                placeholder={t("restaurantes.agenteVoz.comportamiento.placeholder")}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.agenteVoz.comportamiento.nota")}</p>
+            </div>
+          ) : null}
+
+          {pestana === "conocimiento" ? (
+            <div className="space-y-4">
+              {role === "owner" || role === "admin" ? (
+                <ConocimientoNegocio apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} canal="voz" />
+              ) : (
+                <p role="note" data-testid="aviso-conocimiento" className="nota">
+                  {t("restaurantes.agenteVoz.avisoConocimiento")}
+                </p>
+              )}
+              <div>
+                <p className="mb-1.5 text-ui font-semibold text-foreground flex items-center gap-1.5">
+                  <BookOpen className="h-4 w-4" strokeWidth={1.75} />
+                  {t("restaurantes.agenteVoz.datosEnVivo")}
+                </p>
+                <p className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.datosEnVivo.nota")}</p>
+              </div>
+            </div>
+          ) : null}
+
+          {pestana === "conocimiento" ? (
+            <section className="space-y-3" aria-labelledby="voz-herramientas">
+              <h2 id="voz-herramientas" className="sec-t">{t("restaurantes.agenteVoz.herramientas.titulo")}</h2>
               <p className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.herramientas.nota")}</p>
               <ul className="card filas">
                 {HERRAMIENTAS_AGENTE.map((h) => (
@@ -373,17 +386,17 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
                   {ejecuciones.motivo}
                 </p>
               ) : null}
-            </div>
+            </section>
           ) : null}
 
           {pestana === "conversaciones" ? <PestanaConversaciones conversaciones={conversaciones} onReintentar={reintentar} cargarDetalle={(id) => fetchConversacionVoz(fetch, apiBaseUrl, token, propertyId, id)} /> : null}
 
           {/* R-13: se monta solo al abrir la pestaña (carga KPI, evalúa alertas del día y lee umbrales). */}
-          {pestana === "indicadores" ? <PestanaIndicadores apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} /> : null}
+          {pestana === "conversaciones" ? <PestanaIndicadores apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} /> : null}
         </div>
 
         {PESTANAS_EDITABLES.has(pestana) && config.estado !== "cargando" ? (
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+          <div className={cn("card flex flex-wrap items-center gap-3 px-[18px] py-3", sucio && "sticky bottom-4 z-10 max-[860px]:bottom-24")}>
             <Button type="button" onClick={() => void guardar()} disabled={!servicioListo || !sucio || borrador.vozId === null} loading={guardando}>
               {t("restaurantes.agenteVoz.guardar")}
             </Button>
@@ -403,8 +416,6 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
         ) : null}
       </PageContainer>
 
-      {vistaPrevia || !(role === "owner" || role === "admin") ? null : <GloboLlamada onAbrir={() => setVistaPrevia(true)} />}
-
       {vistaPrevia ? (
         <VistaPreviaVoz apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} nombreSucursal={nombreSucursal ?? t("restaurantes.agenteVoz.llamadaPrueba")} vozId={guardado.vozId} servicioListo={servicioListo} entorno={entornoVoz ?? entornoNavegador} portalEn={marco} onCerrar={() => setVistaPrevia(false)} />
       ) : null}
@@ -412,11 +423,11 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
   );
 }
 
-function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBaseUrl, token, propertyId, role }: { onIr: (p: PestanaId) => void; config: Carga<VozConfig | null>; borrador: VozConfigInput; conversaciones: Carga<readonly ConversacionVoz[]>; onVistaPrevia: () => void; apiBaseUrl: string; token: string; propertyId: string; role: string }) {
+function Resumen({ onIr, config, borrador, conversaciones, apiBaseUrl, token, propertyId, role, nombreSucursal }: { onIr: (s: Seccion) => void; config: Carga<VozConfig | null>; borrador: VozConfigInput; conversaciones: Carga<readonly ConversacionVoz[]>; apiBaseUrl: string; token: string; propertyId: string; role: string; nombreSucursal: string }) {
   const t = useT(restaurantesAgenteVoz);
   const voz = buscarVoz(borrador.vozId);
   const tieneMensaje = borrador.mensajeInicial.trim() !== "";
-  const pasos: readonly { readonly ok: boolean; readonly texto: string; readonly accion: string; readonly pestana: PestanaId }[] = [
+  const pasos: readonly { readonly ok: boolean; readonly texto: string; readonly accion: string; readonly pestana: Seccion }[] = [
     { ok: voz !== undefined, texto: t("restaurantes.agenteVoz.paso.voz"), accion: t("restaurantes.agenteVoz.paso.voz.accion"), pestana: "voz" },
     { ok: borrador.promptSistema.trim() !== "", texto: t("restaurantes.agenteVoz.paso.comportamiento"), accion: t("restaurantes.agenteVoz.paso.comportamiento.accion"), pestana: "comportamiento" },
     { ok: tieneMensaje && mencionaAsistenteVirtual(borrador.mensajeInicial), texto: t("restaurantes.agenteVoz.paso.mensaje"), accion: t("restaurantes.agenteVoz.paso.mensaje.accion"), pestana: "mensaje" },
@@ -436,9 +447,6 @@ function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBas
           <p className="m-0 min-w-0 flex-1 text-base font-semibold text-foreground">
             {t(borrador.habilitado ? "restaurantes.agenteVoz.lista" : "restaurantes.agenteVoz.listaApagada")} · {nombreVoz}
           </p>
-          <Button type="button" variant="outline" onClick={onVistaPrevia}>
-            {t("restaurantes.agenteVoz.abrirPrueba")}
-          </Button>
           {borrador.habilitado ? null : (
             <Button type="button" onClick={() => onIr("voz")}>
               {t("restaurantes.agenteVoz.encender")}
@@ -467,16 +475,13 @@ function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBas
                     {p.pestana === "voz" && voz ? ` · ${nombreVoz}` : ""}
                   </span>
                   {p.ok || config.estado !== "listo" ? null : (
-                    <Button type="button" size="sm" variant={p === siguiente ? "default" : "outline"} onClick={() => onIr(p.pestana)}>
+                    <Button type="button" size="sm" className="max-md:h-11" variant={p === siguiente ? "default" : "outline"} onClick={() => onIr(p.pestana)}>
                       {p.accion}
                     </Button>
                   )}
                 </li>
               ))}
             </ul>
-            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onVistaPrevia}>
-              {t("restaurantes.agenteVoz.abrirPrueba")}
-            </Button>
           </CardContent>
         </Card>
       )}
@@ -494,6 +499,7 @@ function Resumen({ onIr, config, borrador, conversaciones, onVistaPrevia, apiBas
           {conversaciones.estado === "listo" && conversaciones.datos.length > 0 ? <ResumenLlamadas lista={conversaciones.datos} /> : null}
         </CardContent>
       </Card>
+      <SecretoLlamadas apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} nombreSucursal={nombreSucursal} />
     </div>
   );
 }
@@ -596,19 +602,13 @@ function VistaPreviaVoz({ apiBaseUrl, token, propertyId, nombreSucursal, vozId, 
       : estadoMotivo.tipo === "detalle"
         ? t("restaurantes.agenteVoz.vp.noDisponible", { detalle: estadoMotivo.detalle })
         : t(estadoMotivo.tipo === "comprobando" ? "restaurantes.agenteVoz.vp.comprobando" : estadoMotivo.tipo === "no_activo" ? "restaurantes.agenteVoz.vp.noActivo" : "restaurantes.agenteVoz.vp.errorSalud");
-  // Chip como en el original: «Vista previa» en reposo y «● Llamada en curso» mientras dura la llamada (escuchando, pensando o hablando).
-  const enCurso = t("restaurantes.agenteVoz.chip.enCurso");
-  const etiquetasChip = useMemo(() => ({ escuchando: enCurso, pensando: enCurso, hablando: enCurso }), [enCurso]);
   return (
     <VistaPreviaLlamada
       controller={controller}
       nombreAgente={t("restaurantes.agenteVoz.titulo")}
       nombreSucursal={nombreSucursal}
       onCerrar={onCerrar}
-      videoSrc={`${import.meta.env.BASE_URL}media/orbe-agente.mp4`}
-      videoSiempre
       portalEn={portalEn}
-      etiquetasChip={etiquetasChip}
       {...(motivo ? { motivoNoDisponible: motivo } : {})}
       pie={
         <>

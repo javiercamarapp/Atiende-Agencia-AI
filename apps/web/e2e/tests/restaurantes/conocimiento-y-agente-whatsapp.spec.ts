@@ -7,7 +7,6 @@ import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
-const SIN_FOCO = { verificarFoco: false } as const;
 
 test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @recorrido", () => {
   test.beforeEach(async ({ iniciarSesion }) => {
@@ -32,7 +31,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
 
     // La misma entrada aparece en la pestana Conocimiento del agente de voz (una sola fuente para voz y WhatsApp).
     await ir(page, "/agente-voz");
-    await page.getByRole("tab", { name: "Conocimiento" }).click();
+    await page.getByRole("tab", { name: "Qué sabe y qué hace" }).click();
     await expect(page.getByTestId("conocimiento-negocio").getByText("Estacionamiento").first()).toBeVisible();
     await expect(page.getByTestId("conocimiento-negocio").getByText("Hay estacionamiento gratuito")).toBeVisible();
     await expect(page.getByText("Las notas de conocimiento libres todavía no se guardan")).toHaveCount(0);
@@ -60,7 +59,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
     const casilla = main(page).getByLabel("El agente contesta los mensajes de WhatsApp de esta sucursal");
     await expect(casilla).toBeChecked();
 
-    await afirmarCancelarNoEscribe(page, mock, casilla, { nombre: /Apagar el agente de WhatsApp de esta sucursal/, botonCancelar: "Volver", ...SIN_FOCO });
+    await afirmarCancelarNoEscribe(page, mock, casilla, { nombre: /Apagar el agente de WhatsApp de esta sucursal/, botonCancelar: "Volver" });
     await expect(casilla).toBeChecked();
 
     await casilla.click();
@@ -74,7 +73,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
 
   test("Agente de voz > Mensaje inicial: la casilla del saludo no interrumpible se guarda en el PUT de la config", async ({ page, mock, vigilante }) => {
     await ir(page, "/agente-voz");
-    await page.getByRole("tab", { name: "Mensaje inicial" }).click();
+    await page.getByRole("tab", { name: "Voz y saludo" }).click();
     const casilla = page.getByLabel("Quien llama puede interrumpir el primer mensaje");
     await expect(casilla).toBeChecked();
     await casilla.uncheck();
@@ -89,7 +88,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
     await iniciarSesion("restaurantes", "staff");
     await ir(page, "/agente-voz");
     await expect(main(page).getByText("Solo para dueño o administrador")).toBeVisible();
-    await expect(main(page).getByRole("tab", { name: "Conocimiento" })).toHaveCount(0);
+    await expect(main(page).getByRole("tab", { name: "Qué sabe y qué hace" })).toHaveCount(0);
     await expect(page.getByTestId("conocimiento-negocio")).toHaveCount(0);
     vigilante.verificar();
   });

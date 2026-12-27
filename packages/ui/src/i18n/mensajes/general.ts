@@ -63,4 +63,7 @@ export const general = {
   "general.datos.linea": "Fuentes con datos: {con} de {total}, hasta el {fecha}",
   "general.kpi.sinComparable": "Sin periodo comparable",
   "general.fila.pedidos": "{n} pedidos",
+  "general.fila.ver": "Ver las estadísticas de {nombre}",
+  "general.fila.antes": "Periodo anterior: {monto}",
+  "general.comparativo.marca": "La raya marca el periodo anterior",
 } as const satisfies ModuloEs;

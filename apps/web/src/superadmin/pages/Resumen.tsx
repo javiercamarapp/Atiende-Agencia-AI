@@ -7,7 +7,7 @@
 // redactó la narrativa a partir de esos números ya calculados).
 import { useEffect, useState } from "react";
 import { Mail, RefreshCw, Sparkles } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Rejilla, StatusBadge, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Rejilla, StatusBadge, formatMoney, localeActivo, statusTone, traductorActivo, useT, conPct } from "@atiende/ui";
 import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
@@ -70,7 +70,7 @@ function moneda(microUsd: number | null): string {
 }
 
 function porcentaje(p: number | null): string {
-  return p === null ? tr("superadmin.comun.noDisponible") : `${p.toFixed(1)} %`;
+  return p === null ? tr("superadmin.comun.noDisponible") : conPct(p.toFixed(1));
 }
 
 function fechaLegible(iso: string): string {

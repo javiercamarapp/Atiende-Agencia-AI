@@ -7393,158 +7393,158 @@
     {
      "source": "voice",
      "hora": 0,
-     "pedidos": 715,
-     "netaCentavos": 20068770
+     "pedidos": 47,
+     "netaCentavos": 1426400
     },
     {
      "source": "voice",
      "hora": 12,
-     "pedidos": 753,
-     "netaCentavos": 21621415
+     "pedidos": 43,
+     "netaCentavos": 1160435
     },
     {
      "source": "voice",
      "hora": 13,
-     "pedidos": 1115,
-     "netaCentavos": 31365560
+     "pedidos": 66,
+     "netaCentavos": 1945690
     },
     {
      "source": "voice",
      "hora": 14,
-     "pedidos": 994,
-     "netaCentavos": 28413160
+     "pedidos": 64,
+     "netaCentavos": 1871200
     },
     {
      "source": "voice",
      "hora": 15,
-     "pedidos": 1023,
-     "netaCentavos": 28749750
+     "pedidos": 56,
+     "netaCentavos": 1445140
     },
     {
      "source": "voice",
      "hora": 16,
-     "pedidos": 321,
-     "netaCentavos": 9375360
+     "pedidos": 21,
+     "netaCentavos": 667800
     },
     {
      "source": "voice",
      "hora": 17,
-     "pedidos": 743,
-     "netaCentavos": 20443320
+     "pedidos": 56,
+     "netaCentavos": 1696000
     },
     {
      "source": "voice",
      "hora": 18,
-     "pedidos": 1037,
-     "netaCentavos": 29612275
+     "pedidos": 66,
+     "netaCentavos": 1806320
     },
     {
      "source": "voice",
      "hora": 19,
-     "pedidos": 1057,
-     "netaCentavos": 30376125
+     "pedidos": 73,
+     "netaCentavos": 2051910
     },
     {
      "source": "voice",
      "hora": 20,
-     "pedidos": 1064,
-     "netaCentavos": 30294140
+     "pedidos": 80,
+     "netaCentavos": 2213960
     },
     {
      "source": "voice",
      "hora": 21,
-     "pedidos": 1050,
-     "netaCentavos": 29329125
+     "pedidos": 52,
+     "netaCentavos": 1358165
     },
     {
      "source": "voice",
      "hora": 22,
-     "pedidos": 1020,
-     "netaCentavos": 29657670
+     "pedidos": 51,
+     "netaCentavos": 1521700
     },
     {
      "source": "voice",
      "hora": 23,
-     "pedidos": 734,
-     "netaCentavos": 21055025
+     "pedidos": 40,
+     "netaCentavos": 1062980
     },
     {
      "source": "whatsapp",
      "hora": 0,
-     "pedidos": 152,
-     "netaCentavos": 4266575
+     "pedidos": 8,
+     "netaCentavos": 258000
     },
     {
      "source": "whatsapp",
      "hora": 12,
-     "pedidos": 156,
-     "netaCentavos": 4352830
+     "pedidos": 9,
+     "netaCentavos": 242200
     },
     {
      "source": "whatsapp",
      "hora": 13,
-     "pedidos": 228,
-     "netaCentavos": 6575590
+     "pedidos": 14,
+     "netaCentavos": 498300
     },
     {
      "source": "whatsapp",
      "hora": 14,
-     "pedidos": 213,
-     "netaCentavos": 6441200
+     "pedidos": 11,
+     "netaCentavos": 292800
     },
     {
      "source": "whatsapp",
      "hora": 15,
-     "pedidos": 239,
-     "netaCentavos": 6691260
+     "pedidos": 18,
+     "netaCentavos": 503200
     },
     {
      "source": "whatsapp",
      "hora": 16,
-     "pedidos": 64,
-     "netaCentavos": 1870820
+     "pedidos": 1,
+     "netaCentavos": 18600
     },
     {
      "source": "whatsapp",
      "hora": 17,
-     "pedidos": 148,
-     "netaCentavos": 4402320
+     "pedidos": 9,
+     "netaCentavos": 325700
     },
     {
      "source": "whatsapp",
      "hora": 18,
-     "pedidos": 211,
-     "netaCentavos": 6162985
+     "pedidos": 7,
+     "netaCentavos": 173000
     },
     {
      "source": "whatsapp",
      "hora": 19,
-     "pedidos": 253,
-     "netaCentavos": 7457030
+     "pedidos": 14,
+     "netaCentavos": 391100
     },
     {
      "source": "whatsapp",
      "hora": 20,
-     "pedidos": 233,
-     "netaCentavos": 6595160
+     "pedidos": 8,
+     "netaCentavos": 182880
     },
     {
      "source": "whatsapp",
      "hora": 21,
-     "pedidos": 246,
-     "netaCentavos": 7035215
+     "pedidos": 8,
+     "netaCentavos": 251200
     },
     {
      "source": "whatsapp",
      "hora": 22,
-     "pedidos": 209,
-     "netaCentavos": 5950325
+     "pedidos": 8,
+     "netaCentavos": 247100
     },
     {
      "source": "whatsapp",
      "hora": 23,
-     "pedidos": 149,
-     "netaCentavos": 4161035
+     "pedidos": 7,
+     "netaCentavos": 206800
     }
    ],
    "diasEntrePedidos": {
@@ -7792,158 +7792,146 @@
     {
      "source": "voice",
      "hora": 0,
-     "pedidos": 174,
-     "netaCentavos": 4968320
+     "pedidos": 15,
+     "netaCentavos": 447600
     },
     {
      "source": "voice",
      "hora": 12,
-     "pedidos": 188,
-     "netaCentavos": 5327470
+     "pedidos": 11,
+     "netaCentavos": 279400
     },
     {
      "source": "voice",
      "hora": 13,
-     "pedidos": 279,
-     "netaCentavos": 8090775
+     "pedidos": 13,
+     "netaCentavos": 491000
     },
     {
      "source": "voice",
      "hora": 14,
-     "pedidos": 234,
-     "netaCentavos": 6667680
+     "pedidos": 16,
+     "netaCentavos": 512000
     },
     {
      "source": "voice",
      "hora": 15,
-     "pedidos": 226,
-     "netaCentavos": 6609370
+     "pedidos": 13,
+     "netaCentavos": 365400
     },
     {
      "source": "voice",
      "hora": 16,
-     "pedidos": 80,
-     "netaCentavos": 2245670
+     "pedidos": 4,
+     "netaCentavos": 109900
     },
     {
      "source": "voice",
      "hora": 17,
-     "pedidos": 195,
-     "netaCentavos": 5356090
+     "pedidos": 11,
+     "netaCentavos": 333300
     },
     {
      "source": "voice",
      "hora": 18,
-     "pedidos": 256,
-     "netaCentavos": 7473510
+     "pedidos": 18,
+     "netaCentavos": 467900
     },
     {
      "source": "voice",
      "hora": 19,
-     "pedidos": 261,
-     "netaCentavos": 7469005
+     "pedidos": 17,
+     "netaCentavos": 469000
     },
     {
      "source": "voice",
      "hora": 20,
-     "pedidos": 273,
-     "netaCentavos": 7911490
+     "pedidos": 14,
+     "netaCentavos": 383760
     },
     {
      "source": "voice",
      "hora": 21,
-     "pedidos": 278,
-     "netaCentavos": 7892630
+     "pedidos": 14,
+     "netaCentavos": 408100
     },
     {
      "source": "voice",
      "hora": 22,
-     "pedidos": 265,
-     "netaCentavos": 7486520
+     "pedidos": 11,
+     "netaCentavos": 338100
     },
     {
      "source": "voice",
      "hora": 23,
-     "pedidos": 180,
-     "netaCentavos": 5134300
+     "pedidos": 11,
+     "netaCentavos": 333700
     },
     {
      "source": "whatsapp",
      "hora": 0,
-     "pedidos": 38,
-     "netaCentavos": 1060390
+     "pedidos": 2,
+     "netaCentavos": 49800
     },
     {
      "source": "whatsapp",
      "hora": 12,
-     "pedidos": 43,
-     "netaCentavos": 1128400
+     "pedidos": 2,
+     "netaCentavos": 39600
     },
     {
      "source": "whatsapp",
      "hora": 13,
-     "pedidos": 53,
-     "netaCentavos": 1576590
+     "pedidos": 1,
+     "netaCentavos": 22800
     },
     {
      "source": "whatsapp",
      "hora": 14,
-     "pedidos": 48,
-     "netaCentavos": 1383100
+     "pedidos": 2,
+     "netaCentavos": 50000
     },
     {
      "source": "whatsapp",
      "hora": 15,
-     "pedidos": 59,
-     "netaCentavos": 1628310
-    },
-    {
-     "source": "whatsapp",
-     "hora": 16,
-     "pedidos": 15,
-     "netaCentavos": 438960
+     "pedidos": 4,
+     "netaCentavos": 121200
     },
     {
      "source": "whatsapp",
      "hora": 17,
-     "pedidos": 50,
-     "netaCentavos": 1554200
+     "pedidos": 5,
+     "netaCentavos": 165600
     },
     {
      "source": "whatsapp",
      "hora": 18,
-     "pedidos": 58,
-     "netaCentavos": 1646200
+     "pedidos": 3,
+     "netaCentavos": 72100
     },
     {
      "source": "whatsapp",
      "hora": 19,
-     "pedidos": 70,
-     "netaCentavos": 2036920
+     "pedidos": 5,
+     "netaCentavos": 137400
     },
     {
      "source": "whatsapp",
      "hora": 20,
-     "pedidos": 49,
-     "netaCentavos": 1361300
+     "pedidos": 2,
+     "netaCentavos": 35400
     },
     {
      "source": "whatsapp",
      "hora": 21,
-     "pedidos": 62,
-     "netaCentavos": 1960135
+     "pedidos": 6,
+     "netaCentavos": 183800
     },
     {
      "source": "whatsapp",
      "hora": 22,
-     "pedidos": 54,
-     "netaCentavos": 1548005
-    },
-    {
-     "source": "whatsapp",
-     "hora": 23,
-     "pedidos": 32,
-     "netaCentavos": 982660
+     "pedidos": 3,
+     "netaCentavos": 147500
     }
    ],
    "diasEntrePedidos": {

@@ -58,7 +58,6 @@ export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
   "restaurantes.reglas.puente.errorDatos": "Enter the start date, end date and at least one shift, or check “Closed all day”.",
   "restaurantes.reglas.puente.faltaCierre": "Shift {n} is missing its closing time.",
   "restaurantes.reglas.puente.faltaApertura": "Shift {n} is missing its opening time.",
-  "restaurantes.reglas.puente.errorFechas": "The end date cannot be before the start date.",
   "restaurantes.reglas.puente.cierreGuardado": "Closure saved.",
   "restaurantes.reglas.puente.guardado": "Special schedule saved.",
   "restaurantes.reglas.puente.errorGuardar": "Couldn't save the special schedule.",
@@ -96,8 +95,6 @@ export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
   "restaurantes.reglas.cerradoTodoElDia": "Closed all day",
   "restaurantes.reglas.horarioY": " and ",
   "restaurantes.reglas.quitar": "Remove",
-  "restaurantes.reglas.desde": "From",
-  "restaurantes.reglas.hasta": "To",
   "restaurantes.reglas.turnoN": "Shift {n} (opens / closes)",
   "restaurantes.reglas.cierreTurno": "Closing time for shift {n}",
   "restaurantes.reglas.motivo": "Reason (optional)",
@@ -159,4 +156,5 @@ export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
   "restaurantes.reglas.envio.sinCobertura": "No delivery",
   "restaurantes.reglas.envio.sinRecargo": "No surcharge",
   "restaurantes.reglas.minimosTitulo": "Minimum order and tip",
+  "restaurantes.reglas.fechas": "Dates",
 };

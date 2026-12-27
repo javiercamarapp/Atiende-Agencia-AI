@@ -41,6 +41,8 @@ export interface UseVerticalSessionOptions<B extends VerticalBranch> {
   readonly onRequireLogin: (motivo?: "vencida") => void;
   /** Rol cuando la organizacion no aparece en la sesion. @default "staff" */
   readonly defaultRole?: string;
+  /** Pantalla actual. Al cambiar se releen la sesión guardada y las sucursales SIN quitar lo que se ve: el marco sigue montado entre pantallas. */
+  readonly ruta?: string;
 }
 
 /** `resolviendo`: leyendo la sesion persistida · `sin-sesion`: no hay sesion (ya se disparo onRequireLogin) · `cargando`: cargando sucursales ·
@@ -85,11 +87,13 @@ export type VerticalSessionPendiente = {
 
 export type VerticalSession<B extends VerticalBranch = VerticalBranch> = VerticalSessionListo<B> | VerticalSessionSinAcceso | VerticalSessionPendiente;
 
-export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseUrl, orgSlug, onRequireLogin, defaultRole = "staff" }: UseVerticalSessionOptions<B>): VerticalSession<B> {
+export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseUrl, orgSlug, onRequireLogin, defaultRole = "staff", ruta }: UseVerticalSessionOptions<B>): VerticalSession<B> {
   const [session, setSession] = useState<LoginSession | null | undefined>(undefined);
   const [branches, setBranches] = useState<readonly B[] | null>(null);
+  /** Lo último que devolvió el servidor (null = nada todavía). */
+  const cargadas = useRef<readonly B[] | null>(null);
   // `null` hasta que el staff elige: se inicializa con la sucursal persistida de ESTA organizacion para que
-  // sobreviva a que App.tsx monte una instancia nueva del shell al navegar a otra ruta del panel.
+  // sobreviva a una recarga y a un cambio de cuenta (cada cuenta monta su propio marco).
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(() => adapter.readPropertyId(window.localStorage, orgSlug));
   const [error, setError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -113,8 +117,8 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
     return () => {
       vivo = false;
     };
-    // Solo al abrir: cerrar sesión no la vuelve a pedir.
-  }, [adapter]);
+    // Al abrir y en cada pantalla (el token pudo renovarse, o la sesión cerrarse en otra pestaña). Cerrar sesión no la vuelve a pedir.
+  }, [adapter, ruta]);
 
   // fetchJson/sendJson de cada admin-client intentan un refresh ante un 401; si tambien falla disparan
   // SESSION_EXPIRED_EVENT en `window` (no son componentes React). Se filtra por vertical para no reaccionar
@@ -142,9 +146,15 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
     (async () => {
       try {
         const list = await adapter.fetchBranches(fetch, apiBaseUrl, session.token, orgSlug);
-        if (!cancelado) setBranches(list);
+        if (cancelado) return;
+        // Misma lista = misma referencia: releerla al cambiar de pantalla no repinta ni vuelve a consultar lo que depende de ella.
+        if (JSON.stringify(list) !== JSON.stringify(cargadas.current)) {
+          cargadas.current = list;
+          setBranches(list);
+        }
       } catch (err) {
-        if (!cancelado) setError(err instanceof Error ? err.message : "No se pudieron cargar las sucursales.");
+        // Con las sucursales a la vista, un fallo al releerlas no tira la pantalla: cada lectura de la página avisa lo suyo.
+        if (!cancelado && cargadas.current === null) setError(err instanceof Error ? err.message : "No se pudieron cargar las sucursales.");
       }
     })();
     return () => {
@@ -174,6 +184,7 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
 
   const reintentar = useCallback(() => {
     setError(null);
+    cargadas.current = null;
     setBranches(null);
     setIntento((n) => n + 1);
   }, []);

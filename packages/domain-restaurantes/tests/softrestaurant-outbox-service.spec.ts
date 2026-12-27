@@ -42,7 +42,7 @@ async function preparar(opciones: { codigos?: boolean; sucursal?: boolean; modo?
     resolverCodigos: mapa,
     resolverSucursal: crearResolverSucursalPos(opciones.sucursal === false ? {} : { [fx.propertyId]: "T2" }),
     ahora,
-    alertar,
+    abrirUnidad: async (fn) => fn({ store, alertar }),
     politica: { maxIntentos: 3, baseMs: 30_000, maxMs: 900_000, leaseMs: 120_000 },
   };
   return {
@@ -56,7 +56,7 @@ async function preparar(opciones: { codigos?: boolean; sucursal?: boolean; modo?
       reloj = new Date(reloj.getTime() + ms);
     },
     drenar: (limite = 10) =>
-      drenarComandas({ port, abrirUnidad: async (fn) => fn({ store, alertar }), resolverCodigos: mapa, politica: deps.politica, ahora }, limite),
+      drenarComandas({ port, abrirUnidad: async (fn) => fn({ store, alertar }), politica: deps.politica, ahora }, limite),
   };
 }
 
@@ -215,20 +215,23 @@ describe("encolarComandaParaPedido: modo activo", () => {
     expect(res({ propertyId: "x", nombre: "Sucursal T9" })).toBeNull();
   });
 
-  it("un adaptador que LANZA se trata como no_disponible (nunca revienta el pedido)", async () => {
+  it("un adaptador que LANZA no revienta el pedido: no se sabe si la comanda entro, asi que la revisa una persona", async () => {
     const t = await preparar();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const roto: SoftRestaurantPort = { ...t.port, nombre: "roto", esReal: false, crearComanda: async () => { throw new Error("socket hang up"); } } as unknown as SoftRestaurantPort;
     const r = await encolarComandaParaPedido({ ...t.deps, port: roto }, { order: t.order });
-    expect(r.fila).toMatchObject({ estado: "fallida", folio: null });
+    expect(r.fila).toMatchObject({ estado: "captura_manual", folio: null, ultimoError: "por_confirmar:fallo_del_adaptador" });
     expect(r.agente?.folio).toBeNull();
+    expect(t.alertar).toHaveBeenCalledTimes(1);
   });
 
-  it("un POS colgado se corta por timeout y la comanda queda fallida", async () => {
+  it("un POS colgado se deja de esperar y la comanda queda por confirmar: nunca se reenvia sola", async () => {
     const t = await preparar();
     const colgado = { ...t.port, crearComanda: () => new Promise<ComandaResultado>(() => undefined) } as unknown as SoftRestaurantPort;
     const r = await encolarComandaParaPedido({ ...t.deps, port: colgado, timeoutInlineMs: 15 }, { order: t.order });
-    expect(r.fila).toMatchObject({ estado: "fallida", ultimoError: "no_disponible:timeout" });
+    expect(r.fila).toMatchObject({ estado: "captura_manual", ultimoError: "por_confirmar:tiempo_agotado" });
+    t.avanzar(60 * 60_000);
+    expect((await t.drenar()).reclamadas).toBe(0);
   });
 
   it("reencolar el mismo pedido (reintento del agente) no duplica ni reenvia una comanda ya confirmada", async () => {
@@ -285,7 +288,7 @@ describe("drenarComandas", () => {
     expect(t.port.comandas).toHaveLength(0);
   });
 
-  it("aisla las unidades: una que lanza no impide procesar las demas", async () => {
+  it("aisla las unidades: una que no puede guardar no impide mandar las demas, y la suya no se reenvia", async () => {
     const t = await preparar({ modo: "sombra" });
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const otro = await createOrder(t.fx.repo, {
@@ -300,32 +303,38 @@ describe("drenarComandas", () => {
     });
     await encolarComandaParaPedido(t.deps, { order: t.order });
     await encolarComandaParaPedido(t.deps, { order: otro });
-    let unidad = 0;
+    let unidad = 0; // 1 = vencidas, 2 = reclamo, 3 = guardar el resultado de la primera
     const resumen = await drenarComandas(
       {
         port: t.port,
-        resolverCodigos: t.deps.resolverCodigos,
-        resolverSucursal: t.deps.resolverSucursal,
         politica: t.deps.politica,
         ahora: t.deps.ahora,
         abrirUnidad: async (fn) => {
           unidad += 1;
-          if (unidad === 2) throw new Error("unidad venenosa");
+          if (unidad === 3) throw new Error("unidad venenosa");
           return fn({ store: t.store });
         },
       },
       10,
     );
     expect(resumen).toMatchObject({ reclamadas: 2, confirmadas: 1, errores: 1 });
+    expect(t.port.llamadasCrear).toHaveLength(2);
+    t.avanzar(121_000);
+    expect(await t.drenar()).toMatchObject({ reclamadas: 0, capturaManual: 1 });
+    expect(t.port.llamadasCrear).toHaveLength(2);
   });
 
-  it("una fila `enviada` cuyo proceso murio se reclama otra vez al vencer el lease", async () => {
+  it("el proceso muere con la comanda en vuelo: al vencer pasa a revision humana con UNA alerta y no se reenvia", async () => {
     const t = await preparar({ modo: "sombra" });
     const r = await encolarComandaParaPedido(t.deps, { order: t.order });
     await t.store.reclamarPorId(r.fila!.id, T0, 120_000); // reclamada y "el proceso murio"
     expect((await t.drenar()).reclamadas).toBe(0);
     t.avanzar(121_000);
-    expect(await t.drenar()).toMatchObject({ reclamadas: 1, confirmadas: 1 });
+    expect(await t.drenar()).toMatchObject({ reclamadas: 0, capturaManual: 1 });
+    expect(t.store.fila(r.fila!.id)).toMatchObject({ estado: "captura_manual", ultimoError: "por_confirmar:sin_respuesta", folio: null });
+    expect(t.port.llamadasCrear).toHaveLength(0);
+    await t.drenar();
+    expect(t.alertar).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -334,7 +343,7 @@ describe("crearAlertaCapturaManual", () => {
     const t = await preparar();
     t.port.inyectarFalla("crearComanda", { tipo: "producto_inexistente" });
     const alertar = crearAlertaCapturaManual(t.fx.repo);
-    const r = await encolarComandaParaPedido({ ...t.deps, alertar }, { order: t.order });
+    const r = await encolarComandaParaPedido({ ...t.deps, abrirUnidad: async (fn) => fn({ store: t.store, alertar }) }, { order: t.order });
     const notas = await t.fx.repo.listStaffOrderNotifications(t.fx.organizationId, null, {});
     const n = notas.find((x) => x.orderId === t.order.id && x.eventType === "order.problema");
     expect(n?.message).toContain("captura manual requerida");

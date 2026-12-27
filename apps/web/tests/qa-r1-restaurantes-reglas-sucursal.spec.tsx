@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 import { SucursalesPage } from "../src/verticals/restaurantes/pages/Sucursales.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { elegirFechas } from "./test-utils/fechas.ts";
 
 let rendered: RenderedComponent | undefined;
 afterEach(() => {
@@ -133,17 +134,17 @@ describe("Reglas de pedido: errores y reintentos", () => {
 });
 
 describe("Reglas de pedido: puentes", () => {
-  it("botones-14: Hasta anterior a Desde no se manda y avisa", async () => {
+  it("botones-14: tocar primero el último día deja el rango en orden, y sin fechas no se manda nada", async () => {
     const calls: Call[] = [];
     stub(calls);
     await abrirReglas();
-    changeValue(q("#puente-desde-prop-1"), "2026-11-16");
-    changeValue(q("#puente-hasta-prop-1"), "2026-11-14");
     changeValue(q("#puente-turno-0-prop-1"), "12:00");
     changeValue(q('[aria-label="Cierre del turno 1"]'), "17:00");
     await pulsar("Agregar fecha");
     expect(escrituras(calls, "POST", "/config/puentes")).toHaveLength(0);
-    expect(texto()).toContain("La fecha final no puede ser anterior a la inicial");
+    await elegirFechas(q("#puente-fechas-prop-1")!, "2026-11-16", "2026-11-14");
+    await pulsar("Agregar fecha");
+    expect(escrituras(calls, "POST", "/config/puentes")[0]!.body).toMatchObject({ fechaDesde: "2026-11-14", fechaHasta: "2026-11-16" });
   });
 
   it("botones-15: Quitar puente pide confirmacion; Volver no borra", async () => {
@@ -160,8 +161,7 @@ describe("Reglas de pedido: puentes", () => {
     const calls: Call[] = [];
     stub(calls);
     await abrirReglas();
-    changeValue(q("#puente-desde-prop-1"), "2026-09-16");
-    changeValue(q("#puente-hasta-prop-1"), "2026-09-16");
+    await elegirFechas(q("#puente-fechas-prop-1")!, "2026-09-16", "2026-09-16");
     changeValue(q("#puente-motivo-prop-1"), "Feriado");
     const cerrado = [...rendered!.container.querySelectorAll('input[type="checkbox"]')].find((c) => c.closest("label")?.textContent?.includes("Cerrado todo el día")) as HTMLInputElement;
     click(cerrado);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componerCorreo, correoEnlaceAcceso, correoEnlaceRegistro, correoResumenPlataforma, describirDispositivo, renderCorreo, renderCorreoTexto, textoVigencia } from "../src/index.ts";
+import { componerCorreo, correoEnlaceAcceso, correoEnlaceRegistro, correoResumenPlataforma, describirDispositivo, logoParaCorreo, renderCorreo, renderCorreoTexto, textoVigencia } from "../src/index.ts";
 
 const base = { titulo: "Título", preheader: "Avance", parrafosHtml: ["Hola"], piePorQueLlego: "Porque sí." };
 
@@ -30,6 +30,32 @@ describe("marco de los correos", () => {
     const c = componerCorreo(`Hola\r\nBcc: otro@x.mx ${"a".repeat(400)}`, base);
     expect(c.asunto).not.toMatch(/[\r\n]/);
     expect(c.asunto.length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe("marca del restaurante, ticket y barras", () => {
+  it("con logo usable lo pone junto al nombre; un SVG, http o basura deja solo el nombre", () => {
+    const con = renderCorreo({ ...base, marca: { nombre: "Tacos <Ana>", logoUrl: "https://cdn.ejemplo.mx/logo.png" } });
+    expect(con).toContain(`src="https://cdn.ejemplo.mx/logo.png"`);
+    expect(con).toContain("Tacos &lt;Ana&gt;");
+    expect(con).not.toContain("atiende-logo.png");
+    for (const malo of ["https://cdn.ejemplo.mx/logo.svg", "http://cdn.ejemplo.mx/logo.png", `x" onerror="a()`, "", null]) {
+      expect(logoParaCorreo(malo)).toBeNull();
+      expect(renderCorreo({ ...base, marca: { nombre: "Tacos", logoUrl: malo } })).not.toMatch(/<img/);
+    }
+  });
+
+  it("el ticket escapa los nombres, muestra el total en 24 px y sale igual en texto", () => {
+    const s = { ...base, ticket: { renglones: [{ cantidad: 2, nombre: "<b>Taco</b>", importe: "$56.00" }], total: { etiqueta: "Total", valor: "$56.00" } } };
+    expect(renderCorreo(s)).toContain("&lt;b&gt;Taco&lt;/b&gt;");
+    expect(renderCorreo(s)).toMatch(/font-size:24px[^>]*>\$56\.00/);
+    expect(renderCorreoTexto(s)).toContain("2 × <b>Taco</b>: $56.00\nTotal: $56.00");
+  });
+
+  it("una barra sin peso no se pinta y el valor queda escrito", () => {
+    const html = renderCorreo({ ...base, barras: { titulo: "Por sucursal", filas: [{ etiqueta: "Norte", valor: "$0", peso: 0 }, { etiqueta: "Centro", valor: "$10", peso: 1 }] } });
+    expect(html).toContain("Norte");
+    expect(html.match(/height="12" bgcolor/g)).toHaveLength(1);
   });
 });
 

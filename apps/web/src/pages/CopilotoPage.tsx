@@ -4,8 +4,8 @@
 // El nombre de la pagina lo pinta la barra superior del shell; el h1 visible ("Pregúntale a tus datos") es el de la portada.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Lock } from "lucide-react";
 import { Callout, ChatDatosShell, EstadoCargando, EstadoError, EstadoVacio, useBarraDeConsola, useIdiomaCopiloto } from "@atiende/ui";
+import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 import type { CopilotoTransporte } from "@atiende/ui";
 import { configEnIdioma } from "../lib/copiloto/config/idioma.ts";
 import type { CopilotoConfigVertical } from "../lib/copiloto/config/tipos.ts";
@@ -108,7 +108,7 @@ export function CopilotoPage({ config: configEs, transporte, consultarEstado, pr
   if (estado.tipo === "sin_acceso") {
     return (
       <div className="p-4">
-        <EstadoVacio icon={Lock} titulo={t("paginaSinAcceso")} mensaje={config.textoSinAcceso} />
+        <SinAcceso titulo={t("paginaSinAcceso")} mensaje={config.textoSinAcceso} nivel={1} />
       </div>
     );
   }

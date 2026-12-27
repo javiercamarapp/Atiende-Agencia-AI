@@ -50,6 +50,26 @@ describe("libro de Excel del CFO", () => {
     expect(nombres.map((n) => n.nombre)).toEqual(["Portada", "Resumen", "Estado de resultados", "Ventas por día", "Sucursales", "Clientes", "Platillos", "Operación", "SoftRestaurant", ...vistas.estadoResultados!.sucursales.map((s) => `Suc ${s.nombre}`)]);
   });
 
+  it("cómodo de leer: encabezado fijo, filtros sin el total, barras en la celda e impresión horizontal a una página de ancho", async () => {
+    const { vistas, alcance } = await armarVistas({ n: 7 });
+    const { zip, hoja } = await abrir(construirLibroCfo(vistas, alcance, GENERADO));
+    const suc = await hoja("Sucursales");
+    expect(suc).toContain('ySplit="3"');
+    expect(suc).toContain('<autoFilter ref="A3:J10"/>'); // siete sucursales; el Total va en la 11
+    expect(filaDe(suc, "Total")).toBe(11);
+    expect(suc).toMatch(/<conditionalFormatting sqref="C4:C10"><cfRule type="dataBar"/);
+    // El orden de las partes es parte del formato: si cambia, Excel repara el archivo.
+    const orden = ["<sheetPr>", "<sheetViews>", "<cols>", "<sheetData>", "<autoFilter", "<conditionalFormatting", "<pageMargins", "<pageSetup"].map((t) => suc.indexOf(t));
+    expect(orden).toEqual([...orden].sort((a, b) => a - b));
+    expect(Math.min(...orden)).toBeGreaterThan(0);
+    const pyl = await hoja("Estado de resultados");
+    expect(pyl).toContain('xSplit="1"');
+    const libro = await zip.file("xl/workbook.xml")!.async("string");
+    expect(libro).toContain("&apos;Sucursales&apos;!$3:$3");
+    // Las razones van bajo la columna de donde salen: con el encabezado fijo, en otra columna dirían ser de una sucursal.
+    expect(celda(pyl, `J${filaDe(pyl, "Food cost %")}`)).toBeDefined();
+  });
+
   it("una hoja por sucursal; nombres de hoja seguros (sin []:*?/\\), de hasta 31 caracteres y únicos aun con nombres hostiles o repetidos", async () => {
     const { vistas, alcance } = await armarVistas({ n: 3, nombreSucursal: "A/B:C*D?[E]\\ con un nombre larguísimo que pasa de los treinta y un caracteres" });
     const { nombres } = await abrir(construirLibroCfo(vistas, alcance, GENERADO));

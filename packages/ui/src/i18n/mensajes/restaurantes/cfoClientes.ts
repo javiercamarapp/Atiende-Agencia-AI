@@ -65,7 +65,6 @@ export const restaurantesCfoClientes = {
   "restaurantes.cfoClientes.pedidosDe": "Pedidos de {segmento} por día y hora",
   "restaurantes.cfoClientes.col.dia": "Día",
   "restaurantes.cfoClientes.col.hora": "Hora",
-  "restaurantes.cfoClientes.hora": "{hora} h",
   "restaurantes.cfoClientes.porSucursal": "Clientes por sucursal",
   "restaurantes.cfoClientes.porSucursalSub": "Cada cliente cuenta en cada sucursal donde compró",
   "restaurantes.cfoClientes.sinSucursales": "Sin sucursales en esta selección.",
@@ -90,4 +89,6 @@ export const restaurantesCfoClientes = {
   "restaurantes.cfoClientes.deCada100": "De cada 100 que piden por primera vez, {n} vuelven en 30 días",
   "restaurantes.cfoClientes.recuperadosDeCampana": "Volvieron tras dejar de pedir; {n} después de una campaña",
   "restaurantes.cfoClientes.nClientes": "{n} clientes",
+  "restaurantes.cfoClientes.metricaPedidos": "pedidos",
+  "restaurantes.cfoClientes.masDatos": "Más datos",
 } as const satisfies ModuloEs;

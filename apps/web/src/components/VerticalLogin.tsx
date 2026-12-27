@@ -125,7 +125,7 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
 
   const googleError = searchParams.get("google_error");
   const magicLinkError = searchParams.get("magic_link_error");
-  const alertaExterna = googleError ? mensajeGoogleError(googleError) : magicLinkError ? mensajeMagicLinkError(magicLinkError, en) : searchParams.get("sesion") === "vencida" ? tr("Tu sesión venció. Vuelve a entrar.", "Your session expired. Sign in again.") : null;
+  const alertaExterna = googleError ? mensajeGoogleError(googleError, en) : magicLinkError ? mensajeMagicLinkError(magicLinkError, en) : searchParams.get("sesion") === "vencida" ? tr("Tu sesión venció. Vuelve a entrar.", "Your session expired. Sign in again.") : null;
   const errorFormulario = errorCorreo ?? errorEnvio;
 
   const ICONOS = [MessageCircle, Truck, BarChart3];

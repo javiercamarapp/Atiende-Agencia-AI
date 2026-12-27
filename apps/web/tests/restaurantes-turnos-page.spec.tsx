@@ -3,7 +3,8 @@
 // R-21: pantalla de Turnos. Todo el personal ve quien esta de guardia; solo owner/admin edita (el servidor re-valida).
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TurnosPage, diasSinCubrir } from "../src/verticals/restaurantes/pages/Turnos.tsx";
+import { diasSinCubrir, huecosDe, jornada, turnoParaHueco } from "../src/verticals/restaurantes/lib/semana-turnos.ts";
+import { TurnosPage } from "../src/verticals/restaurantes/pages/Turnos.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -45,7 +46,7 @@ describe("TurnosPage (restaurantes)", () => {
     rendered = renderComponent(<TurnosPage {...CTX} role="staff" />);
     await esperar();
     expect(rendered.container.textContent).toContain("Contesta ahora");
-    expect(rendered.container.textContent).toContain("Ana · Turno 1");
+    expect(rendered.container.textContent).toContain("Ana");
     expect(botones()).not.toContain("Guardar turnos");
     expect(rendered.container.querySelector("button[aria-label^='Editar']")).toBeNull();
     expect(nombre1()).toBeNull();
@@ -138,6 +139,29 @@ describe("TurnosPage (restaurantes)", () => {
     click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Descartar")!);
     expect(rendered.container.textContent).toContain("Turno 1");
     expect(botones()).not.toContain("Guardar turnos");
+  });
+
+  it("tocar un hueco abre el turno de esas horas con ese día ya puesto, sin guardar nada", async () => {
+    fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/staff/miembros") ? json({ miembros: [] }) : json({ ...TURNOS, turnos: [{ ...TURNOS.turnos[0], dias: [1, 2, 3, 4, 5, 6] }] })));
+    rendered = renderComponent(<TurnosPage {...CTX} />);
+    await esperar();
+    click(rendered.container.querySelector("button[data-testid='guardia-descubierto']")!);
+    await esperar();
+    const domingo = Array.from(rendered.container.querySelectorAll("[role='group'] label")).find((l) => l.textContent === "Dom")!.querySelector("input") as HTMLInputElement;
+    expect(domingo.checked).toBe(true);
+    expect(rendered.container.querySelector("[data-testid='guardia-descubierto']")).toBeNull();
+    expect(fetchMock.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === "PUT")).toBe(false);
+  });
+
+  it("los huecos salen de la jornada que se cubre, no de la madrugada", () => {
+    const u = [{ userId: "u1", orden: 1 }];
+    const comida = { nombre: "a", dias: [1, 2], inicia: "12:00", termina: "18:00", miembros: u };
+    const cena = { nombre: "b", dias: [1], inicia: "18:00", termina: "01:00", miembros: u };
+    expect(jornada([comida, cena])).toEqual({ desde: 720, hasta: 1500 });
+    expect(huecosDe([comida, cena], 1)).toEqual([]);
+    expect(huecosDe([comida, cena], 2)).toEqual([{ desde: 1080, hasta: 1500 }]);
+    expect(turnoParaHueco([comida, cena], { desde: 1080, hasta: 1500 })).toBe(1);
+    expect(turnoParaHueco([comida, cena], { desde: 1000, hasta: 1500 })).toBeNull();
   });
 
   it("un día se marca sin cubrir solo si ningún turno con gente lo incluye", () => {

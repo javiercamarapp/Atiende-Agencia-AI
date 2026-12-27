@@ -1,8 +1,8 @@
 // CFO-07 · formato de cifras del CFO. Una cifra `null` es «sin dato»: se escribe «—», NUNCA «0». Todo sale de los formateadores del dominio
-// (`formatoPesos`, `formatoCentavos`, `formatoPct`, ...): sin `toLocale*` (guard de formato único).
-import { formatoCentavos, formatoEntero, formatoMinutos, formatoPct, formatoPesos } from "@atiende/domain-restaurantes/cfo";
+// (`formatoPesos`, `formatoCentavos`, ...): sin `toLocale*` (guard de formato único).
+import { formatoCentavos, formatoEntero, formatoMinutos, formatoPesos } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, Confianza, TipoValorKpi, VariacionKpi } from "@atiende/domain-restaurantes/cfo";
-import { etiquetasTraducidas, idiomaActivo, traductorActivo } from "@atiende/ui";
+import { conPct, etiquetasTraducidas, idiomaActivo, traductorActivo } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 
 const tr = traductorActivo(restaurantesCfo);
@@ -12,12 +12,14 @@ export const SIN_DATO = "—";
 const formatoPuntos = (p: number): string => (Number.isInteger(p) ? String(p) : p.toFixed(1));
 const finito = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n);
 
+/** El dominio escribe «-$1,235» con guion; en pantalla el signo es siempre el mismo («−»). */
+const menos = (texto: string): string => texto.replace(/^-/, "−");
 /** Centavos -> «$1,235» (pesos enteros). */
-export const pesos = (c: number | null | undefined): string => (finito(c) ? formatoPesos(c) : SIN_DATO);
+export const pesos = (c: number | null | undefined): string => (finito(c) ? menos(formatoPesos(c)) : SIN_DATO);
 /** Centavos -> «$1,234.56». */
-export const pesosExactos = (c: number | null | undefined): string => (finito(c) ? formatoCentavos(c) : SIN_DATO);
+export const pesosExactos = (c: number | null | undefined): string => (finito(c) ? menos(formatoCentavos(c)) : SIN_DATO);
 export const entero = (n: number | null | undefined): string => (finito(n) ? formatoEntero(n) : SIN_DATO);
-export const porcentaje = (n: number | null | undefined): string => (finito(n) ? formatoPct(n) : SIN_DATO);
+export const porcentaje = (n: number | null | undefined): string => (finito(n) ? conPct(formatoPuntos(n)) : SIN_DATO);
 export const minutos = (n: number | null | undefined): string => (finito(n) ? formatoMinutos(n) : SIN_DATO);
 
 export function textoValor(tipo: TipoValorKpi, valor: number | null | undefined): string {
@@ -29,6 +31,12 @@ export function textoValor(tipo: TipoValorKpi, valor: number | null | undefined)
   }
 }
 
+/** De dónde salen las ventas («Ventas por el agente»). El servidor lo manda en español; con la consola en inglés se traducen los dos casos conocidos. */
+export function nombreTitular(titular: { readonly etiqueta: string; readonly origen: string }): string {
+  if (idiomaActivo() !== "en") return titular.etiqueta;
+  return tr(titular.origen === "softrestaurant" ? "restaurantes.cfo.titular.negocio" : "restaurantes.cfo.titular.agente");
+}
+
 export const textoCifra = (c: Cifra | null | undefined, tipo: TipoValorKpi): string => (c ? textoValor(tipo, c.valor) : SIN_DATO);
 
 /** «+12.3 %», «−2.1 puntos», «+3 min»; null = «sin base». */
@@ -37,7 +45,7 @@ export function textoVariacion(v: VariacionKpi): string {
   const signo = v.valor > 0 ? "+" : v.valor < 0 ? "−" : "";
   const abs = Math.abs(v.valor);
   switch (v.tipo) {
-    case "pct": return `${signo}${formatoPct(abs)}`;
+    case "pct": return `${signo}${conPct(formatoPuntos(abs))}`;
     case "pp": return `${signo}${formatoPuntos(abs)} ${tr("restaurantes.cfo.puntos")}`;
     case "minutos": return `${signo}${formatoMinutos(abs)}`;
   }

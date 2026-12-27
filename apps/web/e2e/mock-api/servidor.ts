@@ -249,6 +249,7 @@ export function iniciarServidor(opciones: OpcionesServidor): Promise<ServidorSim
     const segmentos = ruta.split("/").filter(Boolean);
     for (const c of rutas) {
       if (c.ruta.metodo !== metodo) continue;
+      if (c.ruta.soloOrg && !c.ruta.soloOrg.includes(persona?.orgSlug ?? "")) continue;
       const params = casar(c, segmentos);
       if (!params) continue;
       if (!c.ruta.publica && !persona) {

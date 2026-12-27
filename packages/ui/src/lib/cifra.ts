@@ -2,7 +2,7 @@
 // decimales mas chicos y tenues (como Rovaq), con separador de miles es-MX y forma compacta ($1.2 M) cuyo valor completo va en el
 // titulo. NUNCA calcula ni redondea dinero: solo da forma a la cifra que el backend ya calculo. `null`/no finito = «—», jamas 0.
 
-import { numeroEsMx } from "./formato-preset";
+import { conPct, numeroEsMx } from "./formato-preset";
 
 export type CifraVariante = "dinero" | "conteo" | "porcentaje" | "compacto";
 export type CifraLocale = "es-MX" | "en-US";
@@ -84,8 +84,7 @@ export function partesCifra(valor: number | null | undefined, opciones: Opciones
 
   if (variante === "porcentaje") {
     const dec = opciones.decimales ?? (Number.isInteger(abs) ? 0 : 1);
-    // es-MX y en-US escriben el porcentaje pegado: «12%» (formato unico del repo, sin espacio).
-    return armar(valor, signo, "", numero(abs, dec, locale), "%", locale);
+    return armar(valor, signo, "", numero(abs, dec, locale), conPct(""), locale);
   }
 
   if (variante === "compacto") {

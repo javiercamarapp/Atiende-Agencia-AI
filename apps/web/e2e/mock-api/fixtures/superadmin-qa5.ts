@@ -286,9 +286,12 @@ const PURGAS = [
 // ── Salud operativa (GET /superadmin/salud[/crons|/colas]): mismos crons que la consola; tiempos relativos a la peticion ─────────────────
 const ERROR_PROMOVER = "timeout de la base al promover pedidos programados";
 function cronsSalud(ahora: number) {
-  const latido = (cronName: string, haceMin: number, durMs: number, status: "ok" | "error", fallos: number) => ({
+  const enMin = (min: number | null) => (min === null ? null : new Date(ahora + min * 60_000).toISOString());
+  const latido = (cronName: string, haceMin: number, durMs: number, status: "ok" | "error", fallos: number, siguienteMin: number, esperadaHaceMin: number | null = null) => ({
     cronName,
-    estado: status === "error" ? "error" : "ok",
+    estado: status === "error" ? "error" : esperadaHaceMin !== null ? "vencido" : "ok",
+    esperadaEn: enMin(esperadaHaceMin === null ? null : -esperadaHaceMin),
+    siguienteEn: enMin(siguienteMin),
     heartbeat: {
       cronName,
       lastStartedAt: new Date(ahora - haceMin * 60_000 - durMs).toISOString(),
@@ -300,9 +303,10 @@ function cronsSalud(ahora: number) {
     },
   });
   return [
-    latido("/internal/restaurantes/cierres-dia", 6 * 60, 12_000, "ok", 0),
-    latido("/internal/restaurantes/promover-programados", 15, 900, "error", 2),
-    latido("/internal/superadmin/resumen-diario", 3 * 60, 11_000, "ok", 0),
+    latido("/internal/restaurantes/cierres-dia", 6 * 60, 12_000, "ok", 0, 18 * 60),
+    latido("/internal/restaurantes/promover-programados", 15, 900, "error", 2, 3),
+    latido("/internal/restaurantes/email-dispatch", 52, 1_400, "ok", 0, 8, 37),
+    latido("/internal/superadmin/resumen-diario", 3 * 60, 11_000, "ok", 0, 21 * 60),
   ];
 }
 function colasSalud(ahora: number) {
@@ -531,15 +535,15 @@ export const rutasSuperadminQa5: readonly Ruta[] = [
       const crons = cronsSalud(ahora);
       const colas = colasSalud(ahora);
       return {
-        alertas: [{ severidad: "critica", titulo: "Cron con error: /internal/restaurantes/promover-programados", detalle: ERROR_PROMOVER, href: "/superadmin/salud/crons" }],
+        alertas: [{ severidad: "critica", titulo: "Cron con error: /internal/restaurantes/promover-programados", detalle: ERROR_PROMOVER, href: "/superadmin/salud/crons" }, { severidad: "alta", titulo: "Cron vencido: /internal/restaurantes/email-dispatch", detalle: "Sin latido en 52 min.", href: "/superadmin/salud/crons" }],
         resumen: {
-          crons: { total: crons.length, ok: crons.filter((c) => c.estado === "ok").length, vencido: 0, sinLatido: 0, error: crons.filter((c) => c.estado === "error").length },
+          crons: { total: crons.length, ok: crons.filter((c) => c.estado === "ok").length, vencido: crons.filter((c) => c.estado === "vencido").length, sinLatido: 0, error: crons.filter((c) => c.estado === "error").length },
           colas: { total: colas.length, muertos: colas.reduce((s, c) => s + c.deadCount, 0), pendientes: colas.reduce((s, c) => s + c.pendingCount, 0) },
         },
       };
     },
   },
-  { metodo: "GET", patron: "/superadmin/salud/crons", manejador: () => ({ crons: cronsSalud(Date.now()) }) },
+  { metodo: "GET", patron: "/superadmin/salud/crons", manejador: () => ({ crons: cronsSalud(Date.now()), ahora: new Date().toISOString() }) },
   { metodo: "GET", patron: "/superadmin/salud/mensajes-muertos", manejador: () => ({ disponible: true, hayMas: false, mensajes: [] }) },
   { metodo: "GET", patron: "/superadmin/salud/colas", manejador: () => ({ colas: colasSalud(Date.now()) }) },
   {

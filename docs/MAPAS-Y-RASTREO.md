@@ -29,7 +29,36 @@ Columnas nuevas en `restaurantes.orders`: `destino_lat`, `destino_lng`, `destino
 Sin ninguno de esos datos, el destino queda `null`. No se geocodifica texto contra un servicio externo. Una fuente menos precisa nunca pisa
 a una más precisa (`restaurantes.pedido_destino_fijar`).
 
+## Enlace de seguimiento para el cliente (migración 220)
+
+Página pública `/seguir/:codigo` con mapa, avance en cuatro pasos, llegada estimada y nombre de pila del repartidor. Lo crea el equipo desde el
+detalle del pedido («Copiar enlace de seguimiento»); **nada se manda solo**.
+
+- Código de 192 bits al azar; la base guarda solo su huella SHA-256. Vence al entregar, al cancelar o a las 6 horas; se puede desactivar.
+- `GET|POST|DELETE /v1/restaurantes/:propertyId/admin/mapas/pedidos/:orderId/seguimiento` (owner, admin y staff con alcance a la sucursal del pedido).
+- `POST /v1/seguimiento` `{ "codigo": "..." }`, sin sesión: 200 con una lista cerrada de campos; **404 idéntico** para mal formado, inexistente, vencido,
+  revocado o pedido cerrado; 429 por IP o por código; 503 sin la 220. `no-store` y no indexable.
+- Sin teléfono, dirección escrita, ids, productos ni otros pedidos. El nombre del repartidor sale solo mientras **ese** pedido va en camino.
+- Su posición sale solo cuando **ese** pedido es la siguiente parada. Mientras hace otra entrega la respuesta trae `otraEntrega: true` y ninguna
+  posición, rumbo ni hora de aviso; la página dice «Tu repartidor está haciendo otra entrega», sin cuántas ni dónde, con los cuatro pasos y la hora
+  prometida. Lo decide la base (`restaurantes.seguimiento_turno`) con el orden por cercanía del teléfono del repartidor, tomado al cambiar su lista de
+  paradas: el temblor del GPS no lo altera.
+- Ante la duda no se muestra: otra parada sin punto exacto o de otra sucursal, dos paradas a distancia parecida (menos de 150 m) o vecinas (menos de 400 m), o
+  el repartidor pasó a menos de 300 m de otra parada. Tras una entrega, el mapa espera al primer aviso a más de 400 m de ella.
+
+## Recorridos de demostración
+
+Solo en una organización con marca en `restaurantes.demo_organization` (037). El servidor calcula la posición como función de la hora sobre pedidos
+ficticios de esa cuenta (`packages/domain-restaurantes/src/mapas/demostracion.ts`), sin escribir en la base. `en-vivo`, `resumen`, `linea-de-tiempo` y
+el seguimiento llevan entonces `demostracion: true` y la pantalla dice «Recorrido de demostración». Las tres lecturas del panel solo lo mandan a quien
+lo pide con `?demostracion=1`: es la pantalla que pinta la etiqueta. Una cuenta real nunca los recibe.
+
 ## Endpoints
+
+### GET `/v1/restaurantes/:propertyId/repartidor/paradas`
+
+Paradas abiertas del repartidor en sesión: `{ "disponible": true, "paradas": [{ "orderId", "destino": {lat,lng,fuente}|null, "sucursal": {lat,lng}|null }] }`.
+El orden sugerido por cercanía lo calcula su pantalla.
 
 ### POST `/v1/restaurantes/:propertyId/repartidor/ubicacion`
 
@@ -140,6 +169,21 @@ Buscador global (Ctrl K; el frontend espera 250 ms de pausa entre teclas). `q` d
 - Clientes: por nombre, o por los últimos 4 dígitos del teléfono si `q` son exactamente 4 dígitos. El teléfono sale **enmascarado**.
 - Pedidos: número exacto si `q` es numérico, o nombre del cliente; solo de las sucursales visibles para el rol.
 - Productos: por nombre. Los comodines del usuario (`%`, `_`) se escapan.
+
+## Repartidores en movimiento (frontend)
+
+`packages/ui/src/components/mapa/`: `flota.ts` (motos y cámara), `movimiento.ts` (cuentas puras), `rutas.ts` (recorridos vivos, se importa como
+`@atiende/ui/mapa-rutas` sin cargar maplibre), `calles.ts` + `calles.obrero.ts` (red de calles en un hilo aparte) y `estilo.ts` (estilo propio).
+
+- Entre dos avisos del GPS la moto recorre la calle durante el tiempo que pasó entre ellos y se detiene en el último: siempre va detrás del dato, nunca
+  delante. Con más de 150 s sin aviso, o un salto imposible, aparece en el nuevo punto y no se dibuja por dónde fue.
+- Un movimiento menor a 12–30 m (según la precisión) y sin velocidad se toma como temblor del GPS.
+- Lo «recorrido» es solo lo que se vio pasar desde que se abrió la pantalla. La API no entrega el historial de avisos.
+- La llegada **estimada** exige ruta por calle, destino exacto (no el centro de la colonia), GPS de 5 min o menos y al menos 30 s y 80 m de movimiento
+  visto; solo para la próxima entrega. Si falta algo se muestra la hora prometida, y sin ella ninguna.
+- Imágenes: `apps/web/public/mapa/` (`moto-0..3.webp`, `local`, `casa`, `bolsa`, `imagenes.json`). Si no bajan, la moto se dibuja en el navegador.
+- Con `UBICACION_AUTORIZADA = false` (`components/chofer/CompartirUbicacion.tsx`) y la cabecera `Permissions-Policy` de `vercel.json`, ningún teléfono
+  envía su posición: el mapa no tendrá motos hasta que el dueño lo autorice.
 
 ## Retención
 

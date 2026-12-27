@@ -10,12 +10,16 @@ import { useEffect, useState } from "react";
 import { CircleCheck } from "lucide-react";
 import { AvisoFila, Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, PageContainer, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
+import { TareaEsperada } from "@atiende/ui/plan/TareaEsperada";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { mensajeAviso } from "../lib/avisos.ts";
+import { fechaCortaEsMx, horaEsMx } from "../../lib/formato-fecha.ts";
 import { formatoRelativo } from "../../lib/notificaciones-presentacion.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { MensajesSinEntregar } from "../components/MensajesSinEntregar.tsx";
 import { fmtEntero } from "../lib/fichas-client.ts";
+import { fechaHoraCorta } from "../lib/consola-client.ts";
 import { nombreCanal, nombreTarea, textoAlerta } from "../lib/nombres-plataforma.ts";
 import { CRON_ESTADO_TONES, SEVERIDAD_ALERTA_TONES } from "../lib/status-tones.ts";
 
@@ -45,6 +49,9 @@ interface CronConEstado {
   readonly cronName: string;
   readonly estado: EstadoCron;
   readonly heartbeat: CronHeartbeat | null;
+  /** Del horario declarado; ausentes si el servidor es anterior o no sabe leer el horario. */
+  readonly esperadaEn?: string | null;
+  readonly siguienteEn?: string | null;
 }
 
 interface Cola {
@@ -66,6 +73,12 @@ interface Resumen {
   };
 }
 
+/** «11:45 a.m.» si fue hoy; con su día si no. */
+const hora = (iso: string, ahora: number): string => (fechaCortaEsMx(new Date(iso)) === fechaCortaEsMx(new Date(ahora)) ? horaEsMx(iso) : (fechaHoraCorta(iso) ?? "—"));
+
+/** Alerta de una tarea que ya sale dibujada con su hora: no se repite como renglón. */
+const esAlertaDeTarea = (a: Alerta) => /^Cron (vencido|con error|con \d+ fallos)/.test(a.titulo);
+
 function tiempoRelativo(iso: string | null): string {
   return iso ? formatoRelativo(iso) : traductorActivo(superadminOperacion)("superadmin.operacion.salud.nunca");
 }
@@ -80,7 +93,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string): Pr
   const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}${path}`, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
@@ -97,6 +110,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
   const t = useT(superadminOperacion);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [crons, setCrons] = useState<readonly CronConEstado[] | null>(null);
+  const [ahora, setAhora] = useState(() => Date.now());
   const [colas, setColas] = useState<readonly Cola[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,14 +119,15 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
     try {
       const [r, c, q] = await Promise.all([
         fetchJson<Resumen>(apiBaseUrl, token, "/superadmin/salud"),
-        fetchJson<{ crons: CronConEstado[] }>(apiBaseUrl, token, "/superadmin/salud/crons"),
+        fetchJson<{ crons: CronConEstado[]; ahora?: string }>(apiBaseUrl, token, "/superadmin/salud/crons"),
         fetchJson<{ colas: Cola[] }>(apiBaseUrl, token, "/superadmin/salud/colas"),
       ]);
       setResumen(r);
       setCrons(c.crons);
+      setAhora(c.ahora ? Date.parse(c.ahora) : Date.now());
       setColas(q.colas);
     } catch {
-      setError("No se pudo cargar la salud operativa.");
+      setError(mensajeAviso("salud"));
     }
   }
 
@@ -121,7 +136,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
   }, [apiBaseUrl, token]);
 
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!resumen || !crons || !colas) return <EstadoCargando etiqueta="Cargando salud operativa…" />;
+  if (!resumen || !crons || !colas) return <EstadoCargando />;
 
   const sinCorrer = crons.length > 0 && crons.every((c) => c.estado === "sin_latido");
   const tareas = resumen.resumen.crons;
@@ -130,20 +145,43 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
 
   // Lo roto primero en las dos tablas; dentro de cada grupo, el orden del servidor.
   const tareasOrdenadas = [...crons].sort((a, b) => ORDEN_CRON[a.estado] - ORDEN_CRON[b.estado]);
+  const rotas = tareasOrdenadas.filter((c) => c.estado === "error" || c.estado === "vencido");
+  const demas = tareasOrdenadas.filter((c) => !rotas.includes(c));
+  const nombresRotas = new Set(rotas.map((c) => c.cronName));
+  const alertas = resumen.alertas.filter((a) => !(esAlertaDeTarea(a) && [...nombresRotas].some((n) => a.titulo.endsWith(n))));
   const canalesOrdenados = [...colas].sort((a, b) => b.deadCount - a.deadCount || b.failedCount - a.failedCount);
   const estadoTarea = (c: CronConEstado) => <StatusBadge tone={statusTone(CRON_ESTADO_TONES, c.estado)}>{t(`superadmin.operacion.salud.estado.${c.estado}`)}</StatusBadge>;
+
+  const pista = (c: CronConEstado) => {
+    const ultima = c.heartbeat?.lastFinishedAt ?? null;
+    const fallo = c.estado === "error";
+    const veces = c.heartbeat?.consecutiveFailures ?? 0;
+    return (
+      <TareaEsperada
+        ultima={ultima}
+        fallo={fallo}
+        esperada={c.esperadaEn}
+        siguiente={c.siguienteEn}
+        ahora={ahora}
+        textoUltima={ultima === null ? t("superadmin.operacion.salud.nuncaCorrio") : fallo ? t("superadmin.operacion.salud.falloVeces", { count: Math.max(1, veces), hora: hora(ultima, ahora) }) : t("superadmin.operacion.salud.corrio", { hora: hora(ultima, ahora) })}
+        textoEsperada={c.esperadaEn ? t("superadmin.operacion.salud.debia", { hora: hora(c.esperadaEn, ahora) }) : undefined}
+        textoSiguiente={c.siguienteEn ? t("superadmin.operacion.salud.leToca", { hora: hora(c.siguienteEn, ahora) }) : undefined}
+        textoAhora={t("superadmin.operacion.salud.ahora", { hora: hora(new Date(ahora).toISOString(), ahora) })}
+      />
+    );
+  };
 
   const colsTareas: readonly DataTableColumna<CronConEstado>[] = [
     { id: "tarea", encabezado: t("superadmin.operacion.salud.col.tarea"), principal: true, celda: (c) => (
       <span className="block min-w-0">
         <span className="block font-medium text-foreground" title={c.cronName}>{nombreTarea(t, c.cronName)}</span>
-        {c.heartbeat?.lastError ? <span className="line-clamp-2 block max-w-[420px] text-xs text-muted-foreground" title={c.heartbeat.lastError}>{c.heartbeat.lastError}</span> : null}
+        {c.heartbeat?.lastError ? <span className="line-clamp-2 block max-w-[420px] text-xs text-muted-foreground">{c.heartbeat.lastError}</span> : null}
       </span>
     ) },
     { id: "estado", encabezado: t("superadmin.operacion.salud.col.estado"), celda: estadoTarea },
     { id: "ultima", encabezado: t("superadmin.operacion.salud.col.ultima"), celda: (c) => tiempoRelativo(c.heartbeat?.lastFinishedAt ?? null) },
+    { id: "siguiente", encabezado: t("superadmin.operacion.salud.col.siguiente"), celda: (c) => (c.siguienteEn ? hora(c.siguienteEn, ahora) : "—") },
     { id: "duracion", encabezado: t("superadmin.operacion.salud.col.duracion"), alinear: "right", celda: (c) => duracion(c.heartbeat?.lastDurationMs ?? null) },
-    { id: "fallos", encabezado: t("superadmin.operacion.salud.col.fallos"), alinear: "right", celda: (c) => <span className={c.heartbeat && c.heartbeat.consecutiveFailures > 0 ? "font-medium text-destructive" : undefined}>{c.heartbeat?.consecutiveFailures ?? "—"}</span> },
   ];
   const colsMensajes: readonly DataTableColumna<Cola>[] = [
     { id: "canal", encabezado: t("superadmin.operacion.salud.col.canal"), principal: true, celda: (q) => <span className="font-medium text-foreground" title={q.queueName}>{nombreCanal(t, q.queueName)}</span> },
@@ -166,14 +204,34 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
         </p>
       )}
 
-      {resumen.alertas.length > 0 ? (
+      {alertas.length + rotas.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle>{t("superadmin.operacion.salud.atencion")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="lista">
-              {resumen.alertas.map((a, i) => {
+              {rotas.map((c) => (
+                <li key={c.cronName} className="grid gap-3 border-t border-border py-4 first:border-t-0 first:pt-1 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
+                  <div className="min-w-0">
+                    <p className="li-t" title={c.cronName}>{nombreTarea(t, c.cronName)}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {estadoTarea(c)}
+                      {c.heartbeat?.lastDurationMs != null ? <span className="text-xs text-muted-foreground">{t("superadmin.operacion.salud.col.duracion")}: {duracion(c.heartbeat.lastDurationMs)}</span> : null}
+                    </div>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    {pista(c)}
+                    {c.heartbeat?.lastError ? (
+                      <details className="text-xs text-muted-foreground">
+                        <summary className="flex min-h-11 w-fit cursor-pointer items-center underline underline-offset-2 md:min-h-7">{t("superadmin.operacion.salud.textoTecnico")}</summary>
+                        <code className="block break-words font-mono">{c.heartbeat.lastError}</code>
+                      </details>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+              {alertas.map((a, i) => {
                 const { titulo, detalle } = textoAlerta(t, a);
                 return (
                   <li key={`${a.titulo}-${i}`} className="li">
@@ -219,10 +277,10 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
 
       <Card id="salud-tareas" className="scroll-mt-24">
         <CardHeader>
-          <CardTitle>{t("superadmin.operacion.salud.tareas")}</CardTitle>
+          <CardTitle>{t(rotas.length > 0 ? "superadmin.operacion.salud.demas" : "superadmin.operacion.salud.tareas")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <TablaConsola telefono={(c) => ({ titulo: nombreTarea(t, c.cronName), marca: c.estado === "ok" ? null : estadoTarea(c), sub: [tiempoRelativo(c.heartbeat?.lastFinishedAt ?? null), c.heartbeat?.lastError].filter(Boolean).join(" · "), fin: duracion(c.heartbeat?.lastDurationMs ?? null) })} etiqueta={t("superadmin.operacion.salud.tareas")} columnas={colsTareas} filas={tareasOrdenadas} obtenerId={(c) => c.cronName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.tareasVacio") }} />
+          <TablaConsola telefono={(c) => ({ titulo: nombreTarea(t, c.cronName), marca: c.estado === "ok" ? null : estadoTarea(c), sub: [tiempoRelativo(c.heartbeat?.lastFinishedAt ?? null), c.siguienteEn ? t("superadmin.operacion.salud.leToca", { hora: hora(c.siguienteEn, ahora) }) : null, c.heartbeat?.lastError].filter(Boolean).join(" · "), fin: duracion(c.heartbeat?.lastDurationMs ?? null) })} etiqueta={t("superadmin.operacion.salud.tareas")} columnas={colsTareas} filas={demas} obtenerId={(c) => c.cronName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.tareasVacio") }} />
         </CardContent>
       </Card>
 

@@ -18,8 +18,6 @@ export const restaurantesReportesOps = {
   "restaurantes.reportesOps.ind.detalle": "{n} de {d}",
   "restaurantes.reportesOps.ind.meta": "Meta: hasta {meta}",
   "restaurantes.reportesOps.ind.sinMeta": "Sin meta",
-  "restaurantes.reportesOps.ind.cumple": "Dentro de tu meta de {meta}",
-  "restaurantes.reportesOps.ind.noCumple": "Arriba de tu meta de {meta}",
   "restaurantes.reportesOps.ind.sinProducto": "Cancelados por falta de producto",
   "restaurantes.reportesOps.ind.sinProducto.nota": "de {n} cancelados",
   "restaurantes.reportesOps.ind.preparacion": "Tiempo de preparación",
@@ -108,4 +106,7 @@ export const restaurantesReportesOps = {
   "restaurantes.reportesOps.metas.ponerDe": "Poner meta: {indicador}",
   "restaurantes.reportesOps.sol.ninguna": "Aún no hay solicitudes",
   "restaurantes.reportesOps.sol.ningunaMensaje": "Aquí quedan las importaciones, los cierres y las exportaciones de tu cuenta.",
+  "restaurantes.reportesOps.ind.enMeta": "justo en tu meta",
+  "restaurantes.reportesOps.ind.puntosArriba": { one: "{n} punto arriba de tu meta", other: "{n} puntos arriba de tu meta" },
+  "restaurantes.reportesOps.ind.puntosAbajo": { one: "{n} punto abajo de tu meta", other: "{n} puntos abajo de tu meta" },
 } as const satisfies ModuloEs;

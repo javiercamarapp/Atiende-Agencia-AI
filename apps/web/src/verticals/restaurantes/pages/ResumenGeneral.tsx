@@ -8,11 +8,13 @@
 // Copiloto de restaurantes, cuyo alcance de datos ya es el de la membresia (todas las sucursales para el dueño), nunca la sucursal activa.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Lock } from "lucide-react";
-import { Button, Card, CeldaConBarra, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT } from "@atiende/ui";
+import { Button, Card, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, LogoNegocio, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT, conPct } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
+import { BarraConMarca } from "@atiende/ui/plan/BarraConMarca";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
+import { SinPermiso } from "../components/SinPermiso.tsx";
+import { nombreTitular } from "../cfo/formato.ts";
 import { CfoNoDisponibleError, CfoSinAccesoError, fetchResumen, type ContextoCfo } from "../cfo/cfo-client.ts";
 import { enlaceDeAccion } from "../cfo/contexto.ts";
 import { ATAJOS_RANGO, atajoActivo, escribirFiltros, hoyLocal, leerFiltros, rangoElegido, type FiltrosCfo } from "../cfo/filtros-url.ts";
@@ -24,6 +26,7 @@ import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 type Carga = { readonly fase: "cargando" } | { readonly fase: "listo"; readonly d: ResumenVista } | { readonly fase: "sin_acceso" } | { readonly fase: "no_disponible" } | { readonly fase: "error" };
 
+const MONTO = "font-semibold text-foreground";
 const PESTANAS_CFO: ReadonlySet<string> = new Set(PAGINAS_CFO.map((p) => p.slug));
 const ETIQUETA_ATAJO = { "7d": "general.periodo.7d", "30d": "general.periodo.30d", mes: "general.periodo.mes", "12m": "general.periodo.12m" } as const;
 
@@ -46,14 +49,14 @@ export function ResumenGeneralPage(props: ResumenGeneralPageProps) {
   if (!puedeEn(props.role, "cfo.ver")) {
     return (
       <PageContainer>
-        <EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 />
+        <SinPermiso titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} nivel={1} />
       </PageContainer>
     );
   }
   return <ResumenGeneralConAcceso {...props} />;
 }
 
-function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capacidades, fetchImpl, hoy: hoyProp }: ResumenGeneralPageProps) {
+function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capacidades, sucursales, fetchImpl, hoy: hoyProp }: ResumenGeneralPageProps) {
   const t = useT(general);
   const f = useFormatos();
   const navigate = useNavigate();
@@ -105,7 +108,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   const textoRango = (r: { readonly desde: string; readonly hasta: string }) => (r.desde === r.hasta ? fecha(r.hasta, "media") : `${fecha(r.desde, r.desde.slice(0, 4) === r.hasta.slice(0, 4) ? "diaMes" : "media")} – ${fecha(r.hasta, "media")}`);
 
   if (carga.fase === "cargando") return <PageContainer><EstadoCargando etiqueta={t("general.cargando")} /></PageContainer>;
-  if (carga.fase === "sin_acceso") return <PageContainer><EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 /></PageContainer>;
+  if (carga.fase === "sin_acceso") return <PageContainer><SinPermiso titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} nivel={1} /></PageContainer>;
   if (carga.fase === "no_disponible") return <PageContainer><EstadoVacio imagen="fachada" titulo={t("general.noDisponible.titulo")} mensaje={t("general.noDisponible.mensaje")} /></PageContainer>;
   if (carga.fase === "error") return <PageContainer><EstadoError titulo={t("general.error.titulo")} mensaje={t("general.error.mensaje")} onReintentar={() => setIntento((n) => n + 1)} /></PageContainer>;
 
@@ -132,7 +135,13 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   };
   const ordenadas = porVenta(comparativo.filas);
   const nombreDe = (fila: FilaComparativo) => (fila.activa ? fila.nombre : `${fila.nombre} (${t("general.fila.inactiva")})`);
+  const logoDe = (fila: FilaComparativo) => <LogoNegocio nombre={fila.nombre} logoUrl={sucursales?.find((s) => s.propertyId === fila.propertyId)?.logoUrl ?? null} />;
+  // «Entrar» a la sucursal: sus estadísticas del mismo periodo.
+  const enlaceDe = (fila: FilaComparativo) => `${base}/cfo/resumen?${escribirFiltros(new URLSearchParams(), { ...filtros, ...visto, sucursales: [fila.propertyId] }).toString()}`;
   const ventaDe = (fila: FilaComparativo) => (comparativo.origen === "softrestaurant" ? fila.ventasNegocio : fila.ventas);
+
+  const escala = Math.max(0, ...comparativo.filas.flatMap((x) => [ventaDe(x) ?? 0, x.antes ?? 0]));
+  const hayAntes = comparativo.filas.some((x) => x.antes !== null && x.antes > 0);
 
   return (
     <PageContainer padding="none" data-testid="resumen-general">
@@ -168,32 +177,35 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
 
         <section aria-label={t("general.kpis.etiqueta")}>
           <FilaKpi>
-            {cifra(d.titular.etiqueta, totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", "dark")}
+            {cifra(nombreTitular(d.titular), totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", "dark")}
             {d.titular.origen === "softrestaurant"
               ? cifra(t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente"), dinero(k("ventas_netas")), "ventas_netas")
-              : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : `${k("cancelacion_pct")} %`, "cancelacion_pct")}
+              : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : conPct(k("cancelacion_pct")!), "cancelacion_pct")}
             {cifra(t("general.kpi.pedidos"), k("pedidos") === null ? null : f.numero(k("pedidos") as number), "pedidos")}
             {cifra(t("general.kpi.ticket"), dinero(k("ticket")), "ticket")}
           </FilaKpi>
         </section>
 
         <Tarjeta variante="flush" titulo={t("general.comparativo.titulo")}>
-          <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("general.comparativo.descripcion")}</p>
-          <div className="max-md:px-[18px] max-md:pb-2">
+          <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("general.comparativo.descripcion")}{hayAntes ? <span className="hidden lg:inline"> {t("general.comparativo.marca")}.</span> : null}</p>
+          <div className="max-lg:px-[18px] max-lg:pb-2">
           <TablaODosLineas
             barra
             aria={t("general.comparativo.titulo")}
             filas={ordenadas.map((fila) => ({
               id: fila.propertyId,
               etiqueta: nombreDe(fila),
+              icono: logoDe(fila),
               sub: [
                 fila.participacion === null ? "" : f.porcentaje(fila.participacion, 1),
                 fila.pedidos === null ? "" : t("general.fila.pedidos", { n: f.numero(fila.pedidos) }),
                 fila.ticket === null ? "" : `${t("general.col.ticket")} ${dinero(fila.ticket)}`,
-                fila.variacion ? `${fila.variacion.pct > 0 ? "↑ " : fila.variacion.pct < 0 ? "↓ " : ""}${Math.abs(fila.variacion.pct)} %` : "",
+                fila.variacion ? `${fila.variacion.pct > 0 ? "↑ " : fila.variacion.pct < 0 ? "↓ " : ""}${conPct(Math.abs(fila.variacion.pct))}` : "",
               ].filter(Boolean).join(" · "),
               valor: fila.participacion,
               texto: dinero(ventaDe(fila)) ?? "—",
+              ariaLabel: t("general.fila.ver", { nombre: nombreDe(fila) }),
+              onClick: () => navigate(enlaceDe(fila)),
             }))}
             tabla={
           <DataTable<FilaComparativo>
@@ -204,14 +216,16 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
             vista="tabla"
             atributosFila={(fila) => ({ "data-sucursal": fila.nombre })}
             columnas={[
-              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, celda: nombreDe },
-              ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
-              ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
-              { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
+              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, className: "w-64", celda: (fila) => <Link to={enlaceDe(fila)} className="toque flex items-center gap-2.5 font-medium text-foreground hover:underline" title={t("general.fila.ver", { nombre: nombreDe(fila) })}>{logoDe(fila)}<span className="min-w-0">{nombreDe(fila)}</span></Link> },
+              { id: "barra", encabezado: "", className: "w-1/3", celda: (fila) => <BarraConMarca valor={ventaDe(fila)} max={escala} antes={fila.antes} resaltada={fila === lider} textoAntes={fila.antes === null ? undefined : t("general.fila.antes", { monto: dinero(fila.antes) ?? "—" })} /> },
+              { id: "variacion", encabezado: t("general.col.variacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <Delta v={fila.variacion} /> },
+              { id: "participacion", encabezado: t("general.col.participacion"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.participacion === null ? "—" : f.porcentaje(fila.participacion, 1)) },
               { id: "pedidos", encabezado: t("general.col.pedidos"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.pedidos === null ? "—" : f.numero(fila.pedidos)) },
               { id: "ticket", encabezado: t("general.col.ticket"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ticket) ?? "—" },
-              { id: "variacion", encabezado: t("general.col.variacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <Delta v={fila.variacion} /> },
-              { id: "participacion", encabezado: t("general.col.participacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <CeldaConBarra valor={fila.participacion} max={lider?.participacion ?? 0} texto={fila.participacion === null ? "" : f.porcentaje(fila.participacion, 1)} resaltada={fila === lider} /> },
+              // La venta que manda (la de la barra y la participación) va al final, en negritas.
+              { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: cn("whitespace-nowrap tabular-nums", !comparativo.conOtrasVentas && !comparativo.conVentasNegocio && MONTO), celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
+              ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: cn("whitespace-nowrap tabular-nums", !comparativo.conVentasNegocio && MONTO), celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
+              ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: cn("whitespace-nowrap tabular-nums", MONTO), celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
             ]}
           />
             }
@@ -276,7 +290,7 @@ function Delta({ v }: { readonly v: FilaComparativo["variacion"] }) {
   return (
     <span className={cn("delta", tono === "bueno" ? "text-success" : tono === "malo" ? "text-destructive" : "text-muted-foreground")} data-tono={tono}>
       {v.pct > 0 ? "↑ " : v.pct < 0 ? "↓ " : ""}
-      {Math.abs(v.pct)}%
+      {conPct(Math.abs(v.pct))}
     </span>
   );
 }

@@ -278,11 +278,13 @@ export class PostgresPrivacidadRepository implements PrivacidadRepository {
         const totalResult = await this.db.query<{ total: string }>(`select count(*)::text as total from restaurantes.data_rights_requests where ${where};`, params);
         const total = Number(totalResult.rows[0]?.total ?? 0);
         const pageParams = [...params, limit, offset];
+        // Lo vencido primero también entre páginas: el plazo vigente (responder o cumplir) manda y lo cerrado queda al final.
         const { rows } = await this.db.query<RequestRowSql>(
           `select id, customer_phone, right_type, channel, identity_basis, status, detail, requested_at::text as requested_at, confirmed_at::text as confirmed_at,
                   response_due_at::text as response_due_at, execution_due_at::text as execution_due_at, resolved_at::text as resolved_at,
                   resolution_note, handled_by, updated_at::text as updated_at
-             from restaurantes.data_rights_requests where ${where} order by created_at desc, seq desc limit $${pageParams.length - 1} offset $${pageParams.length};`,
+             from restaurantes.data_rights_requests where ${where}
+            order by case when status = 'recibida' then response_due_at when status in ('en_proceso', 'bloqueada') then execution_due_at end asc nulls last, created_at desc, seq desc limit $${pageParams.length - 1} offset $${pageParams.length};`,
           pageParams,
         );
         const items = rows.map(mapRequestRow);

@@ -52,7 +52,7 @@ import {
 } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
-import { AlertTriangle, MapPin, Map as MapIcon, Phone, WifiOff } from "lucide-react";
+import { AlertTriangle, Check, MapPin, Navigation, WifiOff } from "lucide-react";
 import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { clearSession, logout, readPersistedSession } from "../../../lib/auth-client.ts";
 import type { LoginSession } from "../../../lib/auth-client.ts";
@@ -60,13 +60,16 @@ import { fetchBranches } from "../dashboard-client.ts";
 import { fetchAssignedOrders, isSessionExpiredEventForRepartidor, nuevaLlaveIdempotencia, pedirTelefonoCliente, REPARTIDOR_NEXT_STATUS, updateAssignedOrderStatus } from "../lib/repartidor-client.ts";
 import { enlaceTelefono } from "../lib/chofer-entregas.ts";
 import type { RepartidorOrder, RepartidorOrderStatus } from "../lib/repartidor-client.ts";
-import { destinoEsPin, urlDestinoMapa } from "../lib/destino-mapa.ts";
+import { enlacesDeNotas } from "../lib/destino-mapa.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { CerrarSesionChofer, HistorialDiaTab, MiPerfilTab } from "../components/RepartidorPestanas.tsx";
 import { almacenDelNavegador, claveCola, leerPendientes, purgarColas } from "../lib/cola-entrega-offline.ts";
 import { identidadDeSesion } from "../lib/identidad-sesion.ts";
+import { fetchHistorialDia } from "../lib/repartidor-perfil-client.ts";
+import { EfectivoQueTraes, NavegarYLlamar } from "../components/chofer/AccionesEntrega.tsx";
 import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "../components/chofer/AvisoPedidoNuevo.tsx";
 import { CobroEntrega, ComoLlegar } from "../components/chofer/CobroEntrega.tsx";
+import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { SONDEO_BASE_MS } from "../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 import { FilaEntrega, useEntregaAbierta } from "../components/chofer/FilaEntrega.tsx";
@@ -86,11 +89,11 @@ const STATUS_CLAVE = {
   problema: "restaurantes.estado.problema",
 } as const satisfies Record<RepartidorOrderStatus, string>;
 
-/** Boton para avanzar el pedido; solo los estados con siguiente paso tienen etiqueta. */
-const NEXT_STATUS_CLAVE: Partial<Record<RepartidorOrderStatus, "restaurantes.chofer.legado.siguiente.preparando" | "restaurantes.chofer.legado.siguiente.en_camino">> = {
-  preparando: "restaurantes.chofer.legado.siguiente.preparando",
-  en_camino: "restaurantes.chofer.legado.siguiente.en_camino",
-};
+/** Botón para avanzar el pedido, con las mismas palabras que la pantalla nueva; solo los estados con siguiente paso. */
+const SIGUIENTE = {
+  preparando: { clave: "restaurantes.chofer.tarjeta.yaSali", aria: "restaurantes.chofer.tarjeta.yaSaliAria", Icono: Navigation },
+  en_camino: { clave: "restaurantes.chofer.tarjeta.entregado", aria: "restaurantes.chofer.tarjeta.entregadoAria", Icono: Check },
+} as const;
 
 /** Pedidos que el repartidor todavía tiene que entregar (o recoger en cocina). */
 const POR_ENTREGAR: ReadonlySet<RepartidorOrderStatus> = new Set(["pending", "preparando", "en_camino"]);
@@ -99,6 +102,7 @@ const POR_ENTREGAR: ReadonlySet<RepartidorOrderStatus> = new Set(["pending", "pr
 export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarSesion }: { apiBaseUrl: string; token: string; propertyId: string; onCerrarSesion?: () => Promise<void> }) {
   const [orders, setOrders] = useState<readonly RepartidorOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hoy, setHoy] = useState<{ readonly entregas: number; readonly efectivo: number } | null>(null);
   const [changingId, setChangingId] = useState<string | null>(null);
   const t = useT(restaurantesComun, restaurantesChofer);
   // La nota de incidencia se pide con `pedirTexto` (`useConfirm`, con `AlertDialog`); el diálogo lo monta `dialogo`.
@@ -116,6 +120,19 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
   useEffect(() => {
     void load();
   }, [apiBaseUrl, token, propertyId]);
+
+  // Cuánto efectivo trae: es un extra, si no llega la lista sigue igual. Se pide otra vez cuando cambia lo que falta por entregar.
+  const porEntregar = orders?.filter((o) => POR_ENTREGAR.has(o.status)).map((o) => o.id).join(",");
+  useEffect(() => {
+    if (porEntregar === undefined) return undefined;
+    let vivo = true;
+    fetchHistorialDia(fetch, apiBaseUrl, token, propertyId)
+      .then((h) => vivo && setHoy({ entregas: h.totales.pedidos, efectivo: h.totales.efectivoCentavos / 100 }))
+      .catch(() => vivo && setHoy(null));
+    return () => {
+      vivo = false;
+    };
+  }, [apiBaseUrl, token, propertyId, porEntregar]);
 
   // Se actualiza sola cada 20 s con la pantalla visible (espera más si falla y consulta al volver). Un fallo no borra lo que ya se ve.
   const sondeo = useSondeoPedidos({
@@ -163,10 +180,10 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
 
   async function handleReportarIncidencia(order: RepartidorOrder) {
     const nota = await pedirTexto({
-      titulo: t("restaurantes.chofer.legado.reportarIncidencia"),
+      titulo: order.orderNumber != null ? t("restaurantes.chofer.problema.titulo", { numero: order.orderNumber }) : t("restaurantes.chofer.tarjeta.noPude"),
       descripcion: t("restaurantes.chofer.legado.incidenciaDescripcion"),
       tono: "danger",
-      confirmar: t("restaurantes.chofer.legado.reportarIncidencia"),
+      confirmar: t("restaurantes.chofer.problema.reportar"),
       cancelar: t("restaurantes.volver"),
       campo: { etiqueta: t("restaurantes.chofer.legado.notaAdmin"), placeholder: t("restaurantes.chofer.legado.notaEjemplo"), multilinea: true, maxLength: 2000 },
     });
@@ -212,6 +229,7 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
       ) : orders ? (
         <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.chofer.seActualiza", { s: SONDEO_BASE_MS / 1000 })}</p>
       ) : null}
+      {hoy && <EfectivoQueTraes entregas={hoy.entregas} efectivo={hoy.efectivo} />}
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
       {!orders && !error && <EstadoCargando etiqueta={t("restaurantes.chofer.cargandoEntregas")} />}
       {orders && visibles.length === 0 && <EstadoVacio imagen="moto" titulo={t("restaurantes.chofer.vacioTitulo")} mensaje={t("restaurantes.chofer.legado.sinPedidos")} />}
@@ -232,8 +250,9 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
             />
           );
         }
-        const nextClave = NEXT_STATUS_CLAVE[o.status];
-        const nextLabel = nextClave ? t(nextClave) : "";
+        const siguiente = o.status === "preparando" || o.status === "en_camino" ? SIGUIENTE[o.status] : null;
+        const numero = o.orderNumber != null ? String(o.orderNumber) : o.customerName;
+        const ocupado = changingId === o.id;
         return (
           <Card key={o.id}>
             <CardContent>
@@ -251,7 +270,7 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
                     {POR_ENTREGAR.has(o.status) ? "" : ` · $${formatMoney(o.total)}`}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {o.customerPhone} · {fechaCortaHoraEsMx(o.createdAt)}
+                    {telefonoLegible(o.customerPhone)} · {fechaCortaHoraEsMx(o.createdAt)}
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5 self-start">
@@ -274,35 +293,20 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarS
                 </p>
               )}
 
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                {nextLabel && (
-                  <Button type="button" className="col-span-2 max-[700px]:h-14" onClick={() => void handleAvanzar(o)} loading={changingId === o.id}>
-                    {nextLabel}
-                  </Button>
-                )}
-                {urlDestinoMapa(o.notes, o.customerAddress) && (
-                  <Button asChild variant="outline">
-                    <a href={urlDestinoMapa(o.notes, o.customerAddress) ?? undefined} target="_blank" rel="noreferrer">
-                      <MapIcon />
-                      {destinoEsPin(o.notes) ? t("restaurantes.chofer.legado.mapaPin") : t("restaurantes.chofer.legado.mapa")}
-                    </a>
-                  </Button>
-                )}
+              {/* Mismo orden que la pantalla nueva: navegar y llamar, avanzar a todo el ancho y, al final, lo que salió mal. */}
+              <div className="mt-3 flex flex-col gap-2">
                 {o.status !== "entregado" && o.status !== "cancelado" && (
-                  <Button type="button" variant="outline" onClick={() => void handleLlamar(o)} disabled={changingId === o.id}>
-                    <Phone />
-                    {t("restaurantes.chofer.llamar")}
+                  <NavegarYLlamar numero={numero} navegar={enlacesDeNotas(o.notes, o.customerAddress)} ocupado={ocupado} llamando={false} onLlamar={() => void handleLlamar(o)} />
+                )}
+                {siguiente && (
+                  <Button type="button" className="h-14 w-full text-base" onClick={() => void handleAvanzar(o)} loading={ocupado} aria-label={t(siguiente.aria, { numero })}>
+                    <siguiente.Icono />
+                    {t(siguiente.clave)}
                   </Button>
                 )}
-                {(o.status === "pending" || o.status === "preparando" || o.status === "en_camino") && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="col-span-2 h-11 text-destructive"
-                    onClick={() => void handleReportarIncidencia(o)}
-                    disabled={changingId === o.id}
-                  >
-                    {t("restaurantes.chofer.legado.reportarIncidencia")}
+                {POR_ENTREGAR.has(o.status) && (
+                  <Button type="button" variant="ghost" className="h-11 w-full text-destructive" onClick={() => void handleReportarIncidencia(o)} disabled={ocupado} aria-label={t("restaurantes.chofer.tarjeta.noPudeAria", { numero })}>
+                    {t("restaurantes.chofer.tarjeta.noPude")}
                   </Button>
                 )}
               </div>

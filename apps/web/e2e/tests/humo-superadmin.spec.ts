@@ -27,7 +27,7 @@ test.describe("superadmin @humo", () => {
     await expect(page.getByRole("link", { name: /Ver analítica/ })).toHaveCount(0);
     const entrar = page.getByRole("button", { name: /^Entrar a / }).first();
     await expect(entrar).toBeVisible();
-    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a /, verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a / });
 
     await page.getByRole("link", { name: /Ver parte diario/ }).click();
     await expect(page).toHaveURL(/\/superadmin\/parte-diario$/);
@@ -80,7 +80,7 @@ test.describe("superadmin @humo", () => {
 
     // "Entrar" abre el dialogo con motivo; Cancelar y Escape NO escriben; con un motivo corto el boton queda bloqueado.
     const entrar = page.getByRole("button", { name: /^Entrar a Taqueria El Faro/ }).first();
-    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a /, verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a / });
     await entrar.click();
     const dialogo = page.getByRole("alertdialog", { name: /Entrar a / });
     await dialogo.getByLabel(/Motivo/).fill("corto");
@@ -89,12 +89,15 @@ test.describe("superadmin @humo", () => {
     await dialogo.getByRole("button", { name: "Cancelar" }).click();
 
     // Ficha 360 de la organizacion.
-    await page.getByRole("link", { name: /^Ficha de Taqueria El Faro/ }).first().click();
+    // En teléfono el renglón entero es el botón; en escritorio, el nombre es el enlace.
+    if ((page.viewportSize()?.width ?? 0) >= 861) await page.getByRole("link", { name: /^Ficha de Taqueria El Faro/ }).first().click();
+    else await fila.getByRole("button", { name: /^Taqueria El Faro/ }).click();
     await expect(page).toHaveURL(/\/superadmin\/organizaciones\/[^/]+$/);
     await afirmarPantallaSana(page, "ficha de organizacion");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Taqueria El Faro/);
     await expect(page.getByRole("heading", { level: 2, name: "Uso · últimos 30 días", exact: true })).toBeVisible();
-    for (const titulo of ["Accesos por rol", "Errores recientes", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
+    await expect(page.getByTestId("sin-errores")).toBeVisible(); // sin nada fallido, los errores son una línea
+    for (const titulo of ["Accesos por rol", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
     // 1df7f3a14: la ficha ya no pinta el checklist de onboarding (ni la tabla su columna).
     await expect(page.getByText(/^Onboarding · \d+\/\d+$/)).toHaveCount(0);
 
@@ -116,7 +119,7 @@ test.describe("superadmin @humo", () => {
     const detener = page.getByRole("button", { name: "Detener" }).first();
     await expect(detener).toBeVisible();
 
-    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: "Detener", verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: "Detener" });
 
     await detener.click();
     const dialogo = page.getByRole("dialog", { name: "Detener" });
@@ -132,7 +135,7 @@ test.describe("superadmin @humo", () => {
     const detener = page.getByRole("button", { name: "Detener Agente de WhatsApp de restaurantes" });
     await expect(detener).toBeVisible();
 
-    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: /Detener Agente de WhatsApp de restaurantes/, verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: /Detener Agente de WhatsApp de restaurantes/ });
 
     await detener.click();
     const dialogo = page.getByRole("alertdialog", { name: /Detener Agente de WhatsApp de restaurantes/ });

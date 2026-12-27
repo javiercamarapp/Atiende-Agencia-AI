@@ -44,7 +44,7 @@ describe("cifras", () => {
   it("la variación dice si es buena o mala, no solo si sube; sin base lo dice", () => {
     let c = montar(<StatCard icon={Activity} label="Costo" value="$1" delta={{ pct: 8, bueno: false }} />);
     expect(c.querySelector(".delta")!.getAttribute("data-tono")).toBe("malo");
-    expect(c.querySelector(".delta")!.textContent).toBe("↑ 8%");
+    expect(c.querySelector(".delta")!.textContent).toBe("↑ 8 %");
     act(() => root!.unmount());
     c = montar(<StatCard icon={Activity} label="Costo" value="$1" delta={null} />);
     expect(c.querySelector(".delta")).toBeNull();
@@ -136,7 +136,7 @@ describe("gráficas", () => {
 
   it("Anillo: los porcentajes son los reales", () => {
     const c = montar(<Anillo partes={[{ etiqueta: "A", valor: 3 }, { etiqueta: "B", valor: 1 }]} />);
-    expect([...c.querySelectorAll("title")].map((t) => t.textContent)).toEqual(["A: 3 (75%)", "B: 1 (25%)"]);
+    expect([...c.querySelectorAll("title")].map((t) => t.textContent)).toEqual(["A: 3 (75 %)", "B: 1 (25 %)"]);
   });
 
   it("Dona sin datos lo dice en vez de dibujar un anillo vacío", () => {

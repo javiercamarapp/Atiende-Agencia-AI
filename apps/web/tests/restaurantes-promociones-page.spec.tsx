@@ -14,6 +14,7 @@ import { PromocionesPage } from "../src/verticals/restaurantes/pages/Promociones
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import type { Promotion } from "../src/verticals/restaurantes/lib/promotions-client.ts";
 import { changeValue, click, flushMicrotasks, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
+import { elegirFechas } from "./test-utils/fechas.ts";
 import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
 beforeAll(prepararJsdomParaRadix);
@@ -167,7 +168,7 @@ describe("PromocionesPage (restaurantes)", () => {
   });
 
   it("según sus fechas dice Vigente, Vencida o Por empezar, aunque siga activa", async () => {
-    for (const [hoy, espera] of [["2026-08-15T18:00:00Z", "Por empezar"], ["2026-10-15T18:00:00Z", "Venció el 30/9/2026"]] as const) {
+    for (const [hoy, espera] of [["2026-08-15T18:00:00Z", "Por empezar"], ["2026-10-15T18:00:00Z", "Venció el 30 sep 2026"]] as const) {
       vi.useFakeTimers({ toFake: ["Date"], now: new Date(hoy) });
       try {
         stubFetch({});
@@ -191,17 +192,17 @@ describe("PromocionesPage (restaurantes)", () => {
     const text = rendered.container.textContent!;
     expect(text).toContain("BIENVENIDA10");
     expect(text).toContain("Bienvenida 10%");
-    expect(text).toContain("10% de descuento");
+    expect(text).toContain("10 % de descuento");
     expect(text).toContain("pedido mín. $200.00");
     expect(text).toContain("37 de 100 usos");
     expect(rendered.container.querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("37");
     expect(text).toContain("Lun, Mar, Mié");
     // L M M J V S D: lunes primero aunque el dato use 0 = domingo.
     expect([...rendered.container.querySelectorAll("[data-corre]")].map((d) => `${d.textContent}${d.getAttribute("data-corre")}`).join("")).toBe("L1M1M1J0V0S0D0");
-    expect(text).toContain("12:00-18:00");
+    expect(text).toContain("12 p.m. – 6 p.m.");
     // Fechas reales, no solo la etiqueta -- `new Date(...).toLocaleDateString("es-MX")`
     // sobre startsAt/endsAt en TZ America/Mexico_City (fijada arriba).
-    expect(text).toContain("Vigente: del 1/9/2026 al 30/9/2026");
+    expect(text).toContain("Vigente: del 1 sep 2026 al 30 sep 2026");
     vi.useRealTimers();
   });
 
@@ -241,18 +242,18 @@ describe("PromocionesPage (restaurantes)", () => {
     const editBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Cambiar fechas"))!;
     await act(async () => { click(editBtn); });
 
-    const desdeInput = document.body.querySelector("#promocion-edit-desde") as HTMLInputElement;
-    const hastaInput = document.body.querySelector("#promocion-edit-hasta") as HTMLInputElement;
+    const desdeInput = document.body.querySelector("#promocion-edit-desde") as HTMLElement;
+    const hastaInput = document.body.querySelector("#promocion-edit-hasta") as HTMLElement;
     // Regresión del bug de "fecha corrida" (revisión de PR #170): `endsAt` real es
     // "2026-10-01T05:59:59.000Z" (30-sep 23:59:59 CDMX). Con el bug viejo
     // (`.slice(0, 10)` sobre el ISO, día UTC) esto precargaba "2026-10-01" -- un día
     // DESPUÉS del real -- y cada "Guardar" sin tocar nada corría `endsAt` un día más
     // en cada edición, dejando el descuento vigente días extra para todo usuario en
     // CDMX. Con el fix (getters locales de `Date`) precarga el día real.
-    expect(desdeInput.value).toBe("2026-09-01");
-    expect(hastaInput.value).toBe("2026-09-30");
+    expect(desdeInput.dataset.valor).toBe("2026-09-01");
+    expect(hastaInput.dataset.valor).toBe("2026-09-30");
 
-    changeValue(hastaInput, "2026-10-15");
+    await elegirFechas(hastaInput, "2026-10-15");
     const guardarBtn = [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Guardar")!;
     await act(async () => {
       click(guardarBtn);
@@ -301,11 +302,17 @@ describe("PromocionesPage (restaurantes)", () => {
     changeValue(document.body.querySelector("#promocion-codigo") as HTMLInputElement, "verano25");
     changeValue(document.body.querySelector("#promocion-nombre") as HTMLInputElement, "Promo de verano");
     elegirValor(document.body.querySelector("#promocion-tipo") as HTMLElement, "fixed");
+    await esperarCarga();
     changeValue(document.body.querySelector("#promocion-valor") as HTMLInputElement, "50");
     changeValue(document.body.querySelector("#promocion-minimo") as HTMLInputElement, "300");
     changeValue(document.body.querySelector("#promocion-tope") as HTMLInputElement, "20");
-    changeValue(document.body.querySelector("#promocion-desde") as HTMLInputElement, "2026-10-01");
-    changeValue(document.body.querySelector("#promocion-hasta") as HTMLInputElement, "2026-10-31");
+    await elegirFechas(document.body.querySelector("#promocion-desde")!, "2026-10-01");
+    await esperarCarga(); // el primer calendario termina de cerrarse
+    await elegirFechas(document.body.querySelector("#promocion-hasta")!, "2026-10-31");
+    // El cupón se fue llenando con lo escrito.
+    const cupon = document.body.querySelector("[data-testid=cupon-dibujo]:has([data-testid=cupon-en-curso])")!.textContent!;
+    expect(cupon).toContain("$50.00");
+    expect(cupon).toContain("Promo de verano");
 
     const nuevaPromo: Promotion = { ...PROMO_1, id: "promo-nuevo", code: "VERANO25", name: "Promo de verano", type: "fixed", value: 50, minOrderTotal: 300, maxUses: 20, timesUsed: 0 };
     promotionsActuales = [PROMO_1, nuevaPromo];

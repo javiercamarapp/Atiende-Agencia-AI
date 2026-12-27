@@ -15,12 +15,20 @@ export interface EstadoDemo {
   readonly limites: { readonly mensajes_por_sesion: number; readonly caracteres_por_mensaje: number };
 }
 
+/** El pedido tal como quedó guardado. `renglones` falta en servidores anteriores: entonces el ticket solo lleva el total. */
+export interface PedidoDemo {
+  readonly id: string;
+  readonly total: number;
+  readonly estado: string;
+  readonly renglones?: ReadonlyArray<{ readonly cantidad: number; readonly nombre: string; readonly importe: number }>;
+}
+
 export interface RespuestaDemo {
   /** `respuesta` = contesto el agente; `humano` = una persona tiene la conversacion; `reintentar` = no se pudo procesar. */
   readonly tipo: "respuesta" | "humano" | "reintentar";
   readonly respuesta: string;
   readonly escalado: boolean;
-  readonly pedido: { readonly id: string; readonly total: number; readonly estado: string } | null;
+  readonly pedido: PedidoDemo | null;
 }
 
 export class DemoError extends Error {

@@ -54,8 +54,8 @@ describe("<CfoVentas />", () => {
   it("accesibilidad: cada gráfica lleva aria-label con cifras y una tabla «Ver datos»", async () => {
     await pintar(CfoVentas, crearApiCfo());
     await listo();
-    expect(q("[data-testid=area-chart] svg[role=img]")!.getAttribute("aria-label")).toMatch(/Ventas netas\. 21 sep: \$[\d,]+/);
-    expect(q("[data-testid=heatmap] svg")!.getAttribute("aria-label")).toMatch(/Mapa de calor de ventas.*Máximo: \$[\d,]+/);
+    expect(q("[data-testid=linea-recorrido]")!.getAttribute("aria-label")).toMatch(/Ventas netas\. 21 sep: \$[\d,]+/);
+    expect(q("[data-testid=heatmap] [role=group]")!.getAttribute("aria-label")).toMatch(/Mapa de calor de ventas.*Máximo: \$[\d,]+/);
     expect(q("[data-testid=cascada]")!.getAttribute("aria-label")).toMatch(/Ventas brutas: \$[\d,]+.*Descuentos de promoción: menos \$[\d,]+/);
     expect(q("ul[aria-label='Ventas por canal y origen']")!.textContent).toMatch(/\$[\d,]+/);
     expect(q("ul[aria-label='Forma de pago']")!.textContent).toMatch(/\$[\d,]+/);
@@ -135,7 +135,7 @@ describe("<CfoVentas />", () => {
     await listo();
     expect(qa("[data-testid=grafica-sin-datos]").length).toBeGreaterThanOrEqual(5);
     expect(q("[data-testid=area-chart]")).toBeNull();
-    expect(q("[data-testid=heatmap] svg")).toBeNull();
+    expect(q("[data-testid=heatmap]")).toBeNull();
     expect(q("[data-testid=cascada]")).toBeNull();
     expect(qa("details[data-testid=tabla-datos-grafica]")).toHaveLength(0);
   });
@@ -225,9 +225,12 @@ describe("<CfoSucursales />", () => {
     await pintar(CfoSucursales, crearApiCfo({ "GET /sucursales": { status: 200, cuerpo: conAtipica } }));
     await listo();
     const primera = base.ranking[0]!;
-    expect(filaDe(primera.propertyId).querySelector("td,th")!.textContent).toBe(`${primera.posicion}${primera.nombre}`);
+    expect([...filaDe(primera.propertyId).querySelectorAll("td:first-child span, th span")].at(-1)!.textContent).toBe(primera.nombre);
+    expect(filaDe(primera.propertyId).querySelector("td,th")!.textContent).toMatch(new RegExp(`^${primera.posicion}`));
     expect(filaDe(primera.propertyId).querySelector(".celda-barra.on")).not.toBeNull();
-    expect(qa(".celda-barra.on")).toHaveLength(1);
+    expect(qa("table .celda-barra.on")).toHaveLength(1);
+    // La lista del teléfono dice lo mismo en su tercera línea, solo en la que se sale.
+    expect(qa("[data-testid=renglon-aviso]")).toHaveLength(1);
     expect(q("[data-testid=cfo-outliers]")!.textContent).toContain("lo normal en tus sucursales es");
     expect(qa("[data-testid=celda-atipica]").map((e) => e.textContent)).toEqual(["Fuera de lo normal"]);
     expect(filaDe(o.propertyId).textContent).toContain("Fuera de lo normal");

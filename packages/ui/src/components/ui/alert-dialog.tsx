@@ -11,10 +11,18 @@ import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
 import { cn } from "../../lib/utils";
+import { RetornoFocoContext, useAlCerrarFoco, useRetornoFoco } from "../../lib/retorno-foco";
 import { buttonVariants } from "./button";
 import { CAJA_MODAL, CAJA_MODAL_MOVIL, CHIP_ICONO_MODAL, OVERLAY_MODAL, TAMANOS_MODAL, type TamanoModal } from "./superficies";
 
-const AlertDialog = AlertDialogPrimitive.Root;
+/** Raíz con memoria de quién abrió: al cerrar, el foco vuelve ahí aunque no haya `AlertDialogTrigger`. */
+function AlertDialog(props: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
+  return (
+    <RetornoFocoContext.Provider value={useRetornoFoco(props.open)}>
+      <AlertDialogPrimitive.Root {...props} />
+    </RetornoFocoContext.Provider>
+  );
+}
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 
@@ -35,16 +43,20 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & { size?: TamanoModal }
->(({ className, size = "md", ...props }, ref) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay />
-    <AlertDialogPrimitive.Content
-      ref={ref}
-      className={cn(CAJA_MODAL, TAMANOS_MODAL[size], CAJA_MODAL_MOVIL, className)}
-      {...props}
-    />
-  </AlertDialogPortal>
-));
+>(({ className, size = "md", onCloseAutoFocus, ...props }, ref) => {
+  const alCerrarFoco = useAlCerrarFoco(onCloseAutoFocus);
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay />
+      <AlertDialogPrimitive.Content
+        ref={ref}
+        className={cn(CAJA_MODAL, TAMANOS_MODAL[size], CAJA_MODAL_MOVIL, className)}
+        {...props}
+        onCloseAutoFocus={alCerrarFoco}
+      />
+    </AlertDialogPortal>
+  );
+});
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 
 const AlertDialogHeader = ({

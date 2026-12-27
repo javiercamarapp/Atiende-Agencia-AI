@@ -70,9 +70,9 @@ describe("SuperAdminPylVerticalPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Resultados por cuenta");
     expect(t).toContain("$1,598.00");
-    expect(t).toContain("95.0%");
+    expect(t).toContain("95.0 %");
     expect(t).toContain("Comparado con agosto de 2026");
-    expect(t).toContain("+$598.00 (+59.8%)");
+    expect(t).toContain("+$598.00 (+59.8 %)");
     expect(t).toContain("Los Taquitos de PM");
     expect(t).toContain("Casa Playa");
     expect(t).toContain("Supuesto de prueba uno.");
@@ -153,7 +153,11 @@ describe("SuperAdminPylVerticalPage", () => {
     rendered = render();
     await esperar();
     await act(async () => {
-      changeValue(rendered!.container.querySelector<HTMLInputElement>("#pyl-mes")!, "2026-05");
+      click(rendered!.container.querySelector("#pyl-mes")!);
+      await flushMicrotasks();
+    });
+    await act(async () => {
+      click(document.querySelector('[data-mes="2026-05"]')!);
     });
     await esperar();
     expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("?mes=2026-05"))).toBe(true);

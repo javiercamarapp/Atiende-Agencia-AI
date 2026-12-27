@@ -4,10 +4,14 @@
 // Un interruptor puede tardar hasta 10 s en aplicarse en TODAS las instancias del
 // servidor (cache del guard); se avisa en pantalla, no se promete "al instante".
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Label, PageContainer, StatusBadge, Textarea, useT } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, FormDialog, Label, PageContainer, Textarea, useT } from "@atiende/ui";
+import { ArbolInterruptores } from "@atiende/ui/plan/ArbolInterruptores";
+import type { NodoInterruptor } from "@atiende/ui/plan/ArbolInterruptores";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
-import { nombreRol, nombreTarea } from "../lib/nombres-plataforma.ts";
+import { efectoDeDetener, nombreRol, nombreTarea } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
 type Scope = "global" | "agente" | "cron";
@@ -40,7 +44,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
@@ -59,7 +63,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
     try {
       setDatos(await fetchJson<Respuesta>(apiBaseUrl, token, "/superadmin/interruptores"));
     } catch {
-      setError("No se pudieron cargar los interruptores.");
+      setError(mensajeAviso("interruptores"));
     }
   }
 
@@ -77,7 +81,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
     e.preventDefault();
     if (!cambio) return;
     if (motivo.trim().length < 20) {
-      setFormError("El motivo debe tener al menos 20 caracteres.");
+      setFormError(t("superadmin.operacion.int.motivoCorto"));
       return;
     }
     setGuardando(true);
@@ -87,14 +91,14 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
       setCambio(null);
       await cargar();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "No se pudo aplicar el cambio.");
+      setFormError(err instanceof Error ? err.message : mensajeAviso("aplicar"));
     } finally {
       setGuardando(false);
     }
   }
 
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!datos) return <EstadoCargando etiqueta="Cargando interruptores…" />;
+  if (!datos) return <EstadoCargando />;
 
   const estadoDe = (scope: Scope, target: string) => datos.interruptores.find((i) => i.scope === scope && i.target === target);
 
@@ -104,34 +108,34 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
   };
   const verbo = (bloquear: boolean) => t(bloquear ? "superadmin.operacion.int.detener" : "superadmin.operacion.int.reactivar");
 
-  const fila = (scope: Scope, target: string) => {
+  const nodo = (scope: Scope, target: string): NodoInterruptor => {
     const i = estadoDe(scope, target);
-    const bloqueado = i?.bloqueado === true;
-    const nombre = nombreDe(scope, target);
-    return (
-      <li key={`${scope}:${target}`} className="li">
-        <div className="sp">
-          <p className="li-t" title={target}>{nombre}</p>
-          {i?.motivo ? <p className="li-s" title={i.motivo}>{i.motivo}</p> : null}
-        </div>
-        <StatusBadge tone={bloqueado ? "danger" : "neutral"} className="shrink-0">{t(bloqueado ? "superadmin.operacion.int.detenido" : "superadmin.operacion.int.activo")}</StatusBadge>
-        <Button variant={bloqueado ? "default" : "outline"} size="sm" className="shrink-0" aria-label={`${verbo(!bloqueado)}: ${nombre}`} onClick={() => abrir({ scope, target, bloquear: !bloqueado })}>
-          {verbo(!bloqueado)}
-        </Button>
-      </li>
-    );
+    return { id: `${scope} ${target}`, nombre: nombreDe(scope, target), detenido: i?.bloqueado === true, motivo: i?.motivo ?? null, clave: target };
   };
-
-  const grupo = (titulo: string, scope: Scope, claves: readonly string[]) => (
-    <Card>
-      <CardHeader>
-        <CardTitle>{titulo}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {claves.length === 0 ? <p className="text-sm text-muted-foreground">{t("superadmin.operacion.int.vacio")}</p> : <ul className="lista">{[...claves].sort((a, b) => Number(estadoDe(scope, b)?.bloqueado === true) - Number(estadoDe(scope, a)?.bloqueado === true)).map((clave) => fila(scope, clave))}</ul>}
-      </CardContent>
-    </Card>
+  const generalDetenido = cambio ? estadoDe("global", cambio.scope === "agente" ? "llm" : "crons")?.bloqueado === true && cambio.scope !== "global" : false;
+  const textos = {
+    activo: t("superadmin.operacion.int.activo"),
+    detenido: t("superadmin.operacion.int.detenido"),
+    porElGeneral: t("superadmin.operacion.int.porElGeneral"),
+    detener: verbo(true),
+    reactivar: verbo(false),
+  };
+  /** El general y lo que cuelga de él; lo detenido va primero. */
+  const arbol = (general: "llm" | "crons", scope: Scope, claves: readonly string[]) => (
+    <ArbolInterruptores
+      general={nodo("global", general)}
+      hijos={claves.map((c) => nodo(scope, c)).sort((x, y) => Number(y.detenido) - Number(x.detenido))}
+      textos={textos}
+      alcance={t(general === "llm" ? "superadmin.operacion.int.alcanceIa" : "superadmin.operacion.int.alcanceTareas", { count: claves.length })}
+      alCambiar={(id, bloquear) => {
+        const corte = id.indexOf(" ");
+        abrir({ scope: id.slice(0, corte) as Scope, target: id.slice(corte + 1), bloquear });
+      }}
+    />
   );
+  const efecto = cambio ? (cambio.bloquear ? efectoDeDetener(t, cambio.target) : t(generalDetenido ? "superadmin.operacion.int.dlg.sigueGeneral" : "superadmin.operacion.int.dlg.vuelve")) : null;
+  const alcanza = cambio?.scope === "global" && cambio.bloquear ? (cambio.target === "llm" ? datos.catalogo.agentes.map((a) => nombreRol(t, a)) : datos.catalogo.crons.map((c) => nombreTarea(t, c))) : [];
+  const tituloDialogo = cambio ? t(cambio.bloquear ? "superadmin.operacion.int.dlg.detener" : "superadmin.operacion.int.dlg.reactivar", { nombre: nombreDe(cambio.scope, cambio.target) }) : "";
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
@@ -141,27 +145,36 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
 
       {datos.disponible && (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <div className="grid gap-4">
-            {grupo(t("superadmin.operacion.int.globales"), "global", datos.catalogo.globales)}
-            {grupo(t("superadmin.operacion.int.agentes"), "agente", datos.catalogo.agentes)}
-          </div>
-          {grupo(t("superadmin.operacion.int.tareas"), "cron", datos.catalogo.crons)}
+          {arbol("llm", "agente", datos.catalogo.agentes)}
+          {arbol("crons", "cron", datos.catalogo.crons)}
         </div>
       )}
 
       <FormDialog
         open={cambio !== null}
         onOpenChange={(open) => !open && setCambio(null)}
-        titulo={cambio ? verbo(cambio.bloquear) : ""}
-        subtitulo={cambio ? nombreDe(cambio.scope, cambio.target) : undefined}
-        anchoClase="max-w-lg"
+        titulo={tituloDialogo}
+        subtitulo={efecto ?? undefined}
+        contexto={
+          alcanza.length > 0 ? (
+            <div className="pr-7">
+              <p className="m-0 text-xs text-muted-foreground">{t("superadmin.operacion.int.dlg.alcance")}</p>
+              <ul className="m-0 mt-1 list-none space-y-1 p-0 text-xs">
+                {alcanza.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          ) : undefined
+        }
+        anchoClase="max-w-2xl"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setCambio(null)} disabled={guardando}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" variant={cambio?.bloquear ? "danger" : "default"} form="form-interruptor" disabled={guardando}>
-              {guardando ? "Aplicando…" : cambio ? verbo(cambio.bloquear) : ""}
+              {guardando ? t("superadmin.operacion.int.aplicando") : cambio ? verbo(cambio.bloquear) : ""}
             </Button>
           </>
         }

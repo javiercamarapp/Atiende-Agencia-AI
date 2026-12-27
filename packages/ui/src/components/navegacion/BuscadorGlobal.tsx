@@ -7,13 +7,14 @@
 // siguen funcionando.
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Package, Receipt, User } from "lucide-react";
+import { ArrowRight, History, Package, Receipt, User } from "lucide-react";
 import { Modal } from "../ui/drawer";
 import { Input } from "../ui/input";
 import type { SidebarSection } from "./tipos";
 import { moverFocoConFlechas } from "./foco";
 import { useT } from "../../i18n/proveedor";
 import { shell } from "../../i18n/mensajes/shell.ts";
+import { sinAcentos } from "../../lib/sin-acentos";
 
 export interface ResultadoBusqueda {
   readonly id: string;
@@ -42,15 +43,14 @@ export interface BuscadorGlobalProps {
   /** Destinos que no son del menu (cuenta, pestañas de una consola): solo aparecen al escribir. */
   readonly destinos?: readonly DestinoBusqueda[];
   readonly buscarRemoto?: (q: string, senal: AbortSignal) => Promise<RespuestaBusquedaRemota>;
+  /** Los últimos pedidos o clientes que abrió esta persona, ya con su nombre. Se piden al abrir, sin nada escrito. */
+  readonly recientes?: () => Promise<readonly ResultadoBusqueda[]>;
 }
 
 export const BUSCAR_ESPERA_MS = 250;
 export const BUSCAR_MINIMO = 2;
 
-/** Minusculas sin acentos (NFD) para comparar «menú» con «menu». */
-export function sinAcentos(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-}
+export { sinAcentos };
 
 /** Pantallas del menu cuyo nombre o grupo contiene la consulta (sin acentos); sin consulta, todas las del menu. Sin duplicados por ruta. */
 export function filtrarPantallas(sections: readonly SidebarSection[], q: string, destinos: readonly DestinoBusqueda[] = []): ResultadoBusqueda[] {
@@ -84,7 +84,7 @@ type EstadoRemoto = { fase: "inactivo" } | { fase: "buscando" } | { fase: "listo
 const ICONO_GRUPO = { clientes: User, pedidos: Receipt, productos: Package } as const;
 const TITULO_GRUPO = { clientes: "shell.buscar.clientes", pedidos: "shell.buscar.pedidos", productos: "shell.buscar.productos" } as const;
 
-export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, buscarRemoto }: BuscadorGlobalProps) {
+export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, buscarRemoto, recientes }: BuscadorGlobalProps) {
   const t = useT(shell);
   const [q, setQ] = React.useState("");
   const [remoto, setRemoto] = React.useState<EstadoRemoto>({ fase: "inactivo" });
@@ -94,6 +94,19 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, busc
   const remotoRef = React.useRef(buscarRemoto);
   remotoRef.current = buscarRemoto;
   const hayRemoto = buscarRemoto !== undefined;
+  const recientesRef = React.useRef(recientes);
+  recientesRef.current = recientes;
+  const [ultimos, setUltimos] = React.useState<readonly ResultadoBusqueda[]>([]);
+  React.useEffect(() => {
+    if (!abierto) return undefined;
+    let vivo = true;
+    setUltimos([]);
+    // Es una comodidad: si falla, el buscador sigue igual.
+    recientesRef.current?.().then((r) => vivo && setUltimos(r.slice(0, 5)), () => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [abierto]);
 
   React.useEffect(() => {
     if (!abierto) {
@@ -152,6 +165,8 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, busc
       </section>
     );
   };
+  // Solo números es un folio o un teléfono: eso va primero, no el nombre de una pantalla.
+  const soloNumeros = /^[\d\s+()-]+$/.test(q.trim()) && q.trim() !== "";
   const hayRemotos = remoto.fase === "listo" && (["clientes", "pedidos", "productos"] as const).some((g) => (remoto.grupos[g] ?? []).length > 0);
   const sinNada = q.trim().length > 0 && pantallas.length === 0 && !hayRemotos && (remoto.fase === "listo" || remoto.fase === "inactivo");
 
@@ -196,6 +211,23 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, busc
           moverFocoConFlechas(e);
         }}
       >
+        {q.trim() === "" && ultimos.length > 0 ? (
+          <section className="sk-res-g" aria-label={t("shell.buscar.recientes")} data-testid="buscador-recientes">
+            <h3 className="sk-r-t">{t("shell.buscar.recientes")}</h3>
+            <ul className="grid">
+              {ultimos.map((r) => (
+                <li key={r.id}>
+                  <Link to={r.to} className="sk-r" onClick={cerrar}>
+                    <History aria-hidden="true" className="size-4 text-primary" strokeWidth={1.8} />
+                    <span className="min-w-0 truncate">{r.titulo}</span>
+                    {r.detalle ? <em>{r.detalle}</em> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {soloNumeros ? (["pedidos", "clientes"] as const).map(grupoRemoto) : null}
         {pantallas.length > 0 ? (
           <section className="sk-res-g" aria-label={t("shell.buscar.pantallas")}>
             <h3 className="sk-r-t">{t("shell.buscar.pantallas")}</h3>
@@ -212,7 +244,7 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, busc
             </ul>
           </section>
         ) : null}
-        {(["clientes", "pedidos", "productos"] as const).map(grupoRemoto)}
+        {(soloNumeros ? (["productos"] as const) : (["clientes", "pedidos", "productos"] as const)).map(grupoRemoto)}
         <p className="muted sm empty:hidden" role="status" aria-live="polite">
           {sinNada
             ? t("shell.buscar.sinResultados", { q: q.trim() })

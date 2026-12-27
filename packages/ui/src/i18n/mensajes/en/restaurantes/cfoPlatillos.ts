@@ -91,4 +91,5 @@ export const restaurantesCfoPlatillosEn: Traduccion<typeof restaurantesCfoPlatil
   "restaurantes.cfoPlatillos.avisoAgotados": "{n} items sold out: {lista}.",
   "restaurantes.cfoPlatillos.avisoRiesgo": "Sales at risk per day: {monto} (estimated).",
   "restaurantes.cfoPlatillos.masDetalle": "Sold out, pairs and promotions",
+  "restaurantes.cfoPlatillos.verEnMatriz": "See {nombre} on the chart",
 };

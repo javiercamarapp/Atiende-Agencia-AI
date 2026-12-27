@@ -155,6 +155,24 @@ describe("useNotifications", () => {
     expect(llamadas).toHaveLength(1);
   });
 
+  it("tras un 401, el token renovado reanuda el sondeo (el marco sigue montado entre pantallas)", async () => {
+    respuestas = [() => new Response("no", { status: 401 }), () => json(3)];
+    rendered = renderComponent(<Sonda token="tok" />);
+    await avanzar(0);
+    act(() => rendered!.rerender(<Sonda token="tok-2" />));
+    await avanzar(0);
+    expect(llamadas).toHaveLength(2);
+    expect(ultimo.unreadCount).toBe(3);
+  });
+
+  it("un token nuevo con el sondeo andando no agrega consultas", async () => {
+    rendered = renderComponent(<Sonda token="tok" />);
+    await avanzar(0);
+    act(() => rendered!.rerender(<Sonda token="tok-2" />));
+    await avanzar(0);
+    expect(llamadas).toHaveLength(1);
+  });
+
   it("una respuesta con forma invalida se trata como fallo, no como cero", async () => {
     respuestas = [() => json(2), () => new Response(JSON.stringify({ unreadCount: "mucho" }), { status: 200 })];
     rendered = renderComponent(<Sonda token="tok" />);

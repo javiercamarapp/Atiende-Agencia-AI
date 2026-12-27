@@ -21,9 +21,9 @@ import type { Context } from "hono";
 import { authMiddleware, dbSession } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { requireOrganizationMembership } from "@atiende/core-authz";
-import { rateLimit } from "@atiende/core-ratelimit";
-import { PlataformaPrivacidadError } from "@atiende/db";
+import { PlataformaPrivacidadError, motorPorTramos } from "@atiende/db";
 import { Errors } from "../errors.ts";
+import { rateLimitSinSesion } from "../limite-sin-sesion.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { serializarArco } from "../privacidad/plazos.ts";
 import { PLAZOS_PRIVACIDAD, PRIVACIDAD_NO_DISPONIBLE, banderaQuery, entero } from "./superadmin-privacidad.ts";
@@ -55,7 +55,7 @@ function texto(valor: unknown, campo: string, max: number): string {
 export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
   // `requireOrganizationMembership` corta también a una organización suspendida, igual que en el resto del panel.
-  app.use("/v1/privacidad/*", authMiddleware(deps.env), dbSession(deps.engine), requireOrganizationMembership());
+  app.use("/v1/privacidad/*", authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requireOrganizationMembership());
 
   function repoDe(c: Context<CoreAuthHonoEnv>) {
     if (!deps.privacidadPlataformaRepo) throw Errors.serviceUnavailable(PRIVACIDAD_NO_DISPONIBLE);
@@ -65,7 +65,7 @@ export function privacidadOrgRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   /** Primer paso de TODA escritura: tope por persona y alcance. Retención, bloqueos y aviso son de la organización completa, así que un administrador
    *  limitado a algunas sucursales puede consultarlos pero no cambiarlos. */
   async function autorizarCambio(c: Context<CoreAuthHonoEnv>): Promise<void> {
-    const permitido = await rateLimit(`privacidad:org:${requestActor(c.req.raw, c.get("userId"))}`, MUTACION_RATE_LIMIT.max, MUTACION_RATE_LIMIT.windowMs, { category: "admin" });
+    const permitido = await rateLimitSinSesion(c, `privacidad:org:${requestActor(c.req.raw, c.get("userId"))}`, MUTACION_RATE_LIMIT.max, MUTACION_RATE_LIMIT.windowMs, { category: "admin" });
     if (!permitido) throw Errors.tooManyRequests("Demasiados cambios de privacidad en poco tiempo.");
     const membresia = (await deps.coreRepo.findMembershipsByUserId(c.get("userId"))).find((m) => m.organizationId === c.get("organizationId"));
     if (!membresia) throw Errors.forbidden("Solo el owner o un admin de la organización puede administrar la privacidad.");

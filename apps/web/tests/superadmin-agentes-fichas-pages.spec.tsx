@@ -214,7 +214,7 @@ describe("Model Ops", () => {
   it("si el endpoint cae: error con Reintentar", async () => {
     stubApi("fallo");
     rendered = await montar(modelOpsPage());
-    expect(texto()).toContain("No se pudo cargar");
+    expect(texto()).toContain("No se pudieron cargar los modelos");
     expect([...rendered.container.querySelectorAll("button")].some((b) => b.textContent?.includes("Reintentar"))).toBe(true);
   });
 });

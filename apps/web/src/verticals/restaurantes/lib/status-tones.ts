@@ -11,8 +11,9 @@ export const ORDER_STATUS_TONES: Readonly<Record<string, StatusTone>> = {
   preparando: "info",
   en_camino: "info",
   listo_para_recoger: "info",
-  entregado: "success",
-  completado: "success",
+  // Lo que salió bien no pide mano: va en gris.
+  entregado: "neutral",
+  completado: "neutral",
   cancelado: "neutral",
   problema: "danger",
   no_recogido: "danger",

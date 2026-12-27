@@ -1,10 +1,11 @@
 // Solicitudes (`/reportes/solicitudes`, owner y admin de alcance general): bitacora de solo lectura de importaciones (clientes, SoftRestaurant, menu),
 // cierres (incluidos los automaticos) y exportaciones de toda la cuenta, con tipo, estado, quien y cuando. API: GET admin/solicitudes (migracion 116).
 import { useEffect, useMemo, useState } from "react";
-import { Lock } from "lucide-react";
 import { DataTable, EstadoVacio, FormField, PageContainer, PageHeader, Selector, StatusBadge, useT, type DataTableColumna, type StatusTone, type Traductor } from "@atiende/ui";
 import { useFormatos, type Formatos } from "@atiende/ui/i18n/formato";
+import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
+import { SinPermiso } from "../components/SinPermiso.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { TIPOS_SOLICITUD, fetchSolicitudes, type ListaSolicitudes, type Solicitud, type TipoSolicitud } from "../lib/reportes-ops-client.ts";
 
@@ -47,6 +48,43 @@ export function detalleLegible(detalle: string | null, t: Traductor, f: Pick<For
     .join(" · ");
 }
 
+/** Aceptados y rechazados de una importación, si la bitácora los trae; `null` = no hay con qué partir la barra (puro: con test). */
+export function partesDeImportacion(detalle: string | null): { readonly aceptados: number; readonly rechazados: number } | null {
+  if (detalle === null) return null;
+  const n = (clave: string): number | null => {
+    const m = new RegExp(`(?:^|[;\\s])${clave}=(\\d{1,9})(?=[;\\s]|$)`).exec(detalle);
+    return m ? Number(m[1]) : null;
+  };
+  const rechazados = n("rechazados");
+  if (rechazados === null) return null;
+  const directos = n("aceptados");
+  const [creados, actualizados] = [n("creados"), n("actualizados")];
+  const aceptados = directos ?? (creados === null && actualizados === null ? null : (creados ?? 0) + (actualizados ?? 0) + (n("sin_cambios") ?? 0));
+  return aceptados === null || aceptados + rechazados === 0 ? null : { aceptados, rechazados };
+}
+
+/** El detalle en palabras y, en una importación, la parte que entró. Solo lo rechazado lleva color. */
+function Detalle({ s }: { readonly s: Solicitud }) {
+  const t = useT(restaurantesReportesOps);
+  const f = useFormatos();
+  const partes = partesDeImportacion(s.detalle);
+  const texto = detalleLegible(s.detalle, t, f);
+  if (!partes) return <span className="text-xs text-muted-foreground">{texto}</span>;
+  return (
+    <div className="w-full min-w-52 max-w-80 text-left">
+      <BarraPartes
+        total={partes.aceptados + partes.rechazados}
+        texto={texto}
+        partes={[
+          { id: "aceptados", etiqueta: t("restaurantes.reportesOps.sol.det.aceptados"), valor: partes.aceptados, tono: "medio" },
+          { id: "rechazados", etiqueta: t("restaurantes.reportesOps.sol.det.rechazados"), valor: partes.rechazados, tono: "aviso" },
+        ]}
+      />
+      <span className="mt-1 block text-xs text-muted-foreground">{texto}</span>
+    </div>
+  );
+}
+
 type Estado = { readonly fase: "cargando" } | { readonly fase: "error"; readonly mensaje: string } | { readonly fase: "ok"; readonly datos: ListaSolicitudes };
 
 export interface SolicitudesPageProps extends RestaurantesShellContext {
@@ -87,7 +125,7 @@ export function SolicitudesPage({ apiBaseUrl, token, propertyId, role, fetchImpl
         celda: (s) => (s.origen === "sistema" ? t("restaurantes.reportesOps.sol.automatico") : (s.actorNombre ?? t("restaurantes.reportesOps.sol.sinNombre"))),
       },
       { id: "sucursal", encabezado: t("restaurantes.reportesOps.sol.col.sucursal"), celda: (s) => s.sucursal ?? t("restaurantes.reportesOps.sol.todaLaCuenta") },
-      { id: "detalle", encabezado: t("restaurantes.reportesOps.sol.col.detalle"), celda: (s) => <span className="text-xs text-muted-foreground">{detalleLegible(s.detalle, t, f)}</span> },
+      { id: "detalle", encabezado: t("restaurantes.reportesOps.sol.col.detalle"), celda: (s) => <Detalle s={s} /> },
       { id: "cuando", encabezado: t("restaurantes.reportesOps.sol.col.cuando"), celda: (s) => f.fechaHora(s.creadaAt), valorOrden: (s) => s.creadaAt, alinear: "right" },
     ],
     [t, f],
@@ -99,7 +137,7 @@ export function SolicitudesPage({ apiBaseUrl, token, propertyId, role, fetchImpl
   return (
     <PageContainer padding="none" className="gap-3">
       <PageHeader titulo={t("restaurantes.reportesOps.sol.titulo")} descripcion={t("restaurantes.reportesOps.sol.descripcion")} />
-      {!gestion ? <EstadoVacio icon={Lock} titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.sol.soloGestion")} /> : null}
+      {!gestion ? <SinPermiso titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.sol.soloGestion")} /> : null}
       {gestion ? (
         <div className="max-w-xs">
           <FormField label={t("restaurantes.reportesOps.sol.tipo")}>

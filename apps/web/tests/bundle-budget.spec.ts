@@ -36,11 +36,29 @@ describe("presupuesto de bundle (R-37)", () => {
     expect(() => chunksDeRuta({ a: { file: "a.js", imports: ["b"] } }, "a")).toThrow(/no existe/);
   });
 
-  it("el tope de la entrada es el revisado (169000 B, temporal) y el archivo documenta el motivo y la condicion de retorno", () => {
-    const b = JSON.parse(readFileSync(new URL("../../../scripts/verify-bundle-budget/budget.json", import.meta.url), "utf8")) as { _temporal?: string; rutas: { clave: string; maxGzipBytes: number }[] };
-    const entrada = b.rutas.find((r) => r.clave === "index.html");
-    // Trinquete: subir este numero exige editar este test en el mismo PR (cambio revisado); el objetivo es volver a 165000 con el lote 12.
-    expect(entrada?.maxGzipBytes).toBeLessThanOrEqual(169000);
-    expect(b._temporal).toMatch(/CONDICION DE RETORNO/);
+  it("el tope de la entrada es el revisado (115000 B): con el anterior cabia el barril completo de @atiende/ui", () => {
+    const b = JSON.parse(readFileSync(new URL("../../../scripts/verify-bundle-budget/budget.json", import.meta.url), "utf8")) as { rutas: { clave: string; maxGzipBytes: number }[] };
+    // Trinquete: subir este numero exige editar este test en el mismo PR (cambio revisado).
+    expect(b.rutas.find((r) => r.clave === "index.html")?.maxGzipBytes).toBeLessThanOrEqual(115000);
+  });
+
+  it("lo que la entrada importa de forma estatica en apps/web no toca el barril completo de @atiende/ui", () => {
+    const src = new URL("../src/", import.meta.url);
+    const vistos = new Set<string>();
+    const culpables: string[] = [];
+    const visitar = (url: URL): void => {
+      if (vistos.has(url.href)) return;
+      vistos.add(url.href);
+      const texto = readFileSync(url, "utf8");
+      // `import type` se borra al compilar; los `import()` son otras rutas.
+      for (const m of texto.matchAll(/^(?:import|export)\s+(?!type\b)(?:[^;"']*?from\s+)?["']([^"']+)["']/gm)) {
+        const de = m[1]!;
+        if (de === "@atiende/ui") culpables.push(url.pathname.replace(src.pathname, ""));
+        else if (de.startsWith(".") && /\.tsx?$/.test(de)) visitar(new URL(de, url));
+      }
+    };
+    visitar(new URL("main.tsx", src));
+    expect(vistos.size).toBeGreaterThan(6);
+    expect(culpables).toEqual([]);
   });
 });

@@ -35,7 +35,6 @@ export const restaurantesCfoPatrones = {
   "restaurantes.cfoPatrones.canalHoraTabla": "Pedidos por canal y hora",
   "restaurantes.cfoPatrones.col.canal": "Canal",
   "restaurantes.cfoPatrones.col.hora": "Hora",
-  "restaurantes.cfoPatrones.hora": "{hora} h",
   "restaurantes.cfoPatrones.cargando": "Cargando los patrones…",
   "restaurantes.cfoPatrones.sinPatrones": "Sin pedidos en este periodo",
   "restaurantes.cfoPatrones.sinPatronesMensaje": "Cuando los haya verás qué días, horas y colonias pesan más.",

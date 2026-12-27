@@ -32,7 +32,15 @@ for (const objetivo of ["superadmin", "restaurantes"] as readonly ObjetivoLogin[
         await expect(grupos.nth(1)).toHaveAttribute("aria-expanded", "false");
         await expect(grupos.nth(1)).toBeFocused();
       }
-      await expect(page.getByTestId("barra-campana")).toHaveAttribute("href", /\/notificaciones$/);
+      if (objetivo === "restaurantes") {
+        // La campana abre el panel con las recientes; Escape lo cierra y el foco vuelve a ella.
+        const campana = page.getByTestId("barra-campana-panel");
+        await campana.click();
+        await expect(page.getByTestId("centro-item").first()).toBeVisible();
+        await expect(page.getByRole("link", { name: "Ver todas" })).toHaveAttribute("href", /\/notificaciones$/);
+        await page.keyboard.press("Escape");
+        await expect(campana).toBeFocused();
+      } else await expect(page.getByTestId("barra-campana")).toHaveAttribute("href", /\/notificaciones$/);
       await botonCuenta(page).click();
       const cuenta = menuCuenta(page);
       await expect(cuenta.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
@@ -65,7 +73,7 @@ for (const objetivo of ["superadmin", "restaurantes"] as readonly ObjetivoLogin[
       const n = await lugares.count();
       expect(n).toBeGreaterThanOrEqual(2);
       expect(n).toBeLessThanOrEqual(5);
-      const recortadas = await dock.locator("span").evaluateAll((ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent));
+      const recortadas = await dock.locator("span:not(.sr-only)").evaluateAll((ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent));
       expect(recortadas).toEqual([]);
       for (const caja of await lugares.evaluateAll((es) => es.map((e) => e.getBoundingClientRect().height))) expect(caja).toBeGreaterThanOrEqual(44);
       const hoja = new Set((await enlacesMasMovil(page)).map((e) => e.href));

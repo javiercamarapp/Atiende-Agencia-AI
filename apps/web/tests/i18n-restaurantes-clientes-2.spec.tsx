@@ -129,8 +129,8 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Turnos en ingles: guardia, campos y botones en ingles; nombres del personal y del turno tal cual", async () => {
     const { texto: cerrado } = await textoEn(<TurnosPage {...CTX} />);
-    for (const en of ["Answering now", "If there is no answer", "Mon", "Fri", "Add shift"]) expect(cerrado, en).toContain(en);
-    expect(cerrado).toContain("Ana Pech · Turno 1");
+    for (const en of ["Answering now", "Backup", "Monday", "Fri", "Add shift"]) expect(cerrado, en).toContain(en);
+    expect(cerrado).toContain("Ana Pech");
     // Los campos salen al tocar el turno y «Guardar turnos» solo con cambios.
     const c = rendered!.container;
     const pulsar = async (texto: string) => {

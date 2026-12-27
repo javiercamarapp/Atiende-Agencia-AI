@@ -1,8 +1,9 @@
-import { Mic, MicOff, PlayCircle, XCircle } from "lucide-react";
+import { ChevronLeft, Mic, MicOff, PlayCircle, XCircle } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { KeyboardEvent as TecladoReact, ReactNode } from "react";
-import { CampoPixeles } from "./CampoPixeles.js";
+import { useT } from "../../i18n/proveedor";
+import { restaurantesAgenteVoz } from "../../i18n/mensajes/restaurantes/agenteVoz.ts";
 import { OrbeAgente } from "./OrbeAgente.js";
 import { TranscripcionEnVivo } from "./TranscripcionEnVivo.js";
 import { sesionActiva } from "./tipos.js";
@@ -13,10 +14,6 @@ export interface VistaPreviaLlamadaProps {
   readonly nombreAgente: string;
   readonly nombreSucursal: string;
   readonly onCerrar: () => void;
-  /** Video del orbe original (cargador en reposo/conectando). */
-  readonly videoSrc?: string;
-  /** Mantiene el video del orbe en todos los estados de la llamada (el original nunca lo reemplaza por una animación CSS). */
-  readonly videoSiempre?: boolean;
   /** Reemplaza el texto del chip de estado por modo (p. ej. «● Llamada en curso» en lugar de «● Escuchando»); el modo real sigue en `data-modo` y en el orbe. */
   readonly etiquetasChip?: Partial<Readonly<Record<ModoOrb, string>>>;
   /**
@@ -34,15 +31,6 @@ export interface VistaPreviaLlamadaProps {
   /** Contenido extra bajo el botón (avisos). */
   readonly pie?: ReactNode;
 }
-
-const ETIQUETA_CHIP: Readonly<Record<ModoOrb, string>> = {
-  reposo: "Vista previa",
-  conectando: "Conectando…",
-  escuchando: "● Escuchando",
-  pensando: "● Pensando",
-  hablando: "● Hablando",
-  error: "Error",
-};
 
 const CONSULTA_ESCRITORIO = "(min-width: 768px)";
 
@@ -63,12 +51,12 @@ function useEscritorio(): boolean | null {
 const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Layout de la vista previa de llamada (pantalla completa): orbe sobre el campo de
- * píxeles a la izquierda, transcripción y botón Iniciar/Terminar a la derecha.
- * Desacoplado del proveedor: solo consume un `VoiceSessionController`. Portado del
- * panel original, con el orbe reactivo en lugar del video fijo y sin framer-motion.
+ * Layout de la vista previa de llamada (pantalla completa): la esfera a la izquierda, transcripción y botón Iniciar/Terminar a la derecha.
+ * Desacoplado del proveedor: solo consume un `VoiceSessionController`. En el teléfono: esfera de 180 px,
+ * transcripción al centro y botón fijo abajo.
  */
-export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, onCerrar, videoSrc, videoSiempre, etiquetasChip, portalEn, etiquetaSimulacion, motivoNoDisponible, pie }: VistaPreviaLlamadaProps) {
+export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, onCerrar, etiquetasChip, portalEn, etiquetaSimulacion, motivoNoDisponible, pie }: VistaPreviaLlamadaProps) {
+  const t = useT(restaurantesAgenteVoz);
   const { estado, silenciado } = controller;
   const activa = sesionActiva(estado.modo);
   const conectando = estado.modo === "conectando";
@@ -125,54 +113,54 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
       ref={panel}
       role="dialog"
       aria-modal="true"
-      aria-label={`Vista previa de llamada: ${nombreAgente}`}
+      aria-label={t("restaurantes.agenteVoz.llamada.dialogo", { agente: nombreAgente })}
       tabIndex={-1}
       onKeyDown={atraparTab}
       className={`voz-aparece ${enBody ? "fixed inset-0 z-50" : "absolute inset-0 z-50"} bg-background flex flex-col outline-none`}
       data-modo={estado.modo}
     >
-      <header className="h-12 shrink-0 border-b border-border flex items-center justify-between px-4">
+      <header className="h-14 shrink-0 border-b border-border flex items-center justify-between px-4">
         <div className="flex items-center gap-3 min-w-0">
-          <button type="button" onClick={onCerrar} className="toque text-[13px] text-muted-foreground hover:text-foreground transition-colors shrink-0">
-            ‹ Atrás
+          <button type="button" onClick={onCerrar} className="toque inline-flex h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors shrink-0">
+            <ChevronLeft aria-hidden="true" className="size-4" />
+            {t("restaurantes.agenteVoz.llamada.atras")}
           </button>
           <span className="text-border shrink-0">|</span>
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-foreground truncate">{nombreAgente}</p>
+            <p className="text-sm font-semibold text-foreground truncate">{nombreAgente}</p>
             <p className="text-xs text-muted-foreground truncate">{nombreSucursal}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {etiquetaSimulacion ? (
-            <span className=" text-xs rounded-full px-2.5 py-1 border border-amber-500/40 text-amber-600 bg-amber-500/10">{etiquetaSimulacion}</span>
+            <span className="rounded-full border border-warning/40 bg-warning-tint px-2.5 py-1 text-xs text-warning">{etiquetaSimulacion}</span>
           ) : null}
           <span
             data-testid="chip-estado"
-            className={`font-mono text-2xs uppercase tracking-wide rounded-full px-2.5 py-1 border ${
+            className={`whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${
               estado.modo === "error" ? "text-destructive border-destructive/30 bg-destructive/10" : activa ? "text-primary border-primary/30 bg-primary/10" : "text-muted-foreground border-border"
             }`}
           >
-            {etiquetasChip?.[estado.modo] ?? ETIQUETA_CHIP[estado.modo]}
+            {etiquetasChip?.[estado.modo] ?? t(`restaurantes.agenteVoz.llamada.chip.${estado.modo}` as const)}
           </span>
         </div>
       </header>
 
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
-        <div className="md:flex-[3] relative flex items-center justify-center overflow-hidden min-h-[260px] md:min-h-0">
-          <CampoPixeles />
+        <div className="relative flex shrink-0 items-center justify-center bg-card py-9 md:min-h-0 md:flex-[3] md:py-0">
           <button
             type="button"
             onClick={alternar}
             disabled={bloqueada}
-            title={activa ? "Terminar llamada" : "Iniciar llamada"}
-            aria-label={activa ? "Terminar llamada" : "Iniciar llamada de prueba"}
-            className="relative rounded-full transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:hover:scale-100"
+            title={t(activa ? "restaurantes.agenteVoz.llamada.terminar" : "restaurantes.agenteVoz.llamada.iniciar")}
+            aria-label={t(activa ? "restaurantes.agenteVoz.llamada.terminar" : "restaurantes.agenteVoz.llamada.iniciar")}
+            className="relative rounded-full outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:opacity-60"
           >
-            <OrbeAgente modo={estado.modo} volumenEntrada={estado.volumenEntrada} volumenSalida={estado.volumenSalida} videoSrc={videoSrc} videoSiempre={videoSiempre} />
+            <OrbeAgente modo={estado.modo} volumenEntrada={estado.volumenEntrada} volumenSalida={estado.volumenSalida} size={enBody ? 180 : 240} />
           </button>
         </div>
 
-        <div className="md:flex-[2] md:border-l border-t md:border-t-0 border-border flex flex-col min-h-0">
+        <div className="flex-1 md:flex-[2] md:border-l border-t md:border-t-0 border-border flex flex-col min-h-0">
           <div className="flex-1 min-h-0 overflow-auto px-5 py-6">
             <TranscripcionEnVivo
               lineas={estado.transcripcion}
@@ -181,9 +169,9 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
                   <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center mb-3">
                     <Mic className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
                   </div>
-                  <p className="text-[13px] font-medium text-foreground mb-1">{activa ? "Llamada iniciada" : "Aún no hay una llamada activa"}</p>
-                  <p className="text-xs text-muted-foreground max-w-[220px] leading-snug">
-                    {activa ? "Esperando el primer mensaje…" : "Toca el orbe o el botón de abajo para iniciar una llamada de prueba."}
+                  <p className="text-sm font-medium text-foreground mb-1">{t(activa ? "restaurantes.agenteVoz.llamada.iniciada" : "restaurantes.agenteVoz.llamada.sinLlamada")}</p>
+                  <p className="text-xs text-muted-foreground max-w-60 leading-snug">
+                    {t(activa ? "restaurantes.agenteVoz.llamada.esperando" : "restaurantes.agenteVoz.llamada.toca")}
                   </p>
                 </div>
               }
@@ -191,27 +179,27 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
           </div>
 
           {estado.error ? (
-            <div role="alert" className="mx-4 mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
+            <div role="alert" className="mx-4 mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {estado.error.mensaje}
-              {estado.error.recuperable ? <span className="block text-xs opacity-80 mt-0.5">Puedes volver a intentarlo.</span> : null}
+              {estado.error.recuperable ? <span className="block text-xs opacity-80 mt-0.5">{t("restaurantes.agenteVoz.llamada.puedesReintentar")}</span> : null}
             </div>
           ) : null}
           {bloqueada ? (
-            <p role="status" className="mx-4 mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-[12px] text-muted-foreground">
+            <p role="status" className="mx-4 mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
               {motivoNoDisponible}
             </p>
           ) : null}
           {pie}
 
-          <div className="p-4 border-t border-border flex items-center gap-2">
+          <div className="flex items-center gap-2 border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
             {activa ? (
               <button
                 type="button"
                 onClick={() => controller.silenciar(!silenciado)}
                 aria-pressed={silenciado}
-                aria-label={silenciado ? "Activar micrófono" : "Silenciar micrófono"}
-                title={silenciado ? "Activar micrófono" : "Silenciar micrófono"}
-                className="h-10 w-10 shrink-0 rounded-full border border-border flex items-center justify-center text-foreground hover:bg-muted transition-colors"
+                aria-label={t(silenciado ? "restaurantes.agenteVoz.llamada.activarMicrofono" : "restaurantes.agenteVoz.llamada.silenciar")}
+                title={t(silenciado ? "restaurantes.agenteVoz.llamada.activarMicrofono" : "restaurantes.agenteVoz.llamada.silenciar")}
+                className="h-12 w-12 shrink-0 rounded-full border border-border flex items-center justify-center text-foreground hover:bg-muted transition-colors"
               >
                 {silenciado ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
               </button>
@@ -220,12 +208,12 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
               type="button"
               onClick={alternar}
               disabled={conectando || bloqueada}
-              className={`toque flex-1 flex items-center justify-center gap-2 h-10 rounded-full text-[13px] font-medium transition-colors disabled:opacity-50 ${
+              className={`toque flex-1 flex items-center justify-center gap-2 h-12 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 ${
                 activa ? "bg-destructive text-destructive-foreground hover:opacity-90" : "bg-primary text-primary-foreground hover:opacity-90"
               }`}
             >
               {activa ? <XCircle className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
-              {conectando ? "Conectando…" : activa ? "Terminar llamada" : estado.modo === "error" ? "Reintentar llamada" : "Iniciar llamada de prueba"}
+              {t(conectando ? "restaurantes.agenteVoz.llamada.chip.conectando" : activa ? "restaurantes.agenteVoz.llamada.terminar" : estado.modo === "error" ? "restaurantes.agenteVoz.llamada.reintentar" : "restaurantes.agenteVoz.llamada.iniciar")}
             </button>
           </div>
         </div>
