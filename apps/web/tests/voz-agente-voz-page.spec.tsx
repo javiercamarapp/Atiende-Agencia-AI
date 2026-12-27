@@ -301,14 +301,13 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
     expect(boton("Agregar entrada")).toBeUndefined();
   });
 
-  it("Conocimiento: quien no es owner/admin no ve el editor (el servidor lo rechazaría) y el aviso lo explica", async () => {
+  it("quien no es owner/admin ve un solo aviso y no se pide nada que el servidor rechazaría", async () => {
     stub({});
     rendered = renderComponent(<AgenteVozPage {...CTX} role="staff" />);
     await settle();
-    await irA("Conocimiento");
-    expect(rendered!.container.querySelector('[data-testid="conocimiento-negocio"]')).toBeNull();
-    expect(rendered!.container.querySelector('[data-testid="aviso-conocimiento"]')!.textContent).toContain("dueño o un administrador");
-    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/admin/conocimiento"))).toBe(false);
+    expect(rendered!.container.textContent).toContain("Solo para dueño o administrador");
+    expect(rendered!.container.querySelector('[role="tab"], [role="alert"]')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("sin configuración guardada no se puede guardar hasta elegir una voz", async () => {

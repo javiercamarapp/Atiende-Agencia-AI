@@ -559,12 +559,12 @@ export const rutasSuperadminQa5: readonly Ruta[] = [
       if (!org) return fallo(404, "Restaurante no encontrado.");
       const limites = { mensajes_por_sesion: 40, caracteres_por_mensaje: 600 };
       if (org.id !== ORG_FARO.id) {
-        return { disponible: false, motivo: "no_es_demo", mensaje: "Esta demo no esta disponible: la organizacion no esta cargada como demo en este entorno.", restaurante: null, sucursales: [], sucursal_predeterminada: null, limites };
+        return { disponible: false, motivo: "no_es_demo", mensaje: "Esta demostración no está disponible.", restaurante: null, sucursales: [], sucursal_predeterminada: null, limites };
       }
       return {
         disponible: false,
         motivo: "sin_agente",
-        mensaje: "Agente no disponible: requiere OPENROUTER_API_KEY (o la llave de otro proveedor LLM) configurada en el servidor.",
+        mensaje: "La demostración no está disponible por ahora. Inténtalo más tarde.",
         restaurante: { slug: org.slug, nombre: org.nombre },
         sucursales: [{ slug: "centro", nombre: PROP.nombre }],
         sucursal_predeterminada: null,

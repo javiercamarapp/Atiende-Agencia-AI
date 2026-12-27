@@ -296,7 +296,7 @@ describe("Inicio de restaurantes", () => {
     click([...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Configurar"))!);
     const campos = ["minutos", "meta-pedidos", "meta-ingresos"].map((x) => document.querySelector<HTMLInputElement>(`#resumen-${x}`)!);
     for (const c of campos) await act(async () => changeValue(c, "-5"));
-    click([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Guardar")!);
+    click([...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith("Guardar"))!);
     await esperarCarga();
     expect(campos.map((c) => c.getAttribute("aria-invalid"))).toEqual(["true", "true", "true"]);
     expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === "PUT")).toBe(false);

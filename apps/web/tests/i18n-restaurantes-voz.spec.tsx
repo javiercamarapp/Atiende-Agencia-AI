@@ -199,8 +199,8 @@ describe("Agente de voz ES/EN", () => {
     let texto = c.textContent ?? "";
     for (const en of ["Voice service", "Selected voice", "Kore · Firm", "Before going live", "Choose a voice", "Open test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
     for (const es of ["Servicio de voz", "Voz elegida", "Antes de salir en vivo", "Firme", "Pedidos completados"]) expect(texto, es).not.toContain(es);
-    // El periodo lo redacta la API: llega tal cual.
-    expect(texto).toContain("Últimos 30 días");
+    expect(texto).toContain("Last 30 days");
+    expect(texto).not.toContain("Últimos 30 días");
 
     await irA(c, "Voice");
     texto = c.textContent ?? "";
@@ -326,7 +326,7 @@ describe("etiquetas de lib/ del agente de voz", () => {
     expect(filtrarVoces(CATALOGO_VOCES, "warm").map((v) => v.id)).toEqual(["Sulafat"]);
     expect(VOCES_TELEFONO[1]!.estilo).toBe("Male, Mexican, corporate");
     expect(etiquetaResultado("abandonado")).toBe("Abandoned");
-    expect(etiquetaAlerta("costo_dia", 4000, 3000)).toBe("Today’s cost ($40.00 MXN) reached your limit of $30.00 MXN.");
+    expect(etiquetaAlerta("costo_dia", 4000, 3000)).toBe("Today’s cost ($40.00) reached your limit of $30.00.");
     expect(formatoDia("2026-03-10")).toBe("Mar 10");
     expect(new VozNoDisponibleError(503).message).toBe("The voice service is not active on your account yet.");
     expect(costoPorMil(800, "mensajes")).toBe("≈ US$0.80 per 1,000 messages");

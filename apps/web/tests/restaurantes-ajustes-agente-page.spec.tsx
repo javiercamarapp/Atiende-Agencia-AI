@@ -214,7 +214,7 @@ describe("AjustesAgentePage — guardar de verdad", () => {
     click(radio("ajustes-temperatura-voz", "0.2"));
     elegirValor(q("#ajustes-modelo-cascada"), "anthropic/claude-haiku-5.5");
     expect(q('[data-testid="costo-cascada"]')?.textContent).toMatch(/US\$29\.00 por 1,000 minutos/);
-    click(q('button[role="switch"]')!);
+    click(q("#ajustes-fondo")!);
     click(radio("ajustes-fondo-volumen", "12"));
     await act(async () => {
       click(boton("Guardar ajustes")!);
@@ -235,9 +235,9 @@ describe("AjustesAgentePage — guardar de verdad", () => {
   it("el fondo arranca apagado y no ofrece volumen hasta activarlo", async () => {
     montar();
     await esperar();
-    expect(q('button[role="switch"]')?.getAttribute("aria-checked")).toBe("false");
+    expect(q("#ajustes-fondo")?.getAttribute("aria-checked")).toBe("false");
     expect(q('input[name="ajustes-fondo-volumen"]')).toBeNull();
-    click(q('button[role="switch"]')!);
+    click(q("#ajustes-fondo")!);
     expect(q('input[name="ajustes-fondo-volumen"][value="8"]')).not.toBeNull();
     expect(q('[data-testid="seccion-fondo"]')?.textContent).toMatch(/nunca pasa de 20 %/);
   });
