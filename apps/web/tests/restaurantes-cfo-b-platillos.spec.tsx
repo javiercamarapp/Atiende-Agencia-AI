@@ -24,7 +24,8 @@ describe("<CfoPlatillos />", () => {
     await b.pintar(CfoPlatillos, crearApiCfo());
     await listo();
     const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
-    expect(titulos).toEqual(["Lo que se vende", "Ingreso por categoría", "Ticket según cuántos platillos lleva", "Qué platillos te convienen", "Lo que se pide junto", "Efecto de las promociones", "Agotados hoy"]);
+    expect(titulos).toEqual(["Qué platillos te convienen", "Lo que se vende", "Ingreso por categoría", "Ticket según cuántos platillos lleva"]);
+    expect(b.qa("[data-testid=plegado] > h3 > button").map((x) => x.textContent)).toEqual(["Agotados hoy1", "Lo que se pide junto0", "Efecto de las promociones"]);
     expect(b.q("[data-testid=matriz-dispersion] svg")!.getAttribute("aria-label")).toMatch(/Estrella: .*Taco al pastor/);
     expect(b.q("[data-testid=platillos-sin-margen]")!.textContent).toContain("falta capturar su costo");
     expect(b.q("[data-testid=matriz-sin-margen]")!.textContent).toContain("la mitad de tus platillos");
@@ -39,7 +40,7 @@ describe("<CfoPlatillos />", () => {
     expect(b.q("[data-testid=ranking-top]")!.textContent).toContain(porUnidades[0]!);
     const radio = b.q("input[name=cfo-platillos-metrica][value=ingreso]") as HTMLInputElement;
     click(radio);
-    await b.esperar(() => b.q("[data-testid=chart-card] p")!.textContent!.includes("por ingreso"), "ranking por ingreso");
+    await b.esperar(() => b.texto().includes("Ordenados por ingreso"), "ranking por ingreso");
     expect(b.q("[data-testid=ranking-top]")!.textContent).toContain(porIngreso[0]!);
   });
 
@@ -57,8 +58,16 @@ describe("<CfoPlatillos />", () => {
   });
 
   it("la canasta explica «Veces lo esperado»; sin días comparables el efecto de promociones lo dice", async () => {
+    const base = await respuestaBase<ProductosVista>("/productos");
+    // La fixture no trae pares por encima de lo esperado: se dice, sin tabla de «1.0».
     await b.pintar(CfoPlatillos, crearApiCfo());
     await listo();
+    expect(b.q("[data-testid=canasta-sin-pares]")!.textContent).toBe("Ningún par se pide más de lo esperado.");
+    b.desmontar();
+    const canasta0 = base.canasta.map((p, i) => ({ ...p, lift: i === 0 ? 1.6 : 1.04 }));
+    await b.pintar(CfoPlatillos, crearApiCfo({ "GET /productos": { status: 200, cuerpo: { ...base, canasta: canasta0 } } }));
+    await listo();
+    expect(b.qa("table[aria-label='Pares de platillos más frecuentes'] tbody tr")).toHaveLength(1); // 1.04 se redondea a 1.0
     const canasta = b.q("table[aria-label='Pares de platillos más frecuentes']")!;
     expect([...canasta.querySelectorAll("thead th")].map((t) => t.textContent?.trim())).toEqual(["Platillos", "Sucursal", "Pedidos juntos", "% de los pedidos", "Veces lo esperado"]);
     expect(b.texto()).toContain("Más de 1 en «Veces lo esperado»");
@@ -73,7 +82,7 @@ describe("<CfoPlatillos />", () => {
     const tabla = b.q("table[aria-label='Platillos agotados hoy']")!;
     expect(tabla.textContent).toContain("Flan");
     expect(tabla.textContent).toContain("Sin fecha de regreso");
-    expect(b.texto()).toContain("Venta en riesgo por día");
+    expect(b.q("[data-testid=aviso-agotados]")!.textContent).toMatch(/^1 platillo agotado: Flan\. Venta en riesgo por día: \$\d+ \(estimado\)\.$/);
   });
 
   it("un agotado programado cuya fecha ya pasó no cuenta como agotado hoy", async () => {

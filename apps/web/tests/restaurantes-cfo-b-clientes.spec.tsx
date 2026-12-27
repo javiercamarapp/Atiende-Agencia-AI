@@ -34,15 +34,17 @@ describe("<CfoClientes />", () => {
     await b.pintar(CfoClientes, crearApiCfo());
     await listo();
     const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
-    expect(titulos).toEqual(["Clientes nuevos por semana", "Base de clientes", "¿Cuántos vuelven a pedir?", "Ticket por tipo de cliente", "A qué hora piden"]);
-    expect(b.q("[data-testid=bar-chart]")).not.toBeNull();
-    expect(b.q("[data-testid=dona] svg")!.getAttribute("aria-label")).toBeTruthy();
+    expect(titulos).toEqual(["¿Cuántos vuelven a pedir?", "Quién pidió en el periodo", "Cuánto valen y cada cuánto vuelven"]);
+    expect(b.qa("[data-testid=plegado] > h3 > button").map((x) => x.textContent)).toEqual(["Ticket por tipo de cliente", "A qué hora piden"]);
+    expect(b.q("[data-testid=recompra-titular]")!.textContent).toBe("De cada 100 que piden por primera vez, 73 vuelven en 30 días");
+    // Con una sola semana no hay gráfica: es un renglón.
+    expect(b.q("[data-testid=clientes-resumen]")!.textContent).toMatch(/Nuevos en la semana del 21 sep/);
+    expect(b.q("[data-testid=clientes-base]")!.textContent).toMatch(/Activos1,405.*Dormidos173.*Perdidos49/);
     expect(b.qa("[data-testid=cohorte-celda]").length).toBeGreaterThanOrEqual(3);
-    expect(b.q("[data-testid=clientes-churn]")!.textContent).toContain("Pidieron después de recibir una campaña");
+    expect(b.q("[data-testid=clientes-valor]")!.textContent).toContain("después de una campaña");
     expect(b.q("[data-testid=clientes-valor]")!.textContent).toMatch(/El 10 % de tus clientes genera el [\d.]+ % de la venta/);
     expect(b.q("[data-testid=heatmap]")).not.toBeNull();
-    // Cada gráfica con su tabla «Ver datos».
-    expect(b.qa("details[data-testid=tabla-datos-grafica]").length).toBeGreaterThanOrEqual(3);
+    expect(b.qa("details[data-testid=tabla-datos-grafica]").length).toBeGreaterThanOrEqual(1);
   });
 
   it("la recompra acumulada solo suma meses con la ventana cumplida: nunca supera a los meses que la forman", async () => {
@@ -58,7 +60,7 @@ describe("<CfoClientes />", () => {
   it("churn sin base de activos al inicio se dice «—» con su razón, no 0 %", async () => {
     await b.pintar(CfoClientes, crearApiCfo());
     await listo();
-    const churn = b.qa("[data-testid=clientes-churn] > div")[0]!;
+    const churn = b.qa("[data-testid=clientes-valor] li").find((f) => f.textContent!.includes("Clientes perdidos"))!;
     expect(churn.textContent).toContain("—");
     expect(churn.textContent).not.toContain("0 %");
   });
