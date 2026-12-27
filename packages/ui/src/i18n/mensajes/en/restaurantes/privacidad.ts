@@ -14,6 +14,7 @@ export const restaurantesPrivacidadEn: Traduccion<typeof restaurantesPrivacidad>
   "restaurantes.privacidad.campo.version": "Notice version (change it to show it again)",
   "restaurantes.privacidad.campo.diasConv": "Days WhatsApp chats are kept (30 to 1095)",
   "restaurantes.privacidad.campo.diasVoz": "Days call transcripts are kept (0 = don’t keep)",
+  "restaurantes.privacidad.error.dias": "Enter a whole number from {min} to {max}.",
   "restaurantes.privacidad.campo.consentimiento": "Ask for permission before recording the call",
   "restaurantes.privacidad.guardada": "Settings saved.",
   "restaurantes.privacidad.guardar": "Save",
