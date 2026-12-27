@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "camara": {
+    "tipo": "ortografica",
+    "elevacionGrados": 50,
+    "nota": "50 grados sobre el horizonte, mirando al norte; luz fija desde el suroeste"
+  },
+  "motos": {
+    "archivos": [
+      "moto-0.webp",
+      "moto-1.webp",
+      "moto-2.webp",
+      "moto-3.webp"
+    ],
+    "ancho": 960,
+    "alto": 960,
+    "columnas": 6,
+    "filas": 6,
+    "celda": 160,
+    "rumbos": 36,
+    "gradosPorCelda": 10,
+    "primerRumbo": 0,
+    "sentido": "horario",
+    "ancla": [
+      80,
+      80
+    ],
+    "pixelesPorMetro": 46,
+    "largoMotoPx": 92
+  },
+  "lugares": {
+    "local": {
+      "archivo": "local.webp",
+      "ancho": 320,
+      "alto": 320,
+      "ancla": [
+        160,
+        196
+      ]
+    },
+    "casa": {
+      "archivo": "casa.webp",
+      "ancho": 320,
+      "alto": 320,
+      "ancla": [
+        160,
+        199
+      ]
+    },
+    "bolsa": {
+      "archivo": "bolsa.webp",
+      "ancho": 320,
+      "alto": 320,
+      "ancla": [
+        160,
+        212
+      ]
+    }
+  },
+  "vistas": {
+    "motoLateral": {
+      "archivos": [
+        "moto-lateral-0.webp",
+        "moto-lateral-1.webp",
+        "moto-lateral-2.webp",
+        "moto-lateral-3.webp"
+      ],
+      "ancho": 960,
+      "alto": 600,
+      "ancla": [
+        507,
+        545
+      ]
+    },
+    "cajaEfectivo": {
+      "archivo": "caja-efectivo.webp",
+      "ancho": 640,
+      "alto": 480
+    }
+  }
+}
