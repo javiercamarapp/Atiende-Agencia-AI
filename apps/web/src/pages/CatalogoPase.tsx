@@ -2,13 +2,17 @@
 import { useState } from "react";
 import { Clock, MapPin, MessageCircle, Phone, Settings, Store, Truck, Users } from "lucide-react";
 import {
+  AvisoFila,
+  Badge,
   BarChartSimple,
   BarraGuardar,
   Button,
+  CifraKpi,
   CeldaConBarra,
   Cascada,
   EscenaPase,
   EstadoVacio,
+  FilaKpi,
   FilasEje,
   FotoPlatillo,
   IMAGENES_PASE,
@@ -84,6 +88,28 @@ export function CatalogoPase() {
   return (
     <div className="sk-pag" data-testid="catalogo-pase">
       <h2 className="font-display text-lg font-semibold">El pase</h2>
+
+      <FilaKpi>
+        <CifraKpi tono="dark" etiqueta="Ventas de hoy" valor="$18,450.00" sub="96 pedidos" />
+        <CifraKpi etiqueta="Valor promedio" valor="$192.20" sub="por pedido" />
+        <CifraKpi etiqueta="Cancelados" valor="6 %" delta={{ pct: -2, bueno: true }} sub="antes 8 %" />
+        <CifraKpi etiqueta="Costo de mensajes" valor={null} sub="Falta conectar" />
+      </FilaKpi>
+      <AvisoFila icono={Clock} accion={<Button size="sm">Ver pedido</Button>}>
+        El pedido 141 pasó de 90 minutos
+      </AvisoFila>
+      <Rejilla cols="g3">
+        <Tarjeta titulo="Tarjeta normal">Lo que acompaña, en calma.</Tarjeta>
+        <Tarjeta variante="soft" titulo="Tarjeta suave">Una nota breve.</Tarjeta>
+        <Tarjeta titulo="Estados">
+          <div className="row">
+            <Badge variant="secondary">En orden</Badge>
+            <Badge variant="success">Aprobado</Badge>
+            <Badge variant="warning">Por vencer</Badge>
+            <Badge variant="destructive">Atorado</Badge>
+          </div>
+        </Tarjeta>
+      </Rejilla>
 
       <Rejilla cols="g2">
         <Pila>
