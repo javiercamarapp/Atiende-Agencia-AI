@@ -2,11 +2,12 @@
 // entregado, estimado) y cada cambio de estado con quién lo hizo, de `/admin/mapas/pedidos/:id/linea-de-tiempo`. Sin la 112: aviso
 // honesto. Pedido ajeno o fuera de alcance: el error del servidor (404/403) tal cual, sin inventar datos.
 import { useEffect, useState } from "react";
-import { CargandoLogo, EstadoError, EstadoVacio, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, useT } from "@atiende/ui";
+import { CargandoLogo, EstadoError, EstadoVacio, Plegado, RielPedido, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { fetchLineaDeTiempo, type LineaDeTiempo } from "../../mapas-client.ts";
 import { etiquetaEstado } from "../../lib/en-vivo-presentacion.ts";
+import { hitosDePedido } from "../pedidos/riel.ts";
 
 interface Props {
   readonly apiBaseUrl: string;
@@ -40,15 +41,8 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, on
   }, [apiBaseUrl, token, propertyId, orderId, intento]);
 
   const linea = estado.fase === "ok" ? estado.linea : null;
-  const hitos = linea
-    ? ([
-        ["creado", linea.createdAt],
-        ["listo", linea.listoAt],
-        ["salio", linea.salioAt],
-        ["entregado", linea.deliveredAt],
-        ["estimado", linea.estimatedDeliveryAt],
-      ] as const).filter((h): h is readonly [typeof h[0], string] => h[1] !== null)
-    : [];
+  // La entrega estimada va hueca, y solo mientras no hay entrega: antes salía al final como si ya se hubiera cumplido.
+  const hitos = linea ? hitosDePedido({ ...linea, status: linea.estado }, (iso) => f.hora(iso), etiquetaEstado) : [];
 
   return (
     <Sheet open={orderId !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
@@ -69,17 +63,9 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, on
             <>
               <section aria-label={t("restaurantes.enVivo.linea.hitos")} className="flex flex-col gap-2">
                 <h3 className="sec-t">{t("restaurantes.enVivo.linea.hitos")}</h3>
-                <ol className="at-linea-tiempo at-escalon">
-                  {hitos.map(([clave, at]) => (
-                    <li key={clave}>
-                      <b>{t(`restaurantes.enVivo.linea.${clave}`)}</b>
-                      <time dateTime={at}>{f.hora(at)}</time>
-                    </li>
-                  ))}
-                </ol>
+                <RielPedido orientacion="vertical" hitos={hitos} aria={t("restaurantes.enVivo.linea.hitos")} />
               </section>
-              <section aria-label={t("restaurantes.enVivo.linea.eventos")} className="flex flex-col gap-2">
-                <h3 className="sec-t">{t("restaurantes.enVivo.linea.eventos")}</h3>
+              <Plegado titulo={t("restaurantes.enVivo.linea.eventos")} cuenta={linea.eventos.length}>
                 {linea.eventos.length === 0 ? (
                   <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.linea.sinEventos")} />
                 ) : (
@@ -93,7 +79,7 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, on
                     ))}
                   </ol>
                 )}
-              </section>
+              </Plegado>
             </>
           ) : null}
         </div>

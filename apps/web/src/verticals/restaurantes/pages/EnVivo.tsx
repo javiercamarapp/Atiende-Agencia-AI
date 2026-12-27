@@ -3,13 +3,17 @@
 // la unica forma de llegar a un dato) y el recorrido de cada pedido en una hoja lateral (?pedido=). Datos: docs/MAPAS-Y-RASTREO.md.
 // Destino `zona_centroide` = aproximado: anillo en el mapa y nota en la ficha. Sin la migracion 112: avisos honestos, nunca ceros.
 import { useMemo, useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Button, CargandoLogo, EstadoError, EstadoVacio, PageContainer, PageHeader, RadioSegmentado, StatusBadge, statusTone, useT } from "@atiende/ui";
 import { MapaBase, type FiltroMapa, type LineaMapa, type PuntoMapa } from "@atiende/ui/mapa";
+import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { fetchCalor, fetchEnVivo, type Calor, type EnVivo, type PedidoVivo, type RepartidorVivo } from "../mapas-client.ts";
 import { etiquetaEstado, textoAntiguedad } from "../lib/en-vivo-presentacion.ts";
+import { minutosDesde } from "../lib/semaforo.ts";
+import { haceTexto } from "../components/pedidos/formato.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { BarraEnVivoRestaurantes, type FiltroEnVivo } from "../components/envivo/BarraEnVivoRestaurantes.tsx";
 import { LineaDeTiempoPedido } from "../components/envivo/LineaDeTiempoPedido.tsx";
@@ -212,6 +216,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
                           <span className="truncate text-xs text-muted-foreground">
                             {[p.cliente, p.destino ? (p.destino.fuente === "zona_centroide" ? t("restaurantes.enVivo.ley.aproximado") : null) : t("restaurantes.enVivo.sinDestino")].filter(Boolean).join(" · ")}
                           </span>
+                          <TiempoEnVivo pedido={p} />
                         </span>
                         <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.estado as keyof typeof ORDER_STATUS_TONES)} className="shrink-0">{etiquetaEstado(p.estado)}</StatusBadge>
                       </button>
@@ -242,6 +247,27 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
       ) : null}
       <LineaDeTiempoPedido apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={pedidoAbierto} onCerrar={() => cambiar("pedido", null)} />
     </PageContainer>
+  );
+}
+
+/** «Hace 34 min · Llega 11:08 p.m.»; pasada la hora prometida, «Demorado». */
+function TiempoEnVivo({ pedido: p }: { readonly pedido: PedidoVivo }) {
+  const t = useT(restaurantesEnVivo);
+  const f = useFormatos();
+  const ahora = Date.now();
+  const demorado = p.estado === "en_camino" && p.estimatedDeliveryAt !== null && Date.parse(p.estimatedDeliveryAt) < ahora;
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-muted-foreground" data-testid={`tiempo-${p.id}`}>
+      <span>{haceTexto(minutosDesde(p.createdAt, ahora))}</span>
+      {demorado ? (
+        <span className="inline-flex items-center gap-1 font-semibold text-destructive">
+          <AlertTriangle className="size-3.5" aria-hidden="true" />
+          {t("restaurantes.enVivo.demorado")}
+        </span>
+      ) : p.estimatedDeliveryAt ? (
+        <span>· {t("restaurantes.enVivo.llega", { hora: f.hora(p.estimatedDeliveryAt) })}</span>
+      ) : null}
+    </span>
   );
 }
 
