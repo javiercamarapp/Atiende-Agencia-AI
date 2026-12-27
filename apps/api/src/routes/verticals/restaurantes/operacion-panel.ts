@@ -11,7 +11,8 @@ import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
 import { ApiError, assertVerticalRole, authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { emitirNotificacion } from "@atiende/db";
+import type { TenantDbSession } from "@atiende/core-tenancy";
+import { emitirNotificacion, motorPorTramos, sesionConConsultasExternas, soltarSesion } from "@atiende/db";
 import {
   CapturaRechazadaError, FueraDeCoberturaError, OperacionNoDisponibleError, OperacionRechazadaError, OrderConflictError, OrderStatusTransitionError, OrderValidationError, REPARTIDOR_ROLES,
   SucursalCerradaError, avisarEstado, calcularTurno, canonicalizeMexicanPhone, changeAssignedOrderStatus, changeOrderStatus, corteDeTurno, cotizarCaptura, crearCaptura, descripcionSeguraDeError,
@@ -109,7 +110,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
 
   function ruta(nombre: NombreRutaOperacion, permiso: AccionRestaurantes | "repartidor", manejador: (c: Ctx) => Promise<Response>): void {
     const { metodo, patron } = RUTAS_OPERACION[nombre];
-    const medios: [MiddlewareHandler<CoreAuthHonoEnv>, MiddlewareHandler<CoreAuthHonoEnv>, MiddlewareHandler<CoreAuthHonoEnv>] = [authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId")];
+    const medios: [MiddlewareHandler<CoreAuthHonoEnv>, MiddlewareHandler<CoreAuthHonoEnv>, MiddlewareHandler<CoreAuthHonoEnv>] = [authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId")];
     const completo = async (c: Ctx): Promise<Response> => {
       if (permiso === "repartidor") assertVerticalRole(c, REPARTIDOR_ROLES);
       else assertAccion(c, permiso);
@@ -124,9 +125,11 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     return { repo: deps.restaurantesRepo(c.get("db")), panel: deps.operacionPanelRepo(c.get("db")) };
   }
 
-  /** Corre en la sesion de SISTEMA (la del agente), en su propia transaccion ya confirmada al volver. La persona ya fue autorizada en la suya. */
-  function enSistema<T>(fn: (d: { repo: RestaurantesRepository; panel: OperacionPanelRepository; auto: ReturnType<NonNullable<AppDeps["autopilotoRepo"]>> | null; estaDeBaja: (telefono: string, organizationId: string) => Promise<boolean> }) => Promise<T>): Promise<T> {
-    return deps.engine.withAppSession({ userId: null }, (db) => fn({ repo: deps.restaurantesRepo(db), panel: deps.operacionPanelRepo!(db), auto: deps.autopilotoRepo?.(db) ?? null, estaDeBaja: crearGuardTelefono(db) }));
+  /** Corre en la sesion de SISTEMA (la del agente), en su propia transaccion ya confirmada al volver. La persona ya fue autorizada en la suya. Si para cotizar hay que medir la ruta con un
+   *  servicio externo, esa transaccion se revierte, la de la persona se suelta, se mide sin ninguna conexion y se repite con el dato. */
+  function enSistema<T>(c: Ctx, fn: (d: { repo: RestaurantesRepository; panel: OperacionPanelRepository; auto: ReturnType<NonNullable<AppDeps["autopilotoRepo"]>> | null; estaDeBaja: (telefono: string, organizationId: string) => Promise<boolean> }) => Promise<T>): Promise<T> {
+    const unidad = (db: TenantDbSession) => fn({ repo: deps.restaurantesRepo(db), panel: deps.operacionPanelRepo!(db), auto: deps.autopilotoRepo?.(db) ?? null, estaDeBaja: crearGuardTelefono(db) });
+    return sesionConConsultasExternas(deps.engine, { userId: null }, unidad, () => soltarSesion(c.get("db")));
   }
 
   async function permisos(c: Ctx, repo: RestaurantesRepository): Promise<PermisosTarjeta> {
@@ -157,7 +160,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const entrada = await cuerpo(c, esquemaCotizarPedidoOperador);
     const alcance = alcanceDe(c, entrada.propertyId);
     await cobrarTopeDeCaptura(c, "cotizar", 300);
-    return c.json(await enSistema((d) => cotizarCaptura(d, alcance, entrada)));
+    return c.json(await enSistema(c, (d) => cotizarCaptura(d, alcance, entrada)));
   });
 
   /** Tope por persona y por cuenta (10 minutos): cada cotizacion a domicilio puede medir una ruta con un servicio de pago. */
@@ -197,7 +200,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     // Crear el pedido y registrar quien lo capturo es UNA transaccion de sistema (como el agente). Confirmarlo va en la sesion de la persona, para que el
     // historial diga quien lo acepto; si eso fallara, el pedido queda «recibido» en la cola y un reintento con la misma llave lo confirma.
     const recientes = entrada.forzarDuplicado === true ? [] : await pedidosRecientesDelCliente(panel, alcance, entrada.cliente.telefono);
-    const creada = await enSistema(async (d) => {
+    const creada = await enSistema(c, async (d) => {
       // Quien ya pidio BAJA no recibe avisos aunque el personal marque que acepto: solo el propio cliente la quita (ALTA).
       const dadoDeBaja = entrada.consentimientoWhatsapp.otorgado && (await d.estaDeBaja(entrada.cliente.telefono, alcance.organizationId));
       const r = await crearCaptura(d, alcance, actor, entrada, llave, recientes, dadoDeBaja);
@@ -262,7 +265,7 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     if (!telefono) throw Errors.validation("telefono: se esperaba un número de México a 10 dígitos.");
     const organizationId = c.get("organizationId");
     const minima = vistaMinimaPii(c);
-    const cliente = await enSistema(async ({ repo }): Promise<RespuestaClientePorTelefono["cliente"] | null> => {
+    const cliente = await enSistema(c, async ({ repo }): Promise<RespuestaClientePorTelefono["cliente"] | null> => {
       const memoria = await repo.getCustomerMemory(organizationId, telefono);
       if (memoria === null) return null;
       if (memoria === undefined) {

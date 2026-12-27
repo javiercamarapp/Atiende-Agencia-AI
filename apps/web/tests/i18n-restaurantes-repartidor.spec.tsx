@@ -96,7 +96,8 @@ async function montar(el: ReactElement): Promise<HTMLElement> {
 }
 
 /** Sin lo que cambia entre un montaje y otro: la hora relativa («Actualizado hace…») y los ids que genera Radix (`radix-:r5:`). */
-const htmlEstable = (c: HTMLElement) => c.innerHTML.replace(/Actualizado [^<]*/g, "").replace(/radix-:r\w+:/g, "radix-id").replace(/campo-r\w+/g, "campo-id");
+// Radix pone `animation-duration: 0s` al montar y lo quita en el siguiente cuadro: con la máquina cargada se alcanzaba a ver en una sola de las dos lecturas.
+const htmlEstable = (c: HTMLElement) => c.innerHTML.replace(/ style="(?:animation-duration: 0s;)?"/g, "").replace(/Actualizado [^<]*/g, "").replace(/radix-:r\w+:/g, "radix-id").replace(/campo-r\w+/g, "campo-id");
 
 async function mismoDomEnEspanol(crear: () => ReactElement): Promise<string> {
   const sin = htmlEstable(await montar(crear()));

@@ -15,7 +15,7 @@ import { createHmac } from "node:crypto";
 import { OPCIONES_LOGS, scrubValor } from "@atiende/core-pii";
 import type { ObservabilidadTurno, WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository, WhatsAppLlmAgentOptions } from "@atiende/domain-restaurantes";
-import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresOperacionPanelRepository, PostgresReportesOpsRepository, PostgresFotosProductoRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository } from "@atiende/domain-restaurantes";
+import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresOperacionPanelRepository, PostgresReportesOpsRepository, PostgresFotosProductoRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository, TurnoPerdidoError } from "@atiende/domain-restaurantes";
 import { PostgresCfoRepository as PostgresCfoRestaurantesRepository } from "@atiende/domain-restaurantes/cfo/postgres";
 import {
   openManagedPostgres,
@@ -157,7 +157,7 @@ export function observabilidadTurnosRestaurantes(whatsappAppSecret: string | nul
 }
 
 /** El mismo gateway, que suelta la conexion de base del turno antes de cada llamada a un modelo. */
-function soltarAntesDelModelo(gateway: NonNullable<AppDeps["llmGateway"]>, soltar: () => Promise<void>): NonNullable<AppDeps["llmGateway"]> {
+export function soltarAntesDelModelo(gateway: NonNullable<AppDeps["llmGateway"]>, soltar: () => Promise<void>): NonNullable<AppDeps["llmGateway"]> {
   return new Proxy(gateway, {
     get(objetivo, clave) {
       const valor: unknown = Reflect.get(objetivo, clave, objetivo);
@@ -171,17 +171,21 @@ function soltarAntesDelModelo(gateway: NonNullable<AppDeps["llmGateway"]>, solta
   });
 }
 
-function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway: NonNullable<AppDeps["llmGateway"]>, observabilidad?: ObservabilidadTurno): WhatsAppTurnHandler {
+export function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway: NonNullable<AppDeps["llmGateway"]>, observabilidad?: ObservabilidadTurno): WhatsAppTurnHandler {
   return {
+    // Ninguna conexion queda tomada mientras el modelo piensa: la sesion se suelta antes de cada llamada y cada herramienta corre en su propio tramo (mismo rol, claims y RLS), que se
+    // confirma entero o se revierte entero. Al volver del modelo, el primer tramo comprueba que el turno siga siendo de este proceso; si otro lo tomo, el turno se corta sin escribir.
     handleInboundMessage: (args) =>
-      // La prueba del panel no escribe pedidos ni clientes: puede soltar la conexion mientras el modelo piensa. Un turno real conserva UNA transaccion.
-      args.modo === "preview"
-        ? conSesionPorTramos(engine, { userId: null }, ({ db, soltar }) =>
-            buildRestaurantesTurnHandlerForSession(db, soltarAntesDelModelo(gateway, soltar), {}, observabilidad).handleInboundMessage(args),
-          )
-        : engine.withAppSession({ userId: null }, (db) =>
-            buildRestaurantesTurnHandlerForSession(db, gateway, {}, observabilidad).handleInboundMessage(args),
-          ),
+      conSesionPorTramos(
+        engine,
+        { userId: null },
+        ({ db, soltar }) => buildRestaurantesTurnHandlerForSession(db, soltarAntesDelModelo(gateway, soltar), {}, observabilidad).handleInboundMessage(args),
+        {
+          alReabrir: async (db) => {
+            if (args.sigueVigente && !(await args.sigueVigente(nuevoRepoRestaurantes(db)))) throw new TurnoPerdidoError();
+          },
+        },
+      ),
   };
 }
 
@@ -330,7 +334,7 @@ export function buildProductionDeps(): AppDeps {
     voiceProvider: conAjustesDeVoz(new GeminiLiveProvider({ apiKey: env.geminiApiKey ?? null }), resolverAjustesVozPostgres(engine)),
     dataChat: buildProductionDataChat(llmGateway, engine),
     // Turno de voz del cerebro v2 (POST /v1/restaurantes/voz/turno, migracion 191): sin gateway LLM la ruta responde 503 con fin (apagado honesto).
-    ...(llmGateway ? { vozTurno: buildVozTurnoPuertos(engine, llmGateway, buildRestaurantesTurnHandlerForSession) } : {}),
+    ...(llmGateway ? { vozTurno: buildVozTurnoPuertos(engine, llmGateway, buildRestaurantesTurnHandlerForSession, soltarAntesDelModelo) } : {}),
     turnHandler: llmGateway
       ? conBitacoraDeTurno(
           // Ola 4 (H1): gasto del agente de WhatsApp por organizacion: avisa por umbral; solo corta si se configuro un corte (por omision, nunca).

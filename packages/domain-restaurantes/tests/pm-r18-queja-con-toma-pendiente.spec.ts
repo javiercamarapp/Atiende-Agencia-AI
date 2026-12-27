@@ -1,7 +1,7 @@
 // PM Ronda 18, G7-8-10 (handler + webhook en memoria, modelo guionado, sin LLM ni llaves). Datos 100 % sinteticos.
 // En la ruta de PRODUCCION (espera de mensajes) una queja con detalle deja el aviso `queja` aunque ya haya una toma pendiente por un cambio.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { recibirMensajeConEspera, responderTrasEspera } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import { MARTES_14H, nuevoViaje, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
 
 beforeEach(() => {

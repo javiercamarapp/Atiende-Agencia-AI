@@ -79,7 +79,7 @@ export async function ejecutarAvisosPrueba(deps: AppDeps, now: Date = new Date()
 
   for (const aviso of reclamo.avisos) {
     try {
-      const estado = await deps.engine.withAppSession({ userId: null }, async (db) => {
+      const destinatarios = await deps.engine.withAppSession({ userId: null }, async (db) => {
         const terminada = aviso.diasAntes === 0;
         const clave = `${aviso.organizationId}:${aviso.diasAntes}:${aviso.trialEndsAt.slice(0, 10)}`;
         const evento = (terminada ? EVENTO_PRUEBA_TERMINADA : EVENTO_PRUEBA)[aviso.vertical];
@@ -104,11 +104,11 @@ export async function ejecutarAvisosPrueba(deps: AppDeps, now: Date = new Date()
             entidadId: aviso.organizationId,
           });
         }
-        const destinatarios = await destinatariosAvisoPrueba(db, aviso.organizationId);
-        const resultado = await enviarCorreo(deps, aviso, destinatarios);
-        await marcarAvisoPrueba(db, aviso, resultado);
-        return resultado;
+        return destinatariosAvisoPrueba(db, aviso.organizationId);
       });
+      // Sin transaccion abierta mientras el proveedor de correo contesta. Si la funcion muere antes de marcarlo, el reintento no duplica el correo (misma llave de idempotencia).
+      const estado = await enviarCorreo(deps, aviso, destinatarios);
+      await deps.engine.withAppSession({ userId: null }, (db) => marcarAvisoPrueba(db, aviso, estado));
       correos[estado] += 1;
     } catch (err) {
       errores += 1;

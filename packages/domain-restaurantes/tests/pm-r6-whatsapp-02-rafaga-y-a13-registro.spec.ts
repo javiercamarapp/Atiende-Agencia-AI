@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLASE_FALLA_DEL_SISTEMA } from "../src/alertas-duenio/timeouts-agente.ts";
 import { invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { resetOrderFlowWarningForTests } from "../src/agent-tools/order-flow.ts";
-import { recibirMensajeConEspera, responderTrasEspera } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
 

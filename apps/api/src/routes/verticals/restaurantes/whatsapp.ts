@@ -11,18 +11,19 @@
 // sub-Hono ANTES/SIN heredar ningún middleware global de body-parsing, y este archivo
 // nunca importa ni usa `c.req.json()`.
 import { Hono } from "hono";
-import { descripcionSeguraDeError, FUNCION_ASINCRONA_MAX_MS, FUNCION_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, esperaEfectivaMs, extractMetaInboundMessages, procesarEstadosEntrega, liberarTurnoTrasFalloDeFaseB, extractMetaPhoneNumberId, extractMetaEchoes, registrarEcoDeApp, registrarMotivoNotaDeVoz, LIMITE_NOTAS_POR_ORGANIZACION_DIA, handleInboundWhatsAppMessage, recibirMensajeConEspera, resolveAgentConfig, responderTrasEspera, splitMetaPayloadByChannel, verifyMetaSignature, revocarAvisosPorTelefono, revocarMarketingPorTelefono, emitirNotificacionConCorreo } from "@atiende/domain-restaurantes";
+import { descripcionSeguraDeError, FUNCION_ASINCRONA_MAX_MS, FUNCION_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, esperaEfectivaMs, extractMetaInboundMessages, procesarEstadosEntrega, liberarTurnoTrasFalloDeFaseB, extractMetaPhoneNumberId, extractMetaEchoes, registrarEcoDeApp, registrarMotivoNotaDeVoz, LIMITE_NOTAS_POR_ORGANIZACION_DIA, recibirMensajeConEspera, resolveAgentConfig, responderTrasEspera, splitMetaPayloadByChannel, verifyMetaSignature, revocarAvisosPorTelefono, revocarMarketingPorTelefono, emitirNotificacionConCorreo } from "@atiende/domain-restaurantes";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { extractMetaStatuses } from "@atiende/whatsapp-gateway";
-import type { EventoEntregaFallida } from "@atiende/domain-restaurantes";
+import type { ArrendamientoDeTurno, EventoEntregaFallida } from "@atiende/domain-restaurantes";
+import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion } from "@atiende/db";
 import { constantTimeEqual, requestActor } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
-import { triggerRestaurantesWhatsAppDispatchInline } from "../../internal/whatsapp-dispatch.ts";
-import { triggerRestaurantesEmailDispatchInline } from "./email-dispatch.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { CupoPorClave } from "../../../cupo-por-clave.ts";
 import { silencioRafagaAsincronaMs, waitUntilDeVercel } from "../../../en-segundo-plano.ts";
+import { enviarLoEncolado } from "./whatsapp-salidas.ts";
+import { tramosDeSistema } from "./whatsapp-tramos.ts";
 import { barrerTurnosHuerfanosWhatsApp } from "./whatsapp-turnos-huerfanos.ts";
 import { ALTA_CONFIRMADA_TEXTO, BAJA_CONFIRMADA_TEXTO, BAJA_DE_ORGANIZACION_TEXTO, esPalabraBaja, procesarBajaOAlta } from "../../../supresion/index.ts";
 import { procesarWebhookDeCuenta } from "../../../mensajeria/alta-plantillas.ts";
@@ -30,8 +31,8 @@ import { autorizarWebhookMeta, numeroAutorizado } from "../../../whatsapp-creden
 import type { PuertoNotasDeVoz } from "@atiende/domain-restaurantes";
 
 const MAX_BODY_BYTES = 256 * 1024;
-/** Turnos del agente a la vez POR numero / organizacion en esta instancia. El pool admite pocas sesiones y las comparten todas las cuentas: una rafaga de un solo
- *  restaurante hace fila sin conexion tomada en vez de dejar sin lugar a los demas. Sin lugar a tiempo: 503 y Meta reintenta (o lo retoma el barredor). */
+/** Turnos del agente a la vez POR numero / organizacion en esta instancia. Un turno ya no retiene conexion mientras el modelo piensa (corre por tramos cortos); este cupo es
+ *  la segunda defensa: una rafaga de un solo restaurante hace fila sin conexion tomada en vez de repartirse todo el proceso. Sin lugar a tiempo: 503 y Meta reintenta (o lo retoma el barredor). */
 const TURNOS_A_LA_VEZ = 3;
 /** Recepcion y respuesta JUNTAS por numero: la base atiende 5 trabajos a la vez por instancia y un solo numero siempre deja al menos uno libre. */
 const TRABAJOS_POR_NUMERO = TURNOS_A_LA_VEZ + 1;
@@ -149,19 +150,25 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       return c.text("Temporarily unavailable", 503);
     }
 
-    // PM-C5 (espera de rafagas): los mensajes de un telefono con `replyDebounceSeconds` > 0 se reciben en una transaccion que SE CONFIRMA, el
-    // webhook espera SIN transaccion abierta y recien entonces responde todo junto en otra transaccion. Con la espera apagada (lo normal)
-    // este arreglo queda vacio y el camino es exactamente el de antes.
+    // POR TRAMOS (todas las organizaciones): cada mensaje se recibe en una transaccion corta que SE CONFIRMA y toma el arrendamiento de la conversacion; el modelo (y la
+    // transcripcion de una nota de voz) corre SIN transaccion ni conexion; la respuesta se guarda y se encola en otra corta que antes comprueba el arrendamiento. Un mensaje
+    // que llega con la conversacion ocupada no espera a nadie: queda en el hilo y lo contesta quien tiene el turno.
+    //
+    // PM-C5 (espera de rafagas): con `replyDebounceSeconds` > 0 se espera entre recibir y responder, para contestar todo junto. Sin espera (lo normal) se responde enseguida
+    // y este arreglo queda vacio.
     //
     // TURNO ASINCRONO (cerebro v2 o `WHATSAPP_TURNO_ASINCRONO`): TODO mensaje de esa organizacion va por este camino diferido aunque la espera sea 0, y su
     // fase B corre DESPUES del 200 a Meta (`waitUntil` de Vercel) con la vida extendida de la funcion (FUNCION_ASINCRONA_MAX_MS): el turno de Luna por Azure
     // ZDR (2-5 vueltas de 3-6 s) ya no se corta a los 18 s. Sin contexto de Vercel (local, arnes de medicion) la fase B se espera antes de responder, con el
     // mismo presupuesto extendido, para que el arnes lea la respuesta en la misma peticion.
-    type Diferido = { organizationId: string; messageId: string; phone: string; phoneNumberId: string; propertyId: string | null; esperaSegundos: number; asincrono: boolean; recibidoEnMs?: number };
+    type Diferido = { organizationId: string; messageId: string; phone: string; phoneNumberId: string; propertyId: string | null; esperaSegundos: number; asincrono: boolean; recibidoEnMs?: number; turno: ArrendamientoDeTurno; /** Solo sin espera: se evalua este mensaje, no los anteriores que nadie contesto (p. ej. los que atendio una persona). */ desdeUsuario?: number };
     const diferidos: Diferido[] = [];
+    let organizacionAtendida: string | null = null;
 
-    // Webhook público/de sistema, sin authMiddleware/dbSession -- abre su propia
-    // sesión de sistema (`userId: null`), igual que public.ts/voice-tools.ts.
+    // Webhook público/de sistema, sin authMiddleware/dbSession -- abre sus propias
+    // sesiones de sistema (`userId: null`), igual que public.ts/voice-tools.ts: una corta por unidad, ninguna abierta mientras responde un servicio externo.
+    const enSistema = <T>(fn: (db: TenantDbSession) => Promise<T>): Promise<T> => deps.engine.withAppSession({ userId: null }, fn);
+    const tramos = tramosDeSistema(deps);
     // Notas de voz: un numero de una app propia descarga su media con el token de ESA app (la media de Meta es por app); sin credencial
     // propia, el puerto de plataforma de siempre. Si la credencial no se puede leer, ese numero no transcribe (pide escribir).
     const puertosNotas = new Map<string, PuertoNotasDeVoz | undefined>();
@@ -180,8 +187,43 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       return puerto;
     };
 
-    const fase1 = await cupoRecepcion.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => cupoNumero.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => deps.engine.withAppSession({ userId: null }, async (db) => {
-      const repo = deps.restaurantesRepo(db);
+    /** Contesta mensajes ya recibidos, uno por uno. Devuelve true si alguno quedo para reintento. */
+    const responder = async (lista: readonly Diferido[], turnoAsincrono: boolean): Promise<boolean> => {
+      let hayReintento = false;
+      for (const d of lista) {
+        try {
+          const outcome = await responderTrasEspera(tramos, deps.turnHandler, {
+            organizationId: d.organizationId,
+            messageId: d.messageId,
+            phone: d.phone,
+            phoneNumberId: d.phoneNumberId,
+            propertyId: d.propertyId,
+            turno: d.turno,
+            ...(d.desdeUsuario !== undefined ? { desdeUsuario: d.desdeUsuario } : {}),
+            finFuncionMs: inicioMs + (turnoAsincrono ? FUNCION_ASINCRONA_MAX_MS : FUNCION_MAX_MS),
+            reloj,
+            ...(turnoAsincrono ? { turnoAsincrono: true } : {}),
+            // B03: cuando lo envio el cliente (ventana de 24 h de los botones).
+            ...(d.recibidoEnMs !== undefined ? { recibidoEnMs: d.recibidoEnMs } : {}),
+          });
+          if (outcome.retryable) hayReintento = true;
+        } catch (err) {
+          hayReintento = true;
+          logEvent(c, "error", "restaurantes_whatsapp_fase_b_fallida", { mensajes: lista.length, asincrono: turnoAsincrono, error: descripcionSeguraDeError(err) });
+          // Ni siquiera se pudo marcar el fallo (la base no respondio): se intenta soltar el turno que confirmo la recepcion para que Meta reintente (o el barredor de turnos
+          // huerfanos lo retome) y los mensajes siguientes no se absorban sin respuesta.
+          try {
+            await enSistema((db) => liberarTurnoTrasFalloDeFaseB(deps.restaurantesRepo(db), { organizationId: d.organizationId, messageId: d.messageId, phone: d.phone, turno: d.turno }));
+          } catch (errLiberar) {
+            // Sin base no se puede liberar: manda el vencimiento del arrendamiento (45 s; 90 s en modo asincrono).
+            logEvent(c, "error", "restaurantes_whatsapp_turno_sin_liberar", { mensajes: lista.length, error: descripcionSeguraDeError(errLiberar) });
+          }
+        }
+      }
+      return hayReintento;
+    };
+
+    const fase1 = await cupoRecepcion.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => cupoNumero.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, async () => {
       // Modelo PM: un numero de WhatsApp por sucursal. `resolveWhatsAppChannel` devuelve la
       // organizacion y, si el numero pertenece a una sucursal, esa sucursal; contra una base
       // sin la migracion 023 cae al numero por defecto de la organizacion (mismo
@@ -198,213 +240,192 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       let correosDeRespaldo = 0;
       // Coexistencia: un eco de la app que no se pudo guardar pide reintento de Meta (el wamid vuelve a reclamarse sin duplicar).
       let ecoFallo = false;
-      const channelCache = new Map<string, Awaited<ReturnType<typeof repo.resolveWhatsAppChannel>>>();
       // Una lectura de la bandera por organizacion y POST (en savepoint: un error de Postgres no aborta el lote; ante la duda, el camino de siempre).
       const asincronoPorOrg = new Map<string, boolean>();
-      const esAsincrono = async (organizationId: string): Promise<boolean> => {
+      const esAsincrono = async (db: TenantDbSession, organizationId: string): Promise<boolean> => {
         if (!deps.turnoAsincrono) return false;
         if (!asincronoPorOrg.has(organizationId)) {
           const leer = deps.turnoAsincrono;
-          asincronoPorOrg.set(organizationId, await repo.runWithRowSavepoint(() => leer(db, organizationId)).catch(() => false));
+          asincronoPorOrg.set(organizationId, await deps.restaurantesRepo(db).runWithRowSavepoint(() => leer(db, organizationId)).catch(() => false));
         }
         return asincronoPorOrg.get(organizationId) === true;
       };
       for (const batch of splitMetaPayloadByChannel(payload)) {
-        if (!batch.phoneNumberId) continue;
+        const phoneNumberIdOfBatch = batch.phoneNumberId;
+        if (!phoneNumberIdOfBatch) continue;
         // Una app solo habla por sus numeros: la de plataforma por los que no tienen app propia y la de una organizacion por los suyos.
         // Un change ajeno se acusa en silencio, igual que un numero desconocido.
-        if (!numeroAutorizado(quienFirmo, batch.phoneNumberId)) continue;
-        const puertoNotas = await puertoNotasDeVozDe(batch.phoneNumberId);
+        if (!numeroAutorizado(quienFirmo, phoneNumberIdOfBatch)) continue;
         const incomingMessages = extractMetaInboundMessages(batch.payload);
         // Estados de entrega de mensajes SALIENTES (delivered/read/failed): no son mensajes del cliente.
         const estadosEntrega = extractMetaStatuses(batch.payload);
         // Coexistencia (`smb_message_echoes`): lo que el personal contesta desde la app de WhatsApp Business. `history` y `smb_app_state_sync` siguen acusandose sin escribir (PR-14).
         const { ecos } = extractMetaEchoes(batch.payload);
         if (incomingMessages.length === 0 && estadosEntrega.length === 0 && ecos.length === 0) continue;
-        if (!channelCache.has(batch.phoneNumberId)) channelCache.set(batch.phoneNumberId, await repo.resolveWhatsAppChannel(batch.phoneNumberId));
-        const channel = channelCache.get(batch.phoneNumberId) ?? null;
-        const organizationId = channel?.organizationId ?? null;
-        // Número no configurado en la plataforma: ack silencioso, no reintento (tambien para sus statuses: ningun wamid ajeno se procesa).
-        if (!organizationId) continue;
-        // La app propia de una organizacion solo habla por ESA organizacion, aunque otra tenga capturado su numero.
-        if (quienFirmo.tipo === "credencial" && quienFirmo.organizationId !== organizationId) continue;
-        if (estadosEntrega.length > 0) {
-          // El tenant sale del `phone_number_id` firmado: un wamid de otra organizacion nunca coincide. Un fallo aqui jamas cambia la respuesta a Meta.
-          const resumen = await procesarEstadosEntrega(
-            repo,
-            organizationId,
-            estadosEntrega.map((e) => ({ wamid: e.wamid, status: e.status, errorCode: e.errorCode, errorTitle: e.errorTitle })),
-            {
-              emitir: async (e) => {
-                if (!EVENTOS_ENTREGA_FALLIDA.includes(e.evento)) return;
-                await emitirNotificacionConCorreo(db, { evento: e.evento, organizationId: e.organizationId, clave: e.clave, parametros: e.parametros, entidadTipo: e.entidadTipo ?? null, entidadId: e.entidadId ?? null });
+        const channel = await enSistema(async (db) => {
+          const repo = deps.restaurantesRepo(db);
+          const canal = await repo.resolveWhatsAppChannel(phoneNumberIdOfBatch);
+          // Número no configurado en la plataforma: ack silencioso, no reintento (tambien para sus statuses: ningun wamid ajeno se procesa).
+          if (!canal) return null;
+          const { organizationId } = canal;
+          // La app propia de una organizacion solo habla por ESA organizacion, aunque otra tenga capturado su numero.
+          if (quienFirmo.tipo === "credencial" && quienFirmo.organizationId !== organizationId) return null;
+          if (estadosEntrega.length > 0) {
+            // El tenant sale del `phone_number_id` firmado: un wamid de otra organizacion nunca coincide. Un fallo aqui jamas cambia la respuesta a Meta.
+            const resumen = await procesarEstadosEntrega(
+              repo,
+              organizationId,
+              estadosEntrega.map((e) => ({ wamid: e.wamid, status: e.status, errorCode: e.errorCode, errorTitle: e.errorTitle })),
+              {
+                emitir: async (e) => {
+                  if (!EVENTOS_ENTREGA_FALLIDA.includes(e.evento)) return;
+                  await emitirNotificacionConCorreo(db, { evento: e.evento, organizationId: e.organizationId, clave: e.clave, parametros: e.parametros, entidadTipo: e.entidadTipo ?? null, entidadId: e.entidadId ?? null });
+                },
               },
-            },
-          );
-          correosDeRespaldo += resumen.correosEncolados;
-        }
-        for (const eco of ecos) {
-          // El tenant y la sucursal salen del `phone_number_id` firmado, igual que los mensajes de clientes.
-          const resultado = await registrarEcoDeApp(repo, { organizationId, propertyId: channel?.propertyId ?? null, eco, handoffGate: deps.handoffGate?.(db) });
-          if (resultado === "fallo") ecoFallo = true;
-        }
+            );
+            correosDeRespaldo += resumen.correosEncolados;
+          }
+          for (const eco of ecos) {
+            // El tenant y la sucursal salen del `phone_number_id` firmado, igual que los mensajes de clientes.
+            const resultado = await registrarEcoDeApp(repo, { organizationId, propertyId: canal.propertyId ?? null, eco, handoffGate: deps.handoffGate?.(db) });
+            if (resultado === "fallo") ecoFallo = true;
+          }
+          return { organizationId, propertyId: canal.propertyId ?? null };
+        });
         // Un webhook solo de statuses (o solo de ecos) no toca el ledger de entrada de clientes ni el turno del agente.
-        if (incomingMessages.length === 0) continue;
+        if (!channel || incomingMessages.length === 0) continue;
+        const { organizationId, propertyId } = channel;
+        const puertoNotas = await puertoNotasDeVozDe(phoneNumberIdOfBatch);
         processedAny = true;
-        const phoneNumberIdOfBatch = batch.phoneNumberId;
 
         for (const message of incomingMessages) {
+          const phone = `+${message.from}`;
           // R-32: nota de voz. Con el puerto (token de Meta + gateway LLM) se transcribe DESPUES de reclamar el mensaje (ver domain-restaurantes
           // whatsapp/nota-de-voz.ts); sin puerto se conserva la nota que pide escribir y se registra el motivo (sin PII).
           if (message.audio && !puertoNotas) registrarMotivoNotaDeVoz("no_configurado", organizationId);
           // Tope diario de la organizacion alcanzado -> notificacion in-app (catalogo `restaurantes.voz.tope_notas_alcanzado`): una por dia, sin PII.
-          // `emitirNotificacion` corre en SAVEPOINT: nunca aborta la transaccion del webhook ni cambia la respuesta a Meta.
           const transcripcion = message.audio && puertoNotas
             ? {
                 audio: message.audio,
                 puerto: puertoNotas,
                 alTopeDeOrganizacion: async () => {
-                  await emitirNotificacion(db, { evento: "restaurantes.voz.tope_notas_alcanzado", organizationId, clave: diaMerida(), parametros: { cantidad: LIMITE_NOTAS_POR_ORGANIZACION_DIA } });
+                  await enSistema((db) => emitirNotificacion(db, { evento: "restaurantes.voz.tope_notas_alcanzado", organizationId, clave: diaMerida(), parametros: { cantidad: LIMITE_NOTAS_POR_ORGANIZACION_DIA } }));
                 },
               }
             : undefined;
-          // Autopiloto 2: BAJA / ALTO tambien REVOCA el consentimiento de marketing de ese telefono en esta organizacion y mata los mensajes de campana
-          // aun pendientes (la lista de supresion de plataforma, de abajo, ya los frena en el despachador). Best-effort con SAVEPOINT: base sin la 052 ->
-          // no hace nada; nunca altera el turno ni la respuesta a Meta.
-          if (esPalabraBaja(message.body)) {
-            await revocarMarketingPorTelefono(db, organizationId, `+${message.from}`);
-            // Y el permiso de avisos que haya anotado el personal al capturar un pedido por telefono (091): la palabra del cliente manda.
-            await revocarAvisosPorTelefono(db, organizationId, `+${message.from}`);
-          }
-          // SA-L-46: BAJA / STOP -> lista de supresion de plataforma + UNA confirmacion; PL-32: ALTA la reactiva. No pasa al agente.
-          const atendida = await procesarBajaOAlta(db, {
-            telefono: `+${message.from}`,
-            texto: message.body,
-            origen: "whatsapp.restaurantes",
-            organizationId,
-            // Lo que firma la app propia de una organizacion solo cambia las bajas de ESA organizacion, nunca la lista de la plataforma.
-            alcance: quienFirmo.tipo === "credencial" ? "organizacion" : "plataforma",
-            confirmarBaja: (alcance) =>
-              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.baja_confirmada", `baja-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: alcance === "organizacion" ? BAJA_DE_ORGANIZACION_TEXTO : BAJA_CONFIRMADA_TEXTO, transaccional: true }),
-            confirmarAlta: () =>
-              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.alta_confirmada", `alta-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: ALTA_CONFIRMADA_TEXTO, transaccional: true }),
-          });
-          if (atendida) continue;
-          // La lectura de la config va en savepoint: un error de Postgres aqui no aborta la transaccion del lote ni lo tumba con 500; solo ese mensaje
-          // cae al camino sin espera (el de siempre).
-          const esperaSegundos = await repo
-            .runWithRowSavepoint(async () => (await resolveAgentConfig(repo, organizationId, channel?.propertyId ?? null)).replyDebounceSeconds ?? 0)
-            .catch(() => 0);
-          const asincrono = await esAsincrono(organizationId);
-          if (esperaSegundos > 0 || asincrono) {
-            const recepcion = await recibirMensajeConEspera(repo, {
-              organizationId,
-              messageId: message.id,
-              phone: `+${message.from}`,
-              body: message.body,
-              ...(transcripcion ? { transcripcion } : {}),
-              ...(message.botonId ? { botonId: message.botonId } : {}),
-              // El turno de responder debe seguir tomado mientras la funcion larga pueda estar viva.
-              ...(asincrono ? { leaseSegundos: LEASE_TURNO_ASINCRONO_SEGUNDOS } : {}),
-            });
-            if (recepcion.estado === "responder") {
-              // Asincrono: la conversacion guarda desde ya la sucursal de entrada. Si el PRIMER turno muere, el barredor de turnos huerfanos (migracion 192)
-              // saca de aqui el numero emisor de la sucursal; sin esto solo tendria el numero por defecto de la organizacion. Best-effort en savepoint.
-              if (asincrono && channel?.propertyId) {
-                const propertyId = channel.propertyId;
-                await repo.runWithRowSavepoint(() => repo.whatsappAppendTurn(organizationId, `+${message.from}`, [], null, null, propertyId)).catch(() => undefined);
-              }
-              diferidos.push({ organizationId, messageId: message.id, phone: `+${message.from}`, phoneNumberId: phoneNumberIdOfBatch, propertyId: channel?.propertyId ?? null, esperaSegundos, asincrono, ...(message.recibidoEnMs !== undefined ? { recibidoEnMs: message.recibidoEnMs } : {}) });
-            } else if (recepcion.estado === "fallo") {
-              hadRetryableFailure = true;
+          const previo = await enSistema(async (db) => {
+            const repo = deps.restaurantesRepo(db);
+            // Autopiloto 2: BAJA / ALTO tambien REVOCA el consentimiento de marketing de ese telefono en esta organizacion y mata los mensajes de campana
+            // aun pendientes (la lista de supresion de plataforma, de abajo, ya los frena en el despachador). Best-effort con SAVEPOINT: base sin la 052 ->
+            // no hace nada; nunca altera el turno ni la respuesta a Meta.
+            if (esPalabraBaja(message.body)) {
+              await revocarMarketingPorTelefono(db, organizationId, phone);
+              // Y el permiso de avisos que haya anotado el personal al capturar un pedido por telefono (091): la palabra del cliente manda.
+              await revocarAvisosPorTelefono(db, organizationId, phone);
             }
-            continue;
-          }
-          // Ola 4 (H2): el lote se parte por tiempo. Toda la fase 1 es UNA transaccion: si la funcion muere por `maxDuration` se revierte
-          // tambien el ledger de los mensajes ya respondidos y el reintento de Meta vuelve a pagar sus turnos del LLM. Si el turno de
-          // este mensaje no cabe antes del cierre, ni se reclama: se confirma lo hecho y se pide reintento (lo procesado lo salta el ledger).
-          if (sinTiempo || reloj() + PASADA_ESTIMADA_MS > finFuncionMs - MARGEN_CIERRE_TURNO_MS) {
+            // SA-L-46: BAJA / STOP -> lista de supresion de plataforma + UNA confirmacion; PL-32: ALTA la reactiva. No pasa al agente.
+            const atendida = await procesarBajaOAlta(db, {
+              telefono: phone,
+              texto: message.body,
+              origen: "whatsapp.restaurantes",
+              organizationId,
+              // Lo que firma la app propia de una organizacion solo cambia las bajas de ESA organizacion, nunca la lista de la plataforma.
+              alcance: quienFirmo.tipo === "credencial" ? "organizacion" : "plataforma",
+              confirmarBaja: (alcance) =>
+                repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.baja_confirmada", `baja-confirmada:${message.id}`, { to: phone, phone_number_id: phoneNumberIdOfBatch, body: alcance === "organizacion" ? BAJA_DE_ORGANIZACION_TEXTO : BAJA_CONFIRMADA_TEXTO, transaccional: true }),
+              confirmarAlta: () =>
+                repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.alta_confirmada", `alta-confirmada:${message.id}`, { to: phone, phone_number_id: phoneNumberIdOfBatch, body: ALTA_CONFIRMADA_TEXTO, transaccional: true }),
+            });
+            if (atendida) return null;
+            // La lectura de la config va en savepoint: un error de Postgres aqui no tumba el mensaje con 500; solo ese mensaje se contesta sin espera (lo de siempre).
+            const esperaSegundos = await repo.runWithRowSavepoint(async () => (await resolveAgentConfig(repo, organizationId, propertyId)).replyDebounceSeconds ?? 0).catch(() => 0);
+            return { esperaSegundos, asincrono: await esAsincrono(db, organizationId) };
+          });
+          if (!previo) continue;
+          const { esperaSegundos, asincrono } = previo;
+          const enseguida = esperaSegundos === 0 && !asincrono;
+          // Ola 4 (H2): el lote se parte por tiempo. Si el turno de este mensaje no cabe antes del cierre, ni se reclama: queda lo hecho y se pide reintento (lo
+          // procesado lo salta el ledger).
+          if (enseguida && (sinTiempo || reloj() + PASADA_ESTIMADA_MS > finFuncionMs - MARGEN_CIERRE_TURNO_MS)) {
             sinTiempo = true;
             hadRetryableFailure = true;
             continue;
           }
-          const outcome = await handleInboundWhatsAppMessage(repo, deps.turnHandler, {
-            finFuncionMs,
+          const recepcion = await recibirMensajeConEspera(tramos, {
             organizationId,
             messageId: message.id,
-            phone: `+${message.from}`,
+            phone,
             body: message.body,
             ...(transcripcion ? { transcripcion } : {}),
-            // B03: toque a «Confirmar pedido» / «Cambiar algo» (id atado a un resumen) y cuando lo envio el cliente (ventana de 24 h de los botones).
+            // B03: toque a «Confirmar pedido» / «Cambiar algo» (id atado a un resumen).
             ...(message.botonId ? { botonId: message.botonId } : {}),
-            ...(message.recibidoEnMs !== undefined ? { recibidoEnMs: message.recibidoEnMs } : {}),
-            phoneNumberId: phoneNumberIdOfBatch,
-            propertyId: channel?.propertyId ?? null,
-            // PM PR-9: aviso de privacidad en el primer mensaje + fast-path ARCO (opcional en tests).
-            ...(deps.privacidadRepo ? { privacy: deps.privacidadRepo(db) } : {}),
-            // R-21: con una toma de handoff abierta el agente calla; sin la migración 028 el gate devuelve null.
-            handoffGate: deps.handoffGate?.(db),
+            // El turno de responder debe seguir tomado mientras la funcion larga pueda estar viva.
+            ...(asincrono ? { leaseSegundos: LEASE_TURNO_ASINCRONO_SEGUNDOS } : {}),
           });
-        // El envío real de `outcome.reply` vía Graph API ya no vive fuera de fase:
-        // `handleInboundWhatsAppMessage` lo encola en `restaurantes.messaging_outbox`
-        // (ver whatsapp/inbound.ts) y `POST /internal/whatsapp/dispatch`
-        // (@atiende/whatsapp-gateway::WhatsAppOutboundDispatcher) lo drena de
-        // verdad vía Graph API.
-        //
-        // Fase 2 (integridad) — tope de reintentos (`migrations/
-        // 020_whatsapp_retry_cap.sql`): un mensaje que agotó `MAX_WHATSAPP_ATTEMPTS`
-        // ya no lo reclama `claimWhatsAppMessage` (`restaurantes.
-        // claim_whatsapp_message` lo transiciona a `attempts_exhausted`) --
-        // `outcome.retryable` viene `false` para ese caso EXACTAMENTE igual que para
-        // un mensaje ya `'processed'` (`handleInboundWhatsAppMessage` corta con
-        // `claimed = false` antes de tocar `turnHandler`), así que este loop ya
-        // responde 200 a Meta sin ningún cambio aquí -- Meta deja de reintentar, sin
-        // volver a gastar ningún turno de LLM.
-        if (outcome.retryable) hadRetryableFailure = true;
+          if (recepcion.estado === "fallo") hadRetryableFailure = true;
+          // Que Meta repita una entrega suele decir que la funcion anterior murio: vale la pena buscar un turno huerfano al terminar.
+          if (recepcion.estado === "duplicado") organizacionAtendida = organizationId;
+          // Duplicado: ya se atendio (o lo atiende otra entrega). Absorbido: ya esta en el hilo y lo contesta quien tiene el turno.
+          if (recepcion.estado !== "responder") continue;
+          // La conversacion guarda desde ya la sucursal de entrada. Si el PRIMER turno muere, el barredor de turnos huerfanos (migracion 192) saca de aqui el numero emisor de la
+          // sucursal; sin esto solo tendria el numero por defecto de la organizacion. Best-effort.
+          if (propertyId) await enSistema((db) => deps.restaurantesRepo(db).whatsappAppendTurn(organizationId, phone, [], null, null, propertyId)).catch(() => undefined);
+          const d: Diferido = {
+            organizationId,
+            messageId: message.id,
+            phone,
+            phoneNumberId: phoneNumberIdOfBatch,
+            propertyId,
+            esperaSegundos,
+            asincrono,
+            turno: recepcion.turno,
+            ...(enseguida ? { desdeUsuario: recepcion.desdeUsuario } : {}),
+            ...(message.recibidoEnMs !== undefined ? { recibidoEnMs: message.recibidoEnMs } : {}),
+          };
+          // Tope de reintentos (`migrations/020_whatsapp_retry_cap.sql`): un mensaje que agotó sus intentos ya no se reclama y sale arriba como duplicado; Meta recibe 200 y deja
+          // de reintentar, sin gastar otro turno de LLM.
+          if (!enseguida) diferidos.push(d);
+          else {
+            organizacionAtendida = organizationId;
+            if (await responder([d], false)) hadRetryableFailure = true;
+          }
         }
       }
       // Nada que procesar (sin mensajes de texto validos o ningun numero reconocido): ack silencioso.
       if (!processedAny) {
-        if (correosDeRespaldo > 0) await triggerRestaurantesEmailDispatchInline(deps, db, repo);
+        if (correosDeRespaldo > 0) await enviarLoEncolado(deps, { whatsapp: false });
         return ecoFallo ? { ack: false as const, hadRetryableFailure: true } : { ack: true as const };
       }
 
-      // Cluster #3 (CRÍTICO) de la auditoría final — disparo inline
-      // best-effort, ver comentario de cabecera de
-      // whatsapp-dispatch.ts. También cubre el caso real de que el turno del
-      // agente haya creado un pedido dentro de ESTA misma conversación
-      // (llm-turn-handler.ts::createOrder), que además de la respuesta de texto
-      // puede encolar una confirmación por correo — ver
-      // triggerRestaurantesEmailDispatchInline en email-dispatch.ts.
-      await triggerRestaurantesWhatsAppDispatchInline(deps, db, repo);
-      await triggerRestaurantesEmailDispatchInline(deps, db, repo);
+      // El envío real de las respuestas ya no vive en el turno: se encolan en `restaurantes.messaging_outbox` (ver whatsapp/inbound.ts) y se
+      // drenan aquí, ya confirmadas, en vez de esperar al cron de `POST /internal/whatsapp/dispatch` (Cluster #3 de la auditoría final). Cubre
+      // tambien el correo de confirmacion de un pedido que el agente haya creado en ESTA conversación.
+      await enviarLoEncolado(deps);
 
       return { ack: false as const, hadRetryableFailure: hadRetryableFailure || ecoFallo };
-    })));
+    }));
     if (fase1.ack) return c.json({ ok: true });
     let hadRetryableFailure = fase1.hadRetryableFailure;
 
-    // Fase 2 de la espera de rafagas: despues de la espera (sin transaccion abierta) se responde, en una transaccion nueva, TODO lo que
+    // Fase 2 de la espera de rafagas: despues de la espera (sin transaccion abierta) se responde TODO lo que
     // llego a cada telefono durante ella. Devuelve true si algun mensaje quedo para reintento.
     const faseB = async (lista: readonly Diferido[], turnoAsincrono: boolean): Promise<boolean> => {
       const esperar = deps.esperarRafaga ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
       // La espera se recorta para que la fase B (turnos del LLM) todavia quepa en la vida de la funcion; sin tiempo, se responde de inmediato. En modo
       // asincrono se recorta igual (contra los 30 s de siempre): los 30 s extra de la funcion son para el turno, no para esperar mas.
-      const esperaMs = esperaEfectivaMs(Math.max(...lista.map((d) => d.esperaSegundos)), (deps.relojMs ?? Date.now)() - inicioMs);
+      const esperaMs = esperaEfectivaMs(Math.max(...lista.map((d) => d.esperaSegundos)), reloj() - inicioMs);
       if (esperaMs > 0 && turnoAsincrono) {
         // Espera DESLIZANTE (solo asincrono): el 200 a Meta ya salio, asi que la espera solo junta la rafaga. Se espera una ventana de silencio corta y se
         // repite solo si en ella llego otro mensaje de estos telefonos (la fase A de ese mensaje ya lo agrego al historial), sin pasar de la espera configurada.
         // Un mensaje que llegue despues de cerrar la ventana lo contesta la pasada siguiente de `responderTrasEspera` (MAX_PASADAS_RAFAGA).
         const silencio = deps.silencioRafagaMs ?? silencioRafagaAsincronaMs();
         const contarMensajes = () =>
-          deps.engine
-            .withAppSession({ userId: null }, async (db) => {
-              const repo = deps.restaurantesRepo(db);
-              let n = 0;
-              for (const d of lista) n += (await repo.whatsappAppendTurn(d.organizationId, d.phone, [], null, null, null)).filter((m) => m.role === "user").length;
-              return n;
-            })
-            .catch(() => null);
+          enSistema(async (db) => {
+            const repo = deps.restaurantesRepo(db);
+            let n = 0;
+            for (const d of lista) n += (await repo.whatsappAppendTurn(d.organizationId, d.phone, [], null, null, null)).filter((m) => m.role === "user").length;
+            return n;
+          }).catch(() => null);
         let previo = await contarMensajes();
         let acumulado = 0;
         while (acumulado < esperaMs) {
@@ -419,43 +440,20 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       } else if (esperaMs > 0) {
         await esperar(esperaMs);
       }
+      const esperaDeLugarMs = turnoAsincrono ? ESPERA_DE_LUGAR_ASINCRONA_MS : ESPERA_DE_LUGAR_MS;
       try {
-        const esperaDeLugarMs = turnoAsincrono ? ESPERA_DE_LUGAR_ASINCRONA_MS : ESPERA_DE_LUGAR_MS;
-        return await cupoRespuesta.usar(lista[0]!.organizationId, esperaDeLugarMs, () => cupoNumero.usar(phoneNumberId ?? "sin-numero", esperaDeLugarMs, () => deps.engine.withAppSession({ userId: null }, async (db) => {
-          const repo = deps.restaurantesRepo(db);
-          let hayReintento = false;
-          for (const d of lista) {
-            const outcome = await responderTrasEspera(repo, deps.turnHandler, {
-              organizationId: d.organizationId,
-              messageId: d.messageId,
-              phone: d.phone,
-              phoneNumberId: d.phoneNumberId,
-              propertyId: d.propertyId,
-              ...(deps.privacidadRepo ? { privacy: deps.privacidadRepo(db) } : {}),
-              handoffGate: deps.handoffGate?.(db),
-              finFuncionMs: inicioMs + (turnoAsincrono ? FUNCION_ASINCRONA_MAX_MS : FUNCION_MAX_MS),
-              reloj: deps.relojMs ?? Date.now,
-              ...(turnoAsincrono ? { turnoAsincrono: true } : {}),
-              ...(d.recibidoEnMs !== undefined ? { recibidoEnMs: d.recibidoEnMs } : {}),
-            });
-            if (outcome.retryable) hayReintento = true;
-          }
-          await triggerRestaurantesWhatsAppDispatchInline(deps, db, repo);
-          await triggerRestaurantesEmailDispatchInline(deps, db, repo);
+        return await cupoRespuesta.usar(lista[0]!.organizationId, esperaDeLugarMs, () => cupoNumero.usar(phoneNumberId ?? "sin-numero", esperaDeLugarMs, async () => {
+          const hayReintento = await responder(lista, turnoAsincrono);
+          await enviarLoEncolado(deps);
           return hayReintento;
-        })));
+        }));
       } catch (err) {
+        // No hubo lugar a tiempo: se sueltan los turnos que confirmo la recepcion para que el reintento (o el barredor) los conteste.
         logEvent(c, "error", "restaurantes_whatsapp_fase_b_fallida", { mensajes: lista.length, asincrono: turnoAsincrono, error: descripcionSeguraDeError(err) });
-        // La transaccion de la fase B no pudo confirmar (su `failed` se revirtio con ella): se suelta el turno que confirmo la fase A para que
-        // Meta reintente (o, en modo asincrono, el barredor de turnos huerfanos lo retome) y los mensajes siguientes no se absorban sin respuesta.
-        try {
-          await deps.engine.withAppSession({ userId: null }, async (db) => {
-            const repo = deps.restaurantesRepo(db);
-            for (const d of lista) await liberarTurnoTrasFalloDeFaseB(repo, { organizationId: d.organizationId, messageId: d.messageId, phone: d.phone });
-          });
-        } catch (errLiberar) {
-          // Sin base no se puede liberar: manda el vencimiento del lease (45 s; 90 s en modo asincrono).
-          logEvent(c, "error", "restaurantes_whatsapp_turno_sin_liberar", { mensajes: lista.length, error: descripcionSeguraDeError(errLiberar) });
+        for (const d of lista) {
+          await enSistema((db) => liberarTurnoTrasFalloDeFaseB(deps.restaurantesRepo(db), { organizationId: d.organizationId, messageId: d.messageId, phone: d.phone, turno: d.turno })).catch((errLiberar: unknown) =>
+            logEvent(c, "error", "restaurantes_whatsapp_turno_sin_liberar", { mensajes: lista.length, error: descripcionSeguraDeError(errLiberar) }),
+          );
         }
         return true;
       }
@@ -463,6 +461,15 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
 
     const sincronos = diferidos.filter((d) => !d.asincrono);
     const asincronos = diferidos.filter((d) => d.asincrono);
+    // Con tiempo de sobra en la funcion, se recoge UN turno huerfano de esta organizacion (una funcion anterior que murio con el mensaje ya recibido): sin cron, en horas con trafico el
+    // huerfano se contesta en segundos. Solo en segundo plano (nunca retrasa la respuesta) y best-effort.
+    const recogerUnHuerfano = async (organizationId: string): Promise<void> => {
+      if (reloj() - inicioMs > FUNCION_ASINCRONA_MAX_MS - MARGEN_BARRIDO_EN_WEBHOOK_MS) return;
+      await barrerTurnosHuerfanosWhatsApp(c, deps, { inicioMs, organizationId, limite: 1 }).catch((err: unknown) =>
+        logEvent(c, "error", "restaurantes_whatsapp_barrido_huerfanos_fallido", { error: descripcionSeguraDeError(err) }),
+      );
+    };
+    if (organizacionAtendida !== null && asincronos.length === 0) (deps.enSegundoPlano ?? waitUntilDeVercel())?.(recogerUnHuerfano(organizacionAtendida));
     if (sincronos.length > 0 && (await faseB(sincronos, false))) hadRetryableFailure = true;
     if (asincronos.length > 0) {
       const enSegundoPlano = deps.enSegundoPlano ?? waitUntilDeVercel();
@@ -472,13 +479,7 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
           for (const d of asincronos) void deps.escribiendoWhatsApp({ phoneNumberId: d.phoneNumberId, messageId: d.messageId }).catch(() => undefined);
         }
         const reintento = await faseB(asincronos, true);
-        // Con tiempo de sobra en la funcion, se recoge UN turno huerfano de esta organizacion (una funcion anterior que murio tras su 200): sin cron,
-        // en horas con trafico el huerfano se contesta en segundos. Solo en segundo plano (nunca retrasa la respuesta del arnes local) y best-effort.
-        if (enSegundoPlano && (deps.relojMs ?? Date.now)() - inicioMs <= FUNCION_ASINCRONA_MAX_MS - MARGEN_BARRIDO_EN_WEBHOOK_MS) {
-          await barrerTurnosHuerfanosWhatsApp(c, deps, { inicioMs, organizationId: asincronos[0]!.organizationId, limite: 1 }).catch((err: unknown) =>
-            logEvent(c, "error", "restaurantes_whatsapp_barrido_huerfanos_fallido", { error: descripcionSeguraDeError(err) }),
-          );
-        }
+        if (enSegundoPlano) await recogerUnHuerfano(asincronos[0]!.organizationId);
         return reintento;
       })();
       if (enSegundoPlano) {

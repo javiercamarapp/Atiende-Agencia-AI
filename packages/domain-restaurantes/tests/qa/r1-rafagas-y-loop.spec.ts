@@ -1,7 +1,7 @@
 // QA R1 -- agente de WhatsApp: rafagas (agentes-02) y loop de herramientas agotado (agentes-04).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classifyHighRiskIntentInMessages } from "../../src/whatsapp/guards.ts";
-import { recibirMensajeConEspera, responderTrasEspera } from "../../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "../support/rafaga.ts";
 import { PNID_T7, banco, call, say } from "./r1-arnes-whatsapp-pm.ts";
 
 afterEach(() => {

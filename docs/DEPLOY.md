@@ -128,6 +128,10 @@ propuestas, conserva los últimos 2,000 mensajes por conversación y corta la ca
 secreto de voz, ese secreto deja de servir sin ventana de gracia y se avisa a owner/admin; al aplicarla revoca los que ya estén en ese caso. Se restablece generando otro
 (`POST …/voz/secreto`) y poniéndolo en el host del worker. Verificación: `scripts/verify-secreto-voz-autor`.
 
+**Turno de WhatsApp por tramos (migración 217).** Cualquier orden es seguro; de preferencia, la migración primero. Sin ella el código comprueba el arrendamiento de la conversación por
+tiempo transcurrido en vez de preguntarle a la base. Con el código nuevo ninguna conexión queda tomada mientras el modelo, Meta, el correo o Google contestan, y el barredor de turnos
+huérfanos cubre a todas las organizaciones: necesita la 192. Durante el despliegue pueden convivir funciones viejas y nuevas: comparten el mismo arrendamiento.
+
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.

@@ -12,11 +12,10 @@
 // Cada visitante tiene una sesion EFIMERA (id generado por el navegador -> telefono ficticio propio del rango reservado `0009`, `DemoRepository.telefonoDeSesion`),
 // con topes de tasa por IP, por sesion y por organizacion (tope de costo). Ver `DEMO_WIDGET_LIMITS`.
 import { createHash, randomUUID } from "node:crypto";
-import type { HandoffAgentGate } from "../conversaciones/repository.ts";
-import type { PrivacidadRepository } from "../privacidad/repository.ts";
-import type { RestaurantesRepository } from "../repository.ts";
 import { handleInboundWhatsAppMessage } from "../whatsapp/inbound.ts";
 import type { WhatsAppTurnHandler } from "../whatsapp/turn-handler.ts";
+import type { TramosDeTurno } from "../whatsapp/turno-por-tramos.ts";
+import { PREFIJO_MENSAJE_DEMO } from "../whatsapp/turnos-huerfanos.ts";
 import { DEMO_PHONE_PREFIX_WIDGET, demoPhone, type DemoRepository } from "./types.ts";
 
 /** Topes del widget publico (cada mensaje del visitante cuesta una o varias llamadas al LLM). */
@@ -95,10 +94,8 @@ export type DemoWidgetTurnResult =
   | { readonly kind: "reintentar"; readonly mensaje: string };
 
 export interface DemoWidgetTurnDeps {
-  readonly repo: RestaurantesRepository;
+  readonly tramos: TramosDeTurno;
   readonly turnHandler: WhatsAppTurnHandler;
-  readonly privacy?: PrivacidadRepository;
-  readonly handoffGate?: HandoffAgentGate;
 }
 
 /**
@@ -112,15 +109,13 @@ export async function runDemoWidgetTurn(
 ): Promise<DemoWidgetTurnResult> {
   if (!DEMO_SESSION_ID_RE.test(args.sessionId)) throw new DemoWidgetValidationError("session_id invalido.");
   const message = sanitizeWidgetMessage(args.message);
-  const outcome = await handleInboundWhatsAppMessage(deps.repo, deps.turnHandler, {
+  const outcome = await handleInboundWhatsAppMessage(deps.tramos, deps.turnHandler, {
     organizationId: args.organizationId,
-    messageId: `demo-widget:${args.sessionId}:${randomUUID()}`,
+    messageId: `${PREFIJO_MENSAJE_DEMO}${args.sessionId}:${randomUUID()}`,
     phone: args.phone,
     body: message,
     phoneNumberId: "demo-widget",
     propertyId: args.propertyId ?? null,
-    ...(deps.privacy ? { privacy: deps.privacy } : {}),
-    ...(deps.handoffGate ? { handoffGate: deps.handoffGate } : {}),
     deliverReply: false,
   });
   // Sin `reply` y sin fallo: el agente callo porque una persona tiene la toma abierta (cada mensaje usa un id unico, asi

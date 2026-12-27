@@ -6,6 +6,7 @@
 // monta SIN `authMiddleware`/`requirePropertyMembership` de core-auth, con su
 // propia verificación por ruta (header `x-atiende-tool-secret`/token de llamada).
 import { Hono } from "hono";
+import { sesionConConsultasExternas } from "@atiende/db";
 import {
   consumeRateLimit,
   crearHookPedidoGrande,
@@ -127,7 +128,8 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
     // Sin credenciales de voz no hay checkout web: este pedido solo lo crea la llamada.
     if (!hasVoiceCredentials(c)) throw Errors.unauthorized();
 
-    return deps.engine.withAppSession({ userId: null }, async (db): Promise<Response> => {
+    // Crear a domicilio puede medir la ruta con un servicio externo: la peticion entera se revierte, mide SIN conexion y se repite con el dato (ver `consultaExterna`).
+    return sesionConConsultasExternas(deps.engine, { userId: null }, async (db): Promise<Response> => {
       const repo = deps.restaurantesRepo(db);
       const org = await resolveOrganizationOrNotFound(repo, c.req.param("orgSlug"));
 

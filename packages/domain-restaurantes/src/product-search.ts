@@ -95,7 +95,7 @@ export function normalizarPesosEnConsulta(textoSinAcentos: string): string {
 
 /** Peso en gramos que declara el NOMBRE de un producto ("Pastor — 500 g" -> 500; "Pastor — 1.5 kg" -> 1500); null si no trae. */
 export function pesoDeProductoEnGramos(nombre: string): number | null {
-  const m = sinAcentos(nombre).match(/(\d+(?:[.,]\d+)?)\s*(kg|g|gr)\b/);
+  const m = sinAcentos(nombre).match(/(?<!\d)(\d{1,7}(?:[.,]\d{1,4})?)\s{0,4}(kg|g|gr)\b/);
   if (m) {
     const n = Number(m[1]!.replace(",", "."));
     return Math.round(m[2] === "kg" ? n * 1000 : n);

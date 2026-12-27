@@ -112,6 +112,44 @@ describe("conSesionPorTramos", () => {
   });
 });
 
+describe("conSesionPorTramos: comprobacion al reabrir y nivel de admision", () => {
+  it("al reabrir comprueba antes de la primera consulta; si ya no procede, nada mas pasa aunque el trabajo se trague el error", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x" });
+    let vigente = true;
+    const correr = (fn: Parameters<typeof conSesionPorTramos>[2]) => conSesionPorTramos(engine, claims, fn, { alReabrir: async (s) => { await s.query("select vigente"); if (!vigente) throw new Error("ya no es suyo"); } });
+    await correr(async ({ db, soltar }) => {
+      await db.query("select 1");
+      expect(cuantas(/vigente/)).toBe(0); // el primer tramo no se comprueba
+      await soltar();
+      await db.query("select 2");
+      expect(reg.sql.findIndex((x) => /vigente/.test(x))).toBeLessThan(reg.sql.indexOf("select 2"));
+    });
+    vigente = false;
+    reg.sql.length = 0;
+    await expect(
+      correr(async ({ db, soltar }) => {
+        await soltar();
+        await db.query("insert 1").catch(() => undefined);
+        await db.query("insert 2").catch(() => undefined);
+        await expect(soltar()).rejects.toThrow("ya no es suyo"); // tampoco vuelve a llamar al modelo
+        return "respuesta";
+      }),
+    ).rejects.toThrow("ya no es suyo");
+    expect(cuantas(/insert/)).toBe(0);
+    expect(cuantas(/^rollback;/)).toBe(1);
+    expect(reg.activas).toBe(0);
+  });
+
+  it("un tramo reabierto ocupa cupo de su nivel, no el de las sesiones hijas", async () => {
+    const engine = openManagedPostgres({ connectionString: "postgres://x", poolMax: 3, admissionTimeoutMs: 30 }); // 1 cupo por nivel
+    await conSesionPorTramos(engine, claims, async ({ db, soltar }) => {
+      await soltar();
+      await db.query("select 1"); // tramo reabierto, todavia abierto
+      await expect(engine.withAppSession(claims, async () => "hija")).resolves.toBe("hija");
+    });
+  });
+});
+
 describe("withAppSession: una sesion cerrada no consulta la conexion de otro", () => {
   it("un trabajo abandonado recibe SessionClosedError, tambien si la sesion termino con error", async () => {
     const engine = openManagedPostgres({ connectionString: "postgres://x" });
@@ -121,7 +159,7 @@ describe("withAppSession: una sesion cerrada no consulta la conexion de otro", (
     await expect(fuga!.query("select 1")).rejects.toBeInstanceOf(SessionClosedError);
     await engine.withAppSession(claims, async (db) => { fuga = db; throw new Error("x"); }).catch(() => undefined);
     await expect(fuga!.exec("rollback to savepoint a")).rejects.toBeInstanceOf(SessionClosedError);
-    expect(reg.sql.slice(antes).some((s) => /savepoint|select 1$/.test(s))).toBe(false);
+    expect(reg.sql.slice(antes).some((s) => s.includes("savepoint") || s.endsWith("select 1"))).toBe(false);
   });
 });
 

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CircuitBreaker, FakeLlmProvider, InMemoryBudgetLedgerStore, InMemoryCircuitBreakerStore, LlmGateway } from "@atiende/agent-core";
 import type { LlmCompletionResult } from "@atiende/agent-core";
 import { createLlmWhatsAppTurnHandler } from "../src/whatsapp/llm-turn-handler.ts";
-import { FUNCION_MAX_MS, MARGEN_CIERRE_TURNO_MS, recibirMensajeConEspera, responderTrasEspera } from "../src/whatsapp/inbound.ts";
+import { FUNCION_MAX_MS, MARGEN_CIERRE_TURNO_MS } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
 

@@ -8,7 +8,8 @@ import { MetaCloudSimulator, serveFetchHandler } from "@atiende/whatsapp-gateway
 import { QUOTE_TTL_MS } from "../../src/agent-tools/order-flow.ts";
 import { createRestaurantesMessagingOutboxPort } from "../../src/whatsapp/outbox-adapter.ts";
 import { createLlmWhatsAppTurnHandler } from "../../src/whatsapp/llm-turn-handler.ts";
-import { handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera } from "../../src/whatsapp/inbound.ts";
+import { handleInboundWhatsAppMessage } from "../../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "../support/rafaga.ts";
 import { extractMetaInboundMessages } from "../../src/whatsapp/channel-config.ts";
 import {
   BOTON_CAMBIAR_TITULO,
