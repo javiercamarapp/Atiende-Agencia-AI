@@ -115,6 +115,12 @@ junto al dato, completan el borrado de un cliente y hacen que la purga respete l
 hay Redis (sin ella cada instancia cuenta por su cuenta). Verificación: `scripts/verify-sesiones-y-alcance`. Tras desplegar, vincular Google y activar la verificación en
 dos pasos piden la contraseña actual, y quien tenga una pestaña abierta con la versión anterior solo tiene que recargarla para esas dos acciones.
 
+**Registro, acceso del repartidor, contratos, demo y tope de pruebas (migraciones 0123 a 0126).** Cualquier orden entre ellas; con la 0124, **código primero** (con el
+código anterior, acortar un contrato respondería 409). Sin la 0123 el reto del registro lo exige la API y los códigos del repartidor se comportan como antes; sin la 0124
+acortar un contrato responde 503 y lo demás sigue igual; sin la 0125 la demo calcula el teléfono de la sesión y aceptar un agregado avisa en pantalla de la diferencia por
+cobrar, pero el pago sigue como verificado; sin la 0126 rige el tope general. **Antes de aplicar la 0126**, revisa qué cuentas reales siguen en estado `trial` con fecha
+de fin: su tope baja a 10 USD al mes salvo que tengan contrato vigente o un tope propio en `core.llm_org_budget`. Verificación: `scripts/verify-acceso-y-plataforma`.
+
 **Barridos con reparto justo (migración 215).** Cualquier orden es seguro: mismas firmas y columnas. Reparte entre organizaciones el tope de los barridos de avisos, tomas y
 propuestas, conserva los últimos 2,000 mensajes por conversación y corta la calle de la colonia que va al grupo de repartidores. Verificación: `scripts/verify-barridos-reparto-justo`.
 
