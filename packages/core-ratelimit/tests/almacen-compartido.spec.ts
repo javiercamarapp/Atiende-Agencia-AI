@@ -35,6 +35,12 @@ describe('sin Redis y con almacen compartido', () => {
     expect(filas.size).toBe(1);
   });
 
+  it('el tope de un servicio de pago tambien es uno para todas las instancias', async () => {
+    usarAlmacenCompartido(almacenDePrueba().almacen);
+    const pedir = async () => (await new DistributedRateLimiter(sinRedis).check('mapas', 2, 86_400_000, { category: 'mapas:rutas' })).allowed;
+    expect([await pedir(), await pedir(), await pedir()]).toEqual([true, true, false]);
+  });
+
   it('el bloqueo por fallos lo ven todas las instancias y entrar bien lo levanta', async () => {
     usarAlmacenCompartido(almacenDePrueba().almacen);
     const [a, b] = [new LoginLockout({ ...sinRedis, threshold: 3 }), new LoginLockout({ ...sinRedis, threshold: 3 })];
