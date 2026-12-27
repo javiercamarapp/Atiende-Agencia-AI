@@ -338,7 +338,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             <MapaEntrega variante="detalle" apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={detalle} repartidorNombre={repartidor ? repartidor.fullName || repartidor.email : null} />
           ) : null}
 
-          {detalle.canal !== "recoger" ? <RepartoExterno key={detalle.pagoTransferenciaEstado ?? "sin-transferencia"} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
+          {detalle.canal !== "recoger" ? <RepartoExterno key={`${detalle.id}-${detalle.pagoTransferenciaEstado ?? "sin-transferencia"}`} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
 
           <div className="space-y-2">
             <p className="px-1 text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.recientes")}</p>
