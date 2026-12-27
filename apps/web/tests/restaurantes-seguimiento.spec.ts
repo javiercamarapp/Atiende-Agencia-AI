@@ -4,6 +4,12 @@ import { fetchSeguimiento, llegadaDe, pasosSeguimiento, urlSeguimiento } from ".
 import type { Seguimiento } from "../src/verticals/restaurantes/lib/seguimiento-client.ts";
 import { geometriaSeguimiento } from "../src/verticals/restaurantes/pages/Seguimiento.tsx";
 
+import { restaurantesSeguimiento } from "@atiende/ui/i18n/restaurantes/seguimiento";
+import { textoGps } from "../src/verticals/restaurantes/components/envivo/TarjetaRepartidor.tsx";
+import { fetchEnVivo } from "../src/verticals/restaurantes/mapas-client.ts";
+import type { EnVivo, RepartidorVivo } from "../src/verticals/restaurantes/mapas-client.ts";
+import { geometria } from "../src/verticals/restaurantes/pages/EnVivo.tsx";
+
 const AHORA = Date.parse("2026-12-27T20:00:00Z");
 const S: Seguimiento = {
   restaurante: "Prueba", sucursalNombre: null, paso: "en_camino", conProblema: false, recibidoAt: "2026-12-27T19:20:00Z", salioAt: "2026-12-27T19:50:00Z", llegadaEstimadaAt: null, venceAt: "2026-12-28T01:00:00Z",
@@ -48,4 +54,24 @@ it("el código viaja en el cuerpo, nunca en la ruta de la API; 404 es «terminó
   expect(init).toMatchObject({ method: "POST", credentials: "omit", body: JSON.stringify({ codigo: "secreto" }) });
   await expect(fetchSeguimiento((async () => new Response("{}", { status: 503 })) as unknown as typeof fetch, "https://api.test", "x")).rejects.toThrow();
   expect(urlSeguimiento("https://sitio.test", "abc")).toBe("https://sitio.test/seguir/abc");
+});
+
+describe("recorrido de demostración en el panel", () => {
+  const t = (clave: string) => (restaurantesSeguimiento as Record<string, unknown>)[clave] as string ?? clave;
+  const r: RepartidorVivo = { userId: "u", nombre: "Ficticio", pedidosAbiertos: 1, estadoUbicacion: "reciente", ubicacion: { lat: 20.97, lng: -89.62, precisionM: null, rumbo: 90, velocidadMps: 7, orderId: null, recordedAt: "2026-12-27T20:00:00Z", antiguedadS: 0 } as RepartidorVivo["ubicacion"] };
+  const vivo = (x: RepartidorVivo): EnVivo => ({ propertyId: "p", generadoAt: "", sucursal: null, pedidos: [], repartidores: [x] });
+
+  it("se dice en el texto del repartidor (nunca «GPS hace…») y junto a su moto; uno real no lleva la etiqueta", () => {
+    expect(textoGps(t, { ...r, demostracion: true })).toBe("Recorrido de demostración");
+    expect(geometria(t, vivo({ ...r, demostracion: true }), "todos", undefined).puntos[0]!.nota).toBe("demostración");
+    expect(textoGps(t, r)).not.toContain("demostración");
+    expect(geometria(t, vivo(r), "todos", undefined).puntos[0]!.nota).toBeUndefined();
+  });
+
+  it("solo se piden desde la pantalla que lo dice", async () => {
+    const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ disponible: true })));
+    await fetchEnVivo(f as unknown as typeof fetch, "https://api.test", "t", "p");
+    await fetchEnVivo(f as unknown as typeof fetch, "https://api.test", "t", "p", undefined, true);
+    expect(f.mock.calls.map(([u]) => String(u).split("/en-vivo")[1])).toEqual(["", "?demostracion=1"]);
+  });
 });
