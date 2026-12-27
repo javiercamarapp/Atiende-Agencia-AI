@@ -116,7 +116,7 @@ async function marcaQueYaPagoElEnvio(repo: RestaurantesRepository, branch: Branc
   const previo = await repo.findLatestOrderByPhone(branch.organizationId, normalizePhone(telefono), desde);
   if (!previo || previo.propertyId === branch.propertyId) return null;
   if (previo.status !== "pending" && previo.status !== "preparando") return null;
-  if (previo.programadoPara || typeof previo.cargoEnvio !== "number" || typeof previo.envioDistanciaKm !== "number") return null;
+  if (previo.programadoPara || typeof previo.cargoEnvio !== "number" || previo.cargoEnvio <= 0 || typeof previo.envioDistanciaKm !== "number") return null;
   if (Math.abs(previo.envioDistanciaKm - distanciaKm) > 0.05) return null;
   const otra = await repo.findBranchById(branch.organizationId, previo.propertyId);
   return otra && otra.lat === branch.lat && otra.lng === branch.lng ? otra.name : null;
@@ -146,7 +146,10 @@ export async function cotizarEnvio(
   const zonas = conPin || !a.colonia?.trim() ? [] : (await repo.listColoniasReferencia(a.organizationId)).zonas;
   const distancia = resolverDistanciaEnvio({ branch: a.branch, ubicacion: a.ubicacion, colonia: a.colonia, zonas });
   if (!distancia) return { estado: "por_confirmar", concepto: "Envío" };
-  const kmRuta = distancia.destino && repo.medirRutaKm ? await repo.medirRutaKm({ lat: a.branch.lat!, lng: a.branch.lng! }, distancia.destino) : null;
+  // La ruta por calles nunca es menor que la linea recta: si esta ya pasa del maximo, no se gasta una medicion de pago para decir lo mismo.
+  const maximo = config.tarifa.kmMaximo;
+  const yaFuera = distancia.destino !== undefined && typeof maximo === "number" && distancia.km / FACTOR_CALLES > maximo + 1;
+  const kmRuta = distancia.destino && repo.medirRutaKm && !yaFuera ? await repo.medirRutaKm({ lat: a.branch.lat!, lng: a.branch.lng! }, distancia.destino) : null;
   const fuenteDistancia: FuenteDistanciaEnvio = kmRuta === null ? distancia.fuente : "ruta_google";
   const cargo = calcularCargoEnvio(config.tarifa, kmRuta ?? distancia.km, config.lloviendo);
   if (cargo.tipo === "fuera_de_cobertura") throw new FueraDeCoberturaError(mensajeFueraDeCobertura(a.branch.name, cargo.kmCobrados, cargo.kmMaximo));
