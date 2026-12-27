@@ -105,7 +105,7 @@ describe("MapaEntrega con datos reales", () => {
     const urls = f.mock.calls.map(([u]) => String(u));
     expect(urls).toContain("https://api.test/v1/restaurantes/prop-1/admin/mapas/pedidos/ord-1/linea-de-tiempo");
     // La posicion se lee de la sucursal DEL PEDIDO (alcance por sucursal en el servidor), no de la sucursal de la ruta.
-    expect(urls).toContain("https://api.test/v1/restaurantes/prop-2/admin/mapas/en-vivo");
+    expect(urls).toContain("https://api.test/v1/restaurantes/prop-2/admin/mapas/en-vivo?demostracion=1");
   });
 
   it("GPS viejo: el repartidor se pinta atenuado y el texto dice «ultima ubicacion»", async () => {
