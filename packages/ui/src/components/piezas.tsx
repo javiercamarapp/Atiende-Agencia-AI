@@ -5,6 +5,8 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "../lib/utils";
 import { CifraTexto } from "./Cifra";
+import { useT } from "../i18n/proveedor";
+import { datos } from "../i18n/mensajes/datos.ts";
 
 type IconType = React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
 
@@ -52,7 +54,8 @@ export function CifraKpi({ etiqueta, valor, sub, tono, to, delta }: {
   readonly to?: string;
   readonly delta?: { readonly pct: number; readonly bueno: boolean } | null;
 }) {
-  const cifra = valor === null ? <span className="sd">sin dato</span> : <CifraTexto texto={valor} />;
+  const t = useT(datos);
+  const cifra = valor === null ? <span className="sd">{t("datos.sinDatoCorto")}</span> : <CifraTexto texto={valor} />;
   return (
     <div className={cn("kpi", tono === "acc" && "acc", tono === "dark" && "dark")}>
       <span className="kpi-l">{etiqueta}</span>

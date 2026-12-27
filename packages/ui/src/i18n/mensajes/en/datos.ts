@@ -4,6 +4,7 @@ import type { datos } from "../datos.ts";
 export const datosEn: Traduccion<typeof datos> = {
   "datos.cargandoEtiqueta": "Loading {etiqueta}",
   "datos.sinDato": "{etiqueta}: no data",
+  "datos.sinDatoCorto": "no data",
   "datos.guardarCambios": "Save changes",
   "datos.guardando": "Saving…",
   "datos.pasos": "Steps",

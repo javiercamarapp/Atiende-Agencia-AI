@@ -5,6 +5,7 @@ import type { ModuloEs } from "../tipos.ts";
 export const datos = {
   "datos.cargandoEtiqueta": "Cargando {etiqueta}",
   "datos.sinDato": "{etiqueta}: sin dato",
+  "datos.sinDatoCorto": "sin dato",
   "datos.guardarCambios": "Guardar cambios",
   "datos.guardando": "Guardando…",
   "datos.pasos": "Pasos",
