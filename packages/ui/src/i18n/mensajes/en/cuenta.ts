@@ -113,6 +113,8 @@ export const cuentaEn: Traduccion<typeof cuenta> = {
   "cuenta.invitacion.error": "Something went wrong. Try again.",
   "cuenta.elegir.titulo": "Choose an account",
   "cuenta.elegir.nota": "Your email has access to more than one business.",
+  "cuenta.elegir.sesionDe": "Signed in as",
+  "cuenta.elegir.otroCorreo": "Sign out and use another email",
   "cuenta.elegir.sinSesion": "We couldn't recover your session",
   "cuenta.elegir.sinSesionNota": "Sign in again to see your businesses.",
   "cuenta.sinOrg.titulo": "Your email doesn't have access to any business yet",

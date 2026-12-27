@@ -175,14 +175,18 @@ describe("VerticalLogin", () => {
     expect(rendered!.container.querySelector('[role="alert"]')?.textContent).toContain("Tu sesión venció");
   });
 
-  it("con la sesión abierta entra directo al panel, salvo que se vuelva con un motivo", async () => {
+  it("con la sesión abierta el formulario sigue a la vista y ofrece continuar con esa cuenta, salvo que se vuelva con un motivo", async () => {
     window.localStorage.setItem("atiende.restaurantes.session", JSON.stringify({ token: "t", refreshToken: "r", email: "a@b.mx", organizations: [{ id: "o", slug: "uno", nombre: "Uno", vertical: "restaurantes", rol: "owner" }] }));
     try {
       await montar();
-      expect(rendered!.container.querySelector("form")).toBeNull();
+      expect(rendered!.container.querySelector("form")).not.toBeNull();
+      const abierta = rendered!.container.querySelector('[aria-label="Sesión abierta"]')!;
+      expect(abierta.textContent).toContain("a@b.mx");
+      expect(abierta.querySelector("a")!.getAttribute("href")).toBe("/restaurantes/uno");
       rendered!.unmount();
       await montar({}, "/restaurantes/login?magic_link_error=invalido");
       expect(rendered!.container.querySelector("form")).not.toBeNull();
+      expect(rendered!.container.querySelector('[aria-label="Sesión abierta"]')).toBeNull();
     } finally {
       window.localStorage.removeItem("atiende.restaurantes.session");
     }
