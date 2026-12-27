@@ -24,6 +24,7 @@ import type { AppDeps } from "../../../deps.ts";
 import { silencioRafagaAsincronaMs, waitUntilDeVercel } from "../../../en-segundo-plano.ts";
 import { barrerTurnosHuerfanosWhatsApp } from "./whatsapp-turnos-huerfanos.ts";
 import { ALTA_CONFIRMADA_TEXTO, BAJA_CONFIRMADA_TEXTO, esPalabraBaja, procesarBajaOAlta } from "../../../supresion/index.ts";
+import { procesarWebhookDeCuenta } from "../../../mensajeria/alta-plantillas.ts";
 import { autorizarWebhookMeta, numeroAutorizado } from "../../../whatsapp-credenciales/index.ts";
 import type { PuertoNotasDeVoz } from "@atiende/domain-restaurantes";
 
@@ -127,6 +128,15 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       { category: "conversation:inbound-webhook" },
     );
     if (!inboundAllowed) return c.text("Too Many Requests", 429);
+
+    // Avisos de la CUENTA (plantilla aprobada o rechazada, cuenta desconectada): no traen numero, asi que van aparte de los lotes por numero y en su propia
+    // transaccion. Un error real pide reintento (idempotente); lo demas se acusa.
+    try {
+      await procesarWebhookDeCuenta(deps, payload, quienFirmo);
+    } catch (err) {
+      logEvent(c, "error", "whatsapp_webhook_cuenta_fallo", { codigo: (err as { code?: unknown } | null)?.code ?? null });
+      return c.text("Temporarily unavailable", 503);
+    }
 
     // PM-C5 (espera de rafagas): los mensajes de un telefono con `replyDebounceSeconds` > 0 se reciben en una transaccion que SE CONFIRMA, el
     // webhook espera SIN transaccion abierta y recien entonces responde todo junto en otra transaccion. Con la espera apagada (lo normal)
