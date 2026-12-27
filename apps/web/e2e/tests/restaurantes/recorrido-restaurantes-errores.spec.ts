@@ -11,6 +11,8 @@ interface Caso {
   /** 503 en las rutas de voz/WhatsApp significa "servicio no disponible aun" (estado honesto por diseno): ahi la falla es un 500. */
   readonly status?: number;
   readonly sinShell?: boolean;
+  /** Rol que abre la pantalla (por omision el dueño). */
+  readonly rol?: "repartidor";
   /** Defecto conocido: la pantalla muestra el error SIN boton Reintentar (test.fail con su id). */
   readonly bug?: string;
 }
@@ -32,14 +34,14 @@ const CASOS: readonly Caso[] = [
   { sub: "/privacidad", ruta: "/privacidad/configuracion", listo: (p) => p.getByRole("button", { name: "Guardar" }), bug: "BUG-E2E-REST-003: Privacidad muestra la falla de carga de la configuracion como texto suelto, sin EstadoError ni Reintentar (pages/Privacidad.tsx:119)" },
   { sub: "/agente-whatsapp", ruta: "/whatsapp/kpi", listo: (p) => p.getByLabel("Periodo"), status: 500 },
   { sub: "/configuracion", ruta: "/config/zonas", listo: (p) => p.getByRole("button", { name: "Quitar zona Centro" }) },
-  { sub: "/repartidor", ruta: "/repartidor/orders", listo: (p) => p.getByText("Marisol Pech").first(), sinShell: true },
+  { sub: "/repartidor", ruta: "/repartidor/orders", listo: (p) => p.getByText("Marisol Pech").first(), sinShell: true, rol: "repartidor" },
 ];
 
 test.describe("restaurantes: errores y reintento @recorrido", () => {
   for (const caso of CASOS) {
     test(`${caso.sub || "/"}: 503 en ${caso.ruta} -> EstadoError con Reintentar y recupera`, async ({ page, iniciarSesion, mock, vigilante }) => {
       if (caso.bug) test.fail(true, caso.bug);
-      await iniciarSesion("restaurantes", "owner");
+      await iniciarSesion("restaurantes", caso.rol ?? "owner");
       vigilante.permitirRespuesta5xx(/\/v1\/restaurantes\//);
       await afirmarErrorYReintento(page, mock, { sub: caso.sub, ruta: caso.ruta, listo: caso.listo, ...(caso.status ? { status: caso.status } : {}), ...(caso.sinShell ? { sinShell: true } : {}) });
     });
