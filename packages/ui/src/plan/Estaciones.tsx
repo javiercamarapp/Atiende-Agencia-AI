@@ -53,7 +53,7 @@ export function Estaciones({ estaciones, etiqueta, animar = false }: EstacionesP
               <ImagenPase nombre={e.imagen} tamano={96} className={cn("!size-12 min-[861px]:!size-[72px]", n === 0 && "opacity-45")} />
               <span className="min-w-0">
                 {n === null ? (
-                  <span aria-hidden="true" className="my-1 block h-7 w-9 rounded-md bg-muted motion-safe:animate-pulse" />
+                  <span aria-hidden="true" className="my-1 block h-7 w-9 rounded-md bg-muted" />
                 ) : (
                   <b className={cn("block font-display text-[1.75rem] font-semibold leading-8 tabular-nums min-[861px]:text-[2rem] min-[861px]:leading-9", n === 0 && "text-muted-foreground")}>{n}</b>
                 )}
