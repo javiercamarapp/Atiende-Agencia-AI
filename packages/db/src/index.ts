@@ -206,7 +206,7 @@ export {
   PostgresCostosPlanesRepository,
   VERTICALES_COSTOS,
 } from "./superadmin-costos-planes-repository.ts";
-export type { ContratosRepository, ContratoVersionRow, InsumosFacturacionRow, TerminosContratoInput } from "./superadmin-contratos-repository.ts";
+export type { ContratosRepository, ContratoVersionRow, EstadoFinContrato, InsumosFacturacionRow, SolicitudFinContratoRow, TerminosContratoInput } from "./superadmin-contratos-repository.ts";
 export { InMemoryContratosRepository, PostgresContratosRepository } from "./superadmin-contratos-repository.ts";
 export type { BillingSnapshotRow, CfoOrgRow, CfoRepository } from "./superadmin-cfo-repository.ts";
 export { InMemoryCfoRepository, PostgresCfoRepository } from "./superadmin-cfo-repository.ts";
