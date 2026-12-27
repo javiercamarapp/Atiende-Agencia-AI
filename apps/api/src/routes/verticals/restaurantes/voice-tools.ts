@@ -36,7 +36,7 @@ import { atiendeClientes, canonicalizeMexicanPhone, consumeRateLimit, crearHookA
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import type { AgentToolContext, RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
-import { readJsonCapped, requestActor } from "../../../http-security.ts";
+import { readJsonCapped, requestActor, secretMatches } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { CALL_ID_RE, signVoiceCallToken, VOICE_CALL_TOKEN_DEFAULT_TTL_SECONDS, VOICE_CALL_TOKEN_MAX_TTL_SECONDS, voiceCallTokenKey } from "../../../voice-call-token.ts";
 import { auditVoice, authenticateVoiceTool, enforceVoiceLimits, hasVoiceCredentials, type VoiceCaller } from "./voice-auth.ts";
@@ -290,7 +290,6 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
       Math.max(60, typeof body.ttl_seconds === "number" && Number.isFinite(body.ttl_seconds) ? Math.floor(body.ttl_seconds) : VOICE_CALL_TOKEN_DEFAULT_TTL_SECONDS),
     );
     if (body.telefono_declarado !== undefined && typeof body.telefono_declarado !== "boolean") throw Errors.validation("telefono_declarado debe ser booleano");
-    const declarado = body.telefono_declarado === true;
     const callId = body.call_id;
 
     return deps.engine.withAppSession({ userId: null }, async (db) => {
@@ -322,6 +321,10 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
         return c.json({ code: "forbidden", message: "El secreto presentado no pertenece a esa sucursal." }, 403);
       }
 
+      // El número solo cuenta como «lo dio la línea» si lo afirma el servicio de voz, que además del secreto de la sucursal manda el interno. El secreto de una
+      // sucursal lo conoce quien la administra: por sí solo toma pedidos, pero no abre la ficha del titular de un teléfono.
+      const deLaLinea = caller.kind === "legacy_secret" || secretMatches(c.req.raw, "x-atiende-internal-secret", deps.env.internalSecret);
+      const declarado = body.telefono_declarado === true || !deLaLinea;
       const nowSec = Math.floor(Date.now() / 1000);
       const token = signVoiceCallToken(voiceCallTokenKey(deps.env.internalSecret), { org: org.id, prop: branch.propertyId, call: callId, ph: phone, ...(declarado ? { decl: true } : {}), iat: nowSec, exp: nowSec + ttl });
       await auditVoice(repo, org, { propertyId: branch.propertyId, callId, phone }, "emitir_token_de_llamada", "token_issued", null);

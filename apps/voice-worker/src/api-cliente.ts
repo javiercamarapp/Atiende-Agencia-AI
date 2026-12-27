@@ -187,7 +187,7 @@ export class ClienteApi {
       "call_token",
       `/v1/restaurantes/${encodeURIComponent(e.orgSlug)}/voice/call-token`,
       { call_id: e.callId, caller_phone: e.callerPhone, branch_slug: e.branchSlug, ...(e.telefonoDeclarado ? { telefono_declarado: true } : {}) },
-      { "x-atiende-tool-secret": e.secreto },
+      { ...this.servicio(), "x-atiende-tool-secret": e.secreto },
       2,
     );
     if (typeof r.call_token !== "string" || r.call_token.length === 0) throw new ErrorApi("call_token", 502);
