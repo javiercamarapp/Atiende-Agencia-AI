@@ -79,4 +79,5 @@ export const restaurantesPromociones = {
   "restaurantes.promociones.todosLosDias": "Todos los días",
   "restaurantes.promociones.usosDe": "{usos} de {max} usos",
   "restaurantes.promociones.usos": "Usos: {count}",
+  "restaurantes.promociones.talon.cortesia": "Gratis",
 } as const satisfies ModuloEs;

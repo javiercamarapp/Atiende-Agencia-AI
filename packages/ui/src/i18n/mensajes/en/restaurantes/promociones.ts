@@ -79,4 +79,5 @@ export const restaurantesPromocionesEn: Traduccion<typeof restaurantesPromocione
   "restaurantes.promociones.todosLosDias": "Every day",
   "restaurantes.promociones.usosDe": "{usos} of {max} uses",
   "restaurantes.promociones.usos": "Uses: {count}",
+  "restaurantes.promociones.talon.cortesia": "Free",
 };
