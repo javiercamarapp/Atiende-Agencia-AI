@@ -54,7 +54,7 @@ const PERIODOS: ReadonlyArray<{ readonly id: string; readonly clave: Clave; read
 ];
 const BUSQUEDA_MIN = 2;
 
-const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "en_camino", "entregado", "cancelado", "completado", "problema"];
+const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "en_camino", "entregado", "no_recogido", "cancelado", "completado", "problema"];
 
 export function HistorialPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesHistorial);
@@ -319,7 +319,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
           <CardHeader className="pb-2">
             <CardTitle className="sr-only">{t("restaurantes.historial.ordenes")}</CardTitle>
             <p className="text-xs tabular-nums text-muted-foreground" data-testid="historial-conteo">
-              {orders.length === 0 ? t("restaurantes.historial.ceroPedidos") : t(nextCursor ? "restaurantes.historial.hayMas" : "restaurantes.historial.mostrando", { n: orders.length })}
+              {loading && orders.length === 0 ? "\u00a0" : orders.length === 0 ? t("restaurantes.historial.ceroPedidos") : t(nextCursor ? "restaurantes.historial.hayMas" : "restaurantes.historial.mostrando", { n: orders.length })}
             </p>
           </CardHeader>
           <CardContent className="p-0">
