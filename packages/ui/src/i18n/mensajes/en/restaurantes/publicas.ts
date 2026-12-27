@@ -2,7 +2,7 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesPublicas } from "../../restaurantes/publicas.ts";
 
 export const restaurantesPublicasEn: Traduccion<typeof restaurantesPublicas> = {
-  "restaurantes.publicas.noexiste.error": "Error 404",
+  "restaurantes.publicas.noexiste.error": "404 error",
   "restaurantes.publicas.noexiste.titulo": "We couldn’t find this page",
   "restaurantes.publicas.noexiste.texto": "The address {ruta} doesn’t exist or is no longer available.",
   "restaurantes.publicas.irAlInicio": "Go to the home page",
