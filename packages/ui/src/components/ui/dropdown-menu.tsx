@@ -54,6 +54,8 @@ const DropdownMenuContent = React.forwardRef<
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
+      // Nunca pegado a la orilla del teléfono.
+      collisionPadding={8}
       className={cn(
         "z-50 min-w-[8rem] overflow-hidden menu-flota text-sm data-[state=open]:animate-popover-in",
         className,
