@@ -71,7 +71,7 @@ export function generarMarkdown(): string {
 <!-- Generado por scripts/plantillas-meta/generar.ts; no editar a mano. El texto vive en apps/api/src/mensajeria/plantillas-meta.ts. -->
 
 Meta solo entrega un mensaje que inicia el negocio, pasadas 24 h desde el último mensaje del cliente, si usa una plantilla aprobada. Aquí están las ${PLANTILLAS_META.length} que
-atiende envía. **Ninguna se ha mandado a revisión**: WhatsApp no está conectado.
+atiende envía. Se mandan solas a revisión al conectar el número de WhatsApp del negocio.
 
 ## Resumen
 
@@ -79,29 +79,32 @@ atiende envía. **Ninguna se ha mandado a revisión**: WhatsApp no está conecta
 |---|---|---|---|
 ${PLANTILLAS_META.map((p) => `| \`${p.nombre}\` | ${CATEGORIA[p.categoria]} | ${p.cuando} | ${p.destinatario} |`).join("\n")}
 
-## Cómo mandarlas a revisión
+## Cómo se mandan a revisión
 
-1. Verifica el negocio en Meta Business Manager, conecta el número a una cuenta de WhatsApp (WABA) y registra un método de pago: sin él, Meta deja de entregar mensajes de
-   servicio después de los 1,000 gratuitos al mes por número.
-2. En el Administrador de WhatsApp abre **Plantillas de mensajes → Crear plantilla** y captura cada una con el nombre, la categoría, el idioma **Español (MEX)** y los textos de esta
-   hoja. En \`codigo_acceso\` elige **Autenticación → Copiar código**: Meta pone el texto y solo se marcan la recomendación de seguridad y la vigencia de 5 minutos.
-   La consola de Atiende muestra los textos y el estado de cada una en la ficha de la cuenta → WhatsApp de la cuenta.
-   También se pueden crear por API con los cuerpos de \`scripts/plantillas-meta/plantillas.json\`. El repositorio no incluye un modo de envío.
-3. Espera la decisión (hasta 24 h). Si Meta rechaza una, corrige \`apps/api/src/mensajeria/plantillas-meta.ts\`, vuelve a generar y edítala en Meta. No la borres: el nombre de una
-   plantilla aprobada que se elimina queda bloqueado 30 días.
-4. Registra **solo las aprobadas** (siguiente sección). Las plantillas pertenecen a una WABA: si un grupo de restaurantes usa otra, hay que crearlas también ahí.
+Solas. Cuando el dueño conecta su número (Configuración → WhatsApp), Atiende guarda su cuenta de WhatsApp (WABA) y da de alta las que falten con
+\`POST /{WABA_ID}/message_templates\` (\`apps/api/src/mensajeria/alta-plantillas.ts\`). Meta suele responder en menos de 24 horas y entonces, por el webhook
+\`message_template_status_update\` o por la tarea programada de cada 30 minutos:
 
-## Registrarlas como aprobadas en la plataforma
+- **Aprobada**: se activa sola. \`reactivacion_promo\` queda además elegida en Marketing → Campañas si no había otra; las campañas siguen necesitando consentimiento, costo por
+  mensaje y la aprobación de una persona. \`codigo_acceso\` abre el acceso del repartidor con su celular.
+- **Rechazada, pausada o deshabilitada**: deja de usarse y avisa en la campana. El motivo se ve en la consola → ficha de la cuenta → WhatsApp de la cuenta, donde también están
+  los botones «Mandar a revisión las que faltan» y «Actualizar estado».
 
-La consola muestra el registro, pero no lo cambia. Con el visto bueno del dueño, en el editor SQL:
+Lo que Atiende no puede hacer por el negocio es agregar un **método de pago** en el Administrador de WhatsApp: Meta lo pide para entregar plantillas.
+
+Para corregir una rechazada, cambia \`apps/api/src/mensajeria/plantillas-meta.ts\`, vuelve a generar y edítala en Meta. No la borres: el nombre de una plantilla aprobada que
+se elimina queda bloqueado 30 días. Una organización con varias WABA usa una plantilla solo cuando todas la aprobaron.
+
+## Registrarlas a mano
+
+Solo hace falta si la migración 0118 no está aplicada o si la cuenta no se conectó desde el panel. Con el visto bueno del dueño, en el editor SQL:
 
 \`\`\`sql
 ${sqlCatalogo()}
 \`\`\`
 
 La variable \`WHATSAPP_APPROVED_TEMPLATES\` ya no hace falta: declara plantillas para **todas** las organizaciones, así que solo sirve si todas las WABA conectadas las
-tienen aprobadas. Para \`reactivacion_promo\`, captura también su nombre en Marketing → Campañas.
-Para \`codigo_acceso\`, enciende \`LOGIN_CHOFER_WHATSAPP\`.
+tienen aprobadas. Registrándola a mano, \`reactivacion_promo\` se elige también en Marketing → Campañas.
 
 ## Qué cambia al aprobarlas
 

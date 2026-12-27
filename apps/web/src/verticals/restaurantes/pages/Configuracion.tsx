@@ -25,6 +25,8 @@ import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
 import { createKnownZone, deleteKnownZone, fetchBranchTimezone, fetchKnownZones, fetchWhatsappConfig, updateBranchTimezone, updateWhatsappConfig } from "../lib/config-client.ts";
 import type { BranchTimezoneConfig, KnownZone, WhatsappChannelConfig } from "../lib/config-client.ts";
 import { AvisoEnCaminoTarjeta } from "../components/AvisoEnCaminoTarjeta.tsx";
+import { AvancePlantillasWhatsapp } from "../components/AvancePlantillasWhatsapp.tsx";
+import { ConectarWhatsappMeta } from "../components/ConectarWhatsappMeta.tsx";
 import { DatosTransferenciaTarjeta } from "../components/DatosTransferenciaTarjeta.tsx";
 import { AgenteWhatsappSeccion } from "./AgenteWhatsappSeccion.tsx";
 import { validarPar } from "../lib/coordenadas.ts";
@@ -61,6 +63,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [phoneNumberId, setPhoneNumberId] = useState("");
   const [savingWhatsapp, setSavingWhatsapp] = useState(false);
   const [whatsappSaved, setWhatsappSaved] = useState(false);
+  const [conexiones, setConexiones] = useState(0);
 
   const [zonas, setZonas] = useState<readonly KnownZone[] | null>(null);
   const [zoneName, setZoneName] = useState("");
@@ -195,7 +198,19 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
           </CardTitle>
           <CardDescription>{t("restaurantes.configuracion.whatsapp.descripcion")}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-3">
+          <AvancePlantillasWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} version={conexiones} />
+          <ConectarWhatsappMeta
+            apiBaseUrl={apiBaseUrl}
+            token={token}
+            propertyId={propertyId}
+            branchId={null}
+            onConectado={(numero) => {
+              setWhatsapp({ phoneNumberId: numero });
+              setPhoneNumberId(numero);
+              setConexiones((n) => n + 1);
+            }}
+          />
           {!whatsapp && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
           {whatsapp && (
             <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
@@ -217,7 +232,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
               {whatsappSaved && <StatusBadge tone="success" dot={false}>{t("restaurantes.configuracion.guardado")}</StatusBadge>}
             </form>
           )}
-          {whatsapp && !whatsapp.phoneNumberId && <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.sinNumero")}</p>}
+          {whatsapp && !whatsapp.phoneNumberId && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.sinNumero")}</p>}
         </CardContent>
       </Card>
 

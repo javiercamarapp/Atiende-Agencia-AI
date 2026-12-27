@@ -3,6 +3,7 @@
 // edicion de categoria; perfil propio del repartidor, registro de WhatsApp con Meta, colonias por revisar y «agotado hasta mañana»). La forma copia apps/web/src/verticals/restaurantes/lib/{autopiloto,login-telefono,repartidor-perfil,catalog}-client.ts
 // y apps/web/src/pages/PrivacidadOrganizacion.tsx. Solo existe en la API simulada de e2e: jamas se usa contra el backend ni la base reales.
 // Datos sinteticos: telefonos ya enmascarados, nombres ficticios del resto de las fixtures.
+import { PLANTILLAS_META } from "../../../../api/src/mensajeria/plantillas-meta.ts";
 import { fallo } from "../respuestas.ts";
 import type { Ruta } from "../tipos.ts";
 import { CATEGORIAS_SEMILLA } from "./restaurantes-panel.ts";
@@ -109,6 +110,18 @@ export const rutasRestaurantesQa5: readonly Ruta[] = [
     patron: `${B}/admin/config/sucursales/:branchId/whatsapp/embedded-signup`,
     roles: ["owner", "admin"],
     manejador: () => ({ disponible: false, faltantes: ["META_APP_ID", "WHATSAPP_ES_CONFIG_ID"], appId: null, configId: null, graphApiVersion: "v21.0" }),
+  },
+  {
+    metodo: "GET",
+    patron: `${B}/admin/config/whatsapp/embedded-signup`,
+    roles: ["owner", "admin"],
+    manejador: () => ({ disponible: false, numeroPorSucursal: true, faltantes: ["META_APP_ID", "WHATSAPP_ES_CONFIG_ID"], appId: null, configId: null, graphApiVersion: "v21.0" }),
+  },
+  {
+    metodo: "GET",
+    patron: `${B}/admin/config/whatsapp/plantillas`,
+    roles: ["owner", "admin"],
+    manejador: () => ({ conectada: false, total: PLANTILLAS_META.length, aprobados: 0, enRevision: 0, conProblema: 0 }),
   },
   // Colonias que revisar en las reglas de pedido (solo lectura): dos filas sinteticas de Merida.
   {

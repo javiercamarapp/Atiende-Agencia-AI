@@ -67,6 +67,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "PUT", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/credenciales\/[^/]+$/, label: "rotar las credenciales de Meta de una organizacion" },
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/credenciales\/[^/]+\/revocar$/, label: "revocar las credenciales de Meta de una organizacion" },
   { method: "PUT", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/numeros$/, label: "asignar un numero de WhatsApp a una sucursal y una app de Meta" },
+  { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/plantillas\/(?:enviar|actualizar)$/, label: "mandar plantillas de WhatsApp a revision de Meta o actualizar su estado" },
 ];
 
 export function isSensitiveRoute(method: string, path: string): boolean {

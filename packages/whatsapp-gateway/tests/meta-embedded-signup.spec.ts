@@ -5,7 +5,7 @@ import { EmbeddedSignupError, MetaEmbeddedSignupClient } from "../src/providers/
 
 const TOKEN = "EAAB" + "x".repeat(40);
 
-function graphFalso(opciones: { numeros?: string[]; fallaEn?: string; mensajeError?: string } = {}) {
+function graphFalso(opciones: { numeros?: string[]; enApp?: string[]; sinCampoApp?: boolean; fallaEn?: string; mensajeError?: string } = {}) {
   const llamadas: Array<{ metodo: string; url: string; auth: string | null; body: string | null }> = [];
   const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);
@@ -14,7 +14,8 @@ function graphFalso(opciones: { numeros?: string[]; fallaEn?: string; mensajeErr
     const ruta = new URL(u).pathname;
     if (opciones.fallaEn && ruta.endsWith(opciones.fallaEn)) return new Response(JSON.stringify({ error: { message: opciones.mensajeError ?? "fallo", code: 100 } }), { status: 400 });
     if (ruta.endsWith("/oauth/access_token")) return new Response(JSON.stringify({ access_token: TOKEN }), { status: 200 });
-    if (ruta.endsWith("/phone_numbers")) return new Response(JSON.stringify({ data: (opciones.numeros ?? ["555000111"]).map((id) => ({ id, display_phone_number: "+52 999 123 4567", verified_name: "Taquería Lupita" })) }), { status: 200 });
+    if (opciones.sinCampoApp && u.includes("is_on_biz_app")) return new Response(JSON.stringify({ error: { message: "campo desconocido", code: 100 } }), { status: 400 });
+    if (ruta.endsWith("/phone_numbers")) return new Response(JSON.stringify({ data: (opciones.numeros ?? ["555000111"]).map((id) => ({ id, display_phone_number: "+52 999 123 4567", verified_name: "Taquería Lupita", is_on_biz_app: opciones.enApp?.includes(id) ?? false })) }), { status: 200 });
     return new Response(JSON.stringify({ success: true }), { status: 200 });
   }) as typeof fetch;
   return { fetchImpl, llamadas };
@@ -27,7 +28,7 @@ describe("MetaEmbeddedSignupClient.conectar", () => {
     const g = graphFalso();
     const cliente = new MetaEmbeddedSignupClient({ appId: "111", appSecret: "secreto-app", apiVersion: "v23.0", fetchImpl: g.fetchImpl, baseUrl: "https://graph.test" });
     const r = await cliente.conectar(ENTRADA);
-    expect(r).toEqual({ phoneNumberId: "555000111", wabaId: "1234567", displayPhoneNumber: "+52 999 123 4567", verifiedName: "Taquería Lupita" });
+    expect(r).toEqual({ phoneNumberId: "555000111", wabaId: "1234567", displayPhoneNumber: "+52 999 123 4567", verifiedName: "Taquería Lupita", coexistencia: false });
     expect(g.llamadas.map((l) => `${l.metodo} ${new URL(l.url).pathname}`)).toEqual([
       "GET /v23.0/oauth/access_token",
       "GET /v23.0/1234567/phone_numbers",
@@ -70,5 +71,33 @@ describe("MetaEmbeddedSignupClient.conectar", () => {
     const cliente = new MetaEmbeddedSignupClient({ appId: "111", appSecret: "s", fetchImpl: g.fetchImpl, baseUrl: "https://graph.test" });
     await expect(cliente.conectar({ ...ENTRADA, wabaId: "../me" })).rejects.toBeInstanceOf(EmbeddedSignupError);
     expect(g.llamadas).toHaveLength(0);
+  });
+
+  const rutas = (g: ReturnType<typeof graphFalso>) => g.llamadas.map((l) => `${l.metodo} ${new URL(l.url).pathname}`);
+  const cliente = (g: ReturnType<typeof graphFalso>) => new MetaEmbeddedSignupClient({ appId: "111", appSecret: "s", apiVersion: "v23.0", fetchImpl: g.fetchImpl, baseUrl: "https://graph.test" });
+
+  it("coexistencia: un numero que sigue en la app del celular NO se registra con PIN, lo diga Meta en el numero o el flujo", async () => {
+    for (const caso of [{ enApp: ["555000111"], appDelCelular: false }, { enApp: [], appDelCelular: true }]) {
+      const g = graphFalso({ enApp: caso.enApp });
+      const r = await cliente(g).conectar({ ...ENTRADA, appDelCelular: caso.appDelCelular });
+      expect(r).toMatchObject({ phoneNumberId: "555000111", coexistencia: true });
+      expect(rutas(g).some((l) => l.endsWith("/register"))).toBe(false);
+      expect(rutas(g).some((l) => l.endsWith("/smb_app_data"))).toBe(false);
+      expect(rutas(g).at(-1)).toBe("POST /v23.0/1234567/subscribed_apps");
+    }
+  });
+
+  it("sin phone_number_id: toma el unico numero de la app del celular; con varios posibles se detiene antes de tocar nada", async () => {
+    const g = graphFalso({ numeros: ["555000111", "555000222"], enApp: ["555000222"] });
+    expect(await cliente(g).conectar({ ...ENTRADA, phoneNumberId: null, appDelCelular: true })).toMatchObject({ phoneNumberId: "555000222", coexistencia: true });
+    const varios = graphFalso({ numeros: ["555000111", "555000222"] });
+    await expect(cliente(varios).conectar({ ...ENTRADA, phoneNumberId: null })).rejects.toMatchObject({ paso: "numeros" });
+    expect(varios.llamadas).toHaveLength(2);
+  });
+
+  it("si Meta no admite is_on_biz_app en la lista, conecta igual sin ese campo", async () => {
+    const g = graphFalso({ sinCampoApp: true });
+    expect(await cliente(g).conectar(ENTRADA)).toMatchObject({ coexistencia: false });
+    expect(rutas(g).at(-1)).toBe("POST /v23.0/555000111/register");
   });
 });

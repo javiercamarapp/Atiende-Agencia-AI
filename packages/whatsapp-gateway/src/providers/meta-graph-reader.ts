@@ -36,7 +36,7 @@ export const CAMPOS_NUMERO = [
 
 export const CAMPOS_WABA = ["name", "currency", "timezone_id", "message_template_namespace", "whatsapp_business_manager_messaging_limit"] as const;
 
-export const CAMPOS_PLANTILLA = ["name", "language", "status", "category", "quality_score"] as const;
+export const CAMPOS_PLANTILLA = ["name", "language", "status", "category", "quality_score", "rejected_reason"] as const;
 
 export interface MetaNumero {
   readonly id: string;
@@ -71,6 +71,8 @@ export interface MetaPlantilla {
   readonly status?: string;
   readonly category?: string;
   readonly quality_score?: { readonly score?: string } | string;
+  /** Codigo del rechazo (`INVALID_FORMAT`...); `NONE` si no aplica. */
+  readonly rejected_reason?: string;
 }
 
 export interface MetaAppSuscrita {

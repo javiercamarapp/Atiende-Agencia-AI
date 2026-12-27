@@ -266,3 +266,8 @@ export function asignarNumero(
     () => undefined,
   );
 }
+
+/** Rastro de una accion de la consola sobre las plantillas (migracion 0118). La autoridad (superadmin con escritura) la decide la base. */
+export function registrarAccionPlantillas(db: TenantDbSession, p: { callerId: string; organizationId: string; evento: "plantillas_enviadas" | "plantillas_actualizadas" }): Promise<ResultadoEscritura> {
+  return escribir(db, "plantillas", "select core.whatsapp_plantillas_registrar_accion($1, $2, $3);", [p.callerId, p.organizationId, p.evento], () => undefined);
+}

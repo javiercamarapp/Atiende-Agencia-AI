@@ -51,6 +51,7 @@ import { ProductionCoreRepository } from "./core-repository.ts";
 import { encolarComandaParaPedido } from "@atiende/domain-restaurantes/softrestaurant";
 import { crearPuertoNotasDeVoz } from "../routes/verticals/restaurantes/transcripcion-voz.ts";
 import { construirWhatsAppMeta } from "../whatsapp-credenciales/produccion.ts";
+import { construirPuertoPlantillas } from "../mensajeria/puerto-plantillas.ts";
 import { softRestaurantComandaDeps, type SoftRestaurantDeps } from "../routes/verticals/restaurantes/softrestaurant-wiring.ts";
 import { PersistentAuthzAuditSink } from "./authz-audit-sink.ts";
 import { ProductionLlmUsageRepository } from "./llm-usage-repository.ts";
@@ -385,6 +386,7 @@ export function buildProductionDeps(): AppDeps {
     notasDeVoz,
     ...(notasDeVozConToken ? { notasDeVozConToken } : {}),
     ...(whatsappMeta ? { whatsappMeta } : {}),
+    plantillasMeta: construirPuertoPlantillas(env),
     // Suscripción SaaS propia de Atiende (auditoría de 22 rubros, hallazgo P1
     // #6) -- real en cuanto `STRIPE_SECRET_KEY` esté configurada, `undefined`
     // (503 honesto en la ruta, ver `routes/billing.ts`) mientras no lo esté.

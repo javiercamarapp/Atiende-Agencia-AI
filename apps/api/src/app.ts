@@ -59,6 +59,7 @@ import { restaurantesVozTurnoRoutes } from "./routes/verticals/restaurantes/voz-
 import { restaurantesWhatsAppRoutes } from "./routes/verticals/restaurantes/whatsapp.ts";
 import { restaurantesRoutes } from "./routes/verticals/restaurantes/restaurantes.ts";
 import { whatsappDispatchRoutes } from "./routes/internal/whatsapp-dispatch.ts";
+import { whatsappPlantillasRoutes } from "./routes/internal/whatsapp-plantillas.ts";
 import { resumenDiarioRoutes } from "./routes/internal/resumen-diario.ts";
 import { superadminMantenimientoRoutes } from "./routes/internal/superadmin-mantenimiento.ts";
 import { superadminAlertasCfoRoutes } from "./routes/internal/superadmin-alertas-cfo.ts";
@@ -163,6 +164,7 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/", restaurantesRoutes(deps));
   // Plataforma compartida — drena messaging_outbox de WhatsApp vía Graph API real, ver ese archivo para el detalle.
   app.route("/", whatsappDispatchRoutes(deps));
+  app.route("/", whatsappPlantillasRoutes(deps));
   // Resumen diario automático -- plataforma compartida (no de un vertical),
   // mismo criterio que whatsappDispatchRoutes de arriba.
   app.route("/", resumenDiarioRoutes(deps));

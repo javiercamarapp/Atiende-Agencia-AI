@@ -129,7 +129,7 @@ describe("MetaGraphWhatsAppReader: plantillas y paginacion", () => {
     ]);
     const plantillas = await reader.plantillas("999");
     expect(plantillas.map((p) => p.name)).toEqual(["pedido_confirmado", "pedido_en_camino"]);
-    expect(llamadas[0]!.url).toBe("https://graph.facebook.com/v21.0/999/message_templates?fields=name,language,status,category,quality_score&limit=100");
+    expect(llamadas[0]!.url).toBe("https://graph.facebook.com/v21.0/999/message_templates?fields=name,language,status,category,quality_score,rejected_reason&limit=100");
     expect(llamadas[1]!.url).toBe(pagina2);
     expect(llamadas.every((l) => (l.init?.headers as Record<string, string>).Authorization === `Bearer ${FAKE_TOKEN}`)).toBe(true);
   });

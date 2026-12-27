@@ -4,6 +4,7 @@ import type { superadminOperacion } from "../../superadmin/operacion.ts";
 export const superadminOperacionEn: Traduccion<typeof superadminOperacion> = {
   "superadmin.operacion.tarea.correo": "Email delivery",
   "superadmin.operacion.tarea.whatsapp": "WhatsApp delivery",
+  "superadmin.operacion.tarea.plantillas": "Message approval at Meta",
   "superadmin.operacion.tarea.resumenDiario": "Platform daily summary",
   "superadmin.operacion.tarea.mantenimiento": "Cleanup and maintenance",
   "superadmin.operacion.tarea.alertasCfo": "Cost and revenue alerts",
