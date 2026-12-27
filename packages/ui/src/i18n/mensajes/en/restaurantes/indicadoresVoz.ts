@@ -126,5 +126,5 @@ export const restaurantesIndicadoresVozEn: Traduccion<typeof restaurantesIndicad
   "restaurantes.indicadoresVoz.kpis.llamadas": { one: "{count} call", other: "{count} calls" },
   "restaurantes.indicadoresVoz.kpis.reintentar": "Retry",
   "restaurantes.indicadoresVoz.kpis.canceladosPct": "{cancelados} ({pct}), reference under 5%",
-  "restaurantes.indicadoresVoz.kpis.concurrenciaLinea": "Calls at the same time: we don't measure it yet.",
+  "restaurantes.indicadoresVoz.kpis.concurrenciaLinea": "Simultaneous calls: we don't measure it yet.",
 };
