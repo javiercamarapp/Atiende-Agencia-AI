@@ -34,6 +34,7 @@ import {
 import type { Clave, DataTableColumna } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesHistorial } from "@atiende/ui/i18n/restaurantes/historial";
+import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "lucide-react";
 import { etiquetaFolio, fetchOrders, ORDER_STATUS_LABELS, updateOrderStatus } from "../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary } from "../lib/orders-client.ts";
@@ -134,8 +135,8 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     }
     try {
       // Bug real (revisión de PR #164, "no bloqueante" #2, punto 4 del encargo original):
-      // `new Date(dateFrom).toISOString()` sobre "YYYY-MM-DD" de estos `<input
-      // type="date">` daba la medianoche UTC de ese día -- 18:00 CDMX del día ANTERIOR
+      // `new Date(dateFrom).toISOString()` sobre "YYYY-MM-DD" de estos campos de
+      // fecha daba la medianoche UTC de ese día -- 18:00 CDMX del día ANTERIOR
       // (UTC-6). El servidor filtra `created_at >= dateFrom`/`created_at < dateTo`
       // (postgres-repository.ts) contra el día de calendario del NEGOCIO: "hasta el 15"
       // debía incluir TODO el 15 local y en cambio excluía el día completo. `dateTo` usa
@@ -323,11 +324,11 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.desde")}</span>
-                <Input id="restaurantes-historial-desde" aria-label={t("restaurantes.historial.desde")} type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
+                <CampoFecha id="restaurantes-historial-desde" etiqueta={t("restaurantes.historial.desde")} valor={dateFrom || null} max={dateTo || undefined} borrable alCambiar={(dia) => { setDateFrom(dia ?? ""); setPeriodo("custom"); }} className="w-auto rounded-full" />
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="text-xs text-muted-foreground">{t("restaurantes.historial.hasta")}</span>
-                <Input id="restaurantes-historial-hasta" aria-label={t("restaurantes.historial.hasta")} type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPeriodo("custom"); }} className="w-auto rounded-full" />
+                <CampoFecha id="restaurantes-historial-hasta" etiqueta={t("restaurantes.historial.hasta")} valor={dateTo || null} min={dateFrom || undefined} borrable alCambiar={(dia) => { setDateTo(dia ?? ""); setPeriodo("custom"); }} className="w-auto rounded-full" />
               </span>
             </>
           ) : null}

@@ -10,6 +10,7 @@ import { ClientesListPage } from "../src/verticals/restaurantes/pages/Clientes.t
 import { HistorialPage } from "../src/verticals/restaurantes/pages/Historial.tsx";
 import { BotonExportar, puedeExportar } from "../src/verticals/restaurantes/components/BotonExportar.tsx";
 import { descargarExportacion, guardarArchivo, urlExportarClientes, urlExportarHistorial } from "../src/verticals/restaurantes/lib/exportar-client.ts";
+import { elegirDia } from "./test-utils/campo-fecha.ts";
 import { changeValue, click, keydown, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
 
@@ -35,6 +36,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   creados.length = 0;
   descargas.length = 0;
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -143,6 +145,7 @@ describe("pantallas: el boton exporta con los filtros VIGENTES", () => {
   const ctx = (role: string) => ({ apiBaseUrl: API, token: "tok", propertyId: "prop-1", orgSlug: "demo", role, staffFullName: undefined, staffEmail: "a@b.c" });
 
   it("Historial: el estado y el rango elegidos viajan a la exportacion; sin filtros solo el formato", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-04T18:00:00Z") });
     const f = vi.fn(async (url: string) => {
       if (url.includes("/admin/exportar/")) return respuesta({ status: 200, archivo: { nombre: "h.csv", contenido: "x" } });
       return respuesta({ status: 200, body: { orders: [], nextCursor: null } });
@@ -154,7 +157,7 @@ describe("pantallas: el boton exporta con los filtros VIGENTES", () => {
     elegirValor(estado, "entregado");
     elegirValor(rendered.container.querySelector<HTMLElement>('[aria-label="Periodo"]')!, "custom"); // «Elegir fechas» abre Desde y Hasta
     await settle();
-    changeValue(document.getElementById("restaurantes-historial-desde") as HTMLInputElement, "2026-10-01");
+    await elegirDia(document.getElementById("restaurantes-historial-desde"), "2026-10-01");
     await settle();
     abrirMenu();
     await act(async () => {
