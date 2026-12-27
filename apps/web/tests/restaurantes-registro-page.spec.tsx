@@ -124,14 +124,16 @@ describe("RestaurantesRegistroConfirmarPage", () => {
     expect(llamadas).toEqual([{ token }]);
   });
 
-  it("sin token en el fragmento: aviso y boton deshabilitado", () => {
+  it("sin token en el fragmento: ni confirma el correo ni ofrece crear; queda volver al registro", () => {
     rendered = renderComponent(
       <MemoryRouter>
         <RestaurantesRegistroConfirmarPage apiBaseUrl="https://api.test" hash="" />
       </MemoryRouter>,
     );
     expect(rendered.container.textContent).toContain("El enlace está incompleto");
-    expect(([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Crear mi restaurante") as HTMLButtonElement).disabled).toBe(true);
+    expect(rendered.container.textContent).not.toContain("Tu correo quedó confirmado");
+    expect(rendered.container.querySelector("button")).toBeNull();
+    expect(rendered.container.querySelector("a[href='/restaurantes/registro']")?.textContent).toBe("Volver al registro");
   });
 
   it("tokenDelFragmento solo acepta tokens base64url de 20 a 128", () => {

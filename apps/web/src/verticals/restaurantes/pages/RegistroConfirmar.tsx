@@ -35,18 +35,26 @@ export function RestaurantesRegistroConfirmarPage({ apiBaseUrl, fetchImpl = fetc
   }
 
   return (
-    <MarcoPublico titulo="Crea tu restaurante" descripcion="Tu correo quedó confirmado. Toca el botón para crear tu restaurante con 14 días de prueba y tu primera sucursal.">
+    <MarcoPublico titulo="Crea tu restaurante" descripcion={token && !error ? "Tu correo quedó confirmado. Toca el botón para crear tu restaurante con 14 días de prueba y tu primera sucursal." : undefined}>
           {error ? (
             <Callout tone="danger" role="alert">
               {error}
             </Callout>
           ) : null}
-          <Button type="button" onClick={() => void crear()} disabled={!token || enviando} className="w-full">
-            {enviando ? "Creando tu restaurante…" : "Crear mi restaurante"}
-          </Button>
-          <Link to="/restaurantes/registro" className="text-center text-sm text-primary">
-            Volver al registro
-          </Link>
+          {token ? (
+            <>
+              <Button type="button" onClick={() => void crear()} disabled={enviando} className="w-full">
+                {enviando ? "Creando tu restaurante…" : "Crear mi restaurante"}
+              </Button>
+              <Link to="/restaurantes/registro" className="text-center text-sm text-primary">
+                Volver al registro
+              </Link>
+            </>
+          ) : (
+            <Button asChild className="w-full">
+              <Link to="/restaurantes/registro">Volver al registro</Link>
+            </Button>
+          )}
     </MarcoPublico>
   );
 }
