@@ -121,8 +121,8 @@ describe("pestana Programados", () => {
     const text = rendered.container.textContent!;
     expect(text).toContain("Cliente p1");
     expect(text).toContain("en 2 h");
-    expect(text).toContain("entra a cocina a las");
-    expect(text).toContain("Programado");
+    expect(text).toContain("1:30 p.m.a cocina");
+    expect(text).toContain("Viernes, 2 de octubre de 2026");
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/admin/scheduled-orders"))).toBe(true);
   });
 

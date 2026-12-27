@@ -209,4 +209,8 @@ export const restaurantesPedidosEn: Traduccion<typeof restaurantesPedidos> = {
   "restaurantes.pedidos.fila.haceDias": { one: "{n} day ago", other: "{n} days ago" },
   "restaurantes.pedidos.fila.masProductos": { one: "{n} more", other: "{n} more" },
   "restaurantes.pedidos.vacio.quitarFiltros": "Clear filters",
+  "restaurantes.pedidos.filtro.mas": "More filters",
+  "restaurantes.pedidos.otrosDias": { one: "From other days ({n})", other: "From other days ({n})" },
+  "restaurantes.pedidos.verRuta": "See {cliente}'s route",
+  "restaurantes.pedidos.ocultarRuta": "Hide route",
 };

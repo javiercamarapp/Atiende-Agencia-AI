@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { CifraEnVivo } from "@atiende/ui";
 import { cifrasDeLaBarra } from "../../src/verticals/restaurantes/components/envivo/BarraEnVivoRestaurantes.tsx";
-import { diaDePedido, haceTexto, resumenProductos, telefonoLegible, tiempoDePedido, tituloDia } from "../../src/verticals/restaurantes/components/pedidos/formato.ts";
+import { diaDePedido, esDeOtroDia, haceTexto, resumenProductos, telefonoLegible, tiempoDePedido, tituloDia } from "../../src/verticals/restaurantes/components/pedidos/formato.ts";
 import { hitosDePedido } from "../../src/verticals/restaurantes/components/pedidos/riel.ts";
 import { camposFaltantes, formularioVacio } from "../../src/verticals/restaurantes/lib/captura-pedido.ts";
 import { cargaChofer } from "../../src/verticals/restaurantes/lib/viajes.ts";
@@ -21,6 +21,11 @@ describe("cuánto lleva un pedido", () => {
     const o = { status: "preparando", canal: "domicilio", createdAt: hace(600), promovidoAt: hace(10) } as const;
     expect(tiempoDePedido(o, AHORA)).toEqual({ texto: "Hace 10 min", semaforo: "verde" });
     expect(tiempoDePedido({ ...o, promovidoAt: null }, AHORA).semaforo).toBe("rojo");
+  });
+
+  it("más de 24 h abierto ya no es de hoy; un programado cuenta desde que entró a cocina", () => {
+    expect([1439, 1440].map((m) => esDeOtroDia({ createdAt: hace(m) }, AHORA))).toEqual([false, true]);
+    expect(esDeOtroDia({ createdAt: hace(4000), promovidoAt: hace(10) }, AHORA)).toBe(false);
   });
 
   it("fuera de cocina no hay color", () => {

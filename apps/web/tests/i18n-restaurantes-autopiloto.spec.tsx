@@ -77,12 +77,13 @@ const PROGRAMADO = {
 
 const pantallas = (): ReadonlyArray<readonly [string, ReactElement]> => [
   ["aprobaciones", <AprobacionesPanel key="a" datos={DATOS} ahoraMs={AHORA} apiBaseUrl="https://api.test" token="t" propertyId="prop-1" topeDescuentoPct={20} onResuelta={async () => undefined} />],
-  ["programados", <ProgramadosPanel key="p" orders={[PROGRAMADO]} disponible ahoraMs={AHORA} changingId={null} onAbrir={() => undefined} onAdelantar={() => undefined} onCancelar={() => undefined} />],
+  ["programados", <ProgramadosPanel fotos={{}} key="p" orders={[PROGRAMADO]} disponible ahoraMs={AHORA} changingId={null} onAbrir={() => undefined} onAdelantar={() => undefined} onCancelar={() => undefined} />],
 ];
 
 function html(el: ReactElement): string {
   rendered = renderComponent(el);
-  const h = rendered.container.innerHTML;
+  // Los ids de React y Radix cambian en cada montaje.
+  const h = rendered.container.innerHTML.replace(/:r[a-z0-9]+:/g, "");
   rendered.unmount();
   rendered = undefined;
   return h;
@@ -110,7 +111,7 @@ describe("autopiloto ES/EN", () => {
   it("programados en ingles", () => {
     rendered = renderComponent(<IdiomaProvider idiomaInicial="en">{pantallas()[1]![1]}</IdiomaProvider>);
     const texto = rendered.container.textContent ?? "";
-    for (const en of ["They move to Received 30 min before their time", "Send to kitchen now", "Cancel order", "goes to the kitchen at", "Delivery", "Scheduled"]) expect(texto, en).toContain(en);
+    for (const en of ["They move to Received 30 min before their time", "Send to kitchen now", "to the kitchen", "For 3:00 PM", "Delivery"]) expect(texto, en).toContain(en);
     expect(texto).not.toContain("Enviar a cocina ahora");
   });
 });

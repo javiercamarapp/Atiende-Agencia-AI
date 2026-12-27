@@ -4,7 +4,7 @@
 // estados honestos (base sin migrar, vacio, error), reglas por sucursal (solo owner/admin) y "Agotado hasta manana" en Productos. Cada boton llama al
 // endpoint REAL: aqui se afirma la peticion exacta y el efecto en pantalla, no solo que el boton exista.
 import { MemoryRouter } from "react-router-dom";
-import { opcionDeFila } from "./test-utils/fila-pedido.ts";
+import { filtroDePedidos, opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { notify } from "@atiende/ui";
@@ -125,7 +125,7 @@ async function abrirPorAprobar(role = "owner") {
   rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx(role)} /></MemoryRouter>);
   await esperar();
   // «Por aprobar» es un filtro (chip) dentro de «Órdenes recibidas».
-  click(botones().find((b) => b.textContent?.includes("Por aprobar"))!);
+  click(filtroDePedidos("Por aprobar")!);
   await esperar();
 }
 

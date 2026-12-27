@@ -209,4 +209,8 @@ export const restaurantesPedidos = {
   "restaurantes.pedidos.fila.haceDias": { one: "Hace {n} día", other: "Hace {n} días" },
   "restaurantes.pedidos.fila.masProductos": { one: "{n} más", other: "{n} más" },
   "restaurantes.pedidos.vacio.quitarFiltros": "Quitar filtros",
+  "restaurantes.pedidos.filtro.mas": "Más filtros",
+  "restaurantes.pedidos.otrosDias": { one: "De otros días ({n})", other: "De otros días ({n})" },
+  "restaurantes.pedidos.verRuta": "Ver ruta de {cliente}",
+  "restaurantes.pedidos.ocultarRuta": "Ocultar ruta",
 } as const satisfies ModuloEs;

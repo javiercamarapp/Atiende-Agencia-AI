@@ -3,7 +3,7 @@
 // QA R1 (restaurantes) en Pedidos: botones-01 (carrera de pestanas), botones-02 (pedido que llega antes del primer sondeo) y
 // caos-18 (dos pestanas con auto-impresion imprimen el mismo ticket dos veces).
 import { MemoryRouter } from "react-router-dom";
-import { opcionDeFila } from "./test-utils/fila-pedido.ts";
+import { filtroDePedidos, opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TicketCocina } from "@atiende/ui";
@@ -74,7 +74,7 @@ const montar = () => {
 const texto = () => document.body.textContent ?? "";
 /** Los estados reales (Preparando, Por aprobar...) son chips de filtro dentro de «Órdenes recibidas». */
 async function abrirFiltro(nombre: string) {
-  const chip = [...document.body.querySelectorAll("button[aria-pressed]")].find((t) => t.textContent?.trim() === nombre)!;
+  const chip = filtroDePedidos(nombre)!;
   await act(async () => {
     chip.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     await flushMicrotasks();

@@ -23,6 +23,9 @@ import {
   Selector,
   PageContainer,
   PageHeader,
+  Sheet,
+  SheetContent,
+  SheetTitle,
   StatusBadge,
   statusTone,
   useConfirm,
@@ -43,8 +46,10 @@ import type { BranchDetail } from "../lib/branches-client.ts";
 import { horaEsMx, hoyFechaSolo, medianocheLocalUTC, sumarDiasFechaSolo } from "../../../lib/formato-fecha.ts";
 import { PedidoDetalle } from "../components/pedidos/PedidoDetalle.tsx";
 import { HistorialPedidoDialogo } from "../components/HistorialPedidoDialogo.tsx";
-import { useTelefono } from "../components/operacion/useEscritorio.ts";
-import { diaDePedido, montoFila, telefonoLegible, tituloDia } from "../components/pedidos/formato.ts";
+import { useAngosto, useTelefono } from "../components/operacion/useEscritorio.ts";
+import { FotoPedido } from "../components/pedidos/FotoPedido.tsx";
+import { useFotosCatalogo } from "../lib/use-fotos-catalogo.ts";
+import { diaDePedido, montoFila, resumenProductos, telefonoLegible, tituloDia } from "../components/pedidos/formato.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 /** Periodos rapidos (chip «Periodo» del original): fijan «Desde» y vacian «Hasta»; editar las fechas a mano pasa a «Personalizado». */
@@ -57,11 +62,16 @@ const PERIODOS: ReadonlyArray<{ readonly id: string; readonly clave: Clave; read
 ];
 const BUSQUEDA_MIN = 2;
 
+/** Lo que terminó bien va en gris: en un historial casi todo está completado y el color queda para lo que no. */
+const tonoDe = (s: OrderStatus) => (s === "completado" ? "neutral" : statusTone(ORDER_STATUS_TONES, s));
+
 const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "en_camino", "entregado", "no_recogido", "cancelado", "completado", "problema"];
 
 export function HistorialPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesHistorial);
   const enTelefono = useTelefono();
+  const angosto = useAngosto();
+  const fotos = useFotosCatalogo(apiBaseUrl, token, propertyId);
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "">("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -197,9 +207,8 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     }
   }
 
-  if (detalleId) {
-    return (
-      <PageContainer padding="none">
+  const detalle = detalleId ? (
+      <>
         <PedidoDetalle
           apiBaseUrl={apiBaseUrl}
           token={token}
@@ -218,9 +227,10 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
           token={token}
           propertyId={propertyId}
         />
-      </PageContainer>
-    );
-  }
+      </>
+  ) : null;
+  // En pantallas angostas el detalle es la página; en escritorio se abre a un lado y la lista y la búsqueda se quedan.
+  if (detalle && angosto) return <PageContainer padding="none">{detalle}</PageContainer>;
 
   const porDia = [...orders.reduce((m, o) => {
     const dia = diaDePedido(o.createdAt);
@@ -237,22 +247,26 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     </span>
   );
   const columnas: readonly DataTableColumna<OrderSummary>[] = [
-    { id: "fecha", encabezado: t("restaurantes.historial.col.hora"), className: "w-[88px] whitespace-nowrap tabular-nums text-muted-foreground", celda: (o) => horaEsMx(o.createdAt) },
+    { id: "fecha", encabezado: t("restaurantes.historial.col.hora"), className: "w-[92px] whitespace-nowrap tabular-nums text-muted-foreground", celda: (o) => horaEsMx(o.createdAt) },
     {
       id: "cliente",
       encabezado: t("restaurantes.historial.col.cliente"),
       principal: true,
       celda: (o) => (
-        <span className="block">
-          <span className="block truncate font-medium text-foreground">{o.customerName}</span>
-          {o.customerPhone ? <span className="block text-xs tabular-nums text-muted-foreground">{telefonoLegible(o.customerPhone)}</span> : null}
+        <span className="flex min-w-0 items-center gap-4">
+          <FotoPedido items={o.items} canal={o.canal} fotos={fotos} />
+          <span className="block min-w-0">
+            <span className="block truncate font-medium text-foreground">{o.customerName}</span>
+            {o.items.length > 0 ? <span className="block truncate text-ui font-normal text-foreground" title={resumenProductos(o.items)}>{resumenProductos(o.items)}</span> : null}
+            {o.customerPhone ? <span className="block text-xs font-normal tabular-nums text-muted-foreground">{telefonoLegible(o.customerPhone)}</span> : null}
+          </span>
         </span>
       ),
     },
     { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "w-[130px] whitespace-nowrap text-xs text-muted-foreground", celda: (o) => etiquetaFolio(o) },
     { id: "sucursal", encabezado: t("restaurantes.historial.col.sucursal"), celda: (o) => o.branch ?? "—" },
     { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "w-[110px] font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
-    { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
+    { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
     // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
     ...(!orders.some((o) => o.status === "entregado") ? [] : [{ id: "acciones", encabezado: t("restaurantes.historial.col.acciones"), alinear: "right" as const, className: "w-[330px]", celda: (o: OrderSummary) => (o.status === "entregado" ? acciones(o) : null) }]),
   ];
@@ -382,14 +396,18 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                 tituloDia={tituloDia}
                 fila={(o) => (
                   <div className="w-full">
-                    <button type="button" className="block w-full text-left" onClick={() => abrirPedido(o.id)}>
+                    <button type="button" className="flex w-full items-center gap-4 text-left" onClick={() => abrirPedido(o.id)}>
+                      <FotoPedido items={o.items} canal={o.canal} fotos={fotos} />
+                      <span className="block min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="min-w-0 truncate font-medium text-foreground">{o.customerName}</span>
                         <span className="shrink-0 font-semibold tabular-nums text-foreground">{montoFila(o.total)}</span>
                       </span>
+                      {o.items.length > 0 ? <span className="block truncate text-ui text-foreground">{resumenProductos(o.items)}</span> : null}
                       <span className="mt-1 flex items-center justify-between gap-3">
                         <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), horaEsMx(o.createdAt), o.customerPhone ? telefonoLegible(o.customerPhone) : null].filter(Boolean).join(" · ")}</span>
-                        <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge>
+                        <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge>
+                      </span>
                       </span>
                     </button>
                     {o.status === "entregado" ? <div className="mt-2">{acciones(o)}</div> : null}
@@ -428,6 +446,12 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
         </Button>
       )}
 
+      <Sheet open={detalle !== null} onOpenChange={(v) => !v && cerrarDetalle()}>
+        <SheetContent aria-describedby={undefined} hideCloseButton className="w-[min(960px,78vw)] overflow-y-auto bg-background p-6 sm:max-w-none">
+          <SheetTitle className="sr-only">{t("restaurantes.historial.detalle")}</SheetTitle>
+          {detalle}
+        </SheetContent>
+      </Sheet>
       {dialogo}
     </PageContainer>
   );

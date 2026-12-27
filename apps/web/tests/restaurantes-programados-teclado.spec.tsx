@@ -3,6 +3,7 @@
 // ProgramadosPanel (Órdenes programadas de restaurantes): la fila abria el pedido con un `<div onClick>` que el teclado no alcanzaba
 // (WCAG 2.1.1). Ahora la abre un `<button type="button">` real (Tab, Enter y Espacio nativos; foco con el anillo global de @atiende/ui),
 // sin controles anidados: «Enviar a cocina ahora» y «Cancelar pedido» quedan fuera del boton y no abren el pedido.
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProgramadosPanel } from "../src/verticals/restaurantes/pages/ProgramadosPanel.tsx";
 import type { OrderSummary } from "../src/verticals/restaurantes/lib/orders-client.ts";
@@ -43,7 +44,7 @@ function pintar() {
   const onAdelantar = vi.fn();
   const onCancelar = vi.fn();
   rendered = renderComponent(
-    <ProgramadosPanel orders={[PROGRAMADO]} disponible ahoraMs={AHORA} changingId={null} onAbrir={onAbrir} onAdelantar={onAdelantar} onCancelar={onCancelar} />,
+    <ProgramadosPanel fotos={{}} orders={[PROGRAMADO]} disponible ahoraMs={AHORA} changingId={null} onAbrir={onAbrir} onAdelantar={onAdelantar} onCancelar={onCancelar} />,
   );
   const fila = rendered.container.querySelector<HTMLElement>('[data-testid="programado-ord-p1"]')!;
   const abrir = rendered.container.querySelector<HTMLButtonElement>('[data-testid="programado-abrir-ord-p1"]')!;
@@ -64,7 +65,7 @@ describe("ProgramadosPanel: abrir el pedido con teclado", () => {
     // Foco visible: no apaga el anillo global de :focus-visible de @atiende/ui.
     expect(abrir.className).not.toMatch(/\boutline-none\b/);
     // El contenido de la fila (hora, total, insignias) esta dentro del boton: el area de clic es la misma que antes.
-    expect(abrir.querySelector('[data-testid="programado-para-ord-p1"]')?.textContent).toBe("8 oct, 5:00 p.m.");
+    expect(abrir.querySelector('[data-testid="programado-para-ord-p1"]')?.textContent).toBe("Para las 5:00 p.m.");
   });
 
   it("la fila ya no es un contenedor con clic: ni el <div> ni ningun otro elemento no interactivo abre el pedido", () => {
@@ -87,7 +88,7 @@ describe("ProgramadosPanel: abrir el pedido con teclado", () => {
     expect(fila.querySelectorAll("button")).toHaveLength(3);
     click(boton("Enviar a cocina ahora"));
     expect(onAdelantar).toHaveBeenCalledWith(PROGRAMADO);
-    click(boton("Cancelar pedido"));
+    click(opcionDeFila("Cancelar pedido", "ord-p1")!);
     expect(onCancelar).toHaveBeenCalledWith(PROGRAMADO);
     expect(onAbrir).not.toHaveBeenCalled();
   });

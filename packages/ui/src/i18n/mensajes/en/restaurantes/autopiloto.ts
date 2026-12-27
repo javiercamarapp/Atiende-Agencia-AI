@@ -62,7 +62,6 @@ export const restaurantesAutopilotoEn: Traduccion<typeof restaurantesAutopiloto>
   "restaurantes.autopiloto.prog.promueven": "They move to Received {min} min before their time",
   "restaurantes.autopiloto.prog.noDisponible": "Not active on your account yet; Atiende turns it on.",
   "restaurantes.autopiloto.prog.vacio": "No scheduled orders",
-  "restaurantes.autopiloto.prog.entraCocina": "goes to the kitchen at {hora}",
   "restaurantes.autopiloto.prog.enviarCocina": "Send to kitchen now",
   "restaurantes.autopiloto.motivoDialogo.campo": "Reason",
   "restaurantes.autopiloto.motivoDialogo.ayuda": "Kept in the history; it helps improve the agent.",
@@ -114,4 +113,7 @@ export const restaurantesAutopilotoEn: Traduccion<typeof restaurantesAutopiloto>
   "restaurantes.autopiloto.reglas.topeAyuda": "For a complaint.",
   "restaurantes.autopiloto.reglas.extraAyuda": "Added when demand is high.",
   "restaurantes.autopiloto.prog.vacioAyuda": "Orders for later wait here until it is time to start cooking.",
+  "restaurantes.autopiloto.prog.entraEtiqueta": "to the kitchen",
+  "restaurantes.autopiloto.prog.para": "For {hora}",
+  "restaurantes.autopiloto.prog.sinHora": "No time set",
 };

@@ -8,10 +8,10 @@
 // para recoger, No recogido, Incidencia; mas «Por aprobar» del autopiloto, como filtro); «Ordenes enviadas» = En camino; «Ordenes programadas» =
 // Programado. Las funciones del monorepo que el original no tiene (sondeo, sonido, auto-impresion, vista previa, reglas del autopiloto) se
 // compactan en el boton «Herramientas».
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Inbox, Package, Truck } from "lucide-react";
-import { Button, Chips, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
+import { ChevronDown, Inbox, MapPin, Package, Truck } from "lucide-react";
+import { Button, Chips, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
 import type { Clave, TicketCocina } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
@@ -24,6 +24,8 @@ import type { AutopilotoConfigRespuesta, MotivoCancelacion, SolicitudesRespuesta
 import { fetchTransferenciasPorVerificar, marcarListo, assignRepartidor, etiquetaFolio, fetchOrders, fetchRepartidorSugerido, fetchScheduledOrders, updateOrderStatus } from "../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary, RepartidorSugerido } from "../lib/orders-client.ts";
 import { guardarSonido, idsNuevos, leerSonido, etiquetaActualizado, reproducirAviso, SONDEO_BASE_MS } from "../lib/sondeo-pedidos.ts";
+import { useFotosCatalogo } from "../lib/use-fotos-catalogo.ts";
+import { useAngosto } from "../components/operacion/useEscritorio.ts";
 import { usePedidoAbierto } from "../lib/use-pedido-abierto.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 import { ProgramadosPanel, sigueProgramado } from "./ProgramadosPanel.tsx";
@@ -31,6 +33,7 @@ import { AprobacionesPanel } from "./AprobacionesPanel.tsx";
 import { AutopilotoReglasDialogo } from "../components/AutopilotoReglasDialogo.tsx";
 import { HistorialPedidoDialogo } from "../components/HistorialPedidoDialogo.tsx";
 import { MotivoDialogo } from "../components/MotivoDialogo.tsx";
+import { esDeOtroDia } from "../components/pedidos/formato.ts";
 import { FilaPedido } from "../components/pedidos/FilaPedido.tsx";
 import { HerramientasPedidos } from "../components/pedidos/HerramientasPedidos.tsx";
 import { IncidenciaDialogo } from "../components/pedidos/IncidenciaDialogo.tsx";
@@ -105,6 +108,12 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   // Lo que se consulta segun la pildora y el chip activos.
   const status: PestanaPedidos | "por_aprobar" = vista === "enviadas" ? "en_camino" : vista === "programadas" ? "programados" : filtro;
   const [orders, setOrders] = useState<readonly OrderSummary[] | null>(null);
+  /** Cuántos hay por estado, de la última vez que se leyeron todos; `null` en uno = hay más de los que caben en una página. */
+  const [conteos, setConteos] = useState<Partial<Record<FiltroRecibidas, number | null>>>({});
+  const fotos = useFotosCatalogo(apiBaseUrl, token, propertyId);
+  const angosto = useAngosto();
+  // En el teléfono el mapa ocupaba una pantalla entera después de dos pedidos: se abre cuando se pide.
+  const [rutaAbierta, setRutaAbierta] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [changingId, setChangingId] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -398,11 +407,13 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         if (gen !== cargaGenRef.current) return;
         const merged = pages.flatMap((p) => p.orders).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         setOrders(merged);
+        setConteos({ todos: pages.some((p) => p.nextCursor) ? null : merged.length, ...Object.fromEntries(RECIBIDAS_STATUSES.map((s, i) => [s, pages[i]!.nextCursor ? null : pages[i]!.orders.length])) });
         fijarLineaBase(pages[RECIBIDAS_STATUSES.indexOf("pending")]?.orders ?? []);
       } else {
         const page = await fetchOrders(fetch, apiBaseUrl, token, propertyId, { status, limit: 50 });
         if (gen !== cargaGenRef.current) return;
         setOrders(page.orders);
+        if (status !== "en_camino") setConteos((c) => ({ ...c, [status]: page.nextCursor ? null : page.orders.length }));
         if (status === "pending") fijarLineaBase(page.orders);
       }
     } catch (err) {
@@ -426,6 +437,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
     // carga falla, solo el EstadoError (nunca tarjetas de otra pestana con sus botones activos).
     setOrders(null);
     setProgramados(null);
+    setRutaAbierta(false);
     void load();
   }, [apiBaseUrl, token, propertyId, status]);
 
@@ -672,6 +684,16 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         ? t("restaurantes.pedidos.sondeo.automatico", { s: SONDEO_BASE_MS / 1000 })
         : t("restaurantes.pedidos.sondeo.cada", { actualizado: etiquetaActualizado(sondeo.ultimaActualizacion, ahoraMs), s: SONDEO_BASE_MS / 1000 });
   const vacioTexto = t(vista === "enviadas" ? "restaurantes.pedidos.vacio.enCamino" : filtro === "transferencia" ? "restaurantes.pedidos.transferencia.vacio" : filtro === "todos" ? "restaurantes.pedidos.vacio.porDespachar" : "restaurantes.pedidos.vacio.filtro");
+  // A la vista solo los filtros que tienen pedidos (y el elegido), con su número; los vacíos y los que no se han contado, en «Más filtros».
+  const numeroDe = (id: FiltroRecibidas): number | null | undefined => (id === "por_aprobar" ? (aprobaciones ? porAprobar : undefined) : id === "transferencia" ? (porVerificar ?? undefined) : conteos[id]);
+  const filtros = CHIPS_RECIBIDAS.filter((c) => conTransferencias || c.id !== "transferencia");
+  const aLaVista = (id: FiltroRecibidas): boolean => id === "todos" || id === filtro || numeroDe(id) === null || (numeroDe(id) ?? 0) > 0;
+  const guardados = filtros.filter((c) => !aLaVista(c.id));
+  const deHoy = listaVisible.filter((o) => !esDeOtroDia(o, ahoraMs));
+  const grupos = [
+    { id: "hoy", titulo: null, filas: deHoy },
+    { id: "otros", titulo: t("restaurantes.pedidos.otrosDias", { count: listaVisible.length - deHoy.length, n: listaVisible.length - deHoy.length }), filas: listaVisible.filter((o) => esDeOtroDia(o, ahoraMs)) },
+  ].filter((g) => g.filas.length > 0);
   const IconoVacio = vista === "enviadas" ? Truck : Package;
 
   return (
@@ -732,8 +754,9 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         />
       ) : (
         <>
-          <div className="toolbar">
-            <div role="tablist" aria-label={t("restaurantes.pedidos.vista.aria")} className="periodos mb-0">
+          {/* En el teléfono todo va en una sola línea que se desliza: el primer pedido se ve sin bajar. */}
+          <div className="toolbar [scrollbar-width:none] max-[700px]:-mx-3.5 max-[700px]:-mb-2 max-[700px]:-mt-2.5 max-[700px]:w-[calc(100%+28px)] max-[700px]:!flex-nowrap max-[700px]:overflow-x-auto max-[700px]:px-3.5">
+            <div role="tablist" aria-label={t("restaurantes.pedidos.vista.aria")} className="periodos mb-0 shrink-0">
               {VISTAS.map(({ id, clave }) => (
                 <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} className={vista === id ? "on" : undefined}>
                   {t(clave)}
@@ -741,14 +764,30 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               ))}
             </div>
             {vista === "recibidas" && (
-              // En el teléfono los filtros van en una línea que se desliza: envueltos ocupaban tres renglones antes del primer pedido.
-              <div className="min-w-0 [scrollbar-width:none] max-[700px]:-mx-3.5 max-[700px]:w-[calc(100%+28px)] max-[700px]:overflow-x-auto max-[700px]:px-3.5 max-[700px]:[&_.chip]:shrink-0 max-[700px]:[&_.chips]:flex-nowrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 max-[700px]:shrink-0 max-[700px]:flex-nowrap max-[700px]:[&_.chip]:shrink-0 max-[700px]:[&_.chips]:flex-nowrap">
               <Chips
                 etiqueta={t("restaurantes.pedidos.filtro.aria")}
                 valor={filtro}
                 onCambia={setFiltro}
-                items={CHIPS_RECIBIDAS.filter((c) => conTransferencias || c.id !== "transferencia").map((c) => ({ id: c.id, texto: t(c.clave), n: c.id === "por_aprobar" && porAprobar > 0 ? porAprobar : c.id === "transferencia" && porVerificar !== null && porVerificar > 0 ? porVerificar : null }))}
+                items={filtros.filter((c) => aLaVista(c.id)).map((c) => ({ id: c.id, texto: t(c.clave), n: numeroDe(c.id) || null }))}
               />
+              {guardados.length > 0 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="chip shrink-0" data-testid="mas-filtros">
+                      {t("restaurantes.pedidos.filtro.mas")}
+                      <ChevronDown aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {guardados.map((c) => (
+                      <DropdownMenuItem key={c.id} onSelect={() => setFiltro(c.id)}>
+                        {t(c.clave)}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
               </div>
             )}
           </div>
@@ -787,6 +826,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               orders={programados ?? []}
               disponible={programadosDisponible}
               ahoraMs={ahoraMs}
+              fotos={fotos}
               changingId={changingId}
               onAbrir={abrirDetalle}
               onAdelantar={(o) => void handleChangeStatus(o, "pending")}
@@ -807,49 +847,65 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                     titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : vista === "enviadas" ? "restaurantes.pedidos.vacio.ayudaEnCamino" : filtro === "todos" || filtro === "pending" ? "restaurantes.pedidos.vacio.ayuda" : "restaurantes.pedidos.vacio.ayudaFiltro")} />
                 ) : (
                   <div>
-                    {listaVisible.map((o) => (
-                      <FilaPedido
-                        key={o.id}
-                        order={o}
-                        vista={vista === "enviadas" || o.status === "en_camino" ? "enviadas" : "recibidas"}
-                        revisandoTransferencias={status === "transferencia"}
-                        onTransferencia={(order, estado) => void transferencia.revisar(order, estado)}
-                        onListo={(order) => void handleListo(order)}
-                        seleccionado={seleccionado?.id === o.id}
-                        ahoraMs={ahoraMs}
-                        orgSlug={orgSlug}
-                        nombreSucursal={nombreSucursal}
-                        repartidores={repartidores}
-                        sugerido={sugeridos[o.id]}
-                        comandaEstado={comandaEstados[o.id]}
-                        impreso={prefs.impresos.includes(o.id)}
-                        ocupado={changingId === o.id || assigningId === o.id || transferencia.ocupado === o.id}
-                        sinAviso={sinAvisoPorPedido.has(o.id)}
-                        onSinAviso={(sin) =>
-                          setSinAvisoPorPedido((prev) => {
-                            const next = new Set(prev);
-                            if (sin) next.add(o.id);
-                            else next.delete(o.id);
-                            return next;
-                          })
-                        }
-                        onAbrir={abrirDetalle}
-                        onMarcar={(order, st) => void handleChangeStatus(order, st)}
-                        onIncidencia={(order) => {
-                          setErrorIncidencia(null);
-                          setIncidencia(order);
-                        }}
-                        onCancelar={(order) => void handleChangeStatus(order, "cancelado")}
-                        onDespachar={handleDespachar}
-                        onImprimir={imprimirPedido}
-                        onVistaPrevia={(order) => setVistaPrevia({ ticket: construirTicketCocina(order, { reimpresion: prefs.impresos.includes(order.id) ? (prefs.reimpresiones[order.id] ?? 0) + 1 : 0 }), orderId: order.id })}
-                        onHistorial={setHistorialDe}
-                      />
+                    {grupos.map((g) => (
+                      <Fragment key={g.id}>
+                        {g.titulo ? (
+                          <h3 className="border-b border-border bg-muted/40 px-[18px] py-2 text-xs font-semibold text-muted-foreground" data-testid="pedidos-otros-dias">
+                            {g.titulo}
+                          </h3>
+                        ) : null}
+                        {g.filas.map((o) => (
+                          <FilaPedido
+                            key={o.id}
+                            order={o}
+                            vista={vista === "enviadas" || o.status === "en_camino" ? "enviadas" : "recibidas"}
+                            revisandoTransferencias={status === "transferencia"}
+                            onTransferencia={(order, estado) => void transferencia.revisar(order, estado)}
+                            onListo={(order) => void handleListo(order)}
+                            seleccionado={seleccionado?.id === o.id}
+                            ahoraMs={ahoraMs}
+                            fotos={fotos}
+                            orgSlug={orgSlug}
+                            nombreSucursal={nombreSucursal}
+                            repartidores={repartidores}
+                            sugerido={sugeridos[o.id]}
+                            comandaEstado={comandaEstados[o.id]}
+                            impreso={prefs.impresos.includes(o.id)}
+                            ocupado={changingId === o.id || assigningId === o.id || transferencia.ocupado === o.id}
+                            sinAviso={sinAvisoPorPedido.has(o.id)}
+                            onSinAviso={(sin) =>
+                              setSinAvisoPorPedido((prev) => {
+                                const next = new Set(prev);
+                                if (sin) next.add(o.id);
+                                else next.delete(o.id);
+                                return next;
+                              })
+                            }
+                            onAbrir={abrirDetalle}
+                            onMarcar={(order, st) => void handleChangeStatus(order, st)}
+                            onIncidencia={(order) => {
+                              setErrorIncidencia(null);
+                              setIncidencia(order);
+                            }}
+                            onCancelar={(order) => void handleChangeStatus(order, "cancelado")}
+                            onDespachar={handleDespachar}
+                            onImprimir={imprimirPedido}
+                            onVistaPrevia={(order) => setVistaPrevia({ ticket: construirTicketCocina(order, { reimpresion: prefs.impresos.includes(order.id) ? (prefs.reimpresiones[order.id] ?? 0) + 1 : 0 }), orderId: order.id })}
+                            onHistorial={setHistorialDe}
+                          />
+                        ))}
+                      </Fragment>
                     ))}
                   </div>
                 )}
               </Tarjeta>
-              {seleccionado && <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />}
+              {seleccionado && angosto ? (
+                <Button type="button" variant="outline" className="h-11 w-full" aria-expanded={rutaAbierta} onClick={() => setRutaAbierta((v) => !v)} data-testid="ver-ruta">
+                  <MapPin aria-hidden="true" />
+                  <span className="min-w-0 truncate">{rutaAbierta ? t("restaurantes.pedidos.ocultarRuta") : t("restaurantes.pedidos.verRuta", { cliente: seleccionado.customerName })}</span>
+                </Button>
+              ) : null}
+              {seleccionado && (!angosto || rutaAbierta) && <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />}
             </div>
           )}
         </>
