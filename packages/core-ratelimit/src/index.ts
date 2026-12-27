@@ -16,6 +16,7 @@ export { ENDPOINT_POLICIES, resolvePolicy, type EndpointPolicy, type FailMode } 
 
 export {
   LoginLockout,
+  getAccountLoginLockout,
   getDefaultLoginLockout,
   resetDefaultLoginLockoutForTests,
   lockDurationMs,
@@ -24,3 +25,6 @@ export {
   type LockoutStatus,
   type LockoutFailureResult,
 } from './login-lockout.ts';
+
+export { usarAlmacenCompartido } from './almacen-compartido.ts';
+export type { AlmacenCompartido, ConteoCompartido } from './almacen-compartido.ts';
