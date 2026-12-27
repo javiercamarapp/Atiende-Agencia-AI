@@ -761,7 +761,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
           {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
           {repartidoresError && (
             <p role="alert" className="m-0 text-xs text-destructive">
-              {t("restaurantes.pedidos.error.listaRepartidores", { detalle: repartidoresError })}
+              {t("restaurantes.pedidos.error.listaRepartidores")}
             </p>
           )}
 

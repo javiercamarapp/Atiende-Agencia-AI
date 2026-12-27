@@ -48,7 +48,7 @@ describe("avisos por status", () => {
     [{ text: "x", status: "rate_limited", reintentarEnSeg: 12 }, "Muchas preguntas seguidas; espera 12 s."],
     [{ text: "x", status: "rate_limited", limiteDiario: 100 }, "Llegaste a tus 100 preguntas de hoy."],
     [{ text: "x", status: "budget_exceeded" }, "Se alcanzó el tope de IA de tu organización este mes; lo amplía tu administrador."],
-    [{ text: "x", status: "apagado" }, "El Copiloto está en pausa por mantenimiento."],
+    [{ text: "x", status: "apagado" }, "Pregúntale está en pausa por mantenimiento."],
     [{ text: "x", status: "unavailable" }, "No disponible por ahora."],
     [{ text: "x", status: "forbidden" }, "Tu rol no tiene acceso a estas consultas."],
   ];

@@ -20,7 +20,7 @@ export const restaurantesPedidosEn: Traduccion<typeof restaurantesPedidos> = {
   "restaurantes.pedidos.error.reglas": "Couldn't load the autopilot rules.",
   "restaurantes.pedidos.error.pedidos": "Couldn't load orders.",
   "restaurantes.pedidos.error.repartidores": "Couldn't load drivers.",
-  "restaurantes.pedidos.error.listaRepartidores": "Couldn't load the driver list: {detalle}",
+  "restaurantes.pedidos.error.listaRepartidores": "Couldn't load the driver list. Reload the page to assign orders.",
   "restaurantes.pedidos.error.cambiarEstado": "Couldn't change the order status.",
   "restaurantes.pedidos.error.despachar": "Couldn't dispatch the order.",
   "restaurantes.pedidos.exito.entregado": "Order delivered — {folio} was marked as delivered.",

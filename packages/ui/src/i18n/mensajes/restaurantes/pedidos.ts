@@ -20,7 +20,7 @@ export const restaurantesPedidos = {
   "restaurantes.pedidos.error.reglas": "No se pudieron cargar las reglas del autopiloto.",
   "restaurantes.pedidos.error.pedidos": "No se pudieron cargar los pedidos.",
   "restaurantes.pedidos.error.repartidores": "No se pudieron cargar los repartidores.",
-  "restaurantes.pedidos.error.listaRepartidores": "No se pudo cargar la lista de repartidores: {detalle}",
+  "restaurantes.pedidos.error.listaRepartidores": "No se pudo cargar la lista de repartidores. Recarga la página para asignar pedidos.",
   "restaurantes.pedidos.error.cambiarEstado": "No se pudo cambiar el estado del pedido.",
   "restaurantes.pedidos.error.despachar": "No se pudo despachar el pedido.",
   "restaurantes.pedidos.exito.entregado": "Pedido entregado — {folio} se marcó como entregado.",
