@@ -3,6 +3,7 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { CFO_PDF_MAX_PAGINAS, CfoPdfDemasiadasPaginas, construirReporteCfoPdf } from "../src/routes/verticals/restaurantes/cfo-exportar-pdf.ts";
+import { narrativaSinMarcas } from "../src/routes/verticals/restaurantes/cfo-exportar-xlsx.ts";
 import { GENERADO, armarVistas } from "./restaurantes-cfo-exportar-fixtures.ts";
 import { textoDelPdf } from "./support/pdf-text.ts";
 
@@ -12,6 +13,28 @@ async function generar(op: Parameters<typeof armarVistas>[0] = {}): Promise<Uint
 }
 
 describe("PDF del CFO", () => {
+  it("la primera hoja contesta: periodo escrito, ventas, resumen y los tres hallazgos, sin marcas internas ni horas UTC", async () => {
+    const { vistas, alcance } = await armarVistas({ formato: "pdf" });
+    const bytes = await construirReporteCfoPdf(vistas, { ...alcance, organizacion: "Grupo Demo" }, GENERADO);
+    const doc = await PDFDocument.load(bytes);
+    const texto = textoDelPdf(bytes);
+    const primera = texto.slice(0, texto.indexOf("Más hallazgos"));
+    for (const t of ["Estadísticas del 31 de agosto al 27 de septiembre de 2026", "Ventas netas", "Resumen ejecutivo", "Lo más importante", "3. "]) expect(primera, t).toContain(t);
+    const refs = vistas.resumen!.narrativa.oraciones.flatMap((o) => o.refs);
+    expect(refs.length).toBeGreaterThan(0);
+    for (const r of refs) expect(texto, r).not.toContain(`[${r}]`);
+    expect(texto).not.toMatch(/\[[a-z_0-9]+\]/);
+    expect(texto).not.toContain("UTC");
+    expect(texto).toContain("hora del centro de México");
+    // Una hoja suelta dice de quién es.
+    expect(texto.split("Grupo Demo").length - 1).toBe(doc.getPageCount());
+  });
+
+  it("solo quita las marcas que la oración declara: otro corchete es texto y se respeta", () => {
+    expect(narrativaSinMarcas({ texto: "Vendió $10 [ventas_netas] con la promo [martes].", oraciones: [{ refs: ["ventas_netas"] }] })).toBe("Vendió $10 con la promo [martes].");
+    expect(narrativaSinMarcas({ texto: "En el periodo del 2026-08-31 al 2026-09-27.", oraciones: [] })).toBe("En el periodo del 31 de agosto al 27 de septiembre de 2026.");
+  });
+
   it("abre con pdf-lib, tiene entre 1 y 40 páginas A4 y metadatos con el periodo", async () => {
     const bytes = await generar();
     const doc = await PDFDocument.load(bytes);

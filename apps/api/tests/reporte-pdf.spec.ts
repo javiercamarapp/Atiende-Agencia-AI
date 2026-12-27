@@ -1,4 +1,4 @@
-// Render del PDF del reporte: bytes validos, pie/periodo/alcance/"cifras reales", marca de agua, graficas vectoriales,
+// Render del PDF del reporte: bytes validos, pie/periodo/alcance/"cifras reales", organizacion en el encabezado de cada hoja, graficas vectoriales,
 // leyenda honesta sin narrativa, paginacion de tablas largas y caracteres fuera de WinAnsi (nunca lanza).
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
@@ -43,7 +43,7 @@ function contenido(over: Partial<ReporteContenido> = {}): ReporteContenido {
 const base = { organizacion: "Taquería Don Beto", vertical: "restaurantes", generadoEn: new Date("2026-10-02T13:30:00.000Z"), zonaHoraria: "America/Merida" };
 
 describe("renderReportePdf", () => {
-  it("produce un PDF valido con pie (fecha, periodo, alcance, cifras reales), titulo, narrativa y marca de agua", async () => {
+  it("produce un PDF valido con pie (fecha, periodo, alcance, cifras reales), titulo, narrativa y la organizacion", async () => {
     const bytes = await renderReportePdf({ ...base, contenido: contenido() });
     expect(Buffer.from(bytes.slice(0, 5)).toString("latin1")).toBe("%PDF-");
     const texto = textoDelPdf(bytes);
