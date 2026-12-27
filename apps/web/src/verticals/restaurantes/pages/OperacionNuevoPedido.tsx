@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, ConfirmDialog, EstadoCargando, EstadoError, FormField, Input, PageContainer, PageHeader, Switch, Tarjeta, Textarea, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesCaptura } from "@atiende/ui/i18n/restaurantes/captura";
+import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import type { RespuestaCotizar, RespuestaCrearPedido } from "@atiende/domain-restaurantes/operacion";
 import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -63,7 +64,7 @@ function useSinTaparElFoco(activa: boolean) {
 }
 
 export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlug }: RestaurantesShellContext) {
-  const t = useT(restaurantesCaptura);
+  const t = useT(restaurantesComun, restaurantesCaptura);
   const conComandaAlLado = useEscritorio();
   const [form, setForm] = useState<FormularioCaptura>(() => formularioVacio(propertyId));
   const [productos, setProductos] = useState<readonly Product[] | null>(null);
@@ -373,7 +374,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
                   </p>
                 )}
               </>
-            ) : (
+            ) : fueraCobertura || errorCotizar ? null : (
               <p className="muted text-base">{t("restaurantes.captura.totalPendiente")}</p>
             )}
           {fueraCobertura && (
@@ -391,7 +392,15 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
               )}
             </div>
           )}
-          {errorCotizar && !fueraCobertura && <EstadoError compacto mensaje={errorCotizar} onReintentar={() => setReCotizar((n) => n + 1)} />}
+          {errorCotizar && !fueraCobertura && (
+            // Caja propia: `EstadoError` hereda los grises de la tarjeta oscura y su mensaje no se leía.
+            <div role="alert" className="space-y-2 rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
+              <p>{errorCotizar}</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => setReCotizar((n) => n + 1)}>
+                {t("restaurantes.reintentar")}
+              </Button>
+            </div>
+          )}
           </div>
           {conComandaAlLado ? (
             <div className="mt-3 space-y-3 border-t border-[var(--oscuro-line)] pt-3">

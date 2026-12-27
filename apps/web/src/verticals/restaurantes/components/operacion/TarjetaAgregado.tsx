@@ -129,7 +129,7 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
             {tr("restaurantes.agregados.tarjeta.vencida")}
           </p>
         ) : abierta ? (
-          <div className="grid grid-cols-2 gap-2 bg-card max-[860px]:sticky max-[860px]:bottom-[84px] max-[860px]:z-10 max-[860px]:py-2">
+          <div className="grid grid-cols-2 gap-2 bg-card max-[700px]:sticky max-[700px]:bottom-[84px] max-[700px]:z-10 max-[700px]:py-2">
             <Button type="button" variant="outline" className="h-14" disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.rechazarAria", { folio })} onClick={() => alRechazar(t)}>
               {tr("restaurantes.agregados.tarjeta.rechazar")}
             </Button>
