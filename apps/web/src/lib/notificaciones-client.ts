@@ -1,5 +1,8 @@
 // Cliente de la pagina de notificaciones (GET /notifications, POST /notifications/:id/read y /read-all de
 // apps/api/src/routes/notifications.ts). Funciones puras sobre `fetch` inyectado para probarlas sin red.
+import { traductorActivo } from "@atiende/ui";
+import { notif } from "@atiende/ui/i18n/notif";
+
 export type NotificacionSeveridad = "info" | "atencion" | "critica";
 
 export interface NotificacionFila {
@@ -38,12 +41,14 @@ export class NotificacionesError extends Error {
   }
 }
 
+const t = traductorActivo(notif);
+
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 function mensajePorEstado(status: number): string {
-  if (status === 401) return "Tu sesión expiró. Vuelve a iniciar sesión.";
-  if (status === 404) return "Esa notificación ya no existe.";
-  return "El servidor no pudo atender la solicitud. Inténtalo de nuevo.";
+  if (status === 401) return t("notif.red.sesion");
+  if (status === 404) return t("notif.red.noExiste");
+  return t("notif.red.servidor");
 }
 
 /** Solo rutas internas: una sola barra inicial, sin esquema ni `//` (defensa en profundidad: el enlace ya sale validado de la base). */
@@ -78,13 +83,13 @@ async function pedir(fetchFn: FetchLike, url: string, token: string, init: Reque
   try {
     res = await fetchFn(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bearer ${token}` } });
   } catch {
-    throw new NotificacionesError("No se pudo conectar con el servidor. Verifica tu conexión e inténtalo de nuevo.", null);
+    throw new NotificacionesError(t("notif.red.conexion"), null);
   }
   if (!res.ok) throw new NotificacionesError(mensajePorEstado(res.status), res.status);
   try {
     return await res.json();
   } catch {
-    throw new NotificacionesError("La respuesta del servidor no es válida.", res.status);
+    throw new NotificacionesError(t("notif.red.respuesta"), res.status);
   }
 }
 
@@ -95,7 +100,7 @@ export async function listarNotificaciones(fetchFn: FetchLike, apiBaseUrl: strin
   if (filtro.before) qs.set("before", filtro.before);
   const cuerpo = (await pedir(fetchFn, `${apiBaseUrl}/notifications?${qs.toString()}`, token)) as { notifications?: unknown; unreadCount?: unknown } | null;
   if (!cuerpo || !Array.isArray(cuerpo.notifications) || typeof cuerpo.unreadCount !== "number") {
-    throw new NotificacionesError("La respuesta del servidor no es válida.", 200);
+    throw new NotificacionesError(t("notif.red.respuesta"), 200);
   }
   const notificaciones = cuerpo.notifications.map(parsearFila).filter((f): f is NotificacionFila => f !== null);
   return { notificaciones, unreadCount: cuerpo.unreadCount };

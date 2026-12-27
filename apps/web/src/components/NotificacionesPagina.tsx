@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Bell, CheckCheck, CircleAlert, Info, TriangleAlert } from "lucide-react";
-import { Button, Card, EstadoCargando, EstadoError, EstadoVacio, NativeSelect, StatusBadge, cn, useT, useTituloBarra } from "@atiende/ui";
+import { Button, Card, EstadoCargando, EstadoError, EstadoVacio, NativeSelect, PageContainer, PageHeader, StatusBadge, cn, useT, useTituloBarra } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { notif } from "@atiende/ui/i18n/notif";
 import { NOTIFICACIONES_CAMBIO_EVENTO, anunciarCambioNotificaciones } from "../lib/useNotifications.ts";
@@ -30,7 +30,7 @@ export interface NotificacionesPaginaProps {
 
 export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPaginaProps) {
   const t = useT(notif);
-  useTituloBarra("Notificaciones", Bell);
+  useTituloBarra(t("notif.titulo"), Bell);
   const [vista, setVista] = useState<Vista>("sin-leer");
   const [categoria, setCategoria] = useState<string | null>(null);
   const [fase, setFase] = useState<Fase>("cargando");
@@ -67,11 +67,11 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       } catch (err) {
         if (mia !== cargaRef.current) return;
         if (silenciosa) return;
-        setErrorCarga(err instanceof NotificacionesError ? err.message : "No se pudieron cargar las notificaciones.");
+        setErrorCarga(err instanceof NotificacionesError ? err.message : t("notif.error"));
         setFase("error");
       }
     },
-    [apiBaseUrl, vista, categoria],
+    [apiBaseUrl, vista, categoria, t],
   );
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       setFilas((cur) => [...cur, ...r.notificaciones.filter((n) => !cur.some((c) => c.id === n.id))]);
       setHayMas(r.notificaciones.length === NOTIFICACIONES_POR_PAGINA);
     } catch (err) {
-      setErrorAccion(err instanceof NotificacionesError ? err.message : "No se pudieron cargar más notificaciones.");
+      setErrorAccion(err instanceof NotificacionesError ? err.message : t("notif.pagina.errorMas"));
     } finally {
       setCargandoMas(false);
     }
@@ -124,7 +124,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       setFilas(respaldo.filas);
       setUnreadCount(respaldo.unreadCount);
       anunciarCambioNotificaciones({ unreadCount: respaldo.unreadCount, origen: "pagina" });
-      setErrorAccion(err instanceof NotificacionesError ? err.message : "No se pudo marcar como leída.");
+      setErrorAccion(err instanceof NotificacionesError ? err.message : t("notif.pagina.errorLeer"));
     }
   }
 
@@ -137,7 +137,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       anunciarCambioNotificaciones({ unreadCount: 0, origen: "pagina" });
       await cargar(false);
     } catch (err) {
-      setErrorAccion(err instanceof NotificacionesError ? err.message : "No se pudieron marcar como leídas.");
+      setErrorAccion(err instanceof NotificacionesError ? err.message : t("notif.pagina.errorLeerTodas"));
     } finally {
       setOcupado(false);
     }
@@ -147,16 +147,19 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
   const leidasOcultas = vista === "sin-leer" ? 0 : filas.length - sinLeerEnLista;
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{t("notif.pagina.descripcion")}</p>
-        {unreadCount > 0 && (
-          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => void leerTodas()} disabled={ocupado}>
-            <CheckCheck className="size-[13px]" strokeWidth={1.75} />
-            {t("notif.marcarTodas")}
-          </Button>
-        )}
-      </div>
+    <PageContainer className="gap-2.5">
+      <PageHeader
+        titulo={t("notif.titulo")}
+        descripcion={t("notif.pagina.descripcion")}
+        acciones={
+          unreadCount > 0 ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => void leerTodas()} disabled={ocupado}>
+              <CheckCheck className="size-[13px]" strokeWidth={1.75} />
+              {t("notif.marcarTodas")}
+            </Button>
+          ) : undefined
+        }
+      />
       <div role="group" aria-label={t("notif.pagina.filtros")} className="flex flex-wrap items-center gap-2">
         <FiltroPildora activo={vista === "sin-leer"} onClick={() => setVista("sin-leer")}>
           {t("notif.sinLeer")}
@@ -180,8 +183,8 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
         </p>
       )}
 
-      {fase === "cargando" && <EstadoCargando variante="tarjeta" etiqueta="Cargando notificaciones…" />}
-      {fase === "error" && <EstadoError titulo="No se pudieron cargar las notificaciones" mensaje={errorCarga ?? undefined} onReintentar={() => void cargar(false)} compacto />}
+      {fase === "cargando" && <EstadoCargando variante="tarjeta" etiqueta={t("notif.pagina.cargando")} />}
+      {fase === "error" && <EstadoError titulo={t("notif.error")} mensaje={errorCarga ?? undefined} onReintentar={() => void cargar(false)} compacto />}
 
       {fase === "listo" && filas.length === 0 && (
         <EstadoVacio
@@ -204,17 +207,17 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       {fase === "listo" && hayMas && (
         <div className="flex justify-center pt-1">
           <Button type="button" variant="outline" size="xs" onClick={() => void cargarMas()} disabled={cargandoMas}>
-            {cargandoMas ? "Cargando…" : "Cargar más"}
+            {t(cargandoMas ? "notif.pagina.cargandoMas" : "notif.pagina.cargarMas")}
           </Button>
         </div>
       )}
 
       {fase === "listo" && leidasOcultas > 0 && (
         <p className="pt-1 text-xs text-faint">
-          {leidasOcultas} {leidasOcultas === 1 ? "aviso ya leído" : "avisos ya leídos"} en esta lista.
+          {t("notif.pagina.yaLeidos", { count: leidasOcultas })}
         </p>
       )}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -227,6 +230,7 @@ function FiltroPildora({ activo, onClick, children }: { activo: boolean; onClick
 }
 
 function FilaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer: () => void }) {
+  const t = useT(notif);
   const Icono = ICONO[fila.severidad];
   const sinLeer = fila.readAt === null;
   const categoria = rotuloCategoria(fila.categoria);
@@ -250,14 +254,14 @@ function FilaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer: ()
       <div className="flex shrink-0 items-center gap-2">
         {sinLeer && (
           <Button type="button" variant="ghost" size="sm" onClick={onLeer}>
-            Marcar leído
+            {t("notif.pagina.marcarLeido")}
           </Button>
         )}
         {fila.enlace && (
           <Button asChild variant="outline" size="sm">
             {/* Ir a donde se resuelve cuenta como atenderlo: la marca de leida viaja con el clic. */}
             <Link to={fila.enlace} onClick={onLeer}>
-              Resolver
+              {t("notif.pagina.resolver")}
               <ArrowRight className="size-[13px]" strokeWidth={1.75} />
             </Link>
           </Button>

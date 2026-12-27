@@ -1,5 +1,12 @@
 // Cliente de la pantalla "Plan y uso" y del banner de plan (GET /billing/uso y POST /billing/portal de
 // apps/api/src/routes/billing.ts). Funciones puras sobre `fetch` inyectado para probarlas sin red.
+import { localeActivo, traductorActivo } from "@atiende/ui";
+import { cuenta } from "@atiende/ui/i18n/cuenta";
+
+const t = traductorActivo(cuenta);
+/** Miles en el idioma activo (4,720). */
+export const numeroVisible = (n: number): string => n.toLocaleString(localeActivo());
+
 export type AccionTope = "avisar" | "cobrar" | "pausar";
 
 export interface PlanUso {
@@ -31,10 +38,10 @@ export class PlanUsoError extends Error {
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 function mensajePorEstado(status: number): string {
-  if (status === 401) return "Tu sesión expiró. Vuelve a iniciar sesión.";
-  if (status === 403) return "No tienes permiso para esta acción.";
-  if (status === 503) return "Esta función no está disponible por ahora.";
-  return "El servidor no pudo atender la solicitud. Inténtalo de nuevo.";
+  if (status === 401) return t("cuenta.red.sesion");
+  if (status === 403) return t("cuenta.red.permiso");
+  if (status === 503) return t("cuenta.red.noDisponible");
+  return t("cuenta.red.servidor");
 }
 
 function numero(v: unknown): number | null {
@@ -46,7 +53,7 @@ async function pedir(fetchFn: FetchLike, url: string, token: string, init: Reque
   try {
     res = await fetchFn(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bearer ${token}` } });
   } catch {
-    throw new PlanUsoError("No se pudo conectar con el servidor. Verifica tu conexión e inténtalo de nuevo.", null);
+    throw new PlanUsoError(t("cuenta.red.conexion"), null);
   }
   let cuerpo: Record<string, unknown> = {};
   try {
@@ -64,12 +71,12 @@ async function pedir(fetchFn: FetchLike, url: string, token: string, init: Reque
 
 export async function leerPlanUso(fetchFn: FetchLike, apiBaseUrl: string, token: string): Promise<LecturaPlanUso> {
   const { cuerpo } = await pedir(fetchFn, `${apiBaseUrl}/billing/uso`, token);
-  if (cuerpo.disponible !== true) return { disponible: false, motivo: typeof cuerpo.motivo === "string" ? cuerpo.motivo : "Tu plan todavía no está activo en el panel." };
+  if (cuerpo.disponible !== true) return { disponible: false, motivo: typeof cuerpo.motivo === "string" ? cuerpo.motivo : t("cuenta.plan.inactivo") };
   const m = (cuerpo.mensajes ?? {}) as Record<string, unknown>;
   const p = cuerpo.plan as Record<string, unknown> | null | undefined;
-  const t = (cuerpo.prueba ?? {}) as Record<string, unknown>;
+  const pr = (cuerpo.prueba ?? {}) as Record<string, unknown>;
   const portal = (cuerpo.portal ?? {}) as Record<string, unknown>;
-  if (typeof cuerpo.periodo !== "string" || numero(m.usado) === null) throw new PlanUsoError("La respuesta del servidor no es válida.", 200);
+  if (typeof cuerpo.periodo !== "string" || numero(m.usado) === null) throw new PlanUsoError(t("cuenta.red.respuesta"), 200);
   return {
     disponible: true,
     uso: {
@@ -83,7 +90,7 @@ export async function leerPlanUso(fetchFn: FetchLike, apiBaseUrl: string, token:
         proactivosOmitidos: numero(m.proactivosOmitidos) ?? 0,
       },
       plan: p && typeof p.id === "string" ? { id: p.id, nombre: typeof p.nombre === "string" ? p.nombre : p.id } : null,
-      prueba: { activa: t.activa === true, terminaEn: typeof t.terminaEn === "string" ? t.terminaEn : null, diasRestantes: numero(t.diasRestantes) },
+      prueba: { activa: pr.activa === true, terminaEn: typeof pr.terminaEn === "string" ? pr.terminaEn : null, diasRestantes: numero(pr.diasRestantes) },
       portal: { disponible: portal.disponible === true, explicacion: typeof portal.explicacion === "string" ? portal.explicacion : null },
     },
   };
@@ -92,7 +99,7 @@ export async function leerPlanUso(fetchFn: FetchLike, apiBaseUrl: string, token:
 /** Crea la sesion del portal de facturacion y devuelve la URL de Stripe. Lanza PlanUsoError con el motivo honesto del servidor. */
 export async function abrirPortalFacturacion(fetchFn: FetchLike, apiBaseUrl: string, token: string): Promise<string> {
   const { cuerpo } = await pedir(fetchFn, `${apiBaseUrl}/billing/portal`, token, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-  if (typeof cuerpo.url !== "string" || !/^https:\/\//.test(cuerpo.url)) throw new PlanUsoError("La respuesta del servidor no es válida.", 200);
+  if (typeof cuerpo.url !== "string" || !/^https:\/\//.test(cuerpo.url)) throw new PlanUsoError(t("cuenta.red.respuesta"), 200);
   return cuerpo.url;
 }
 
@@ -113,15 +120,16 @@ export function avisosDePlan(uso: PlanUso): readonly AvisoPlan[] {
     avisos.push({
       clave: `prueba:${d}`,
       tono: d <= 1 ? "danger" : "warning",
-      titulo: d === 0 ? "Tu prueba termina hoy" : `Tu prueba termina en ${d} ${d === 1 ? "día" : "días"}`,
-      detalle: "Mira el estado de tu cuenta en Plan y uso.",
+      titulo: d === 0 ? t("cuenta.plan.pruebaHoy") : t("cuenta.plan.prueba", { count: d }),
+      detalle: t("cuenta.plan.avisoPrueba"),
     });
   }
   if (mensajes.limite !== null && mensajes.limite > 0) {
+    const detalle = t("cuenta.plan.topeDetalle", { usado: numeroVisible(mensajes.usado), limite: numeroVisible(mensajes.limite) });
     if (mensajes.usado > mensajes.limite) {
-      avisos.push({ clave: `tope:${uso.periodo}:excedido`, tono: "danger", titulo: "Pasaste el tope de mensajes de tu plan", detalle: `Mensajes del mes: ${mensajes.usado} de ${mensajes.limite}.` });
+      avisos.push({ clave: `tope:${uso.periodo}:excedido`, tono: "danger", titulo: t("cuenta.plan.topeExcedido"), detalle });
     } else if (mensajes.usado * 100 > mensajes.limite * 80) {
-      avisos.push({ clave: `tope:${uso.periodo}:80`, tono: "warning", titulo: "Ya usaste el 80 % de los mensajes de tu plan", detalle: `Mensajes del mes: ${mensajes.usado} de ${mensajes.limite}.` });
+      avisos.push({ clave: `tope:${uso.periodo}:80`, tono: "warning", titulo: t("cuenta.plan.topeCerca", { pct: Math.floor((mensajes.usado * 100) / mensajes.limite) }), detalle });
     }
   }
   return avisos;
