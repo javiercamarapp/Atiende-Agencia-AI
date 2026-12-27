@@ -2,6 +2,7 @@
 //
 // Cliente 360: ficha del cliente del panel. Cada control llama a su endpoint real; contra una base sin la migracion 049 la
 // ficha completa dice "no disponible aun" y muestra la ficha basica de siempre (nunca datos inventados).
+import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -58,6 +59,7 @@ afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("ClienteFichaPage (restaurantes)", () => {
@@ -73,7 +75,9 @@ describe("ClienteFichaPage (restaurantes)", () => {
     expect(t).toContain("harina");
     expect(t).toContain("Pedido 41");
     expect(t).toContain("6 mensajes guardados");
-    expect(t).toContain("pedido_creado");
+    // Codigos internos en palabras: resultado de la llamada, estado y origen del pedido.
+    expect(t).toContain("Pedido creado");
+    expect(t).not.toMatch(/pedido_creado|\bpending\b|\bvoice\b/);
     expect(rendered!.container.querySelector('[data-testid="no-recogidos"]')?.textContent).toBe("2");
     // Con 2 no recogidos y umbral 2: el aviso de que el siguiente pedido lo confirma la sucursal.
     expect(t).toContain("El siguiente pedido lo confirma la sucursal");
@@ -82,6 +86,7 @@ describe("ClienteFichaPage (restaurantes)", () => {
   });
 
   it("marcar como falso llama al endpoint real del pedido y recarga la ficha", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     fetchMock.mockImplementation(async (url: string) => {
       const u = String(url);
       if (u.endsWith("/policy")) return json({ policy: { umbralNoRecogidos: 2, ventanaDias: 90 } });
@@ -95,7 +100,7 @@ describe("ClienteFichaPage (restaurantes)", () => {
     const llamada = fetchMock.mock.calls.find(([u]) => String(u).endsWith("/customers/c1/orders/o1/falso"));
     expect(llamada).toBeTruthy();
     expect(JSON.parse(String((llamada![1] as RequestInit).body))).toEqual({ falso: true });
-    expect(rendered!.container.textContent).toContain("Pedido marcado como falso.");
+    expect(aviso).toHaveBeenCalledWith("Pedido marcado como falso.");
   });
 
   it("guardar un gusto nuevo manda tipo y valor al endpoint de gustos", async () => {

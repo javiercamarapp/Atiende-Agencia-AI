@@ -166,7 +166,25 @@ describe("PromocionesPage (restaurantes)", () => {
     expect(rendered.container.textContent).toContain("BIENVENIDA10");
   });
 
+  it("según sus fechas dice Vigente, Vencida o Por empezar, aunque siga activa", async () => {
+    for (const [hoy, espera] of [["2026-08-15T18:00:00Z", "Por empezar"], ["2026-10-15T18:00:00Z", "Venció el 30/9/2026"]] as const) {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(hoy) });
+      try {
+        stubFetch({});
+        rendered = renderPage();
+        await esperarCarga();
+        expect(rendered.container.textContent).toContain(espera);
+        expect(rendered.container.textContent).not.toContain("Vigente:");
+        rendered.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+    rendered = undefined;
+  });
+
   it("renderiza la promoción real: código, valor, pedido mínimo, uso real/tope, días/horario y vigencia", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-15T18:00:00Z") });
     stubFetch({});
     rendered = renderPage();
     await esperarCarga();
@@ -181,6 +199,7 @@ describe("PromocionesPage (restaurantes)", () => {
     // Fechas reales, no solo la etiqueta -- `new Date(...).toLocaleDateString("es-MX")`
     // sobre startsAt/endsAt en TZ America/Mexico_City (fijada arriba).
     expect(text).toContain("Vigente: del 1/9/2026 al 30/9/2026");
+    vi.useRealTimers();
   });
 
   it("promoción inactiva muestra la etiqueta 'Inactiva' y el botón para reactivar", async () => {
