@@ -10,6 +10,7 @@
 //  - Las cifras `null` (sin dato) se escriben como el texto «—», NUNCA como 0. `estimado` y `capturado` llevan fondo suave (leyenda en la portada).
 //  - Determinista: la fecha de generación es un parámetro; mismos datos + mismo `generadoEn` = mismos bytes.
 //  - Sin PII: las vistas del CFO no traen datos personales de clientes (el contrato de CFO-05 lo garantiza).
+import type { LogoPdf } from "../../../pdf/logo.ts";
 import { fechaHoraLegible, rangoLegible } from "../../../pdf/encabezado.ts";
 import { crearZipStored, nombreHojaSeguro, XLSX_CONTENT_TYPE } from "./xlsx-zip.ts";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
@@ -56,6 +57,8 @@ export interface AlcanceExportacion {
   readonly alcance: AlcanceApi;
   /** Zona del negocio para la hora de generación; sin ella, la del centro de México (y se dice). */
   readonly zonaHoraria?: string;
+  /** Logo del negocio para el PDF; el libro de Excel no lo usa. */
+  readonly logo?: LogoPdf | null;
 }
 
 /** Texto de la narrativa para quien lee: sin marcas internas y con el periodo escrito.
@@ -118,6 +121,46 @@ interface EstiloDef {
 const NUMFMT_ID: Record<Formato, number> = { general: 0, moneda: 164, pct: 165, entero: 3, dec1: 166, fecha: 167 };
 const RELLENO_ID: Record<Relleno, number> = { ninguno: 0, encabezado: 2, estimado: 3, capturado: 4 };
 
+/** Lo que hace cómoda una hoja sin tocar sus cifras: encabezado fijo, primera columna fija, filtros, barras dentro de la celda y cómo se imprime. */
+export interface AyudasHoja {
+  /** Fila del encabezado de la tabla principal (1-based): se fija y se repite en cada página impresa. */
+  readonly filaEncabezado?: number;
+  /** Además, la primera columna fija. */
+  readonly fijarColumna?: boolean;
+  /** Rango con filtros, p. ej. «A3:J9». Sin el renglón de total. */
+  readonly filtros?: string;
+  /** Rangos con una barra proporcional al valor, desde cero. */
+  readonly barras?: readonly string[];
+  /** Celdas unidas, p. ej. «A3:H3». */
+  readonly uniones?: readonly string[];
+}
+
+/** Partes de la hoja que van ANTES de `<cols>` y DESPUÉS de `</sheetData>`, en el orden que exige el formato (si cambia, Excel repara el archivo). */
+export function partesDeAyuda(a: AyudasHoja): { readonly antes: string; readonly despues: string } {
+  const f = a.filaEncabezado;
+  const pane = f
+    ? `<pane${a.fijarColumna ? ` xSplit="1"` : ""} ySplit="${f}" topLeftCell="${a.fijarColumna ? "B" : "A"}${f + 1}" activePane="${a.fijarColumna ? "bottomRight" : "bottomLeft"}" state="frozen"/>`
+    : "";
+  const barras = (a.barras ?? [])
+    .map((r, i) => `<conditionalFormatting sqref="${r}"><cfRule type="dataBar" priority="${i + 1}"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FF9DB8F5"/></dataBar></cfRule></conditionalFormatting>`)
+    .join("");
+  return {
+    antes: `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0">${pane}</sheetView></sheetViews>`,
+    despues: `${a.filtros ? `<autoFilter ref="${a.filtros}"/>` : ""}${a.uniones && a.uniones.length > 0 ? `<mergeCells count="${a.uniones.length}">${a.uniones.map((u) => `<mergeCell ref="${u}"/>`).join("")}</mergeCells>` : ""}${barras}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>`,
+  };
+}
+
+/** Encabezado repetido al imprimir y rango de filtros de cada hoja: nombres definidos del libro. */
+export function nombresDefinidos(hojas: readonly { readonly nombre: string; readonly ayudas: AyudasHoja }[]): string {
+  const cita = (n: string) => `'${n.replace(/'/g, "''")}'`;
+  const absoluto = (rango: string) => rango.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2");
+  const nombres = hojas.flatMap((h, i) => [
+    ...(h.ayudas.filtros ? [`<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${escXml(`${cita(h.nombre)}!${absoluto(h.ayudas.filtros)}`)}</definedName>`] : []),
+    ...(h.ayudas.filaEncabezado ? [`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${escXml(`${cita(h.nombre)}!$${h.ayudas.filaEncabezado}:$${h.ayudas.filaEncabezado}`)}</definedName>`] : []),
+  ]);
+  return nombres.length > 0 ? `<definedNames>${nombres.join("")}</definedNames>` : "";
+}
+
 /** Registro de estilos: cada combinación usada recibe un índice estable (orden de primer uso = determinista). */
 class Estilos {
   private readonly lista: EstiloDef[] = [{ fmt: "general" }];
@@ -135,7 +178,7 @@ class Estilos {
   xml(): string {
     const xfs = this.lista
       .map((d) => {
-        const fontId = d.titulo ? 2 : d.bold ? 1 : 0;
+        const fontId = d.relleno === "encabezado" ? 3 : d.titulo ? 2 : d.bold ? 1 : 0;
         const fillId = RELLENO_ID[d.relleno ?? "ninguno"];
         const numFmtId = NUMFMT_ID[d.fmt];
         const align = d.wrap || d.derecha ? `<alignment${d.wrap ? ` wrapText="1" vertical="top"` : ""}${d.derecha ? ` horizontal="right"` : ""}/>` : "";
@@ -146,9 +189,9 @@ class Estilos {
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
       `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
       `<numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="0.0"/><numFmt numFmtId="167" formatCode="yyyy\\-mm\\-dd\\ hh:mm"/></numFmts>` +
-      `<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>` +
+      `<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>` +
       `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>` +
-      `<fill><patternFill patternType="solid"><fgColor rgb="FFE7EEF7"/></patternFill></fill>` +
+      `<fill><patternFill patternType="solid"><fgColor rgb="FF0F1F4B"/></patternFill></fill>` +
       `<fill><patternFill patternType="solid"><fgColor rgb="FFFFF4CC"/></patternFill></fill>` +
       `<fill><patternFill patternType="solid"><fgColor rgb="FFDDEBFA"/></patternFill></fill></fills>` +
       `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
@@ -171,6 +214,10 @@ class Hoja {
   private readonly anchos: number[] = [];
   /** Fila siguiente libre (1-based). */
   r = 1;
+  ayudas: AyudasHoja = {};
+  private readonly filasEncabezado: (readonly [number, readonly string[]])[] = [];
+  private readonly uniones: string[] = [];
+  private readonly altos = new Map<number, number>();
   constructor(
     readonly nombre: string,
     private readonly est: Estilos,
@@ -220,7 +267,26 @@ class Hoja {
   }
 
   encabezados(fila: number, titulos: readonly string[]): void {
-    titulos.forEach((t, i) => this.texto(fila, i, t, { bold: true, relleno: "encabezado" }));
+    titulos.forEach((t, i) => this.texto(fila, i, t, { bold: true, relleno: "encabezado", wrap: true }));
+    this.filasEncabezado.push([fila, titulos]);
+  }
+
+  /** El encabezado de una columna de cifras va a la derecha, sobre sus números: se decide al final, viendo el renglón de abajo. */
+  private alinearEncabezados(): void {
+    for (const [fila, titulos] of this.filasEncabezado) {
+      const debajo = this.filas.get(fila + 1);
+      titulos.forEach((t, i) => {
+        const celda = debajo?.get(i);
+        if (celda && (!celda.includes('t="inlineStr"') || celda.includes(">—</t>"))) this.texto(fila, i, t, { bold: true, relleno: "encabezado", wrap: true, derecha: true });
+      });
+    }
+  }
+
+  /** Declara la tabla principal de la hoja: encabezado en `fila`, `columnas` columnas y datos hasta `hasta` (sin el total). `fijar: false` si debajo hay
+   *  tablas largas con otras columnas: un encabezado fijo o repetido les pondría títulos ajenos. */
+  tablaPrincipal(fila: number, columnas: number, hasta: number, barras: readonly number[] = [], fijar = true): void {
+    if (hasta <= fila) return;
+    this.ayudas = { ...(fijar ? { filaEncabezado: fila } : {}), filtros: `A${fila}:${this.ref(hasta, columnas - 1)}`, barras: barras.map((c) => `${this.ref(fila + 1, c)}:${this.ref(hasta, c)}`) };
   }
 
   titulo(t: string): void {
@@ -237,9 +303,14 @@ class Hoja {
     this.texto(fila, 0, t, { bold: true });
   }
 
-  /** Una línea de texto largo. */
+  /** Texto largo a todo el ancho de la hoja y en varios renglones: sin esto se sale de la página y al imprimir encoge todo lo demás. */
   parrafo(t: string): void {
-    this.texto(this.r, 0, t);
+    const ancho = this.anchos.reduce((a, b) => a + b, 0);
+    if (this.anchos.length > 1 && ancho > 0) {
+      this.texto(this.r, 0, t, { wrap: true });
+      this.uniones.push(`A${this.r}:${this.ref(this.r, this.anchos.length - 1)}`);
+      this.altos.set(this.r, Math.ceil(t.length / (ancho * 0.95)) * 15);
+    } else this.texto(this.r, 0, t);
     this.r += 1;
   }
 
@@ -250,17 +321,20 @@ class Hoja {
   }
 
   xml(): string {
+    this.alinearEncabezados();
     const cols = this.anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
     const filas = [...this.filas.keys()]
       .sort((a, b) => a - b)
       .map((n) => {
         const f = this.filas.get(n)!;
-        return `<row r="${n}">${[...f.keys()].sort((a, b) => a - b).map((c) => f.get(c)).join("")}</row>`;
+        const alto = this.altos.get(n);
+        return `<row r="${n}"${alto ? ` ht="${alto}" customHeight="1"` : ""}>${[...f.keys()].sort((a, b) => a - b).map((c) => f.get(c)).join("")}</row>`;
       })
       .join("");
+    const { antes, despues } = partesDeAyuda({ ...this.ayudas, uniones: this.uniones });
     return (
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${filas}</sheetData></worksheet>`
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${antes}${cols ? `<cols>${cols}</cols>` : ""}<sheetData>${filas}</sheetData>${despues}</worksheet>`
     );
   }
 }
@@ -376,7 +450,8 @@ function escribirEstadoResultados(h: Hoja, columnas: readonly ColumnaPyl[], fila
   return filaDe;
 }
 
-function escribirRatiosYMemo(h: Hoja, fila0: number, col: ColumnaPyl): number {
+/** `columna`: la misma de donde salen las cifras, para que queden bajo su encabezado (que está fijo). */
+function escribirRatiosYMemo(h: Hoja, fila0: number, col: ColumnaPyl, columna: number): number {
   let r = fila0;
   h.subtituloEn(r, "Razones");
   r += 1;
@@ -389,11 +464,11 @@ function escribirRatiosYMemo(h: Hoja, fila0: number, col: ColumnaPyl): number {
   ];
   for (const [k, c] of ratios) {
     h.texto(r, 0, k);
-    h.cifra(r, 1, c, "pct");
+    h.cifra(r, columna, c, "pct");
     r += 1;
   }
   h.texto(r, 0, "Punto de equilibrio");
-  h.cifra(r, 1, col.ratios.puntoEquilibrio, "moneda");
+  h.cifra(r, columna, col.ratios.puntoEquilibrio, "moneda");
   r += 2;
   h.subtituloEn(r, "Memo");
   r += 1;
@@ -405,7 +480,7 @@ function escribirRatiosYMemo(h: Hoja, fila0: number, col: ColumnaPyl): number {
   ];
   for (const [k, c] of memo) {
     h.texto(r, 0, k);
-    h.cifra(r, 1, c, "moneda");
+    h.cifra(r, columna, c, "moneda");
     r += 1;
   }
   return r;
@@ -513,13 +588,13 @@ function hojaResumen(est: Estilos, usados: Set<string>, r: ResumenVista): Hoja {
     h.parrafo("Sin hallazgos en el periodo.");
   }
   for (const x of r.hallazgos.slice(0, 10)) {
-    h.texto(h.r, 0, x.titulo);
+    h.texto(h.r, 0, x.titulo, { wrap: true });
     h.texto(h.r, 1, x.cifraTexto);
     h.valor(h.r, 2, x.impactoCentavos, "moneda");
     h.texto(h.r, 3, x.sucursal ?? "Organización");
-    h.texto(h.r, 4, x.comparacion);
-    h.texto(h.r, 5, x.porQueImporta);
-    h.texto(h.r, 6, x.accion.texto);
+    h.texto(h.r, 4, x.comparacion, { wrap: true });
+    h.texto(h.r, 5, x.porQueImporta, { wrap: true });
+    h.texto(h.r, 6, x.accion.texto, { wrap: true });
     h.texto(h.r, 7, x.urgencia);
     h.r += 1;
   }
@@ -538,6 +613,7 @@ function hojaEstadoResultados(est: Estilos, usados: Set<string>, e: EstadoResult
   h.parrafo(`Periodo ${e.estadoResultados.rango.desde} a ${e.estadoResultados.rango.hasta} · montos en pesos MXN. El Total es la suma de las sucursales${cols.some((c) => c.clave === "no_asignado") ? " y «No asignado»" : ""}.`);
   h.r += 1;
   const fila = h.r;
+  h.ayudas = { filaEncabezado: fila, fijarColumna: true };
   escribirEstadoResultados(h, cols, fila, 1, (c) => (c.clave === "total" ? "Total" : c.clave === "no_asignado" ? "No asignado" : c.nombre));
   h.r = fila + 1 + ORDEN_LINEAS.length + 1;
   const total = cols.find((c) => c.clave === "total");
@@ -547,7 +623,7 @@ function hojaEstadoResultados(est: Estilos, usados: Set<string>, e: EstadoResult
     }
     for (const n of total.notas) h.parrafo(n);
     h.r += 1;
-    h.r = escribirRatiosYMemo(h, h.r, total);
+    h.r = escribirRatiosYMemo(h, h.r, total, 1 + cols.indexOf(total));
   }
   if (e.avisos.length > 0) {
     h.r += 1;
@@ -559,6 +635,7 @@ function hojaEstadoResultados(est: Estilos, usados: Set<string>, e: EstadoResult
 function hojaVentas(est: Estilos, usados: Set<string>, v: VentasVista): Hoja {
   const h = new Hoja(nombreHojaSeguro("Ventas por día", usados), est).ancho([18, 12, 18, 18, 18]);
   h.titulo("Ventas por día");
+  h.tablaPrincipal(h.r, 5, h.r + v.ventas.total.serie.length, [3]);
   h.encabezados(h.r, ["Periodo", "Pedidos", "Ventas brutas", "Ventas netas", "Ticket promedio"]);
   h.r += 1;
   for (const p of v.ventas.total.serie) {
@@ -590,6 +667,7 @@ const ETIQUETA_METRICA = { netaCentavos: "Ventas netas", ticket: "Ticket promedi
 function hojaSucursales(est: Estilos, usados: Set<string>, s: SucursalesVista): Hoja {
   const h = new Hoja(nombreHojaSeguro("Sucursales", usados), est).ancho([28, 12, 18, 14, 16, 14, 14, 16, 16, 18]);
   h.titulo("Comparativo de sucursales");
+  h.tablaPrincipal(h.r, 10, h.r + s.tabla.length, [2]);
   h.encabezados(h.r, ["Sucursal", "Pedidos", "Ventas netas", "Participación", "Ticket", "Descuento %", "Cancelación %", "Entrega prom. (min)", "Entrega p90 (min)", "Costo del agente por pedido"]);
   h.r += 1;
   for (const f of s.tabla) {
@@ -641,6 +719,7 @@ function hojaClientes(est: Estilos, usados: Set<string>, c: ClientesVista): Hoja
   const h = new Hoja(nombreHojaSeguro("Clientes", usados), est).ancho([28, 14, 12, 12, 12, 12, 12, 14, 14, 16, 18]);
   h.titulo("Clientes");
   h.parrafo("Los clientes únicos NO se suman entre sucursales: el renglón «Conjunto» cuenta cada cliente una sola vez.");
+  h.tablaPrincipal(h.r, 11, h.r + c.porSucursal.length, [1]);
   h.encabezados(h.r, ["Sucursal", "Con pedido", "Nuevos", "Recurrentes", "Activos", "Dormidos", "Perdidos", "Frecuentes", "% frecuentes", "Churn", "Concentración top 10 %"]);
   h.r += 1;
   const fila = (nombre: string, x: ClientesVista["porSucursal"][number] | NonNullable<ClientesVista["total"]>, negrita = false): void => {
@@ -673,8 +752,9 @@ function hojaClientes(est: Estilos, usados: Set<string>, c: ClientesVista): Hoja
 function hojaPlatillos(est: Estilos, usados: Set<string>, p: ProductosVista): Hoja {
   const h = new Hoja(nombreHojaSeguro("Platillos", usados), est).ancho([34, 22, 12, 18, 12, 14]);
   h.titulo("Platillos");
-  const tabla = (titulo: string, filas: ProductosVista["ranking"]["masVendidos"]): void => {
+  const tabla = (titulo: string, filas: ProductosVista["ranking"]["masVendidos"], principal = false): void => {
     h.subtitulo(titulo);
+    if (principal) h.tablaPrincipal(h.r, 6, h.r + Math.min(50, filas.length), [3], false);
     h.encabezados(h.r, ["Platillo", "Categoría", "Unidades", "Ingreso", "Pedidos", "% del ingreso"]);
     h.r += 1;
     for (const f of filas.slice(0, 50)) {
@@ -688,7 +768,7 @@ function hojaPlatillos(est: Estilos, usados: Set<string>, p: ProductosVista): Ho
     }
     h.r += 1;
   };
-  tabla("Más vendidos", p.ranking.masVendidos);
+  tabla("Más vendidos", p.ranking.masVendidos, true);
   tabla("Menos vendidos", p.ranking.menosVendidos);
   h.subtitulo("Mix por categoría");
   h.encabezados(h.r, ["Categoría", "Unidades", "Ingreso", "% del ingreso"]);
@@ -795,6 +875,7 @@ function hojaSoftRestaurant(est: Estilos, usados: Set<string>, c: CuadreSrVista)
     h.parrafo("Sin datos de mostrador de SoftRestaurant: sube el reporte de ventas por tipo de servicio o el listado de cuentas.");
     return h;
   }
+  h.tablaPrincipal(h.r, 9, h.r + Math.min(5000, c.filas.length));
   h.encabezados(h.r, ["Sucursal", "Día", "Domicilio nuestro", "Pedidos nuestros", "Domicilio SR", "Tickets SR", "Diferencia", "Diferencia %", "Semáforo"]);
   h.r += 1;
   for (const f of c.filas.slice(0, 5000)) {
@@ -866,7 +947,7 @@ function hojaSucursal(est: Estilos, usados: Set<string>, nombre: string, propert
     h.r = fila + 1 + ORDEN_LINEAS.length + 1;
     if (col.incompleto.length > 0) h.parrafo(`Ganancia de operación incompleta: faltan ${col.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}.`);
     h.r += 1;
-    h.r = escribirRatiosYMemo(h, h.r, col);
+    h.r = escribirRatiosYMemo(h, h.r, col, 1);
   }
   return h;
 }
@@ -911,7 +992,7 @@ export function construirLibroCfo(vistas: VistasCfo, alcance: AlcanceExportacion
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>` +
     hojas.map((h, i) => `<sheet name="${escXml(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") +
-    `</sheets></workbook>`;
+    `</sheets>${nombresDefinidos(hojas)}</workbook>`;
   const workbookRels =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
