@@ -17,6 +17,7 @@
 --  * product_photo: RLS activa SIN politicas y sin GRANT a nadie. Solo la tocan las funciones de abajo.
 --  * guardar_foto_producto: SECURITY DEFINER porque la tabla no concede nada. Exige auth.uid() con rol owner/admin de ESA organizacion y alcance general (el
 --    catalogo es de toda la cuenta, misma regla que assertAdminGeneral), y que el platillo sea de esa organizacion. Repite tipo, peso y medidas que ya valido la API.
+--    Topes: 50 fotos por platillo y 150 MB por cuenta (con historial).
 --  * foto_producto_publica: el menu es publico, igual que el nombre y el precio del platillo (014). Solo entrega la foto vigente: una que se quito o se cambio
 --    deja de servirse. El id es aleatorio, no se puede recorrer.
 --  * EXECUTE solo para authenticated (la sesion de la API). Nada para public ni anon.
@@ -82,9 +83,14 @@ begin
      end, false) then
     raise exception 'guardar_foto_producto: el archivo no es la imagen que dice ser' using errcode = '22023';
   end if;
-  -- Freno a un catalogo que creceria sin fin (el historial se conserva).
+  -- Freno a un catalogo que creceria sin fin (el historial se conserva). El tope por cuenta cuida el disco, que comparten todas: cualquiera puede abrir una
+  -- cuenta de prueba y dar de alta platillos sin limite. Dos fotos a la vez de la misma cuenta se cuentan una tras otra.
   if (select count(*) from restaurantes.product_photo f where f.product_id = p_product_id) >= 50 then
     raise exception 'guardar_foto_producto: este platillo ya cambio de foto demasiadas veces' using errcode = '54000';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('restaurantes.product_photo:' || p_organization_id::text, 0));
+  if (select coalesce(sum(octet_length(f.content)), 0) from restaurantes.product_photo f where f.organization_id = p_organization_id) + octet_length(v_content) > 157286400 then
+    raise exception 'guardar_foto_producto: esta cuenta llego a su tope de fotos (150 MB)' using errcode = '54000';
   end if;
 
   insert into restaurantes.product_photo (organization_id, product_id, content_type, lado, content, created_by)

@@ -119,4 +119,23 @@ set local role anon;
 select restaurantes.guardar_foto_producto('00000000-0000-0000-0000-0000000223a1', '00000000-0000-0000-0000-000000223201', 'image/png', 640, 'AAAA');
 rollback;
 
--- Resultado esperado: los escenarios 3/4/5/6/7/8/9/10/11/12/13 deben terminar en ERROR; los demás, sin error.
+\echo '14. una cuenta que ya llego a su tope de fotos no guarda otra, aunque sea de un platillo nuevo -- debe FALLAR (54000)'
+begin;
+insert into restaurantes.product_photo (organization_id, product_id, content_type, lado, content)
+  select '00000000-0000-0000-0000-0000000223a1', '00000000-0000-0000-0000-000000223201', 'image/jpeg', 640, decode(repeat('00', 400000), 'hex') from generate_series(1, 394);
+insert into restaurantes.products (id, organization_id, name, price) values ('00000000-0000-0000-0000-000000223203', '00000000-0000-0000-0000-0000000223a1', 'Sopes', 60);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000223101', true);
+select restaurantes.guardar_foto_producto('00000000-0000-0000-0000-0000000223a1', '00000000-0000-0000-0000-000000223203', 'image/jpeg', 640, encode(decode('ffd8ff', 'hex') || decode(repeat('00', 200), 'hex'), 'base64'));
+rollback;
+
+\echo '15. el tope de una cuenta no detiene a otra -- OK'
+begin;
+insert into restaurantes.product_photo (organization_id, product_id, content_type, lado, content)
+  select '00000000-0000-0000-0000-0000000223a1', '00000000-0000-0000-0000-000000223201', 'image/jpeg', 640, decode(repeat('00', 400000), 'hex') from generate_series(1, 394);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000223105', true);
+select restaurantes.guardar_foto_producto('00000000-0000-0000-0000-0000000223b1', '00000000-0000-0000-0000-000000223202', 'image/jpeg', 640, encode(decode('ffd8ff', 'hex') || decode(repeat('00', 200), 'hex'), 'base64')) is not null as guardada;
+rollback;
+
+-- Resultado esperado: los escenarios 3/4/5/6/7/8/9/10/11/12/13/14 deben terminar en ERROR; los demás, sin error.
