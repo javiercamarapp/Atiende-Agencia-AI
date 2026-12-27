@@ -13,6 +13,7 @@ import { EstadoCargando, Toaster, VerticalNoEncontrado } from "@atiende/ui/arran
 // R-37: cada pantalla es su propio chunk (ver lib/carga-perezosa.tsx: reintento, recarga protegida y ErrorBoundary raíz).
 // UNI-R0: catalogo de overlays, SOLO en `vite dev` (import.meta.env.DEV es false y el chunk se descarta en el build).
 const CatalogoOverlaysPage = import.meta.env.DEV ? cargaPerezosa(() => import("./pages/CatalogoOverlays.tsx"), "CatalogoOverlaysPage") : null;
+const SeguimientoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Seguimiento.tsx"), "SeguimientoPage");
 const RestaurantesLoginPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Login.tsx"), "RestaurantesLoginPage");
 const AccesoRepartidorPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AccesoRepartidor.tsx"), "AccesoRepartidorPage");
 const RestaurantesDashboardPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Dashboard.tsx"), "RestaurantesDashboardPage");
@@ -441,6 +442,8 @@ export function App() {
         <Route path="/aceptar-invitacion" element={<AceptarInvitacionRoute />} />
         <Route path="/terminos" element={<TerminosPage />} />
         <Route path="/privacidad" element={<PrivacidadPage />} />
+        {/* Enlace de seguimiento para el cliente: sin sesión (migración 220). */}
+        <Route path="/seguir/:codigo" element={<SeguimientoPage apiBaseUrl={API_BASE_URL} />} />
         <Route path="/demo/:orgSlug" element={<DemoWhatsAppRoute />} />
         {/* La tienda en línea (/pedir/*) ya no existe: los pedidos entran por WhatsApp o por llamada. */}
         <Route path="/pedir/*" element={<Navigate to="/" replace />} />

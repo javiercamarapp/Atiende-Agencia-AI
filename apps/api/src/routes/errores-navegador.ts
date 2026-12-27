@@ -37,7 +37,7 @@ export function depurarMensaje(mensaje: string): string {
 }
 
 /** Primeros segmentos que existen en la aplicacion web (apps/web/src/App.tsx). */
-const RAICES_DE_LA_APP: ReadonlySet<string> = new Set(["", "restaurantes", "superadmin", "auth", "entrar", "invitacion", "aviso", "demo", "legal", "registro", "privacidad", "terminos", "dev"]);
+const RAICES_DE_LA_APP: ReadonlySet<string> = new Set(["", "restaurantes", "superadmin", "auth", "entrar", "invitacion", "aviso", "demo", "legal", "registro", "privacidad", "terminos", "seguir", "dev"]);
 
 /** La ruta para un aviso saliente: solo si es de la aplicacion y corta; si no, una marca fija (cualquiera puede mandar un reporte con el texto que quiera). */
 export function rutaDeLaApp(ruta: string): string {

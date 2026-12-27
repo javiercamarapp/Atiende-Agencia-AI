@@ -9,11 +9,12 @@ import { Button, Callout, DataTable, RegionCargando, RielPedido, StatusBadge, cn
 import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
-import { fechaAnioHoraEsMx, fechaCortaHoraEsMx, hora24EsMx } from "../../../../lib/formato-fecha.ts";
+import { fechaHoraEsMx, fechaCortaHoraEsMx, horaEsMx } from "../../../../lib/formato-fecha.ts";
 import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, marcarEnvioRevisado, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
 import type { OrderItem, OrderSummary, OrigenPedidoWire } from "../../lib/orders-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { RepartoExterno } from "./RepartoExterno.tsx";
+import { EnlaceSeguimiento } from "./EnlaceSeguimiento.tsx";
 import { MapaEntrega } from "./MapaEntrega.tsx";
 import { RecuadroTransferencia, useRevisarTransferencia } from "./Transferencia.tsx";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
@@ -21,6 +22,8 @@ import { hitosDePedido } from "./riel.ts";
 
 const dinero = (n: number): string => `$${formatMoney(n)}`;
 
+/** Un pedido abierto puede llevar enlace para el cliente; la base decide lo mismo (seguimiento_crear). */
+const CON_SEGUIMIENTO: ReadonlySet<OrderSummary["status"]> = new Set<OrderSummary["status"]>(["pending", "por_aprobar", "preparando", "listo_para_recoger", "en_camino", "problema"]);
 const ETIQUETA_FUENTE: Record<OrderSummary["source"], Clave> = {
   voice: "restaurantes.fuente.voice",
   whatsapp: "restaurantes.fuente.whatsapp",
@@ -51,7 +54,7 @@ function textoOrigen(o: OrigenPedidoWire, t: Traductor): string {
   const partes = [quien];
   if (o.canalCaptura) partes.push(t(ETIQUETA_CANAL_CAPTURA[o.canalCaptura]));
   if (o.fuente === "rappi" || o.fuente === "uber") partes.push(t(o.fuente === "rappi" ? "restaurantes.pedidos.origen.fuente.rappi" : "restaurantes.pedidos.origen.fuente.uber"));
-  return `${partes.join(" · ")} · ${hora24EsMx(o.creadoEn)}`;
+  return `${partes.join(" · ")} · ${horaEsMx(o.creadoEn)}`;
 }
 
 function IconoFuente({ source, className }: { readonly source: OrderSummary["source"]; readonly className: string }) {
@@ -200,14 +203,15 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 </Button>
               </div>
               <p className="mt-1 text-pill text-muted-foreground">
-                {fechaAnioHoraEsMx(detalle.createdAt)}
+                {fechaHoraEsMx(detalle.createdAt)}
                 {detalle.branch ? ` · ${detalle.branch}` : ""}
               </p>
             </div>
 
             <RielPedido
+              bolsa
               aria={t("restaurantes.riel.aria")}
-              hitos={hitosDePedido(detalle, hora24EsMx, (e) => ORDER_STATUS_LABELS[e as OrderSummary["status"]])}
+              hitos={hitosDePedido(detalle, horaEsMx, (e) => ORDER_STATUS_LABELS[e as OrderSummary["status"]])}
             />
 
             <div className="grid grid-cols-2 gap-4 text-ui sm:grid-cols-3">
@@ -261,7 +265,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
               {/* La hora prometida va hueca en el riel; ya recogido o detenido, aquí queda el dato. */}
               {detalle.horaRecogida && (detalle.deliveredAt || ["entregado", "completado", "cancelado", "problema", "no_recogido"].includes(detalle.status)) && (
                 <Dato icono={<Clock className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.recogeA")}>
-                  {hora24EsMx(detalle.horaRecogida)}
+                  {horaEsMx(detalle.horaRecogida)}
                 </Dato>
               )}
               {detalle.programadoPara && (
@@ -346,12 +350,14 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
               </div>
             )}
 
-            {detalle.deliveredAt && <p className="text-pill text-muted-foreground">{t("restaurantes.pedidos.detalle.entregadoEl", { fecha: fechaAnioHoraEsMx(detalle.deliveredAt) })}</p>}
+            {detalle.deliveredAt && <p className="text-pill text-muted-foreground">{t("restaurantes.pedidos.detalle.entregadoEl", { fecha: fechaHoraEsMx(detalle.deliveredAt) })}</p>}
           </div>
 
           {detalle.canal !== "recoger" ? (
             <MapaEntrega variante="detalle" apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={detalle} repartidorNombre={repartidor ? repartidor.fullName || repartidor.email : null} />
           ) : null}
+
+          {detalle.canal !== "recoger" && CON_SEGUIMIENTO.has(detalle.status) ? <EnlaceSeguimiento apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
 
           {detalle.canal !== "recoger" ? <RepartoExterno key={`${detalle.id}-${detalle.pagoTransferenciaEstado ?? "sin-transferencia"}`} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
 

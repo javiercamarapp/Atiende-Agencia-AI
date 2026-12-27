@@ -9,6 +9,7 @@ import type { restaurantesPublicas } from "../publicas.ts";
 import type { restaurantesEnVivo } from "../enVivo.ts";
 import type { restaurantesReportesOps } from "../reportesOps.ts";
 import type { restaurantesReparto } from "../reparto.ts";
+import type { restaurantesSeguimiento } from "../seguimiento.ts";
 
 export interface ModulosRestaurantesOperacion {
   readonly restaurantesOperacion: typeof restaurantesOperacion;
@@ -21,4 +22,5 @@ export interface ModulosRestaurantesOperacion {
   readonly restaurantesEnVivo: typeof restaurantesEnVivo;
   readonly restaurantesReportesOps: typeof restaurantesReportesOps;
   readonly restaurantesReparto: typeof restaurantesReparto;
+  readonly restaurantesSeguimiento: typeof restaurantesSeguimiento;
 }
