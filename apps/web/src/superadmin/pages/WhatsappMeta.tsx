@@ -143,7 +143,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
       valorOrden: (c) => c.etiqueta,
       celda: (c) => <span className="font-medium text-foreground">{c.etiqueta}</span>,
     },
-    { id: "estado", encabezado: t("waMeta.col.estado"), celda: (c) => <StatusBadge tone={c.activa ? "success" : "neutral"}>{c.activa ? t("waMeta.estado.activa") : t("waMeta.estado.revocada")}</StatusBadge> },
+    { id: "estado", encabezado: t("waMeta.col.estado"), celda: (c) => <StatusBadge tone="neutral">{c.activa ? t("waMeta.estado.activa") : t("waMeta.estado.revocada")}</StatusBadge> },
     { id: "app", encabezado: t("waMeta.col.appId"), celda: (c) => <span className="text-xs">{c.appId}</span> },
     { id: "waba", encabezado: t("waMeta.col.waba"), celda: (c) => <span className="text-xs">{c.wabaId}</span> },
     { id: "verify", encabezado: t("waMeta.col.verifyToken"), celda: (c) => (c.tieneVerifyToken ? t("waMeta.verifyPropio") : t("waMeta.verifyPlataforma")) },
@@ -160,7 +160,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
             <Button size="sm" variant="outline" onClick={() => abrir({ tipo: "rotar", credencial: c })}>
               {t("waMeta.rotar")}
             </Button>
-            <Button size="sm" variant="danger" onClick={() => abrir({ tipo: "revocar", credencial: c })}>
+            <Button size="sm" variant="outline" onClick={() => abrir({ tipo: "revocar", credencial: c })}>
               {t("waMeta.revocar")}
             </Button>
           </span>

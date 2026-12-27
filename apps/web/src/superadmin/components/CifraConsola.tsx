@@ -24,7 +24,7 @@ export function CifraConsola({ etiqueta, valor, nota, sinDato, delta, avance, os
   return (
     <div data-testid={testid} className={cn("kpi h-full", oscura && "dark")}>
       <span className="kpi-l">{etiqueta}</span>
-      <b className="kpi-v">{valor === null ? <span className="sd">—</span> : <CifraTexto texto={valor} />}</b>
+      <b className="kpi-v" aria-label={valor === null ? `${etiqueta}: ${t("superadmin.comun.sinDato")}` : undefined}>{valor === null ? <span className="sd">—</span> : <CifraTexto texto={valor} />}</b>
       {valor !== null && typeof avance === "number" ? <Progreso valor={avance} etiqueta={etiqueta} /> : null}
       <span className="kpi-s">
         {valor === null ? (

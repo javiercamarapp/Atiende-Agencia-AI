@@ -5,7 +5,7 @@
 // migracion) y vacio con la accion de invitar al primer dueno.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Copy, MailPlus, RefreshCw, ShieldOff, Trash2, Users } from "lucide-react";
+import { Copy, MailPlus, RefreshCw, ShieldOff, Trash2 } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, StatusBadge, Textarea, notify, traductorActivo, useT } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
@@ -138,12 +138,11 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
   return (
     <Card className="min-w-0" data-seccion="equipo">
       <CardHeader className="flex-row items-center justify-between gap-3">
-        <CardTitle className="flex items-center gap-2">
-          <Users className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        <CardTitle>
           {t("superadmin.equipo.titulo")}
         </CardTitle>
         {puedeInvitar && (
-          <Button type="button" size="sm" className="gap-1.5" onClick={() => setInvitando(true)}>
+          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setInvitando(true)}>
             <MailPlus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
             {t("superadmin.equipo.invitar")}
           </Button>
@@ -192,7 +191,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
                         <span className="block truncate text-xs text-muted-foreground">{etiquetaSucursales(m.propertyIds, nombres)}</span>
                       </span>
                       <span className="flex flex-wrap items-center gap-2">
-                        {m.segundoFactorActivo && <StatusBadge tone="success">{t("superadmin.equipo.dosPasos")}</StatusBadge>}
+                        {m.segundoFactorActivo && <StatusBadge tone="neutral">{t("superadmin.equipo.dosPasos")}</StatusBadge>}
                         <StatusBadge tone="neutral">{nombreRolEquipo(datos.vertical, m.rol)}</StatusBadge>
                         <span className="text-xs text-muted-foreground">{t("superadmin.equipo.alta", { fecha: fechaHoraEsMx(m.altaEn) })}</span>
                         {m.segundoFactorActivo && m.esSuperadmin === false && (
@@ -229,7 +228,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
                           {t("superadmin.equipo.reenviar")}
                           <span className="sr-only"> {t("superadmin.equipo.srA", { correo: i.correo })}</span>
                         </Button>
-                        <Button type="button" variant="danger" size="sm" className="gap-1.5" onClick={() => setRevocando(i)}>
+                        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setRevocando(i)}>
                           <Trash2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                           {t("superadmin.equipo.revocar")}
                           <span className="sr-only"> {t("superadmin.equipo.srA", { correo: i.correo })}</span>

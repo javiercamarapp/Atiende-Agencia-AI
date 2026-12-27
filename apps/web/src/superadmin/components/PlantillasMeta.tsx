@@ -3,9 +3,10 @@
 // (apps/api/src/mensajeria/plantillas-meta.ts); aqui no se redactan ni se envia nada a clientes.
 import { useCallback, useEffect, useState } from "react";
 import { Copy, FileText, RefreshCw, Send } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
+import { TablaConsola } from "./TablaConsola.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
 
 interface ComponenteMeta {
@@ -159,7 +160,7 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
     {
       id: "atiende",
       encabezado: t("waMeta.plantillas.col.atiende"),
-      celda: (p) => <StatusBadge tone={p.activaEnAtiende ? "success" : "neutral"}>{p.activaEnAtiende ? t("waMeta.plantillas.activa") : t("waMeta.plantillas.inactiva")}</StatusBadge>,
+      celda: (p) => <StatusBadge tone="neutral">{p.activaEnAtiende ? t("waMeta.plantillas.activa") : t("waMeta.plantillas.inactiva")}</StatusBadge>,
     },
     {
       id: "acciones",
@@ -181,6 +182,7 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
     },
   ];
 
+  const celda = (id: string, p: Parameters<(typeof columnas)[number]["celda"]>[0]) => columnas.find((c) => c.id === id)?.celda(p);
   const mensaje = datos ? aviso(datos) : null;
   return (
     <Card data-seccion="plantillas-meta">
@@ -215,7 +217,18 @@ export function PlantillasMeta({ apiBaseUrl, token, base }: { readonly apiBaseUr
               </ol>
               <p className="mt-1 text-muted-foreground">{t("waMeta.plantillas.json")}</p>
             </div>
-            <DataTable etiqueta={t("waMeta.plantillas.titulo")} columnas={columnas} filas={datos.plantillas} obtenerId={(p) => p.nombre} paginacion={{ tamano: 10 }} vacio={{ mensaje: t("waMeta.plantillas.errorCarga") }} />
+            <TablaConsola
+              telefono={(p) => ({
+                titulo: p.titulo,
+                marca: celda("meta", p),
+                sub: (
+                  <>
+                    {`${p.cuando} ${p.activaEnAtiende ? t("waMeta.plantillas.activa") : t("waMeta.plantillas.inactiva")}`}
+                    <span className="mt-2 block [&>span]:justify-start">{celda("acciones", p)}</span>
+                  </>
+                ),
+              })}
+              etiqueta={t("waMeta.plantillas.titulo")} columnas={columnas} filas={datos.plantillas} obtenerId={(p) => p.nombre} paginacion={{ tamano: 10 }} vacio={{ mensaje: t("waMeta.plantillas.errorCarga") }} />
           </>
         )}
       </CardContent>
