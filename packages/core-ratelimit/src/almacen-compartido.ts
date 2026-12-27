@@ -20,7 +20,10 @@ export function usarAlmacenCompartido(almacen: AlmacenCompartido | null): void {
   registrado = almacen;
 }
 
-/** El almacen registrado, solo para categorias de ENTRADA y cobro: las demas ya tienen otra defensa y no deben costar una consulta por peticion. */
+/** Un servicio de pago con un tope de toda la plataforma: contado por instancia, el tope valdria «N instancias veces». */
+const DE_PAGO: ReadonlySet<string> = new Set(['billing:charge', 'mapas:rutas']);
+
+/** El almacen registrado, solo para categorias de ENTRADA y de PAGO: las demas ya tienen otra defensa y no deben costar una consulta por peticion. */
 export function almacenPara(categoria: string | undefined): AlmacenCompartido | null {
-  return categoria !== undefined && (categoria.startsWith('auth:') || categoria === 'billing:charge') ? registrado : null;
+  return categoria !== undefined && (categoria.startsWith('auth:') || DE_PAGO.has(categoria)) ? registrado : null;
 }
