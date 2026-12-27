@@ -103,6 +103,8 @@ export interface TurnosWire {
   readonly disponible: boolean;
   readonly turnos: readonly TurnoWire[];
   readonly cobertura: CoberturaWire;
+  /** Día (0 = domingo) y minuto en la hora del negocio. Un API anterior no lo manda: la semana va sin la línea de «ahora». */
+  readonly ahora?: { readonly dia: number; readonly minutos: number };
 }
 
 export type CallbackEstado = "nuevo" | "en_curso" | "resuelto";
