@@ -1,7 +1,7 @@
 // Panel del operador por HTTP con dobles en memoria: quien entra a cada ruta, que responde contra una base sin actualizar y los rechazos que ve la persona.
 // El recorrido completo con RLS y funciones reales esta en restaurantes-operacion-panel-pg-real.spec.ts.
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryOperacionPanelRepository } from "@atiende/domain-restaurantes";
 import type { Order } from "@atiende/domain-restaurantes";
 import { RUTAS_OPERACION } from "@atiende/domain-restaurantes/operacion";
@@ -141,6 +141,14 @@ describe("topes y baja del cliente", () => {
     for (let i = 0; i < 300; i += 1) await ctx.restaurantesRepo.consumeRateLimit("operacion-cotizar-persona", huella, 300, 600);
     expect((await pedir("cotizarPedido", ctx.staff.owner.token, { cuerpo })).status).toBe(429);
     expect((await pedir("cotizarPedido", ctx.staff.staffSucursalA.token, { cuerpo })).status).toBe(200);
+  });
+
+  it("un pedido real no se captura con un telefono del rango de la demo, que los cierres excluyen", async () => {
+    const creados = vi.spyOn(ctx.restaurantesRepo, "createOrderIdempotent");
+    const r = await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ cliente: { telefono: "0009123456", nombre: "Ana" } }), llave: randomUUID() });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain("Ese teléfono no existe");
+    expect(creados).not.toHaveBeenCalled();
   });
 
   it("a quien pidio BAJA no se le anota permiso de avisos aunque el personal lo marque; repetir la captura no la contradice", async () => {
