@@ -1,13 +1,13 @@
 // Catálogo de desarrollo de las piezas de `@atiende/ui/plan/*` (solo `vite dev`, ver CatalogoOverlays.tsx). Los datos son de ejemplo.
 import { useState } from "react";
-import { Button, FormDialog, FormField, Input, Label, Pila, Rejilla, SelectorIdioma, Tarjeta } from "@atiende/ui";
+import { Button, FormDialog, FormField, Input, Label, Pila, Rejilla, SelectorIdioma, Tarjeta, formatMoney } from "@atiende/ui";
 import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { CampoFecha, type RangoFechas } from "@atiende/ui/plan/CampoFecha";
 import { CampoMes } from "@atiende/ui/plan/CampoMes";
 import { PistaPlazo } from "@atiende/ui/plan/PistaPlazo";
 import { SinAcceso } from "@atiende/ui/plan/SinAcceso";
 
-const pesos = (v: number) => `$${v.toLocaleString("es-MX")}`;
+const pesos = (v: number) => `$${formatMoney(v, 0)}`;
 const SEMANA = { id: "semana", etiqueta: "Semana pasada", desde: "2026-09-21", hasta: "2026-09-27" };
 const MES = { id: "mes", etiqueta: "Mes pasado", desde: "2026-08-01", hasta: "2026-08-31" };
 
