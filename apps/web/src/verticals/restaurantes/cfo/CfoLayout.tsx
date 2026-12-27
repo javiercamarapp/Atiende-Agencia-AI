@@ -156,9 +156,15 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               {!listo ? (
                 <EstadoCargando etiqueta={t("restaurantes.cfo.cargandoSeccion")} />
               ) : Pagina ? (
-                <Suspense fallback={<EstadoCargando etiqueta={t("restaurantes.cfo.cargandoSeccion")} />}>
-                  <Pagina {...paginaProps} />
-                </Suspense>
+                // Al cambiar un filtro las cifras anteriores siguen en pantalla hasta que llegan las nuevas: se atenúan y se dice (la pestaña marca `aria-busy`).
+                <div className="group/seccion min-w-0 [&_.sk-pag[aria-busy=true]]:opacity-50">
+                  <p role="status" data-testid="cfo-actualizando" className="mb-2 hidden text-xs font-semibold text-primary group-has-[.sk-pag[aria-busy=true]]/seccion:block">
+                    {t("restaurantes.cfo.actualizando")}
+                  </p>
+                  <Suspense fallback={<EstadoCargando etiqueta={t("restaurantes.cfo.cargandoSeccion")} />}>
+                    <Pagina {...paginaProps} />
+                  </Suspense>
+                </div>
               ) : (
                 <EstadoVacio
                   icon={SearchX}

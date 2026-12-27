@@ -262,7 +262,7 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
   };
 
   return (
-    <PageContainer padding="none" data-testid="cfo-softrestaurant">
+    <PageContainer padding="none" aria-busy={operacion.recargando || lotes.recargando || cuadre.recargando} data-testid="cfo-softrestaurant">
       <section aria-labelledby="sr-a" className="space-y-2.5">
         <h2 id="sr-a" className="sec-t">
           {t("restaurantes.cfoSr.seccionComandas")}
