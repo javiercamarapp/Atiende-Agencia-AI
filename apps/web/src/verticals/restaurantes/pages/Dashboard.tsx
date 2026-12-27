@@ -4,7 +4,7 @@
 // TODO número sale de un endpoint real: /admin/mapas/{resumen,en-vivo} para el momento y /admin/kpis/* para el periodo. Sin dato =
 // «sin dato»; el delta solo existe con periodo comparable. Lo complementario (zona, voz, bandeja) es "best effort": si falla, su
 // bloque lo dice y el resto no se afecta. El repartidor no tiene Inicio: el marco ya lo manda a /repartidor.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, Settings2, Users } from "lucide-react";
 import {
@@ -61,10 +61,10 @@ import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { primerNombreOCorreo } from "../../../lib/greeting.ts";
 import { cargaPerezosa } from "../../../lib/carga-perezosa.tsx";
 import { puedeEn } from "../lib/permisos.ts";
-import { RestaurantesFijadosCopiloto } from "./Copiloto.tsx";
 import { InicioOperativo } from "./InicioOperativo.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
+const RestaurantesFijadosCopiloto = cargaPerezosa(() => import("../components/FijadosCopiloto.tsx"), "RestaurantesFijadosCopiloto");
 const PrimerosPasos = cargaPerezosa(() => import("../components/sucursales/PrimerosPasos.tsx"), "PrimerosPasos");
 
 /** Datos complementarios (best effort): cada campo `null` = no disponible, el bloque se pinta sin metrica. */
@@ -367,7 +367,9 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             </Lista>
           </Tarjeta>
           <div className="max-[1180px]:order-7">
-            <RestaurantesFijadosCopiloto apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orgSlug={orgSlug} />
+            <Suspense fallback={null}>
+              <RestaurantesFijadosCopiloto apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orgSlug={orgSlug} />
+            </Suspense>
           </div>
         </Pila>
 

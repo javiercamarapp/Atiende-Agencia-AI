@@ -3,16 +3,19 @@
 // disponibilidad del chat "Pregúntale a tus datos". Campana, chat y fecha ya NO van en el
 // encabezado: son pildoras del pie del Sidebar (y seccion "Cuenta" de la hoja "Mas" movil). Cada vertical migrada monta este componente en
 // lugar de armar a mano el Sidebar, el MobileHeader y el BottomNav.
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Bell, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
 import { useT, VerticalShell } from "@atiende/ui";
 import type { SidebarPiePildora, VerticalShellProps } from "@atiende/ui";
 import { useNotifications } from "../lib/useNotifications.ts";
-import { useChatDatosDisponible } from "./BotonChatDatos.tsx";
+import { useChatDatosDisponible } from "./chat-datos-disponible.ts";
 import { BannerPlan } from "./BannerPlan.tsx";
-import { PanelChateaConTusDatos } from "./PanelChateaConTusDatos.tsx";
+import { cargaPerezosa } from "../lib/carga-perezosa.tsx";
 import type { ChatDatosConexion } from "./PanelChateaConTusDatos.tsx";
 import { nav } from "@atiende/ui/i18n/nav";
+
+// Se abre con un clic: no viaja con el marco de cada pantalla.
+const PanelChateaConTusDatos = cargaPerezosa(() => import("./PanelChateaConTusDatos.tsx"), "PanelChateaConTusDatos");
 
 export type VerticalShellConectadoProps = VerticalShellProps & {
   readonly apiBaseUrl: string;
@@ -71,7 +74,11 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
         <BannerPlan apiBaseUrl={apiBaseUrl} token={token} planHref={planHrefDe(notificacionesHref)} />
         {children}
       </VerticalShell>
-      {chatAbierto && chat && <PanelChateaConTusDatos onClose={() => setChatAbierto(false)} chat={chat} />}
+      {chatAbierto && chat && (
+        <Suspense fallback={null}>
+          <PanelChateaConTusDatos onClose={() => setChatAbierto(false)} chat={chat} />
+        </Suspense>
+      )}
     </>
   );
 }
