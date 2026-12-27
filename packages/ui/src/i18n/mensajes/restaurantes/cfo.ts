@@ -187,4 +187,13 @@ export const restaurantesCfo = {
   "restaurantes.cfo.prueba.limite": "El límite",
   "restaurantes.cfo.prueba.minimo": "El mínimo",
   "restaurantes.cfo.pedidos.historial": "Ver historial",
+  "restaurantes.cfo.kpi.ventas_netas": "Ventas netas",
+  "restaurantes.cfo.kpi.pedidos": "Pedidos",
+  "restaurantes.cfo.kpi.ticket": "Ticket promedio",
+  "restaurantes.cfo.kpi.descuento_pct": "Descuento sobre venta bruta",
+  "restaurantes.cfo.kpi.cancelacion_pct": "Cancelación",
+  "restaurantes.cfo.kpi.costo_pedido_agente": "Costo del agente por pedido",
+  "restaurantes.cfo.kpi.ventas_negocio_sr": "Ventas del negocio (SoftRestaurant)",
+  "restaurantes.cfo.kpi.clientes_activos": "Clientes activos",
+  "restaurantes.cfo.kpi.tasa_cierre_agente": "Tasa de cierre del agente",
 } as const satisfies ModuloEs;

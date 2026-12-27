@@ -106,7 +106,7 @@ export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOp
   "restaurantes.reportesOps.metas.ponerDe": "Set target: {indicador}",
   "restaurantes.reportesOps.sol.ninguna": "No requests yet",
   "restaurantes.reportesOps.sol.ningunaMensaje": "Imports, closes and exports for your account are listed here.",
-  "restaurantes.reportesOps.ind.enMeta": "right on your goal",
-  "restaurantes.reportesOps.ind.puntosArriba": { one: "{n} point above your goal", other: "{n} points above your goal" },
-  "restaurantes.reportesOps.ind.puntosAbajo": { one: "{n} point below your goal", other: "{n} points below your goal" },
+  "restaurantes.reportesOps.ind.enMeta": "right on your target",
+  "restaurantes.reportesOps.ind.puntosArriba": { one: "{n} point above your target", other: "{n} points above your target" },
+  "restaurantes.reportesOps.ind.puntosAbajo": { one: "{n} point below your target", other: "{n} points below your target" },
 };

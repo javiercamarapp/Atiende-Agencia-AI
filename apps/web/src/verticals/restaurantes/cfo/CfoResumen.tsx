@@ -42,8 +42,10 @@ export function resaltarNarrativa(texto: string, referencias: Readonly<Record<st
 }
 
 const tr = traductorActivo(restaurantesCfo);
-/** Indicadores cuyo nombre técnico se dice en palabras; los demás usan la etiqueta del servicio. */
-const NOMBRE_KPI: Readonly<Record<string, Clave>> = { entrega_p90: "restaurantes.cfo.kpi.entrega_p90", mix_domicilio: "restaurantes.cfo.kpi.mix_domicilio" };
+/** Los indicadores, en el idioma del panel; uno que la pantalla no conozca usa la etiqueta del servicio. */
+const NOMBRE_KPI: Readonly<Record<string, Clave>> = Object.fromEntries(
+  (["ventas_netas", "pedidos", "ticket", "mix_domicilio", "descuento_pct", "cancelacion_pct", "entrega_p90", "costo_pedido_agente", "ventas_negocio_sr", "clientes_activos", "tasa_cierre_agente"] as const).map((k) => [k, `restaurantes.cfo.kpi.${k}` as const]),
+);
 const etiquetaKpi = (k: KpiTarjeta): string => (NOMBRE_KPI[k.id] ? tr(NOMBRE_KPI[k.id]!) : k.etiqueta);
 /** Hallazgos a la vista; el resto se abre con un botón. Los de urgencia alta se ven todos y después caben por lo menos tres. */
 const HALLAZGOS_VISIBLES = 5;

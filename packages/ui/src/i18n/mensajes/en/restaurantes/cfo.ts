@@ -187,4 +187,13 @@ export const restaurantesCfoEn: Traduccion<typeof restaurantesCfo> = {
   "restaurantes.cfo.prueba.limite": "The limit",
   "restaurantes.cfo.prueba.minimo": "The minimum",
   "restaurantes.cfo.pedidos.historial": "See history",
+  "restaurantes.cfo.kpi.ventas_netas": "Net sales",
+  "restaurantes.cfo.kpi.pedidos": "Orders",
+  "restaurantes.cfo.kpi.ticket": "Average ticket",
+  "restaurantes.cfo.kpi.descuento_pct": "Discount on gross sales",
+  "restaurantes.cfo.kpi.cancelacion_pct": "Cancellation rate",
+  "restaurantes.cfo.kpi.costo_pedido_agente": "Agent cost per order",
+  "restaurantes.cfo.kpi.ventas_negocio_sr": "Business sales (SoftRestaurant)",
+  "restaurantes.cfo.kpi.clientes_activos": "Active customers",
+  "restaurantes.cfo.kpi.tasa_cierre_agente": "Agent closing rate",
 };
