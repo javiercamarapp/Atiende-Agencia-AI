@@ -1,12 +1,12 @@
 // CFO-08 · pestaña SoftRestaurant, en tres bloques: (a) comandas que enviamos, (b) importar el reporte exportado de SoftRestaurant (con lotes cargados y su
 // cobertura) y (c) domicilio vs presencial con el cuadre diario básico (semáforo con los umbrales de la configuración del CFO). Cada bloque carga por su cuenta:
 // uno que falla no tumba a los otros. Cifras `null` = «—».
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardPaste, FileUp, Settings2, ReceiptText, Store } from "lucide-react";
+import { FileUp, Settings2 } from "lucide-react";
 import type { CuadreSrVista, FilaCuadreApi, LotesSrVista, OperacionVista, SemaforoCuadre } from "@atiende/domain-restaurantes/cfo";
 import type { LoteSr } from "@atiende/domain-restaurantes/cfo";
-import { BarrasAgrupadas, Button, Card, ChartCard, DataTable, EstadoVacio, PageContainer, Semaforo, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
+import { BarrasAgrupadas, Button, Card, ChartCard, CifraKpi, DataTable, FilaKpi, PageContainer, Plegado, Semaforo, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
 import type { Clave, EstadoSemaforo } from "@atiende/ui";
 import { restaurantesCfoSr } from "@atiende/ui/i18n/restaurantes/cfoSr";
 import { puedeEn } from "../lib/permisos.ts";
@@ -54,60 +54,65 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
       </p>
     );
   }
-  const pendientes = s.capturaManualPendientes + s.pendientesEnviadas;
+  const variosModos = new Set(c.porSucursal.map((f) => f.modo)).size > 1;
+  const porCapturar = s.capturaManualPendientes;
+  const extras = [
+    s.pendientesEnviadas > 0 ? t("restaurantes.cfoSr.sinConfirmar", { n: entero(s.pendientesEnviadas) }) : "",
+    s.fallidas > 0 ? t("restaurantes.cfoSr.noEnviadas", { n: entero(s.fallidas) }) : "",
+  ].filter(Boolean);
   return (
     <div className="stack" data-testid="sr-comandas">
-      <p className="m-0 text-xs text-muted-foreground">
-        {t("restaurantes.cfoSr.modoEnvio")}<strong className="font-semibold text-foreground">{modo(c.modo)}</strong>
-        {s.sucursalesEncendidas < s.sucursalesTotal ? t("restaurantes.cfoSr.tasasCuentan", { encendidas: entero(s.sucursalesEncendidas), total: entero(s.sucursalesTotal) }) : ""}.
-      </p>
-      <div className="kpis">
-        <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.encoladas")} value={entero(s.encoladas)} nota={t("restaurantes.cfoSr.encoladasNota")} />
-        <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.confirmadas")} value={entero(s.confirmadas)} nota={t("restaurantes.cfoSr.confirmadasNota")} />
-        <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.aMano")} value={entero(s.capturadasManual)} nota={t("restaurantes.cfoSr.aManoNota")} />
-        <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.fallidas")} value={entero(s.fallidas)} nota={t("restaurantes.cfoSr.fallidasNota")} />
-        <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.pendientes")} value={entero(pendientes)} nota={t("restaurantes.cfoSr.pendientesNota", { porCapturar: entero(s.capturaManualPendientes), sinConfirmar: entero(s.pendientesEnviadas) })} />
-        <StatCard icon={ReceiptText} label={t("restaurantes.cfoSr.tasaCaptura")} value={textoCifra(c.tasaCaptura, "pct")} nota={t("restaurantes.cfoSr.tasaCapturaNota")} {...(c.tasaCaptura.valor === null ? { sinDato: t("restaurantes.cfoSr.sinEncoladas") } : {})} />
-        <StatCard
-          icon={ReceiptText}
-          label={t("restaurantes.cfoSr.minutosCaptura")}
-          value={minutos(c.minutosACaptura.valor)}
-          nota={t("restaurantes.cfoSr.minutosCapturaNota")}
-          {...(c.minutosACaptura.valor === null ? { sinDato: t("restaurantes.cfoSr.sinCapturadas") } : {})}
-        />
-        <StatCard icon={ReceiptText} label={t("restaurantes.cfoSr.vencidas")} value={entero(s.vencidasUmbral)} nota={t("restaurantes.cfoSr.vencidasNota")} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="m-0 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="sr-por-capturar">
+            {porCapturar === 0 && s.vencidasUmbral === 0 ? t("restaurantes.cfoSr.nadaPorCapturar") : t("restaurantes.cfoSr.porCapturarAtrasadas", { n: entero(porCapturar), atrasadas: entero(s.vencidasUmbral) })}
+          </p>
+          {extras.length > 0 && <p className="m-0 mt-0.5 text-ui font-medium text-warning">{extras.join(" · ")}</p>}
+          <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+            {t("restaurantes.cfoSr.modoEnvio")}<strong className="font-semibold text-foreground">{modo(c.modo)}</strong>
+            {s.sucursalesEncendidas < s.sucursalesTotal ? t("restaurantes.cfoSr.tasasCuentan", { encendidas: entero(s.sucursalesEncendidas), total: entero(s.sucursalesTotal) }) : ""}.
+          </p>
+        </div>
+        <Button asChild variant={porCapturar > 0 ? "default" : "outline"}>
+          <Link to={`${base}/comandas-pos`}>{t("restaurantes.cfoSr.irComandas")}</Link>
+        </Button>
       </div>
+      <FilaKpi>
+        <CifraKpi etiqueta={t("restaurantes.cfoSr.encoladas")} valor={entero(s.encoladas)} sub={t("restaurantes.cfoSr.encoladasNota")} />
+        <CifraKpi etiqueta={t("restaurantes.cfoSr.confirmadas")} valor={entero(s.confirmadas)} sub={t("restaurantes.cfoSr.confirmadasNota")} />
+        <CifraKpi etiqueta={t("restaurantes.cfoSr.aMano")} valor={entero(s.capturadasManual)} sub={t("restaurantes.cfoSr.aManoNota")} />
+        <CifraKpi etiqueta={t("restaurantes.cfoSr.tasaCaptura")} valor={textoCifra(c.tasaCaptura, "pct")} sub={c.tasaCaptura.valor === null ? t("restaurantes.cfoSr.sinEncoladas") : t("restaurantes.cfoSr.tasaCapturaNota")} />
+      </FilaKpi>
       <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="comandas-folios">
+        <span>{c.minutosACaptura.valor === null ? t("restaurantes.cfoSr.sinCapturadas") : t("restaurantes.cfoSr.tardaEnCapturar", { min: minutos(c.minutosACaptura.valor) })}</span>
         <span>{t("restaurantes.cfoSr.foliosPos", { n: entero(s.conFolioPos) })}</span>
-        <span className="inline-flex items-center gap-1">
-          {t("restaurantes.cfoSr.foliosDeclarados", { n: entero(s.conFolioDeclarado) })}
-          <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-xs font-medium text-warning">{t("restaurantes.cfoSr.textoLibre")}</span>
+        <span>
+          {t("restaurantes.cfoSr.foliosDeclarados", { n: entero(s.conFolioDeclarado) })} ({t("restaurantes.cfoSr.textoLibre")})
         </span>
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
         <BotonPedidos etiqueta={t("restaurantes.cfoSr.verPedidosPeriodo")} onClick={() => abrir({})} />
-        <Link to={`${base}/comandas-pos`} className="text-ui font-medium text-primary underline-offset-4 hover:underline">
-          {t("restaurantes.cfoSr.irComandas")}
-        </Link>
-      </div>
+      </p>
       {c.porSucursal.length > 1 && (
-        <Card className="overflow-hidden">
-          <DataTable<(typeof c.porSucursal)[number]>
-            etiqueta={t("restaurantes.cfoSr.comandasSucursal")}
-            filas={c.porSucursal}
-            obtenerId={(f) => f.propertyId}
-            paginacion={false}
-            vista="tabla"
-            columnas={[
-              { id: "n", encabezado: t("restaurantes.cfoSr.col.sucursal"), principal: true, celda: (f) => f.nombre },
-              { id: "m", encabezado: t("restaurantes.cfoSr.col.envio"), celda: (f) => modo(f.modo) },
-              { id: "e", encabezado: t("restaurantes.cfoSr.encoladas"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.encoladas) },
-              { id: "c", encabezado: t("restaurantes.cfoSr.confirmadas"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.confirmadas) },
-              { id: "a", encabezado: t("restaurantes.cfoSr.col.aMano"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.capturadasManual) },
-              { id: "f", encabezado: t("restaurantes.cfoSr.fallidas"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.fallidas) },
-            ]}
-          />
-        </Card>
+        <Tarjeta variante="flush" etiqueta={t("restaurantes.cfoSr.comandasSucursal")}>
+          <Plegado titulo={t("restaurantes.cfoSr.comandasSucursal")} cuenta={c.porSucursal.length}>
+            <DataTable<(typeof c.porSucursal)[number]>
+              etiqueta={t("restaurantes.cfoSr.comandasSucursal")}
+              filas={c.porSucursal}
+              obtenerId={(f) => f.propertyId}
+              paginacion={false}
+              vista="tabla"
+              columnas={[
+                { id: "n", encabezado: t("restaurantes.cfoSr.col.sucursal"), principal: true, celda: (f) => f.nombre },
+                // El modo solo se repite por renglón cuando no es el mismo en todas.
+                ...(variosModos ? [{ id: "m", encabezado: t("restaurantes.cfoSr.col.envio"), celda: (f: (typeof c.porSucursal)[number]) => modo(f.modo) }] : []),
+                { id: "e", encabezado: t("restaurantes.cfoSr.encoladas"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.encoladas) },
+                { id: "c", encabezado: t("restaurantes.cfoSr.confirmadas"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.confirmadas) },
+                { id: "a", encabezado: t("restaurantes.cfoSr.col.aMano"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.capturadasManual) },
+                { id: "p", encabezado: t("restaurantes.cfoSr.col.porCapturar"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.sumas.capturaManualPendientes) },
+                ...(s.fallidas > 0 ? [{ id: "f", encabezado: t("restaurantes.cfoSr.fallidas"), alinear: "right" as const, className: "tabular-nums", celda: (f: (typeof c.porSucursal)[number]) => entero(f.sumas.fallidas) }] : []),
+              ]}
+            />
+          </Plegado>
+        </Tarjeta>
       )}
     </div>
   );
@@ -154,24 +159,15 @@ function Lotes({ d, nombres }: { readonly d: LotesSrVista; readonly nombres: Rea
 
 // ---- (c) Domicilio vs presencial y cuadre ----------------------------------------------------------------------------------------------
 
-function Cuadre({ d, props, onSubir, onUmbrales }: { readonly d: CuadreSrVista; readonly props: CfoPaginaProps; readonly onSubir: () => void; readonly onUmbrales: () => void }) {
+function Cuadre({ d, props, onUmbrales }: { readonly d: CuadreSrVista; readonly props: CfoPaginaProps; readonly onUmbrales: () => void }) {
   const t = useT(restaurantesCfoSr);
   const nombres = new Map(d.sucursales.map((s) => [s.propertyId, s.nombre]));
   if (d.filas.length === 0) {
     return (
-      <EstadoVacio
-        compacto
-        icon={Store}
-        titulo={t("restaurantes.cfoSr.sinSrTitulo")}
-        mensaje={t("restaurantes.cfoSr.sinSrMensaje")}
-        accion={
-          puedeEn(props.role, "cfo.importar_sr") ? (
-            <Button type="button" variant="outline" onClick={onSubir} data-testid="cuadre-subir">
-              {t("restaurantes.cfoSr.importarReporte")}
-            </Button>
-          ) : undefined
-        }
-      />
+      <div role="status" className="space-y-1">
+        <p className="m-0 text-ui font-semibold text-foreground">{t("restaurantes.cfoSr.sinSrTitulo")}</p>
+        <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.cfoSr.sinSrMensaje")}</p>
+      </div>
     );
   }
   const porSucursal = d.porSucursal.filter((s) => s.diasConDato > 0);
@@ -241,6 +237,16 @@ function Cuadre({ d, props, onSubir, onUmbrales }: { readonly d: CuadreSrVista; 
   );
 }
 
+/** Título de un paso: número en círculo y nombre. */
+function Paso({ n, id, children }: { readonly n: number; readonly id: string; readonly children: ReactNode }) {
+  return (
+    <h2 id={id} className="sec-t flex items-center gap-2.5">
+      <span aria-hidden="true" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold tabular-nums text-foreground">{n}</span>
+      {children}
+    </h2>
+  );
+}
+
 // ---- Página ---------------------------------------------------------------------------------------------------------------------------------
 
 export function CfoSoftRestaurant(props: CfoPaginaProps) {
@@ -264,9 +270,7 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
   return (
     <PageContainer padding="none" aria-busy={operacion.recargando || lotes.recargando || cuadre.recargando} data-testid="cfo-softrestaurant">
       <section aria-labelledby="sr-a" className="space-y-2.5">
-        <h2 id="sr-a" className="sec-t">
-          {t("restaurantes.cfoSr.seccionComandas")}
-        </h2>
+        <Paso n={1} id="sr-a">{t("restaurantes.cfoSr.seccionComandas")}</Paso>
         <CargaCfoVista carga={operacion.carga} onReintentar={operacion.recargar} etiqueta={t("restaurantes.cfoSr.cargandoComandas")}>
           {(d) => (
             <Comandas d={d} base={props.base} abrir={props.abrirPedidos} />
@@ -276,11 +280,9 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
 
       <section aria-labelledby="sr-b" className="stack" data-testid="sr-bloque-importar">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="sr-b" className="sec-t">
-            {t("restaurantes.cfoSr.seccionImportar")}
-          </h2>
+          <Paso n={2} id="sr-b">{t("restaurantes.cfoSr.seccionImportar")}</Paso>
           {puedeImportar && (
-            <Button type="button" onClick={() => setImportando(true)} className="gap-1.5" data-testid="sr-importar-abrir">
+            <Button type="button" variant="outline" onClick={() => setImportando(true)} className="gap-1.5" data-testid="sr-importar-abrir">
               <FileUp className="size-4" aria-hidden="true" />
               {t("restaurantes.cfoSr.importarReporte")}
             </Button>
@@ -295,15 +297,13 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
       </section>
 
       <section aria-labelledby="sr-c" className="space-y-2.5">
-        <h2 id="sr-c" className="sec-t">
-          {t("restaurantes.cfoSr.seccionCuadre")}
-        </h2>
+        <Paso n={3} id="sr-c">{t("restaurantes.cfoSr.seccionCuadre")}</Paso>
         <CargaCfoVista carga={cuadre.carga} onReintentar={cuadre.recargar} etiqueta={t("restaurantes.cfoSr.cargandoCuadre")}>
           {(d) => (
             <>
               {/* El estado vacío ya dice «Sin datos de mostrador»: no se repite el aviso del servicio. */}
               <AvisosCfo vista={{ ...d, avisos: d.filas.length === 0 ? d.avisos.filter((a) => !a.startsWith("Sin datos de mostrador")) : d.avisos }} />
-              <Cuadre d={d} props={props} onSubir={() => setImportando(true)} onUmbrales={() => setAjustes(true)} />
+              <Cuadre d={d} props={props} onUmbrales={() => setAjustes(true)} />
             </>
           )}
         </CargaCfoVista>
