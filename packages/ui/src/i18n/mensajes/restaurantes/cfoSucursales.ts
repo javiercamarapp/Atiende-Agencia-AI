@@ -15,10 +15,6 @@ export const restaurantesCfoSucursales = {
   "restaurantes.cfoSucursales.fueraDeLoNormal": "Sucursales fuera de lo normal",
   "restaurantes.cfoSucursales.outlier": "{nombre}: {metrica} {valor}; lo normal en tus sucursales es {mediana}",
   "restaurantes.cfoSucursales.ranking": "Quién vende más",
-  "restaurantes.cfoSucursales.rankingSub": "Ventas netas y su parte del total",
-  "restaurantes.cfoSucursales.sinVentas": "Sin ventas en este periodo",
-  "restaurantes.cfoSucursales.rankingTabla": "Ranking de sucursales",
-  "restaurantes.cfoSucursales.col.posicion": "Posición",
   "restaurantes.cfoSucursales.col.sucursal": "Sucursal",
   "restaurantes.cfoSucursales.col.neta": "Ventas netas",
   "restaurantes.cfoSucursales.mostrar": "Mostrar en la tabla",
@@ -37,4 +33,6 @@ export const restaurantesCfoSucursales = {
   "restaurantes.cfoSucursales.tendenciaAria": "Tendencia de ventas de {nombre}: {n} puntos",
   "restaurantes.cfoSucursales.totalSuma": "«—» = sin dato, no es cero.",
   "restaurantes.cfoSucursales.ocultas": " El total incluye también las sucursales ocultas.",
+  "restaurantes.cfoSucursales.visibles": "Sucursales visibles",
+  "restaurantes.cfoSucursales.visiblesDe": "Sucursales visibles: {n} de {total}",
 } as const satisfies ModuloEs;

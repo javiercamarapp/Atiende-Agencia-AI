@@ -72,5 +72,9 @@ export const restaurantesCfoVentasEn: Traduccion<typeof restaurantesCfoVentas> =
   "restaurantes.cfoVentas.sumanTodas": "The charts add up all selected branches; the breakdown is in the tables.",
   "restaurantes.cfoVentas.actual": "This period",
   "restaurantes.cfoVentas.comparado": "Comparison period",
-  "restaurantes.cfoVentas.verPedidosGrupo": "See orders:",
+  "restaurantes.cfoVentas.parteDeVentas": "{pct} of sales",
+  "restaurantes.cfoVentas.nPedidos": "{n} orders",
+  "restaurantes.cfoVentas.pico": "Peak: {dia} at {hora}:00, {monto}.",
+  "restaurantes.cfoVentas.noCobrado": "Cancellations and tips",
+  "restaurantes.cfoVentas.noCobradoSub": "Not part of net sales",
 };

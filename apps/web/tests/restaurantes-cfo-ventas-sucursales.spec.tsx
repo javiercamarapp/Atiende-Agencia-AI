@@ -31,7 +31,7 @@ async function pintar(Pagina: typeof CfoVentas | typeof CfoSucursales, api: Retu
 const q = (sel: string) => rendered!.container.querySelector(sel);
 const qa = (sel: string) => [...rendered!.container.querySelectorAll(sel)];
 const texto = () => rendered!.container.textContent ?? "";
-const boton = (nombre: string) => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === nombre || b.getAttribute("aria-label") === nombre) as HTMLButtonElement;
+const boton = (nombre: string) => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === nombre || b.getAttribute("aria-label") === nombre || b.getAttribute("aria-label")?.startsWith(`${nombre}: `)) as HTMLButtonElement;
 
 describe("<CfoVentas />", () => {
   const listo = () => esperarHasta(() => q("[data-testid=cfo-ventas] [data-testid=chart-card]") !== null, "ventas pintadas");
@@ -40,7 +40,10 @@ describe("<CfoVentas />", () => {
     await pintar(CfoVentas, crearApiCfo());
     await listo();
     const titulos = qa("[data-testid=chart-card] h3").map((h) => h.textContent);
-    expect(titulos).toEqual(["Ventas netas", "Ventas por canal y origen", "Forma de pago", "Ventas por día y hora", "De ventas brutas a netas sin IVA"]);
+    expect(titulos).toEqual(["Ventas netas", "Ventas por canal y origen", "Forma de pago", "Cancelaciones y propinas", "Ventas por día y hora"]);
+    // La cascada va plegada mientras cuadre; su contenido sigue montado.
+    expect(boton("De ventas brutas a netas sin IVA").getAttribute("aria-expanded")).toBe("false");
+    expect(q("[data-testid=ventas-titular]")).toBeNull(); // la misma suma ya está en la gráfica
     expect(q("[data-testid=area-chart]")).not.toBeNull();
     expect(texto()).toContain("La línea punteada es el periodo de comparación");
     expect(q("[data-testid=heatmap]")).not.toBeNull();
@@ -54,8 +57,9 @@ describe("<CfoVentas />", () => {
     expect(q("[data-testid=area-chart] svg[role=img]")!.getAttribute("aria-label")).toMatch(/Ventas netas\. 21 sep: \$[\d,]+/);
     expect(q("[data-testid=heatmap] svg")!.getAttribute("aria-label")).toMatch(/Mapa de calor de ventas.*Máximo: \$[\d,]+/);
     expect(q("[data-testid=cascada]")!.getAttribute("aria-label")).toMatch(/Ventas brutas: \$[\d,]+.*Descuentos de promoción: menos \$[\d,]+/);
-    expect(q("[data-testid=ranking-barras]")!.getAttribute("aria-label")).toContain("1.");
-    expect(q("[data-testid=dona] svg")!.getAttribute("aria-label")).toBeTruthy();
+    expect(q("ul[aria-label='Ventas por canal y origen']")!.textContent).toMatch(/\$[\d,]+/);
+    expect(q("ul[aria-label='Forma de pago']")!.textContent).toMatch(/\$[\d,]+/);
+    expect(q("[data-testid=dona]")).toBeNull();
     const detalles = qa("details[data-testid=tabla-datos-grafica]");
     expect(detalles.length).toBe(5);
     for (const d of detalles) {
@@ -67,7 +71,7 @@ describe("<CfoVentas />", () => {
   it("respeta prefers-reduced-motion: las barras animadas llevan motion-safe", async () => {
     await pintar(CfoVentas, crearApiCfo());
     await listo();
-    for (const el of qa("[data-testid=ranking-barra],[data-testid=cascada-barra]")) {
+    for (const el of qa("[data-testid=cascada-barra]")) {
       const animadas = (el.getAttribute("class") ?? "").split(/\s+/).filter((c) => /(^|:)(transition|animate|duration)/.test(c));
       for (const c of animadas) expect(c.startsWith("motion-safe:"), c).toBe(true);
     }
@@ -105,6 +109,7 @@ describe("<CfoVentas />", () => {
     await listo();
     const alerta = q("[data-testid=cascada-descuadre]")!;
     expect(alerta.getAttribute("role")).toBe("alert");
+    expect(boton("De ventas brutas a netas sin IVA").getAttribute("aria-expanded")).toBe("true"); // descuadrada, llega abierta
     expect(alerta.textContent).toContain("$12.50");
   });
 
@@ -117,7 +122,7 @@ describe("<CfoVentas />", () => {
     const sin = { ...base, propinas: { ...base.propinas, tarjetaCentavos: { valor: null, confianza: "sin_dato", fuente: "cfo_ventas_diarias" } } };
     await pintar(CfoVentas, crearApiCfo({ "GET /ventas": { status: 200, cuerpo: sin } }));
     await listo();
-    const tarjeta = qa("[data-testid=ventas-estadisticas] > div")[0]!;
+    const tarjeta = qa("[data-testid=ventas-estadisticas] [data-testid=renglon-cfo]").find((f) => f.textContent!.includes("Propinas"))!;
     expect(tarjeta.textContent).toContain("—");
     expect(tarjeta.textContent).toContain("Sin propinas con tarjeta registradas en el periodo.");
     expect(tarjeta.textContent).not.toContain("$0");
@@ -198,7 +203,7 @@ describe("<CfoSucursales />", () => {
     await pintar(CfoSucursales, crearApiCfo());
     await listo();
     const filas = qa("[data-testid=cfo-tabla-sucursales] tbody tr").map((r) => r.getAttribute("data-fila"));
-    expect(filas).toEqual([...base.tabla.map((s) => s.propertyId), "total"]);
+    expect(filas).toEqual([...base.ranking.map((s) => s.propertyId), "total"]); // en el orden de venta que manda el servidor
     const suma = base.tabla.reduce((s, f) => s + num(celdas(f.propertyId)[1]!), 0);
     expect(num(celdas("total")[1]!)).toBe(suma);
     expect(num(celdas("total")[1]!)).toBe(base.total.pedidos);
@@ -213,21 +218,19 @@ describe("<CfoSucursales />", () => {
     expect(q("[data-testid=leyenda-total]")!.textContent).not.toContain("toda la organización");
   });
 
-  it("ranking con posición, valor y participación; los atípicos se marcan con TEXTO", async () => {
+  it("posición y barra en la celda; los atípicos se marcan con TEXTO", async () => {
     const base = await respuestaBase<SucursalesVista>("/sucursales");
     const o = base.tabla[0]!;
     const conAtipica = { ...base, outliers: [{ propertyId: o.propertyId, nombre: o.nombre, metrica: "netaCentavos", valor: o.netaCentavos, mediana: Math.round(o.netaCentavos / 3), z: 2.4, motivo: "z>=2" }] };
     await pintar(CfoSucursales, crearApiCfo({ "GET /sucursales": { status: 200, cuerpo: conAtipica } }));
     await listo();
-    const filas = qa("[data-testid=ranking-fila]");
-    expect(filas).toHaveLength(base.ranking.length);
-    expect(filas[0]!.textContent).toContain("1");
-    expect(filas[0]!.textContent).toMatch(/\$[\d,]+/);
-    expect(q("[data-testid=ranking-barras]")!.getAttribute("aria-label")).toContain("1.");
+    const primera = base.ranking[0]!;
+    expect(filaDe(primera.propertyId).querySelector("td,th")!.textContent).toBe(`${primera.posicion}${primera.nombre}`);
+    expect(filaDe(primera.propertyId).querySelector(".celda-barra.on")).not.toBeNull();
+    expect(qa(".celda-barra.on")).toHaveLength(1);
     expect(q("[data-testid=cfo-outliers]")!.textContent).toContain("lo normal en tus sucursales es");
-    expect(qa("[data-testid=ranking-outlier]").map((e) => e.textContent)).toEqual(["Fuera de lo normal"]);
+    expect(qa("[data-testid=celda-atipica]").map((e) => e.textContent)).toEqual(["Fuera de lo normal"]);
     expect(filaDe(o.propertyId).textContent).toContain("Fuera de lo normal");
-    expect(qa("details[data-testid=tabla-datos-grafica]")).toHaveLength(1);
   });
 
   it("mini tendencias: una por sucursal con ≥ 2 puntos, con nombre accesible; sin serie dice «—»", async () => {
@@ -244,7 +247,9 @@ describe("<CfoSucursales />", () => {
     await pintar(CfoSucursales, crearApiCfo());
     await listo();
     const total = celdas("total")[1];
-    const caja = q(`input[data-testid="mostrar-${IDS.T3}"]`) as HTMLInputElement;
+    click(q("[data-testid=sucursales-visibles]")!);
+    await esperarHasta(() => document.body.querySelector(`input[data-testid="mostrar-${IDS.T3}"]`) !== null, "casillas abiertas");
+    const caja = document.body.querySelector(`input[data-testid="mostrar-${IDS.T3}"]`) as HTMLInputElement;
     expect(caja.checked).toBe(true);
     click(caja);
     await esperarHasta(() => q(`tr[data-fila="${IDS.T3}"]`) === null, "fila oculta");
