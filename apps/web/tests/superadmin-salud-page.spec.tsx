@@ -129,4 +129,25 @@ describe("SuperAdminSaludPage", () => {
     const urls = fetchMock.mock.calls.map(([u]) => String(u));
     expect(urls.map((u) => u.replace("https://api.test", "")).sort()).toEqual(["/superadmin/salud", "/superadmin/salud/colas", "/superadmin/salud/crons"]);
   });
+
+  it("una tarea que no llegó y otra que falló salen con su hora; el error técnico una sola vez y la alerta no se repite", async () => {
+    const latido = (cronName: string, lastStatus: string, lastError: string | null) => ({ cronName, lastStartedAt: "2026-12-27T17:35:00Z", lastFinishedAt: "2026-12-27T17:35:01Z", lastStatus, lastError, lastDurationMs: 900, consecutiveFailures: lastError ? 2 : 0 });
+    stubFetch({
+      salud: { ...RESUMEN_VACIO, alertas: [{ severidad: "critica", titulo: "Cron con error: /internal/whatsapp/dispatch", detalle: "ETIMEDOUT", href: "/superadmin/salud/crons" }] },
+      crons: {
+        ahora: "2026-12-27T18:04:00Z",
+        crons: [
+          { cronName: "/internal/whatsapp/dispatch", estado: "error", heartbeat: latido("/internal/whatsapp/dispatch", "error", "ETIMEDOUT"), esperadaEn: null, siguienteEn: "2026-12-27T18:05:00Z" },
+          { cronName: "/internal/restaurantes/email-dispatch", estado: "vencido", heartbeat: latido("/internal/restaurantes/email-dispatch", "ok", null), esperadaEn: "2026-12-27T17:50:00Z", siguienteEn: "2026-12-27T18:15:00Z" },
+        ],
+      },
+    });
+    rendered = renderPage();
+    await esperarCarga();
+    const texto = (rendered.container.textContent ?? "").replace(/\s/g, " ");
+    expect(texto).toContain("Falló: 11:35 a.m. (2 seguidas)");
+    expect(texto).toContain("Debía correr: 11:50 a.m.; no llegó");
+    expect(texto.split("ETIMEDOUT")).toHaveLength(2);
+    expect(rendered.container.querySelectorAll('[data-testid="tarea-atraso"]')).toHaveLength(1);
+  });
 });
