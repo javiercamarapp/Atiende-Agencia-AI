@@ -17,10 +17,10 @@ test.describe("restaurantes: autopiloto 2 @recorrido", () => {
 
   test("Campañas: muestra el borrador con costo estimado ANTES de aprobar y aprobar (tras confirmar) hace un POST decidir con 23 mensajes en cola", async ({ page, mock, vigilante }) => {
     await ir(page, "/campanas");
-    await expect(main(page).getByText("Por aprobar", { exact: true })).toBeVisible();
-    await expect(main(page).getByText("$18.40", { exact: true })).toBeVisible();
+    await expect(main(page).getByText("Campaña por aprobar", { exact: true })).toBeVisible();
+    await expect(main(page).getByText("Costo estimado: $18.40", { exact: true })).toBeVisible();
     await mock.limpiarRegistro();
-    await main(page).getByRole("button", { name: /Aprobar la campaña/ }).click();
+    await main(page).getByTestId("tarjeta-decision").getByRole("button", { name: "Aprobar", exact: true }).click();
     await expect(dialogo(page)).toContainText("$18.40");
     // Nada se envia hasta confirmar.
     await afirmarSinDecision(mock);
@@ -28,14 +28,14 @@ test.describe("restaurantes: autopiloto 2 @recorrido", () => {
     const [post] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/marketing/campanas/camp-e2e-1/decidir" });
     expect(cuerpoDe(post)).toEqual({ accion: "aprobar" });
     await expect(main(page).getByText("Aprobada", { exact: true })).toBeVisible();
-    await expect(main(page).getByRole("button", { name: /Aprobar la campaña/ })).toHaveCount(0);
+    await expect(main(page).getByTestId("tarjeta-decision").getByRole("button", { name: "Aprobar", exact: true })).toHaveCount(0);
     vigilante.verificar();
   });
 
   test("Campañas: rechazar hace un POST decidir {rechazar}, tras confirmar, y no deja nada en cola", async ({ page, mock, vigilante }) => {
     await ir(page, "/campanas");
     await mock.limpiarRegistro();
-    await main(page).getByRole("button", { name: /Rechazar la campaña/ }).click();
+    await main(page).getByTestId("tarjeta-decision").getByRole("button", { name: "Rechazar", exact: true }).click();
     await afirmarSinDecision(mock);
     await page.getByRole("alertdialog").getByRole("button", { name: "Rechazar" }).click();
     const [post] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/marketing/campanas/camp-e2e-1/decidir" });
