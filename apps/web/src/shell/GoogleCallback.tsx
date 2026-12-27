@@ -18,7 +18,7 @@ import { Button, Callout, EstadoCargando, useT } from "@atiende/ui";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import type { LoginSession } from "../lib/auth-client.ts";
-import { decideLandingPath, persistSession } from "../lib/auth-client.ts";
+import { decideLandingPath, persistSession, rutaTrasEntrar } from "../lib/auth-client.ts";
 import { SegundoFactorRequerido, lanzarSiPideSegundoFactor } from "../lib/segundo-factor.ts";
 import { SegundoFactorPantalla } from "./SegundoFactorPantalla.tsx";
 import { persistSuperadminSession } from "../superadmin/lib/auth-client.ts";
@@ -90,12 +90,12 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
     // real SIEMPRE aterriza en /superadmin, nunca en el landing normal de esa vertical.
     if (body.isPlatformSuperadmin) {
       persistSuperadminSession(window.localStorage, session);
-      navigate("/superadmin", { replace: true });
+      navigate(rutaTrasEntrar(window.localStorage, "/superadmin"), { replace: true });
       return;
     }
     config.persist(window.localStorage, session);
     // El selector de cuentas y «sin acceso» leen la sesión de aquí.
-    navigate(config.decide(session), { replace: true, state: { session, vertical, email: session.email } });
+    navigate(rutaTrasEntrar(window.localStorage, config.decide(session)), { replace: true, state: { session, vertical, email: session.email } });
   }
 
   if (reto && !error)

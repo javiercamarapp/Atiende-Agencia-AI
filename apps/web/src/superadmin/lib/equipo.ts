@@ -47,11 +47,9 @@ export interface RespuestaEquipo {
   readonly sucursales: readonly EquipoSucursal[];
 }
 
-/** Resultado de crear/reenviar: el enlace de activacion se muestra UNA sola vez. */
+/** Resultado de crear/reenviar. El enlace viaja solo en el correo; `correoEncolado` dice si pudo salir. */
 export interface ResultadoInvitacion {
   readonly invitacion: { readonly id: string; readonly correo: string; readonly verticalRole: string; readonly venceEn: string };
-  readonly inviteToken: string;
-  readonly acceptUrl: string;
   readonly correoEncolado: boolean;
 }
 

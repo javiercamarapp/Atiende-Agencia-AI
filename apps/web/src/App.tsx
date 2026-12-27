@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom
 import { Suspense, useCallback } from "react";
 import type { ComponentProps, ComponentType, LazyExoticComponent, ReactElement, ReactNode } from "react";
 import { REDIRECCIONES_SUPERADMIN } from "./superadmin/rutas.ts";
+import { rutaTrasEntrar } from "./lib/auth-client.ts";
 import { cargaPerezosa, ErrorBoundaryRaiz } from "./lib/carga-perezosa.tsx";
 import { EstadoCargando, Toaster, VerticalNoEncontrado } from "@atiende/ui/arranque";
 
@@ -139,7 +140,7 @@ function RestaurantesLoginRoute() {
       // Ver comentario de cabecera de apps/web/src/shell/SinOrganizacion.tsx y
       // SeleccionarOrganizacion.tsx: ninguna de las dos páginas genéricas puede
       // adivinar por sí sola de qué vertical es la sesión recién persistida.
-      onLoggedIn={(session, landingPath) => navigate(landingPath, { state: { session, vertical: "restaurantes", email: session.email } })}
+      onLoggedIn={(session, landingPath) => navigate(rutaTrasEntrar(window.localStorage, landingPath), { state: { session, vertical: "restaurantes", email: session.email } })}
     />
   );
 }
@@ -147,7 +148,7 @@ function RestaurantesLoginRoute() {
 /** Acceso del repartidor con celular + codigo de WhatsApp (docs/LOGIN-CHOFER-WHATSAPP.md). Mismo destino que el login por correo. */
 function AccesoRepartidorRoute() {
   const navigate = useNavigate();
-  return <AccesoRepartidorPage apiBaseUrl={API_BASE_URL} onLoggedIn={(session, landingPath) => navigate(landingPath, { state: { session, vertical: "restaurantes", email: session.email } })} />;
+  return <AccesoRepartidorPage apiBaseUrl={API_BASE_URL} onLoggedIn={(session, landingPath) => navigate(rutaTrasEntrar(window.localStorage, landingPath), { state: { session, vertical: "restaurantes", email: session.email } })} />;
 }
 
 const RestaurantesDashboardRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesDashboardPage {...ctx} />);

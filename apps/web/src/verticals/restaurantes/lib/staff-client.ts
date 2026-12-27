@@ -43,17 +43,15 @@ export interface StaffInvite {
   readonly verticalRole: StaffVerticalRole;
   readonly propertyIds: readonly string[] | null;
   readonly status: string;
+  /** Quien mira puede reenviarla o revocarla (su rango alcanza el de la invitación). */
+  readonly puedeGestionar?: boolean;
   readonly expiresAt: string;
   readonly createdAt: string;
 }
 
-/** Solo la respuesta de CREAR trae `inviteToken` -- el servidor nunca lo vuelve a
- * exponer después (ver el comentario de `admin-staff.ts::app.post(collectionPath)`:
- * "se devuelve UNA sola vez... solo el hash persiste"). Quien invita copia/pega este
- * token en el mensaje que le mande al invitado (WhatsApp, correo manual, etc. -- sin
- * proveedor SMTP configurado en esta fase, mismo criterio "honesto" documentado ahí). */
-export interface CreatedStaffInvite extends StaffInvite {
-  readonly inviteToken: string;
+/** Respuesta de crear o reenviar. El enlace viaja solo en el correo a la persona invitada; `correoEncolado` dice si ese correo pudo salir. */
+export interface SentStaffInvite extends StaffInvite {
+  readonly correoEncolado: boolean;
 }
 
 export async function fetchStaffInvites(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<readonly StaffInvite[]> {
@@ -67,8 +65,13 @@ export async function createStaffInvite(
   token: string,
   propertyId: string,
   input: { readonly email: string; readonly verticalRole: StaffVerticalRole },
-): Promise<CreatedStaffInvite> {
-  return sendJson<CreatedStaffInvite>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/staff/invitaciones`, token, "POST", input);
+): Promise<SentStaffInvite> {
+  return sendJson<SentStaffInvite>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/staff/invitaciones`, token, "POST", input);
+}
+
+/** Manda un enlace nuevo; el del correo anterior deja de servir. */
+export async function resendStaffInvite(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, inviteId: string): Promise<SentStaffInvite> {
+  return sendJson<SentStaffInvite>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/staff/invitaciones/${inviteId}/reenviar`, token, "POST", {});
 }
 
 /** Idempotente en el servidor solo para el PRIMER llamado -- una invitación ya

@@ -1,11 +1,11 @@
 // Seccion "Equipo" de la ficha de una organizacion (alta del equipo inicial por superadmin, SA-L-26 minimo, go-live G-07).
 // Backend real: GET/POST /superadmin/organizaciones/:id/invitaciones, POST .../:inviteId/reenviar y DELETE .../:inviteId (migracion 0053; las
 // mutaciones piden motivo >= 20 y step-up MFA). Cancelar y Escape NUNCA llaman al servidor. El correo llega enmascarado; el enlace de
-// activacion se muestra UNA sola vez, justo despues de crear o reenviar. Estados: cargando, error con reintento, "no disponible aun" (base sin la
+// activacion viaja solo en el correo a la persona: aqui se dice si pudo salir. Estados: cargando, error con reintento, "no disponible aun" (base sin la
 // migracion) y vacio con la accion de invitar al primer dueno.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Copy, MailPlus, RefreshCw, ShieldOff, Trash2, Users } from "lucide-react";
+import { MailPlus, RefreshCw, ShieldOff, Trash2, Users } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, StatusBadge, Textarea, notify, traductorActivo, useT } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
@@ -55,7 +55,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
   const [reenviando, setReenviando] = useState<EquipoInvitacion | null>(null);
   const [revocando, setRevocando] = useState<EquipoInvitacion | null>(null);
   const [quitando, setQuitando] = useState<EquipoMiembro | null>(null);
-  const [enlace, setEnlace] = useState<ResultadoInvitacion | null>(null);
+  const [enviada, setEnviada] = useState<ResultadoInvitacion | null>(null);
 
   const cargar = useCallback(async () => {
     setCarga({ estado: "cargando" });
@@ -91,7 +91,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
       notify.error(r.mensaje);
       throw new Error(r.mensaje);
     }
-    setEnlace(r.cuerpo as ResultadoInvitacion);
+    setEnviada(r.cuerpo as ResultadoInvitacion);
     notify.success(t("superadmin.equipo.reenviada"));
     setReenviando(null);
     void cargar();
@@ -126,15 +126,6 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
     void cargar();
   };
 
-  const copiar = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      notify.success(t("superadmin.equipo.copiado"));
-    } catch {
-      notify.error(t("superadmin.equipo.noCopiado"));
-    }
-  };
-
   return (
     <Card className="min-w-0" data-seccion="equipo">
       <CardHeader className="flex-row items-center justify-between gap-3">
@@ -158,19 +149,12 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
           </Callout>
         )}
 
-        {enlace && (
-          <Callout tone="info" role="status" data-testid="enlace-activacion">
-            <p className="font-medium">{t("superadmin.equipo.enlacePara", { correo: enlace.invitacion.correo })}</p>
-            <p className="text-xs text-muted-foreground">
-              {t("superadmin.equipo.unaVez")} {t(enlace.correoEncolado ? "superadmin.equipo.correoEncolado" : "superadmin.equipo.correoNoEncolado")}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 sm:flex-nowrap">
-              <Input readOnly aria-label={t("superadmin.equipo.enlace")} value={enlace.acceptUrl} onFocus={(e) => e.currentTarget.select()} />
-              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => void copiar(enlace.acceptUrl)}>
-                <Copy className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                {t("superadmin.equipo.copiar")}
-              </Button>
-              <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setEnlace(null)}>
+        {enviada && (
+          <Callout tone={enviada.correoEncolado ? "info" : "warning"} role="status" data-testid="invitacion-enviada">
+            <p className="font-medium">{t("superadmin.equipo.invitacionPara", { correo: enviada.invitacion.correo })}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">{t(enviada.correoEncolado ? "superadmin.equipo.correoEncolado" : "superadmin.equipo.correoNoEncolado")}</p>
+              <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setEnviada(null)}>
                 {t("superadmin.equipo.listo")}
               </Button>
             </div>
@@ -255,7 +239,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
           vertical={datos.vertical}
           hayOwner={hayOwner}
           onCreada={(r) => {
-            setEnlace(r);
+            setEnviada(r);
             setInvitando(false);
             notify.success(t("superadmin.equipo.creada"));
             void cargar();

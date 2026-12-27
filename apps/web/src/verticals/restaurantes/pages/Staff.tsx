@@ -3,9 +3,8 @@
 // producto"): admin-staff.ts ya exponía POST/GET/DELETE .../admin/staff/invitaciones
 // desde Fase 10, y GET .../admin/staff/repartidores desde Fase 12 (ver el comentario
 // de cabecera de ese archivo), pero ningún panel los llamaba todavía. Esta página
-// cierra ese hueco: crear una invitación, ver las pendientes (con su token para
-// copiar/pegar — sin proveedor SMTP configurado, ver comentario de
-// `admin-staff.ts::app.post(collectionPath)`), revocar una pendiente, y ver a los
+// cierra ese hueco: crear una invitación, ver las pendientes y reenviarlas (el enlace
+// viaja solo en el correo a la persona, nunca vuelve a quien invita), revocar una pendiente, y ver a los
 // repartidores YA aceptados (reusa `fetchRepartidores`, Fase 12 — no se duplica ese
 // listado). Gateada por `STAFF_INVITE_ROLES` (owner/admin) del lado del CLIENTE
 // (cosmético, ver `RestaurantesShellContext.role`) — el servidor (admin-staff.ts) es
@@ -20,7 +19,7 @@ import { useEffect, useState } from "react";
 import { notify, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
-import { Copy, Smartphone, UserPlus, UserRoundCog } from "lucide-react";
+import { Smartphone, UserPlus, UserRoundCog } from "lucide-react";
 import {
   createStaffInvite,
   fetchOrgMembers,
@@ -28,11 +27,12 @@ import {
   fetchStaffInvites,
   guardarPerfilOperativo,
   removeStaffMember,
+  resendStaffInvite,
   revokeStaffInvite,
   updateStaffRole,
 } from "../lib/staff-client.ts";
 import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
-import type { CreatedStaffInvite, OrgMember, PerfilOperativo, RepartidorMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
+import type { SentStaffInvite, OrgMember, PerfilOperativo, RepartidorMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
 import { PerfilRepartidorDialogo } from "../components/PerfilRepartidorDialogo.tsx";
 import { TelefonoAccesoDialogo } from "../components/TelefonoAccesoDialogo.tsx";
 import { fetchTelefonosAcceso } from "../lib/login-telefono-client.ts";
@@ -60,9 +60,6 @@ const INVITE_STATUS_TONE: Readonly<Record<string, StatusTone>> = {
   revoked: "danger",
   expired: "neutral",
 };
-
-/** La pantalla de aceptar invitacion lee el codigo del enlace: quien lo recibe solo pone su nombre y su contraseña. */
-const enlaceInvitacion = (inviteToken: string): string => `${window.location.origin}/aceptar-invitacion?token=${encodeURIComponent(inviteToken)}`;
 
 function statusLabel(status: string): string {
   if (status === "pending" || status === "accepted" || status === "revoked" || status === "expired") return ESTADO_INVITACION[status];
@@ -95,7 +92,8 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
   const [dialogoInvitar, setDialogoInvitar] = useState(false);
   const [errorInvitar, setErrorInvitar] = useState<string | null>(null);
   const [errorCorreo, setErrorCorreo] = useState<string | null>(null);
-  const [lastCreated, setLastCreated] = useState<CreatedStaffInvite | null>(null);
+  const [lastSent, setLastSent] = useState<{ readonly invite: SentStaffInvite; readonly reenvio: boolean } | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   // R-15: perfil operativo del repartidor (solo owner/admin; FormDialog con su propia carga y guardado).
   const [perfilDe, setPerfilDe] = useState<RepartidorMember | null>(null);
@@ -204,12 +202,15 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     }
   }
 
-  async function copiarEnlace(inviteToken: string) {
+  async function handleResend(invite: StaffInvite) {
+    setResendingId(invite.id);
     try {
-      await navigator.clipboard.writeText(enlaceInvitacion(inviteToken));
-      notify.success(t("restaurantes.staff.enlaceCopiado"));
-    } catch {
-      notify.error(t("restaurantes.staff.enlaceNoCopiado"));
+      setLastSent({ invite: await resendStaffInvite(fetch, apiBaseUrl, token, propertyId, invite.id), reenvio: true });
+      await load();
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : t("restaurantes.staff.errorReenviar"));
+    } finally {
+      setResendingId(null);
     }
   }
 
@@ -230,10 +231,10 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     setCreating(true);
     setErrorInvitar(null);
     setError(null);
-    setLastCreated(null);
+    setLastSent(null);
     try {
       const created = await createStaffInvite(fetch, apiBaseUrl, token, propertyId, { email: email.trim().toLowerCase(), verticalRole });
-      setLastCreated(created);
+      setLastSent({ invite: created, reenvio: false });
       setEmail("");
       setDialogoInvitar(false);
       await load();
@@ -257,7 +258,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     setError(null);
     try {
       await revokeStaffInvite(fetch, apiBaseUrl, token, propertyId, inviteId);
-      if (lastCreated?.id === inviteId) setLastCreated(null);
+      if (lastSent?.invite.id === inviteId) setLastSent(null);
       await load();
     } catch (err) {
       notify.error(err instanceof Error ? err.message : t("restaurantes.staff.errorRevocar"));
@@ -287,13 +288,12 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
       )}
 
 
-      {canManage && lastCreated && (
-        <Callout tone="success" titulo={t("restaurantes.staff.invitacionCreada", { correo: lastCreated.email, rol: ROLE_LABELS[lastCreated.verticalRole] })}>
-          <p className="m-0 mb-1.5 text-xs text-muted-foreground">{t("restaurantes.staff.compartirEnlace")}</p>
-          <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 text-xs text-foreground">{enlaceInvitacion(lastCreated.inviteToken)}</code>
-          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => void copiarEnlace(lastCreated.inviteToken)} iconLeft={<Copy aria-hidden="true" />}>
-            {t("restaurantes.staff.copiarEnlace")}
-          </Button>
+      {canManage && lastSent && (
+        <Callout
+          tone={lastSent.invite.correoEncolado ? "success" : "warning"}
+          titulo={t(!lastSent.invite.correoEncolado ? "restaurantes.staff.correoNoEnviadoTitulo" : lastSent.reenvio ? "restaurantes.staff.invitacionReenviada" : "restaurantes.staff.invitacionCreada", { correo: lastSent.invite.email, rol: ROLE_LABELS[lastSent.invite.verticalRole] })}
+        >
+          {t(lastSent.invite.correoEncolado ? "restaurantes.staff.correoEnviado" : "restaurantes.staff.correoNoEnviado")}
         </Callout>
       )}
 
@@ -388,15 +388,16 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
                         <span>{t("restaurantes.staff.expira", { fecha: fechaCortaHoraEsMx(inv.expiresAt) })}</span>
                       </div>
                     </div>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => void handleRevoke(inv)}
-                      loading={revokingId === inv.id}
-                    >
-                      {t("restaurantes.staff.revocar")}
-                    </Button>
+                    {inv.puedeGestionar !== false && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" variant="outline" size="sm" aria-label={t("restaurantes.staff.reenviarA", { correo: inv.email })} onClick={() => void handleResend(inv)} loading={resendingId === inv.id}>
+                          {t("restaurantes.staff.reenviar")}
+                        </Button>
+                        <Button type="button" variant="danger" size="sm" onClick={() => void handleRevoke(inv)} loading={revokingId === inv.id}>
+                          {t("restaurantes.staff.revocar")}
+                        </Button>
+                      </div>
+                    )}
                   </div>
               ))}
             </div>
