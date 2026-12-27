@@ -147,6 +147,7 @@ export const restaurantesPedidosEn: Traduccion<typeof restaurantesPedidos> = {
   "restaurantes.pedidos.mapa.rep.consultando": "{repartidor} · checking their location",
   "restaurantes.pedidos.mapa.rep.error": "{repartidor} · couldn't check their location",
   "restaurantes.pedidos.mapa.aunNoSale": "Not out for delivery yet",
+  "restaurantes.pedidos.mapa.antes": { one: "One more delivery ({count}) comes first.", other: "{count} more deliveries come first." },
   "restaurantes.pedidos.mapa.aria": "Delivery map",
   "restaurantes.pedidos.detalle.envio": "Delivery ({km} km, included in the total)",
   "restaurantes.pedidos.detalle.envioLluvia": "Delivery ({km} km, with rain, included in the total)",

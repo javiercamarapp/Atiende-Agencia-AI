@@ -147,6 +147,7 @@ export const restaurantesPedidos = {
   "restaurantes.pedidos.mapa.rep.consultando": "{repartidor} · consultando su ubicación",
   "restaurantes.pedidos.mapa.rep.error": "{repartidor} · no se pudo consultar su ubicación",
   "restaurantes.pedidos.mapa.aunNoSale": "Aún no sale a reparto",
+  "restaurantes.pedidos.mapa.antes": { one: "Antes hace {count} entrega más.", other: "Antes hace {count} entregas más." },
   "restaurantes.pedidos.mapa.aria": "Mapa de la entrega",
   "restaurantes.pedidos.detalle.envio": "Envío ({km} km, incluido en el total)",
   "restaurantes.pedidos.detalle.envioLluvia": "Envío ({km} km, con lluvia, incluido en el total)",

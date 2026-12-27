@@ -8,12 +8,15 @@ import { Bike, MapPinOff, Package, Radar, User } from "lucide-react";
 import { EstadoError, EstadoVacio, RegionCargando, cn, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import type { EntradaLeyenda, LineaMapa, PuntoMapa } from "@atiende/ui/mapa";
+import { useRutas } from "@atiende/ui/mapa-rutas";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import type { OrderSummary } from "../../lib/orders-client.ts";
 import { etiquetaEstado, textoAntiguedad } from "../../lib/en-vivo-presentacion.ts";
-import { fetchEnVivo, fetchLineaDeTiempo, type EnVivo, type LineaDeTiempo, type RepartidorVivo } from "../../mapas-client.ts";
-import { useLecturaViva, type EstadoLectura } from "../envivo/useLecturaViva.ts";
+import { avanceDePedido, avisoGps, entregasAntes, envejecer } from "../../lib/reparto-vivo.ts";
+import { ResumenEntrega } from "../envivo/TarjetaRepartidor.tsx";
+import { fetchEnVivo, fetchLineaDeTiempo, type Coordenada, type EnVivo, type LineaDeTiempo, type RepartidorVivo } from "../../mapas-client.ts";
+import { useLecturaViva, useSegundosDesde, type EstadoLectura } from "../envivo/useLecturaViva.ts";
 
 const MapaBase = lazy(() => import("@atiende/ui/mapa").then((m) => ({ default: m.MapaBase })));
 
@@ -42,12 +45,14 @@ export interface TextosEntrega {
 /**
  * Puntos y recorrido del mapa (puro: con test). Solo coordenadas que vienen del servidor: sucursal (origen), cliente (destino; el centro
  * de colonia va marcado aproximado) y, en camino, el repartidor con su ultima ubicacion (atenuada si ya no es reciente). El recorrido
- * va del repartidor (si hay ubicacion) o de la sucursal al destino; sin destino no hay recorrido.
+ * va del repartidor (si hay ubicacion, pasando por sus entregas anteriores) o de la sucursal al destino; sin destino no hay recorrido.
  */
 export function geometriaEntrega(
   linea: Pick<LineaDeTiempo, "estado" | "origen" | "destino">,
   repartidor: RepartidorVivo | null,
   textos: TextosEntrega,
+  /** Entregas que el repartidor hace antes de esta: la ruta pasa por ellas. */
+  antes: readonly Coordenada[] = [],
 ): { readonly puntos: PuntoMapa[]; readonly lineas: LineaMapa[] } {
   const puntos: PuntoMapa[] = [];
   const lineas: LineaMapa[] = [];
@@ -59,10 +64,13 @@ export function geometriaEntrega(
   }
   const u = linea.estado === "en_camino" && repartidor && repartidor.estadoUbicacion !== "sin_ubicacion" ? repartidor.ubicacion : null;
   if (u) {
-    puntos.push({ id: "repartidor", tipo: "repartidor", lat: u.lat, lng: u.lng, titulo: textos.repartidor, desactualizado: repartidor?.estadoUbicacion !== "reciente" });
+    puntos.push({ id: "repartidor", tipo: "repartidor", lat: u.lat, lng: u.lng, titulo: textos.repartidor, desactualizado: repartidor!.estadoUbicacion !== "reciente", pedidos: antes.length + 1, ...avisoGps(repartidor!) });
   }
   const desde = u ?? origen;
-  if (destino && desde) lineas.push({ id: "entrega", desde: { lat: desde.lat, lng: desde.lng }, hasta: { lat: destino.lat, lng: destino.lng } });
+  if (destino && desde) {
+    const via = u ? antes.map((c) => ({ lat: c.lat, lng: c.lng })) : [];
+    lineas.push({ id: "entrega", desde: { lat: desde.lat, lng: desde.lng }, hasta: { lat: destino.lat, lng: destino.lng }, ...(via.length > 0 ? { via } : {}), ...(u ? { sigueA: "repartidor", desdeMs: avisoGps(repartidor!).atMs } : {}) });
+  }
   return { puntos, lineas };
 }
 
@@ -150,29 +158,21 @@ function Vista({
   readonly nombreRepartidor: string;
 }) {
   const t = useT(restaurantesComun, restaurantesPedidos);
-  const repartidor = posicion?.fase === "ok" && repartidorUserId ? repartidorDelPedido(posicion.datos, order.id, repartidorUserId) : null;
+  const recibidoAt = posicion?.fase === "ok" ? posicion.recibidoAt : null;
+  const pasados = useSegundosDesde(recibidoAt, SONDEO_POSICION_MS) ?? 0;
+  const vivo = posicion?.fase === "ok" ? posicion.datos : null;
+  const aHoy = useMemo(() => (vivo ? envejecer(vivo, pasados < SONDEO_POSICION_MS / 1000 ? 0 : pasados) : null), [vivo, pasados]);
+  const repartidor = aHoy && repartidorUserId ? repartidorDelPedido(aHoy, order.id, repartidorUserId) : null;
+  const antes = aHoy && repartidorUserId ? entregasAntes(aHoy, repartidorUserId, order.id).length : 0;
   const textos: TextosEntrega = useMemo(
     () => ({ sucursal: order.branch || t("restaurantes.pedidos.mapa.ley.sucursal"), cliente: order.customerName, repartidor: nombreRepartidor, aproximado: t("restaurantes.pedidos.mapa.aproximado") }),
     [order.branch, order.customerName, nombreRepartidor, t],
   );
-  const { puntos, lineas } = useMemo(() => geometriaEntrega(linea, repartidor, textos), [linea, repartidor, textos]);
-  const leyenda: EntradaLeyenda[] = useMemo(
-    () => [
-      { id: "sucursal", texto: t("restaurantes.pedidos.mapa.ley.sucursal"), token: "--marino" },
-      { id: "cliente", texto: t("restaurantes.pedidos.mapa.ley.cliente"), token: "--chart-3" },
-      { id: "repartidor", texto: t("restaurantes.pedidos.mapa.ley.repartidor"), token: "--primary-ink" },
-      { id: "aprox", texto: t("restaurantes.pedidos.mapa.ley.aproximado"), token: "--warning-ink", forma: "anillo" },
-    ],
-    [t],
-  );
-  const centro = linea.origen ?? linea.destino;
 
   return (
     <>
       {linea.destino ? (
-        <Suspense fallback={<RegionCargando etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" />}>
-          <MapaBase etiqueta={t("restaurantes.pedidos.mapa.aria")} alto="m" puntos={puntos} lineas={lineas} leyenda={leyenda} centro={centro ? { lat: centro.lat, lng: centro.lng } : null} />
-        </Suspense>
+        <MapaDeEntrega linea={linea} orderId={order.id} vivo={aHoy} repartidor={repartidor} textos={textos} ahora={(recibidoAt ?? 0) + pasados * 1000} />
       ) : (
         <EstadoVacio variante="centrado" compacto icon={MapPinOff} titulo={t("restaurantes.pedidos.mapa.sinDestino.titulo")} mensaje={t("restaurantes.pedidos.mapa.sinDestino.mensaje")} />
       )}
@@ -185,6 +185,7 @@ function Vista({
           {linea.estado === "en_camino" ? <Bike className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> : <Package className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           {linea.estado === "en_camino" ? textoRepartidor(t, nombreRepartidor, posicion, repartidor) : ANTES_DE_SALIR.has(linea.estado) ? t("restaurantes.pedidos.mapa.aunNoSale") : etiquetaEstado(linea.estado)}
         </p>
+        {antes > 0 ? <p className="text-xs leading-snug text-muted-foreground">{t("restaurantes.pedidos.mapa.antes", { count: antes })}</p> : null}
         {linea.destino?.fuente === "zona_centroide" ? <p className="text-xs leading-snug text-muted-foreground">{t("restaurantes.pedidos.mapa.aproximado")}</p> : null}
         {linea.destino && !linea.origen ? (
           <p className="text-xs leading-snug text-muted-foreground">
@@ -192,6 +193,35 @@ function Vista({
           </p>
         ) : null}
       </div>
+    </>
+  );
+}
+
+/** Mapa de una entrega con su distancia y su hora de llegada. Lo usan esta tarjeta y la hoja «Recorrido» de En vivo. */
+export function MapaDeEntrega({ linea, orderId, vivo, repartidor, textos, ahora }: { readonly linea: LineaDeTiempo; readonly orderId: string; readonly vivo: EnVivo | null; readonly repartidor: RepartidorVivo | null; readonly textos: TextosEntrega; readonly ahora: number }) {
+  const t = useT(restaurantesComun, restaurantesPedidos);
+  const antes = useMemo(() => (vivo && repartidor ? entregasAntes(vivo, repartidor.userId, orderId) : []), [vivo, repartidor, orderId]);
+  const { puntos, lineas } = useMemo(() => geometriaEntrega(linea, repartidor, textos, antes.flatMap((p) => (p.destino ? [p.destino] : []))), [linea, repartidor, textos, antes]);
+  const rutas = useRutas(lineas);
+  const avance = linea.estado === "en_camino" && repartidor ? avanceDePedido(repartidor, linea, rutas.get("entrega"), antes.length, ahora) : null;
+  const leyenda: EntradaLeyenda[] = useMemo(
+    () => [
+      { id: "sucursal", texto: t("restaurantes.pedidos.mapa.ley.sucursal"), token: "--marino" },
+      { id: "cliente", texto: t("restaurantes.pedidos.mapa.ley.cliente"), token: "--chart-3" },
+      { id: "repartidor", texto: t("restaurantes.pedidos.mapa.ley.repartidor"), token: "--primary-ink" },
+      { id: "aprox", texto: t("restaurantes.pedidos.mapa.ley.aproximado"), token: "--warning-ink", forma: "anillo" },
+    ],
+    [t],
+  );
+  const centro = linea.origen ?? linea.destino;
+  return (
+    <>
+      <Suspense fallback={<RegionCargando etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" />}>
+        <MapaBase etiqueta={t("restaurantes.pedidos.mapa.aria")} alto="m" puntos={puntos} lineas={lineas} rutas={rutas} leyenda={leyenda} centro={centro ? { lat: centro.lat, lng: centro.lng } : null} />
+      </Suspense>
+      {avance && (avance.metros !== null || avance.llegada) ? (
+        <p className="m-0 text-sm font-semibold text-foreground" data-testid="mapa-entrega-avance"><ResumenEntrega entrega={avance} ahora={ahora} conPor /></p>
+      ) : null}
     </>
   );
 }

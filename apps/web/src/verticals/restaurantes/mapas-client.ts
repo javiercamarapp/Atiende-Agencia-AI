@@ -52,7 +52,7 @@ export interface RepartidorVivo {
   readonly nombre: string | null;
   readonly pedidosAbiertos: number;
   readonly estadoUbicacion: "reciente" | "desactualizada" | "sin_ubicacion";
-  readonly ubicacion: (Coordenada & { readonly precisionM: number | null; readonly orderId: string | null; readonly recordedAt: string; readonly antiguedadS: number }) | null;
+  readonly ubicacion: (Coordenada & { readonly precisionM: number | null; /** Los manda el teléfono si los sabe. */ readonly rumbo?: number | null; readonly velocidadMps?: number | null; readonly orderId: string | null; readonly recordedAt: string; readonly antiguedadS: number }) | null;
 }
 
 export type EstadoPedidoVivo = "pending" | "por_aprobar" | "preparando" | "listo_para_recoger" | "en_camino" | "problema";
