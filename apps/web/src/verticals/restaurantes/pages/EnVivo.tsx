@@ -167,7 +167,8 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
           </div>
         }
       />
-      <BarraEnVivoRestaurantes apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} alcance={alcance} filtro={filtro === "todos" ? null : filtro} onFiltro={(f) => cambiar("filtro", f === filtro ? "todos" : f)} />
+      {/* Si el mapa no cargó, su aviso con «Reintentar» basta: la barra diría lo mismo encima. */}
+      {vivo.estado.fase === "error" ? null : <BarraEnVivoRestaurantes apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} alcance={alcance} filtro={filtro === "todos" ? null : filtro} onFiltro={(f) => cambiar("filtro", f === filtro ? "todos" : f)} />}
 
       {alcance === "cuenta" ? (
         <p role="status" className="m-0 text-xs text-muted-foreground">
