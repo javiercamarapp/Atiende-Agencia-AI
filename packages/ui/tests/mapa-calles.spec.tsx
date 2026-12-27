@@ -1,7 +1,7 @@
 // Recorridos por calle del mapa (portados de Skipper): la red respeta el sentido de circulacion, el trazado nunca falla (sin teselas
 // cae a la recta marcada `porCalle: false`) y las lineas del mapa distinguen tramo por calle de tramo recto.
 import { describe, expect, it } from "vitest";
-import { Red, trazarRuta, metrosEntre, type LngLat, type Segmento } from "../src/components/mapa/calles";
+import { Red, cuantasTeselas, teselasDeCaja, trazarRuta, metrosEntre, type LngLat, type Segmento } from "../src/components/mapa/calles";
 import { claveLinea, geoLineas } from "../src/components/mapa/MapaBase";
 
 // Cuadricula de 3x3 calles de ~110 m en el centro de Merida.
@@ -71,5 +71,22 @@ describe("geoLineas", () => {
     const g = geoLineas([linea], new Map([[claveLinea(linea), trazo]]));
     expect(g.features.map((f) => f.properties.calle)).toEqual([true, false]);
     expect(g.features[0]!.geometry.coordinates).toHaveLength(3);
+  });
+});
+
+describe("destinos lejanos", () => {
+  it("cuantasTeselas cuenta lo mismo que la lista y no la arma para una caja enorme o invalida", () => {
+    const caja: [number, number, number, number] = [-89.7, 20.9, -89.55, 21.05];
+    expect(cuantasTeselas(caja, 14)).toBe(teselasDeCaja(caja, 14).length);
+    expect(cuantasTeselas([-179, -84, 179, 84], 14)).toBeGreaterThan(100_000_000);
+    expect(cuantasTeselas([0, 0, Number.NaN, 1], 14)).toBe(Infinity);
+  });
+  it("una ruta al otro lado del mundo cae a la recta sin bajar teselas", async () => {
+    let bajadas = 0;
+    const t = performance.now();
+    const r = await trazarRuta([O, [139.7, 35.6]], { bajar: async () => ((bajadas += 1), null as never), bajarJson: async () => ((bajadas += 1), {}) });
+    expect(r.porCalle).toBe(false);
+    expect(bajadas).toBe(0);
+    expect(performance.now() - t).toBeLessThan(500);
   });
 });
