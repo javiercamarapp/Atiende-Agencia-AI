@@ -3,18 +3,16 @@
 // Una comparacion sin dato del otro lado se pinta «—» (nunca 0). La importacion pasa por una vista previa que muestra la organizacion y la
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
 import { useCallback, useEffect, useId, useState } from "react";
-import { ChevronDown, Lock, Receipt, TriangleAlert, Upload } from "lucide-react";
+import { ChevronDown, Lock, Receipt, Upload } from "lucide-react";
 import {
   Button,
   CifraKpi,
+  CifraTexto,
   DataTable,
   EstadoCargando,
   EstadoError,
   EstadoVacio,
-  FilaKpi,
   FormDialog,
-  FormField,
-  Input,
   Label,
   PageContainer,
   PageHeader,
@@ -25,6 +23,10 @@ import {
   notify,
   useT,
 } from "@atiende/ui";
+import { BarraPartes, partesCuadran, type ParteBarra } from "@atiende/ui/plan/BarraPartes";
+import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
+import { CuadreDia, type FilaCuadre } from "@atiende/ui/plan/CuadreDia";
+import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesCobros } from "@atiende/ui/i18n/restaurantes/cobros";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
@@ -62,11 +64,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
   const f = fetchImpl ?? fetch;
   const puedeVer = puedeEn(role, "cfo.ver");
   const puedeImportar = puedeEn(role, "cfo.importar_sr");
-  const [alcance, setAlcance] = useState<"sucursal" | "cuenta">("sucursal");
-  const [hasta, setHasta] = useState(hoyIso);
-  const [desde, setDesde] = useState(() => haceDias(hoyIso(), 6));
-  // Los tres filtros se aplican juntos con «Consultar».
-  const [consulta, setConsulta] = useState<{ readonly desde: string; readonly hasta: string; readonly alcance: "sucursal" | "cuenta" }>({ desde, hasta, alcance: "sucursal" });
+  const [consulta, setConsulta] = useState<{ readonly desde: string; readonly hasta: string; readonly alcance: "sucursal" | "cuenta" }>(() => ({ desde: haceDias(hoyIso(), 6), hasta: hoyIso(), alcance: "sucursal" }));
   const [datos, setDatos] = useState<Carga<CobrosVista>>({ estado: "cargando" });
   const [lotes, setLotes] = useState<readonly LoteLiquidacion[]>([]);
   const [version, setVersion] = useState(0);
@@ -110,25 +108,24 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
         <EstadoVacio icon={Lock} titulo={t("restaurantes.cobros.sinAcceso")} mensaje={t("restaurantes.cobros.soloGestion")} />
       ) : (
         <>
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setConsulta({ desde, hasta, alcance });
-            }}
-          >
-            <FormField label={t("restaurantes.cobros.desde")}>{(p) => <Input {...p} type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />}</FormField>
-            <FormField label={t("restaurantes.cobros.hasta")}>{(p) => <Input {...p} type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} />}</FormField>
-            <FormField label={t("restaurantes.cobros.alcance")}>
-              <Selector id="cobros-alcance" value={alcance} onChange={(e) => setAlcance(e.target.value === "cuenta" ? "cuenta" : "sucursal")}>
-                <option value="sucursal">{t("restaurantes.cobros.alcance.sucursal")}</option>
-                <option value="cuenta">{t("restaurantes.cobros.alcance.cuenta")}</option>
-              </Selector>
-            </FormField>
-            <Button type="submit" variant="outline">
-              {t("restaurantes.cobros.consultar")}
-            </Button>
-          </form>
+          <div className="flex flex-wrap items-center gap-2" data-testid="cobros-filtros">
+            <CampoFecha
+              rango
+              etiqueta={t("restaurantes.cobros.fechas")}
+              valor={{ desde: consulta.desde, hasta: consulta.hasta }}
+              max={hoyIso()}
+              alCambiar={({ desde, hasta }) => setConsulta((c) => ({ ...c, desde, hasta }))}
+              className="h-11 w-auto sm:h-9"
+              data-testid="cobros-fechas"
+            />
+            <Label htmlFor="cobros-alcance" className="sr-only">
+              {t("restaurantes.cobros.alcance")}
+            </Label>
+            <Selector id="cobros-alcance" value={consulta.alcance} wrapperClassName="w-auto min-w-44" onChange={(e) => setConsulta((c) => ({ ...c, alcance: e.target.value === "cuenta" ? "cuenta" : "sucursal" }))}>
+              <option value="sucursal">{t("restaurantes.cobros.alcance.sucursal")}</option>
+              <option value="cuenta">{t("restaurantes.cobros.alcance.cuenta")}</option>
+            </Selector>
+          </div>
 
           {datos.estado === "cargando" ? (
             <EstadoCargando etiqueta={t("restaurantes.cobros.titulo")} />
@@ -171,71 +168,95 @@ export function resumenCuadre(dias: readonly Pick<DiaCobros, "diferenciaCierreCe
   };
 }
 
-/** Contra el cierre: «Cuadra» solo con 0; sin cierre se dice. */
-function ContraCierre({ d }: { readonly d: DiaCobros }) {
+/** «$1,385.00 de más» o «de menos»: lo que el otro registro tiene frente a lo cobrado (la diferencia del servidor es cobrado menos el otro). */
+function useSobra() {
   const t = useT(restaurantesCobros);
-  if (d.diferenciaCierreCentavos === null) return <span className="text-muted-foreground">{t("restaurantes.cobros.sinCierre")}</span>;
-  if (d.diferenciaCierreCentavos === 0) return <span>{t("restaurantes.cobros.cuadra")}</span>;
+  return (dif: number) => t(dif < 0 ? "restaurantes.cobros.demas" : "restaurantes.cobros.demenos", { monto: formatoMxn(Math.abs(dif)) });
+}
+
+/** Un día y sucursal: lo cobrado contra el cierre y contra SoftRestaurant, a la misma escala; al abrir, los métodos de pago, las apps y las diferencias con su signo. */
+function FilaDia({ d, sucursal, dia }: { readonly d: DiaCobros; readonly sucursal: string; readonly dia: string }) {
+  const t = useT(restaurantesCobros);
+  const sobra = useSobra();
+  const id = useId();
+  const [abierta, setAbierta] = useState(false);
+  const detalle: readonly (readonly [string, string])[] = [
+    [t("restaurantes.cobros.col.efectivo"), formatoMxn(d.porMetodo.efectivo)],
+    [t("restaurantes.cobros.col.tarjeta"), formatoMxn(d.porMetodo.tarjeta)],
+    [t("restaurantes.cobros.col.transferencia"), formatoMxn(d.porMetodo.transferencia)],
+    [t("restaurantes.cobros.col.plataformas"), formatoMxn(d.plataformasBrutoCentavos)],
+    [t("restaurantes.cobros.col.contraCierre"), diferencia(d.diferenciaCierreCentavos)],
+    [t("restaurantes.cobros.col.contraSr"), diferencia(d.diferenciaSrCentavos)],
+  ];
+  const cierre: FilaCuadre = {
+    id: "cierre",
+    etiqueta: t("restaurantes.cobros.col.cierre"),
+    valor: d.cierreCentavos,
+    texto: d.cierreCentavos === null ? t("restaurantes.cobros.sinCierre") : formatoMxn(d.cierreCentavos),
+    ...(d.diferenciaCierreCentavos === null ? {} : d.diferenciaCierreCentavos === 0 ? { veredicto: t("restaurantes.cobros.cuadra") } : { veredicto: t("restaurantes.cobros.noCuadra", { monto: sobra(d.diferenciaCierreCentavos) }), alerta: true }),
+  };
+  // Contra SoftRestaurant una diferencia es «Distinto», no un error: su reporte puede incluir mostrador.
+  const sr: FilaCuadre = {
+    id: "sr",
+    etiqueta: t("restaurantes.cobros.col.sr"),
+    valor: d.softrestaurantCentavos,
+    texto: d.softrestaurantCentavos === null ? t("restaurantes.cobros.sinReporte") : formatoMxn(d.softrestaurantCentavos),
+    ...(d.diferenciaSrCentavos === null ? {} : { veredicto: d.diferenciaSrCentavos === 0 ? t("restaurantes.cobros.cuadra") : t("restaurantes.cobros.distinto", { monto: sobra(d.diferenciaSrCentavos) }) }),
+  };
   return (
-    <span className="inline-flex items-center gap-1 font-medium text-warning">
-      <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-      {t("restaurantes.cobros.noCuadra", { monto: diferencia(d.diferenciaCierreCentavos) })}
-    </span>
+    <li data-testid="cobros-dia" data-dia={d.dia} className="border-b border-border last:border-0">
+      <button type="button" aria-expanded={abierta} aria-controls={id} onClick={() => setAbierta((v) => !v)} className="relative grid w-full gap-x-6 gap-y-2 px-[18px] py-3 pr-11 text-left transition-colors duration-fast hover:bg-canvas lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-center">
+        <span className="flex min-w-0 items-baseline gap-2 text-ui lg:block">
+          <span className="font-semibold tabular-nums text-foreground">{dia}</span>
+          <span className="block min-w-0 truncate text-xs text-muted-foreground">{sucursal}</span>
+        </span>
+        <CuadreDia base={{ id: "cobrado", etiqueta: t("restaurantes.cobros.kpi.cobrado"), valor: d.cobradoCentavos, texto: formatoMxn(d.cobradoCentavos) }} contra={[cierre, sr]} />
+        <ChevronDown className={cn("absolute right-[18px] top-3.5 size-[18px] text-muted-foreground motion-safe:transition-transform motion-safe:duration-fast", abierta && "rotate-180")} aria-hidden="true" />
+      </button>
+      <div id={id} hidden={!abierta} className="bg-canvas px-[18px] py-3">
+        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+          {detalle.map(([etiqueta, monto]) => (
+            <div key={etiqueta}>
+              <dt className="text-xs text-muted-foreground">{etiqueta}</dt>
+              <dd className="m-0 text-ui font-medium tabular-nums text-foreground">{monto}</dd>
+            </div>
+          ))}
+        </dl>
+        {d.diferenciaCierreCentavos !== null || d.diferenciaSrCentavos !== null ? <p className="m-0 mt-2 text-xs text-muted-foreground">{t("restaurantes.cobros.tabla.signo")}</p> : null}
+      </div>
+    </li>
   );
 }
 
-/** Contra SoftRestaurant: una diferencia es «Distinto», no un error: su reporte puede incluir mostrador. */
-function ContraSr({ d }: { readonly d: DiaCobros }) {
+/** Lo cobrado, partido en cómo se pagó. Si los métodos no suman el total, la barra no se dibuja y quedan escritos. */
+function Cobrado({ totales }: { readonly totales: CobrosVista["totales"] }) {
   const t = useT(restaurantesCobros);
-  if (d.diferenciaSrCentavos === null) return <span className="text-muted-foreground">{t("restaurantes.cobros.sinReporte")}</span>;
-  return <span>{d.diferenciaSrCentavos === 0 ? t("restaurantes.cobros.cuadra") : t("restaurantes.cobros.distinto", { monto: diferencia(d.diferenciaSrCentavos) })}</span>;
-}
-
-const COLUMNAS_DIA = "md:grid md:grid-cols-[5rem_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_1.25rem] md:items-center md:gap-4";
-
-/** Un día y sucursal: lo cobrado y contra qué cuadra; al abrir, los métodos de pago, las apps y los montos del otro lado. */
-function FilaDia({ d, sucursal, dia }: { readonly d: DiaCobros; readonly sucursal: string; readonly dia: string }) {
-  const t = useT(restaurantesCobros);
-  const id = useId();
-  const [abierta, setAbierta] = useState(false);
-  const detalle: readonly (readonly [string, number | null])[] = [
-    [t("restaurantes.cobros.col.efectivo"), d.porMetodo.efectivo],
-    [t("restaurantes.cobros.col.tarjeta"), d.porMetodo.tarjeta],
-    [t("restaurantes.cobros.col.transferencia"), d.porMetodo.transferencia],
-    [t("restaurantes.cobros.col.cierre"), d.cierreCentavos],
-    [t("restaurantes.cobros.col.sr"), d.softrestaurantCentavos],
-    [t("restaurantes.cobros.col.plataformas"), d.plataformasBrutoCentavos],
+  const { efectivo, tarjeta, transferencia, sin_dato: sinDato } = totales.porMetodo;
+  const partes: readonly ParteBarra[] = [
+    { id: "efectivo", etiqueta: t("restaurantes.cobros.kpi.efectivo"), valor: efectivo, tono: "acento" },
+    { id: "tarjeta", etiqueta: t("restaurantes.cobros.kpi.tarjeta"), valor: tarjeta, tono: "medio" },
+    { id: "transferencia", etiqueta: t("restaurantes.cobros.kpi.transferencia"), valor: transferencia, tono: "suave" },
+    { id: "sin_dato", etiqueta: t("restaurantes.cobros.metodo.sinDato"), valor: sinDato ?? 0, tono: "contorno" },
   ];
+  const lista = partes.filter((p) => p.valor !== 0).map((p) => `${p.etiqueta} ${formatoMxn(p.valor)}`);
+  const cuadran = partesCuadran(totales.cobradoCentavos, partes);
   return (
-    <li data-testid="cobros-dia" data-dia={d.dia} className="border-b border-border last:border-0">
-      <button type="button" aria-expanded={abierta} aria-controls={id} onClick={() => setAbierta((v) => !v)} className={cn("relative block min-h-12 w-full px-[18px] py-2.5 pr-11 text-left text-ui transition-colors duration-fast hover:bg-canvas md:pr-[18px]", COLUMNAS_DIA)}>
-        <span className="flex items-baseline justify-between gap-3 md:contents">
-          <span className="font-semibold tabular-nums text-foreground">{dia}</span>
-          <span className="hidden min-w-0 truncate md:block">{sucursal}</span>
-          <span className="font-semibold tabular-nums text-foreground md:text-right">{formatoMxn(d.cobradoCentavos)}</span>
-        </span>
-        <span className="mt-0.5 block text-xs md:contents md:text-ui">
-          <span className="block text-muted-foreground md:hidden">{sucursal}</span>
-          <span className="block tabular-nums">
-            <span className="text-muted-foreground md:sr-only">{t("restaurantes.cobros.col.contraCierre")}: </span>
-            <ContraCierre d={d} />
-          </span>
-          <span className="block tabular-nums">
-            <span className="text-muted-foreground md:sr-only">{t("restaurantes.cobros.col.contraSr")}: </span>
-            <ContraSr d={d} />
-          </span>
-        </span>
-        <ChevronDown className={cn("absolute right-[18px] top-3.5 size-[18px] text-muted-foreground motion-safe:transition-transform motion-safe:duration-fast md:static", abierta && "rotate-180")} aria-hidden="true" />
-      </button>
-      <dl id={id} hidden={!abierta} className={cn("m-0 grid-cols-2 gap-x-6 gap-y-3 bg-canvas px-[18px] py-3 sm:grid-cols-3 lg:grid-cols-6", abierta && "grid")}>
-        {detalle.map(([etiqueta, monto]) => (
-          <div key={etiqueta}>
-            <dt className="text-xs text-muted-foreground">{etiqueta}</dt>
-            <dd className="m-0 text-ui font-medium tabular-nums text-foreground">{formatoMxn(monto)}</dd>
-          </div>
-        ))}
-      </dl>
-    </li>
+    <section className="kpi" aria-label={t("restaurantes.cobros.kpi.cobrado")} data-testid="cobros-cobrado">
+      <span className="kpi-l">{t("restaurantes.cobros.kpi.cobrado")}</span>
+      <span className="flex flex-wrap items-baseline gap-x-3">
+        <b className="kpi-v">
+          <CifraTexto texto={formatoMxn(totales.cobradoCentavos)} />
+        </b>
+        <span className="kpi-s">{t("restaurantes.cobros.kpi.pedidos", { n: totales.pedidos })}</span>
+      </span>
+      {cuadran ? (
+        <div className="mt-2">
+          <BarraPartes total={totales.cobradoCentavos} partes={partes} formato={formatoMxn} texto={t("restaurantes.cobros.partes.aria", { lista: lista.join(", ") })} />
+        </div>
+      ) : (
+        <p className="m-0 mt-1 text-xs text-muted-foreground">{lista.join(" · ")}</p>
+      )}
+    </section>
   );
 }
 
@@ -245,16 +266,23 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
   const { totales, canales } = vista;
   const cuadre = resumenCuadre(vista.dias);
   const conCierre = cuadre.cuadran + cuadre.noCuadran;
-  const hayComparacion = conCierre > 0 || vista.dias.some((d) => d.diferenciaSrCentavos !== null);
   const deQuien = canales.appsFuente === "liquidaciones" ? t("restaurantes.cobros.kpi.appsLiquidaciones") : canales.appsFuente === "softrestaurant" ? t("restaurantes.cobros.kpi.appsSr") : t("restaurantes.cobros.kpi.sinApps");
   return (
     <div className="stack" data-testid="cobros">
-      <FilaKpi>
-        <CifraKpi tono="dark" etiqueta={t("restaurantes.cobros.kpi.cobrado")} valor={formatoMxn(totales.cobradoCentavos)} sub={t("restaurantes.cobros.kpi.pedidos", { n: totales.pedidos })} />
-        {(["efectivo", "tarjeta", "transferencia"] as const).map((m) => (
-          <CifraKpi key={m} etiqueta={t(`restaurantes.cobros.kpi.${m}`)} valor={formatoMxn(totales.porMetodo[m])} />
-        ))}
-      </FilaKpi>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Cobrado totales={totales} />
+        <div data-testid="cobros-cuadre" className="grid">
+          <CifraKpi
+            etiqueta={t("restaurantes.cobros.cuadre.dias")}
+            valor={conCierre === 0 ? null : t("restaurantes.cobros.cuadre.valor", { n: cuadre.cuadran, total: conCierre })}
+            sub={
+              conCierre === 0
+                ? t("restaurantes.cobros.cuadre.sinCierres")
+                : [cuadre.noCuadran > 0 ? t("restaurantes.cobros.cuadre.noCuadran", { n: cuadre.noCuadran }) : t("restaurantes.cobros.cuadre.conCierre"), cuadre.sinCierre > 0 ? t("restaurantes.cobros.cuadre.sinCierre", { n: cuadre.sinCierre }) : ""].filter(Boolean).join(" · ")
+            }
+          />
+        </div>
+      </div>
 
       <Tarjeta variante="flush" titulo={t("restaurantes.cobros.tabla.titulo")}>
         {vista.dias.length === 0 ? (
@@ -262,27 +290,11 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
             {t("restaurantes.cobros.vacio")} {t("restaurantes.cobros.vacioMensaje")}
           </p>
         ) : (
-          <>
-            <div className="px-[18px] pb-3">
-              <p className="text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="cobros-cuadre">
-                {conCierre === 0 ? t("restaurantes.cobros.cuadre.sinCierres") : cuadre.noCuadran === 0 ? t("restaurantes.cobros.cuadre.todos", { count: conCierre, n: conCierre }) : t("restaurantes.cobros.cuadre.faltan", { count: cuadre.noCuadran, n: cuadre.noCuadran, total: conCierre })}
-              </p>
-              {hayComparacion && <p className="text-xs text-muted-foreground">{t("restaurantes.cobros.tabla.signo")}</p>}
-            </div>
-            <div aria-hidden="true" className={cn("hidden border-y border-border bg-canvas px-[18px] py-2 text-xs font-semibold text-muted-foreground", COLUMNAS_DIA)}>
-              <span>{t("restaurantes.cobros.col.dia")}</span>
-              <span>{t("restaurantes.cobros.col.sucursal")}</span>
-              <span className="text-right">{t("restaurantes.cobros.kpi.cobrado")}</span>
-              <span>{t("restaurantes.cobros.col.contraCierre")}</span>
-              <span>{t("restaurantes.cobros.col.contraSr")}</span>
-              <span />
-            </div>
-            <ul className="m-0 list-none border-t border-border p-0 md:border-t-0" aria-label={t("restaurantes.cobros.tabla.etiqueta")}>
-              {vista.dias.map((d) => (
-                <FilaDia key={`${d.dia}|${d.propertyId}`} d={d} dia={dia(d.dia, "diaMes")} sucursal={nombreSucursal(d.propertyId)} />
-              ))}
-            </ul>
-          </>
+          <ul className="m-0 list-none border-t border-border p-0" aria-label={t("restaurantes.cobros.tabla.etiqueta")}>
+            {vista.dias.map((d) => (
+              <FilaDia key={`${d.dia}|${d.propertyId}`} d={d} dia={dia(d.dia, "diaMes")} sucursal={nombreSucursal(d.propertyId)} />
+            ))}
+          </ul>
         )}
       </Tarjeta>
 
@@ -466,13 +478,13 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="cobros-archivo">{t("restaurantes.cobros.importar.archivo")}</Label>
-          <input
+          <ZonaArchivo
             id="cobros-archivo"
-            type="file"
             accept=".csv,.txt,.tsv,text/csv"
-            className="block w-full text-sm text-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-canvas file:px-3 file:py-1.5 file:text-xs file:font-medium"
-            onChange={(e) => void elegirArchivo(e.target.files?.[0])}
-            disabled={trabajando}
+            alElegir={(a) => void elegirArchivo(a)}
+            elegido={archivo?.nombre ?? null}
+            deshabilitado={trabajando}
+            textos={{ invita: t("restaurantes.cobros.archivo.invita"), ayuda: t("restaurantes.cobros.archivo.ayuda"), cambiar: t("restaurantes.cobros.archivo.cambiar") }}
           />
         </div>
         {error ? (
