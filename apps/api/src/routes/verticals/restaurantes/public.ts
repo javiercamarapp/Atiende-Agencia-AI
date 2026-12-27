@@ -7,7 +7,6 @@
 // propia verificación por ruta (header `x-atiende-tool-secret`/token de llamada).
 import { Hono } from "hono";
 import {
-  canonicalizeMexicanPhone,
   consumeRateLimit,
   crearHookPedidoGrande,
   invokeAgentTool,
