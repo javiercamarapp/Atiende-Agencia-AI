@@ -316,16 +316,17 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
         acciones={
           puedeEditarCatalogo ? (
             <>
-              <Button type="button" variant="outline" onClick={() => setDialogoImportar(true)}>
-                <FileUp />
-                {t("restaurantes.productos.importarMenu")}
-              </Button>
+              {/* Sale al leer el catálogo: va primero para no empujar a los demás. */}
               {puedeSubir && todos.length > 0 ? (
                 <Button type="button" variant="outline" onClick={() => setFotos("todas")}>
                   <ImagePlus />
                   {t("restaurantes.fotos.subir")}
                 </Button>
               ) : null}
+              <Button type="button" variant="outline" onClick={() => setDialogoImportar(true)}>
+                <FileUp />
+                {t("restaurantes.productos.importarMenu")}
+              </Button>
               <Button type="button" variant="outline" onClick={abrirCategoria}>
                 <FolderPlus />
                 {t("restaurantes.productos.nuevaCategoria")}

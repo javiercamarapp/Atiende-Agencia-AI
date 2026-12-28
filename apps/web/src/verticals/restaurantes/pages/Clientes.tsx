@@ -217,7 +217,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       {esperaCifras && (
         <div className="kpis" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="kpi h-[102px]" />
+            <div key={i} className="kpi h-[120px]" />
           ))}
         </div>
       )}
