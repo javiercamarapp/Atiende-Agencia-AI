@@ -9,7 +9,7 @@ import { comun } from "../i18n/mensajes/comun.ts";
 export const CALLOUT_TONES = ["neutral", "info", "success", "warning", "danger"] as const;
 export type CalloutTone = (typeof CALLOUT_TONES)[number];
 
-const calloutVariants = cva("flex items-start gap-3 rounded-[18px] border px-4 py-3 text-sm", {
+const calloutVariants = cva("flex items-start gap-3 max-sm:flex-wrap rounded-[18px] border px-4 py-3 text-sm", {
   variants: {
     tone: {
       neutral: "border-border bg-card",
@@ -57,7 +57,7 @@ export function Callout({ tone = "info", titulo, icon, accion, onDismiss, classN
         {titulo && <p className="font-semibold text-foreground">{titulo}</p>}
         {children && <div className={cn("text-foreground/80", titulo && "mt-0.5")}>{children}</div>}
       </div>
-      {accion && <div className="shrink-0">{accion}</div>}
+      {accion && <div className="shrink-0 max-sm:w-full max-sm:pl-7">{accion}</div>}
       {onDismiss && (
         <button
           type="button"

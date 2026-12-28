@@ -107,7 +107,7 @@ export function StepUpDialog() {
 
   return (
     <Dialog open={pendiente !== null} onOpenChange={(open) => !open && cerrar()}>
-      <DialogContent className="max-w-sm">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("superadmin.comun.verificacion.titulo")}</DialogTitle>
           <DialogDescription>{t("superadmin.comun.verificacion.ayuda")}</DialogDescription>

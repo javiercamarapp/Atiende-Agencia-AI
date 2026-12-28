@@ -755,7 +755,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
       ) : (
         <>
           {/* En el teléfono todo va en una sola línea que se desliza: el primer pedido se ve sin bajar. */}
-          <div className="toolbar [scrollbar-width:none] max-[700px]:-mx-3.5 max-[700px]:-mb-2 max-[700px]:-mt-2.5 max-[700px]:w-[calc(100%+28px)] max-[700px]:!flex-nowrap max-[700px]:overflow-x-auto max-[700px]:px-3.5">
+          <div className="toolbar [scrollbar-width:none] max-[700px]:-mx-3.5 max-[700px]:-mb-2 max-[700px]:w-[calc(100%+28px)] max-[700px]:[mask-image:linear-gradient(90deg,#000_calc(100%-28px),transparent)] max-[700px]:!flex-nowrap max-[700px]:overflow-x-auto max-[700px]:px-3.5">
             <div role="tablist" aria-label={t("restaurantes.pedidos.vista.aria")} className="periodos mb-0 shrink-0">
               {VISTAS.map(({ id, clave }) => (
                 <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} className={vista === id ? "on" : undefined}>

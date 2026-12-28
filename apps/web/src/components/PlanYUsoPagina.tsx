@@ -89,7 +89,7 @@ export function PlanYUsoPagina({ apiBaseUrl, token }: PlanYUsoPaginaProps) {
   }
 
   return (
-    <PageContainer className="gap-3">
+    <PageContainer>
       <PageHeader titulo={t("cuenta.plan.titulo")} descripcion={t("cuenta.plan.descripcion")} />
 
       {fase === "cargando" && <EstadoCargando variante="tarjeta" etiqueta={t("cuenta.plan.cargando")} />}

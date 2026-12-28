@@ -247,6 +247,8 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
                     {t("restaurantes.sucursales.editar")}
                   </Button>
                 )}
+                {/* Quien no enciende agentes solo tiene «…»: va en el renglón del nombre. */}
+                {!pendiente && !REGLAS_ROLES.has(role) ? <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} conVoz={capacidades?.voz !== false} /> : null}
               </div>
 
               {b.status === "inactive" && REGLAS_ROLES.has(role) && porActivar.fase === "error" && <EstadoError className="mt-3" compacto mensaje={t("restaurantes.alta.falta.errorCargar")} onReintentar={() => void recargarPorActivar()} />}
@@ -267,7 +269,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
               )}
 
               {/* Los agentes de una sucursal que aún no abre no tienen a quién contestar: sus interruptores salen al activarla. */}
-              {!pendiente && <div className="mt-3">
+              {!pendiente && REGLAS_ROLES.has(role) && <div className="mt-3">
                 <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} conVoz={capacidades?.voz !== false} />
               </div>}
 

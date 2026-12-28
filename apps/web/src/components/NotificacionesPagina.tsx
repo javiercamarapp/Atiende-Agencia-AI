@@ -148,7 +148,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
   const leidasOcultas = vista === "sin-leer" ? 0 : filas.length - sinLeerEnLista;
 
   return (
-    <PageContainer className="gap-2.5">
+    <PageContainer>
       <PageHeader
         titulo={t("notif.titulo")}
         descripcion={t("notif.pagina.descripcion")}

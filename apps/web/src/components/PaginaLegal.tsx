@@ -27,7 +27,7 @@ export function PaginaLegal({ etiqueta, titulo, bajada, secciones, aviso }: Pagi
           <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
         </Link>
         <p className="text-xs font-medium text-muted-foreground">{etiqueta}</p>
-        <h1 className="mt-2 text-2xl font-semibold text-foreground">{titulo}</h1>
+        <h1 className="mt-2 text-[26px] font-semibold text-foreground">{titulo}</h1>
         <p className="mt-3 text-sm text-muted-foreground">{bajada}</p>
       </header>
 

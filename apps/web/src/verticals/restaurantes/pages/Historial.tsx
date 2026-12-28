@@ -300,7 +300,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
       {/* Filtros en una sola linea de pildoras (Rovaq): periodo, sucursal, incidencias / no entregados, busqueda, estado y fechas. */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("restaurantes.historial.filtros")}>
         {/* En el teléfono, en una línea que se desliza. */}
-        <div className="flex flex-wrap items-center gap-2 [scrollbar-width:none] max-[700px]:w-full max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:pr-6 max-[700px]:[mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] max-[700px]:p-0.5 max-[700px]:[&>*]:shrink-0">
+        <div className="flex flex-wrap items-center gap-2 [scrollbar-width:none] max-[1100px]:w-full max-[1100px]:flex-nowrap max-[1100px]:overflow-x-auto max-[1100px]:pr-6 max-[1100px]:[mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] max-[1100px]:p-0.5 max-[1100px]:[&>*]:shrink-0">
           <span className="relative inline-flex items-center">
             <CalendarDays className="pointer-events-none absolute left-3 z-10 size-3.5 text-muted-foreground" aria-hidden="true" />
             <Selector aria-label={t("restaurantes.historial.periodo")} value={periodo} onChange={(e) => elegirPeriodo(e.target.value)} wrapperClassName="w-auto" className="rounded-full pl-9">
@@ -360,7 +360,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             ))}
           </Selector>
         </div>
-        <span className="relative inline-flex items-center max-[700px]:-order-1 max-[700px]:w-full min-[701px]:ml-auto">
+        <span className="relative inline-flex items-center max-[1100px]:-order-1 max-[1100px]:w-full min-[1101px]:ml-auto">
           <Search className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" aria-hidden="true" />
           <Input
             type="search"
@@ -369,7 +369,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             value={busquedaTexto}
             maxLength={60}
             onChange={(e) => setBusquedaTexto(e.target.value)}
-            className="w-full rounded-full pl-9 min-[701px]:w-64"
+            className="w-full rounded-full pl-9 min-[1101px]:w-64"
           />
         </span>
       </div>

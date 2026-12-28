@@ -15,7 +15,7 @@ export interface CambioValor {
 export function ContextoCambio({ cuenta, cambios = [] }: { readonly cuenta?: string; readonly cambios?: readonly CambioValor[] }) {
   const t = useT(superadminComun);
   return (
-    <dl data-testid="contexto-cambio" className="grid gap-x-4 gap-y-2.5 max-md:grid-cols-2">
+    <dl data-testid="contexto-cambio" className="grid gap-x-4 gap-y-2.5 grid-cols-2">
       {cuenta ? (
         <div>
           <dt className="text-xs text-muted-foreground">{t("superadmin.comun.cambio.cuenta")}</dt>

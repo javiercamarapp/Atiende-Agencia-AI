@@ -477,7 +477,7 @@ function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { orga
     { id: "acciones", encabezado: <span className="sr-only">{t("superadmin.comun.entrar")}</span>, etiqueta: "", alinear: "right", celda: entrar },
   ];
   return (
-    <Card className="p-[18px]" role="region" aria-labelledby="resumen-organizaciones">
+    <Card data-cuerpo="" className="p-[18px]" role="region" aria-labelledby="resumen-organizaciones">
       <SectionLabel id="resumen-organizaciones">{t("superadmin.consola.cuentas.titulo")}</SectionLabel>
       <div className="mt-2">
         {organizaciones.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.comun.cargandoOrganizaciones")}</p>}

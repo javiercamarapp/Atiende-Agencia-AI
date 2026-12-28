@@ -55,11 +55,11 @@ export function ReportarProblema({ entrega, onCerrar, onConfirmar }: ReportarPro
       bloquearCierre={enviando}
       footer={
         <>
-          <Button type="button" className="h-14 w-full md:w-auto" variant="danger" loading={enviando} disabled={enviando || faltaNota} onClick={() => void enviar()}>
-            {t("restaurantes.chofer.problema.reportar")}
-          </Button>
           <Button type="button" className="h-14 w-full md:w-auto" variant="outline" disabled={enviando} onClick={onCerrar}>
             {t("restaurantes.volver")}
+          </Button>
+          <Button type="button" className="h-14 w-full md:w-auto" variant="danger" loading={enviando} disabled={enviando || faltaNota} onClick={() => void enviar()}>
+            {t("restaurantes.chofer.problema.reportar")}
           </Button>
         </>
       }

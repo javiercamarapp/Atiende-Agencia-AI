@@ -117,7 +117,7 @@ function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readon
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <section className="flex flex-col gap-4 card p-[18px] lg:order-2">
           <div aria-live="polite">
-            <h1 className="m-0 !text-left font-display text-2xl font-semibold leading-tight text-foreground [overflow-wrap:anywhere]">{titulo}</h1>
+            <h1 className="m-0 !text-left font-display text-[26px] font-semibold leading-tight text-foreground [overflow-wrap:anywhere]">{titulo}</h1>
             <p className="m-0 mt-1 text-sm text-muted-foreground" data-testid="seguimiento-donde">{donde}</p>
           </div>
           {s.conProblema ? null : <LlegadaEstimada llegada={llegada} demostracion={s.demostracion} />}

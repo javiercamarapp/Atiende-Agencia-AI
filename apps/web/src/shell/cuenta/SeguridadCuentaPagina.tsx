@@ -71,7 +71,7 @@ export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, ti
   const estado = cuenta ?? CARGANDO;
 
   return (
-    <PageContainer className="gap-3 [&>*]:min-w-0">
+    <PageContainer className="[&>*]:min-w-0">
       <PageHeader titulo={t("cuenta.titulo")} descripcion={t("cuenta.descripcion")} />
 
       {extra?.({ onAviso: avisar, onError: avisarError })}

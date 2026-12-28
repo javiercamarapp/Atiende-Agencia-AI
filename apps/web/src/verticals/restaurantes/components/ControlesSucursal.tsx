@@ -124,7 +124,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
   const waNoDisponible = wa.fase === "listo" && !wa.valor.disponible;
 
   return (
-    <div className={puedeCambiar ? "flex flex-wrap items-center gap-x-5 gap-y-2" : "-mt-14 mb-3 flex justify-end"} data-testid={`controles-sucursal-${branchId}`}>
+    <div className={puedeCambiar ? "flex flex-wrap items-center gap-x-5 gap-y-2" : "shrink-0"} data-testid={`controles-sucursal-${branchId}`}>
       {puedeCambiar && (<>
       {conVoz && (
       <div className="flex items-center gap-2">

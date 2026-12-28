@@ -364,7 +364,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
       />
 
       <Dialog open={traza !== null} onOpenChange={(open) => !open && setTraza(null)}>
-        <DialogContent className="max-w-xl">
+        <DialogContent>
           {traza && (
             <>
               <DialogHeader>
