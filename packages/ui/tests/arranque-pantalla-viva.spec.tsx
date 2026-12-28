@@ -29,7 +29,7 @@ describe("capa de arranque en una pantalla que se actualiza sola", () => {
   });
 
   it("una carga pendiente si la detiene, y al terminar vuelve a contar completa", async () => {
-    await latir(3, 100);
+    await latir(1, ARRANQUE_ESTABLE_MS / 2);
     document.querySelector("main")!.setAttribute("aria-busy", "true");
     const dentro = document.createElement("section");
     dentro.setAttribute("aria-busy", "true");
