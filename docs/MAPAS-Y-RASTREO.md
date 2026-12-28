@@ -182,8 +182,8 @@ Buscador global (Ctrl K; el frontend espera 250 ms de pausa entre teclas). `q` d
 - La llegada **estimada** exige ruta por calle, destino exacto (no el centro de la colonia), GPS de 5 min o menos y al menos 30 s y 80 m de movimiento
   visto; solo para la próxima entrega. Si falta algo se muestra la hora prometida, y sin ella ninguna.
 - Imágenes: `apps/web/public/mapa/` (`moto-0..3.webp`, `local`, `casa`, `bolsa`, `imagenes.json`). Si no bajan, la moto se dibuja en el navegador.
-- Con `UBICACION_AUTORIZADA = false` (`components/chofer/CompartirUbicacion.tsx`) y la cabecera `Permissions-Policy` de `vercel.json`, ningún teléfono
-  envía su posición: el mapa no tendrá motos hasta que el dueño lo autorice.
+- El dueño autorizó la ubicación el 27-dic-2026: `UBICACION_AUTORIZADA = true` (`components/chofer/CompartirUbicacion.tsx`) y `geolocation=(self)` en
+  `vercel.json`. Cada repartidor la enciende a mano; sin eso su moto no aparece en el mapa.
 
 ## Retención
 

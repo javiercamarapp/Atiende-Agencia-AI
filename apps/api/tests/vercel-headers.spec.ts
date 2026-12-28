@@ -34,15 +34,15 @@ describe("vercel.json headers", () => {
     expect(rewrites.at(-1)!.source).toBe("/((?!assets/).*)");
   });
 
-  it("el microfono es self en la regla global (una SPA no relee la cabecera al navegar): nunca *, y lo demas sigue denegado", () => {
+  it("el microfono y la ubicacion son self en la regla global (una SPA no relee la cabecera al navegar): nunca *, y lo demas sigue denegado", () => {
     const valor = todas.get("permissions-policy")!;
-    expect(valor).toBe("camera=(), microphone=(self), geolocation=(), payment=(), usb=()");
+    expect(valor).toBe("camera=(), microphone=(self), geolocation=(self), payment=(), usb=()");
     expect(valor).not.toContain("*");
-    for (const d of ["camera=()", "geolocation=()", "payment=()", "usb=()"]) expect(valor).toContain(d);
+    for (const d of ["camera=()", "payment=()", "usb=()"]) expect(valor).toContain(d);
   });
 
-  it("geolocation esta deshabilitada en todo el sitio, sin excepcion", () => {
-    expect(todas.get("permissions-policy")).toContain("geolocation=()");
+  it("geolocation es self (el repartidor comparte su ubicacion; autorizado el 27-dic-2026): nunca * ni otro origen", () => {
+    expect(todas.get("permissions-policy")).toMatch(/(^|, )geolocation=\(self\)(,|$)/);
   });
 
   it("/pedir/* (tienda eliminada) redirige (permanent:true, Vercel responde 308) a la raiz y ya no se reescribe a la API", () => {
