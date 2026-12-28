@@ -77,7 +77,7 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
     }
   });
   it("el HTML estático conserva las frases clave del md y ninguna promesa sin respaldo", () => {
-    for (const frase of ["Versión:</strong> 1.2", "Conforme a la ley aplicable", "medidas previstas y documentadas", "la versión vigente y su fecha aparecen al inicio"]) {
+    for (const frase of ["Versión:</strong> 1.3", "Conforme a la ley aplicable", "medidas previstas y documentadas", "la versión vigente y su fecha aparecen al inicio"]) {
       expect(html).toContain(frase);
     }
     for (const texto of [md, html]) {
@@ -86,6 +86,13 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
       expect(texto).not.toMatch(/historial de versiones/);
     }
   });
+  it("v1.3: divulga la ubicación de los repartidores, quién la ve y que dura 7 días", () => {
+    for (const texto of [md, html]) {
+      expect(texto).toMatch(/Ubicación de repartidores[^\n]*Compartir ubicación[^\n]*enlace de seguimiento/);
+      expect(texto).toMatch(/Ubicación de repartidores[^\n]*7 días/);
+    }
+  });
+
   it("v1.2: divulga Google Maps y que solo recibe dos ubicaciones", () => {
     for (const texto of [md, html]) expect(texto).toMatch(/Google Maps Platform[^\n]*Solo dos ubicaciones/);
   });

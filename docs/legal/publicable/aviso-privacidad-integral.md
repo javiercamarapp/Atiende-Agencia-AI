@@ -1,6 +1,6 @@
 # Aviso de Privacidad Integral
 
-**Versión:** 1.2 · **Vigente a partir de su publicación en esta página** (fecha de última actualización: 24 de diciembre de 2026). La versión 1.0 estuvo vigente desde el 21 de octubre de 2026; la 1.1, desde el 6 de noviembre de 2026, detalla los proveedores de voz, y la 1.2 agrega Google Maps (sección 6.1).
+**Versión:** 1.3 · **Vigente a partir de su publicación en esta página** (fecha de última actualización: 27 de diciembre de 2026). La versión 1.0 estuvo vigente desde el 21 de octubre de 2026; la 1.1, desde el 6 de noviembre de 2026, detalla los proveedores de voz, la 1.2, desde el 24 de diciembre de 2026, agrega Google Maps (sección 6.1), y la 1.3 agrega la ubicación de los repartidores (secciones 3 y 7).
 
 Este aviso está vigente a la fecha indicada y sustituye a cualquier versión anterior. Se emite conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP), publicada en el Diario Oficial de la Federación el 20 de marzo de 2025.
 
@@ -33,6 +33,7 @@ Cuando usted nos escribe por WhatsApp o nos llama por teléfono, lo atiende **un
 | --- | --- | --- |
 | Identificación y contacto | Nombre, número de teléfono de WhatsApp o desde el que llama | Directamente de usted y del canal que usa |
 | Entrega | Dirección escrita, referencias, **ubicación** (pin de WhatsApp) si usted la comparte | Directamente de usted; la ubicación solo si decide enviarla |
+| Ubicación de repartidores | Si usted es repartidor de un restaurante: posición, precisión, rumbo y velocidad de su celular | De su celular, solo mientras usted enciende «Compartir ubicación» y tiene la pantalla abierta; puede apagarla cuando quiera. La ven el restaurante y, durante su entrega, el cliente que abre el enlace de seguimiento |
 | Pedido | Productos, cantidades, sucursal, hora de recoger, forma de pago elegida, notas | Directamente de usted |
 | Mensajes | Texto, notas de voz, fotos o archivos que usted nos envía por WhatsApp | Directamente de usted |
 | Audio de llamadas | Su voz durante la llamada, que se procesa para entenderle y tomar su pedido (sección 6.1). La grabación y la transcripción **se guardan solo si usted autoriza** | Directamente de usted, por la llamada |
@@ -104,6 +105,7 @@ Varios de estos proveedores tienen su sede o tratan datos fuera de México, prin
 
 | Información | Plazo |
 | --- | --- |
+| Ubicación de repartidores | 7 días |
 | Conversaciones de WhatsApp | 180 días por omisión; el servicio permite configurarlo entre 30 y 1,095 días. Para saber el plazo aplicable a su caso, escriba a ventas@likida.ai |
 | Grabaciones y transcripciones de llamadas | 30 días por omisión; configurable entre 0 y 365 días (con 0 no se guarda ninguna). Para saber el plazo aplicable a su caso, escriba a ventas@likida.ai |
 | Pedidos, comprobantes y datos fiscales | El que exijan las leyes fiscales y mercantiles aplicables |
