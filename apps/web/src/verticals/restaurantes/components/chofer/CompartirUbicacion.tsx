@@ -25,9 +25,9 @@ interface Props {
 
 type Aviso = "denegado" | "noSoportado" | "noDisponible" | "sinPermiso" | null;
 
-/** El sitio bloquea la ubicación en su cabecera `Permissions-Policy` (vercel.json) hasta que el dueño la autorice: mientras tanto el control no se
- *  ofrece, porque el navegador siempre lo negaría. Al autorizarla se cambian juntas esta constante, la cabecera y su prueba. */
-export const UBICACION_AUTORIZADA = false;
+/** Autorizada por el dueño el 27-dic-2026. La cabecera `Permissions-Policy` (vercel.json) la permite solo al propio sitio; para apagarla se cambian
+ *  juntas esta constante, la cabecera y su prueba. Cada repartidor la enciende a mano y el navegador le pide permiso. */
+export const UBICACION_AUTORIZADA = true;
 
 function lecturaDe(p: GeolocationPosition): LecturaGps {
   const c = p.coords;
