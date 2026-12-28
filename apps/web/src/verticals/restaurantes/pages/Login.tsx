@@ -1,9 +1,5 @@
-// Pantalla de login del panel de restaurantes — passwordless (Google o "Continuar
-// con correo" / magic link), mismo criterio de UX que Likida. PR-5 del plan de
-// diseño-ux: ya no es una copia de la pantalla, usa el <VerticalLogin> unificado y
-// solo aporta el copy y la imagen de restaurantes. `POST /auth/login`
-// (email+password) sigue existiendo en el backend, pero esta pantalla nunca lo
-// expone: quien ya tiene contraseña usa `/restaurantes/acceso-contrasena`.
+// Pantalla de login del panel de restaurantes: usa el <VerticalLogin> unificado y solo aporta el copy y la imagen. Se entra con Google, con un
+// enlace por correo (lo normal) o con contraseña, para quien ya creó una (decisión del dueño, 28-dic-2026).
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { LoginSession } from "../../../lib/auth-client.ts";
@@ -13,13 +9,11 @@ import { consultarDisponibilidadLoginCelular } from "../lib/login-telefono-clien
 
 export interface LoginPageProps {
   readonly apiBaseUrl: string;
-  /** Nunca se llama desde aquí (login 100% passwordless: Google/magic link
-   *  redirigen la página completa vía `GoogleCallbackPage`) — se conserva porque
-   *  `App.tsx` sigue pasándolo. */
+  /** Solo la entrada con contraseña termina aquí; Google y el enlace vuelven por `GoogleCallbackPage`. */
   readonly onLoggedIn: (session: LoginSession, landingPath: string) => void;
 }
 
-export function RestaurantesLoginPage({ apiBaseUrl }: LoginPageProps) {
+export function RestaurantesLoginPage({ apiBaseUrl, onLoggedIn }: LoginPageProps) {
   useDocumentTitle("Restaurantes");
   // El acceso de repartidores por celular solo se ofrece cuando el servidor lo tiene encendido (bandera + plantilla aprobada); si no, no hay enlace.
   const [conCelular, setConCelular] = useState(false);
@@ -39,6 +33,7 @@ export function RestaurantesLoginPage({ apiBaseUrl }: LoginPageProps) {
       nombre="restaurantes"
       descripcion="El panel de operación de tu restaurante."
       placeholderCorreo="tu@correo.com"
+      onLoggedIn={onLoggedIn}
       pie={
         <>
           ¿Sin acceso? <span className="font-semibold text-foreground">Pídele a tu restaurante que te dé de alta.</span> ¿Eres dueño?{" "}

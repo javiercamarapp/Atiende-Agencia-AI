@@ -84,7 +84,7 @@ test.describe("login sin scroll @humo", () => {
   for (const v of VIEWPORTS) {
     for (const tema of TEMAS) {
       test(`login de restaurantes y selector caben sin scroll en ${v.nombre} (${tema})`, async ({ page }) => {
-        const rutas = [...VERTICALES.map((x) => `/${x}/login`), "/"];
+        const rutas = [...VERTICALES.flatMap((x) => [`/${x}/login`, `/${x}/login?metodo=contrasena`]), "/"];
         for (const ruta of rutas) {
           await abrir(page, ruta, tema, v);
           const { contenido, ventana, ancho, anchoVentana } = await altoPagina(page);

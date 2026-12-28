@@ -225,3 +225,79 @@ describe("VerticalLogin: reenvío", () => {
     expect(c.textContent).toContain("Continue with email");
   });
 });
+
+describe("entrar con contraseña", () => {
+  const SESION = { token: "t", refreshToken: "r", email: "ana@negocio.mx", fullName: "Ana", organizations: [{ organizationId: "o1", slug: "demo", name: "Demo", vertical: "restaurantes", verticalRole: "admin", platformRole: "admin", propertyIds: null }] };
+  const fetchReal = globalThis.fetch;
+  const pedir = vi.fn<typeof fetch>();
+  const respuesta = (cuerpo: unknown, status = 200) => {
+    pedir.mockReset().mockImplementation(async () => new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } }));
+    globalThis.fetch = pedir;
+  };
+  const clave = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="password"]');
+  const metodo = (c: HTMLElement) => c.querySelector<HTMLButtonElement>(".acc-metodo");
+  const asentar = (listo: () => boolean) => act(async () => {
+    for (let i = 0; i < 30 && !listo(); i++) await new Promise((ok) => setTimeout(ok, 10));
+  });
+  async function intentar(c: HTMLElement) {
+    changeValue(correo(c), "Ana@negocio.mx");
+    changeValue(clave(c)!, "clave-inventada");
+    await submitForm(c.querySelector("form")!);
+  }
+  afterEach(() => {
+    globalThis.fetch = fetchReal;
+    window.localStorage.clear();
+  });
+
+  it("el enlace por correo es lo normal; el cambio de método conserva el correo y regresa", async () => {
+    const c = await montar({ onLoggedIn: vi.fn() });
+    expect(clave(c)).toBeNull();
+    changeValue(correo(c), "ana@negocio.mx");
+    click(metodo(c)!);
+    expect(clave(c)).not.toBeNull();
+    expect(correo(c).value).toBe("ana@negocio.mx");
+    click(metodo(c)!);
+    expect(clave(c)).toBeNull();
+    expect(c.textContent).toContain("Continuar con correo");
+  });
+
+  it("entra con POST /auth/login, guarda la sesión y no manda ningún enlace", async () => {
+    respuesta(SESION);
+    const onLoggedIn = vi.fn();
+    const c = await montar({ onLoggedIn }, "/restaurantes/login?metodo=contrasena");
+    await intentar(c);
+    await asentar(() => onLoggedIn.mock.calls.length > 0);
+    expect(onLoggedIn).toHaveBeenCalledOnce();
+    const [url, init] = pedir.mock.calls[0]!;
+    expect(String(url)).toBe("https://api.test/auth/login");
+    expect(JSON.parse(String(init!.body))).toEqual({ email: "ana@negocio.mx", password: "clave-inventada" });
+    expect(iniciarMagicLink).not.toHaveBeenCalled();
+  });
+
+  it("si falla lo dice en la misma ranura y no deja la contraseña escrita", async () => {
+    respuesta({ message: "x" }, 401);
+    const onLoggedIn = vi.fn();
+    const c = await montar({ onLoggedIn }, "/restaurantes/login?metodo=contrasena");
+    await intentar(c);
+    await asentar(() => c.querySelector(".acc-estado [role=alert]") !== null);
+    expect(c.querySelector(".acc-estado")!.textContent).toContain("Correo o contraseña incorrectos.");
+    expect(clave(c)!.value).toBe("");
+    expect(onLoggedIn).not.toHaveBeenCalled();
+  });
+
+  it("con verificación en dos pasos no entra hasta dar el código", async () => {
+    respuesta({ code: "second_factor_required", reto: "reto-1" }, 403);
+    const onLoggedIn = vi.fn();
+    const c = await montar({ onLoggedIn }, "/restaurantes/login?metodo=contrasena");
+    await intentar(c);
+    await asentar(() => clave(c) === null);
+    expect(clave(c)).toBeNull();
+    expect(onLoggedIn).not.toHaveBeenCalled();
+  });
+
+  it("sin onLoggedIn no se ofrece contraseña", async () => {
+    const c = await montar({}, "/restaurantes/login?metodo=contrasena");
+    expect(metodo(c)).toBeNull();
+    expect(clave(c)).toBeNull();
+  });
+});
