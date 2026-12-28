@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { CopilotoCategoria, CopilotoDirecta } from "./tipos";
 import { useIdiomaCopiloto } from "./idioma";
-import { TrazoPregunta, formaDe } from "./TrazoPregunta";
+import { ImagenPase } from "../ImagenPase";
+import { TrazoPregunta, formaDe, imagenDe } from "./TrazoPregunta";
 
 /**
  * Sugerencias de la portada (las «temas rapidos» de la referencia): una fila de temas
@@ -29,19 +30,25 @@ export function CopilotoTemas({ categorias, onElegir, ocupado = false, directas 
           </button>
         ))}
       </div>
-      <div className="grid w-full gap-2 sm:grid-cols-3" role="group" aria-label={tema.titulo} key={tema.titulo}>
+      <div className="grid w-full gap-2.5 sm:grid-cols-3" role="group" aria-label={tema.titulo} key={tema.titulo}>
         {tema.preguntas.slice(0, 3).map((q) => {
           const forma = formaDe(directas?.[q.trim()]);
+          const imagen = imagenDe(directas?.[q.trim()]);
           return (
             <button
               key={q}
               type="button"
-              className="flex min-h-14 items-center gap-3 rounded-card border border-border-strong bg-card p-3 text-left text-sm font-medium leading-snug text-foreground hover:border-primary hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 sm:flex-col sm:items-start sm:justify-between"
+              className="cop-tarjeta"
               title={q}
               disabled={ocupado}
               onClick={() => onElegir(q)}
             >
-              {forma ? <TrazoPregunta forma={forma} /> : null}
+              {imagen || forma ? (
+                <span className="cop-tarjeta-d">
+                  {imagen ? <ImagenPase nombre={imagen} tamano={96} /> : null}
+                  {forma ? <TrazoPregunta forma={forma} /> : null}
+                </span>
+              ) : null}
               <span className="min-w-0">{q}</span>
             </button>
           );

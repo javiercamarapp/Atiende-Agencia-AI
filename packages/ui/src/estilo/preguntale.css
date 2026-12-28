@@ -72,7 +72,7 @@
 }
 
 /* ---- Portada: logo, titulo, frase, compositor y sugerencias como UN grupo centrado ---------------------------------- */
-[data-cop="titulo"] { margin: 0 0 6px; font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+[data-cop="titulo"] { margin: 0 0 6px; font-size: 26px; font-weight: 600; line-height: 32px; letter-spacing: -0.02em; }
 [data-cop="sub"] { max-width: 34rem; margin: 0 0 20px; font-size: 14px; line-height: 20px; }
 [data-cop="contexto"] { margin: -12px 0 20px; }
 [data-cop="pie"] { max-width: 34rem; margin-top: 8px; font-size: 12px; line-height: 16px; }
@@ -91,7 +91,7 @@
   max-width: var(--at-col-chat, 46rem);
   padding: 8px;
   border: 1px solid hsl(var(--border-strong));
-  border-radius: 12px;
+  border-radius: 20px;
   background-color: hsl(var(--card));
   box-shadow: var(--shadow-elevated, var(--shadow-pop));
   transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -115,11 +115,11 @@
 [data-cop="adjuntar"] {
   grid-column: 1;
   grid-row: 1;
-  width: 38px;
-  height: 32px;
-  margin-bottom: 4px;
-  border-color: hsl(var(--border-strong));
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 2px;
+  border-color: transparent;
+  border-radius: 50%;
 }
 [data-cop="enviar"] {
   grid-column: 3;
@@ -149,7 +149,15 @@
 }
 .cop-temas-fila.cop-temas-fila { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
 .cop-tema.cop-tema { flex: none; color: hsl(var(--muted-foreground)); }
-.cop-tema.cop-tema[aria-pressed="true"] { border-color: hsl(var(--action)); background-color: hsl(var(--primary-soft)); color: hsl(var(--primary-ink)); }
+.cop-tema.cop-tema[aria-pressed="true"] { border-color: hsl(var(--action)); background-color: hsl(var(--action)); color: hsl(var(--action-foreground)); }
+.cop-tarjeta { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 140px; padding: 12px 14px 14px; border: 1px solid hsl(var(--border)); border-radius: 18px; background: hsl(var(--card)); color: hsl(var(--foreground)); font-size: 13.5px; font-weight: 600; line-height: 18px; text-align: left; box-shadow: var(--shadow-s); }
+.cop-tarjeta:hover { border-color: hsl(var(--border-strong)); }
+.cop-tarjeta:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.cop-tarjeta:disabled { opacity: .5; }
+.cop-tarjeta-d { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.cop-tarjeta .img-pase { width: 72px; height: 72px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .cop-tarjeta { transition: transform var(--t) var(--ease), border-color var(--t); } .cop-tarjeta:hover:not(:disabled) { transform: translateY(-2px); } }
+@media (max-width: 639.98px) { .cop-tarjeta { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 72px; padding: 8px 14px; } .cop-tarjeta-d { width: auto; } .cop-tarjeta .img-pase { width: 52px; height: 52px; } .cop-tarjeta .img-pase + svg { display: none; } }
 /* En el teléfono los temas van en una línea que se desliza. */
 @media (max-width: 700px) {
   .cop-temas-fila.cop-temas-linea { flex-wrap: nowrap; justify-content: flex-start; margin: 0 -14px; padding: 6px 14px; width: calc(100% + 28px); overflow-x: auto; scrollbar-width: none; }
