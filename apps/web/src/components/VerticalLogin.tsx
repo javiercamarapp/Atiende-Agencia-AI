@@ -252,14 +252,7 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
             </form>
           )}
 
-          {googleHabilitado && conMagicLink && <p className="acc-o">{tr("o", "or")}</p>}
-          {googleHabilitado && (
-            <button type="button" onClick={irAGoogle} className="btn btn-s btn-l">
-              <GoogleIcon />
-              {tr("Continuar con Google", "Continue with Google")}
-            </button>
-          )}
-
+          {/* Pegado al botón que lo provoca. En reposo el mismo hueco lleva la «o»: el mensaje no mueve nada. */}
           {conMagicLink && (
             <div className="acc-estado" data-estado={enviadoA && !errorFormulario ? "enviado" : errorFormulario ? "error" : "reposo"}>
               {enviadoA && !errorFormulario && (
@@ -275,7 +268,15 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
                   {errorFormulario}
                 </p>
               )}
+              {googleHabilitado && !enviadoA && !errorFormulario && <p className="acc-o">{tr("o", "or")}</p>}
             </div>
+          )}
+
+          {googleHabilitado && (
+            <button type="button" onClick={irAGoogle} className="btn btn-s btn-l">
+              <GoogleIcon />
+              {tr("Continuar con Google", "Continue with Google")}
+            </button>
           )}
 
             {!conClave && (

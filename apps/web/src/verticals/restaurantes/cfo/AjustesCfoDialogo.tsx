@@ -1,6 +1,8 @@
 // CFO-07 · «Ajustes del CFO»: cliente frecuente (N pedidos en N días), promesa de entrega, IVA, comisión de terminal y umbrales de los hallazgos.
 // Lee `GET .../admin/cfo/config` y guarda SOLO lo que cambió con `PUT .../admin/cfo/config`. Los rangos válidos vienen del API (los mismos que valida la base).
 // Solo el dueño o un admin de toda la organización guarda; un admin acotado la lee. Incluye el aviso de no sustitución.
+import { createPortal } from "react-dom";
+import { comun } from "@atiende/ui/i18n/comun";
 import { useEffect, useState } from "react";
 import type { CfoConfig, ConfigVista } from "@atiende/domain-restaurantes/cfo";
 import { Button, Callout, EstadoCargando, EstadoError, FormDialog, FormField, Input, notify, traductorActivo, useT } from "@atiende/ui";
@@ -95,10 +97,12 @@ export interface AjustesCfoDialogoProps {
 }
 
 export function AjustesCfoDialogo({ abierto, onCerrar, api, onGuardado }: AjustesCfoDialogoProps) {
-  const t = useT(restaurantesCfoAjustes);
+  const t = useT(comun, restaurantesCfoAjustes);
+  // El botón de guardar vive en el formulario y se pinta en el pie de la ventana, siempre a la vista.
+  const [pie, setPie] = useState<HTMLElement | null>(null);
   const { carga, recargar } = useCargaCfo(() => (abierto ? fetchConfig(api) : Promise.reject(new Error("cerrado"))), [abierto, api.propertyId, api.token]);
   return (
-    <FormDialog open={abierto} onOpenChange={(o) => !o && onCerrar()} titulo={t("restaurantes.cfoAjustes.titulo")} subtitulo={t("restaurantes.cfoAjustes.subtitulo")} anchoClase="max-w-3xl" footer={<span />}>
+    <FormDialog open={abierto} onOpenChange={(o) => !o && onCerrar()} titulo={t("restaurantes.cfoAjustes.titulo")} subtitulo={t("restaurantes.cfoAjustes.subtitulo")} anchoClase="max-w-3xl" footer={<><Button type="button" variant="outline" onClick={onCerrar}>{t("comun.cancelar")}</Button><span ref={setPie} className="contents" /></>}>
       <div className="space-y-3 pr-1" data-testid="ajustes-cfo">
         {!abierto ? null : carga.estado === "cargando" ? (
           <EstadoCargando etiqueta={t("restaurantes.cfoAjustes.cargando")} />
@@ -109,7 +113,7 @@ export function AjustesCfoDialogo({ abierto, onCerrar, api, onGuardado }: Ajuste
         ) : carga.estado === "sin_acceso" ? (
           <Callout tone="warning">{t("restaurantes.cfoAjustes.sinAcceso")}</Callout>
         ) : (
-          <Formulario config={carga.datos} api={api} onCerrar={onCerrar} onGuardado={onGuardado} />
+          <Formulario pie={pie} config={carga.datos} api={api} onCerrar={onCerrar} onGuardado={onGuardado} />
         )}
         <AvisoNoSustitucion />
       </div>
@@ -117,7 +121,7 @@ export function AjustesCfoDialogo({ abierto, onCerrar, api, onGuardado }: Ajuste
   );
 }
 
-function Formulario({ config, api, onCerrar, onGuardado }: { readonly config: ConfigVista; readonly api: ContextoCfo; readonly onCerrar: () => void; readonly onGuardado: () => void }) {
+function Formulario({ pie, config, api, onCerrar, onGuardado }: { readonly pie: HTMLElement | null; readonly config: ConfigVista; readonly api: ContextoCfo; readonly onCerrar: () => void; readonly onGuardado: () => void }) {
   const t = useT(restaurantesCfoAjustes);
   const campos = GRUPOS.flatMap((g) => g.campos);
   const [valores, setValores] = useState<Readonly<Record<string, string>>>(() => Object.fromEntries(campos.map((c) => [c.llave, textoDe(config.config[c.llave], c)])));
@@ -169,6 +173,7 @@ function Formulario({ config, api, onCerrar, onGuardado }: { readonly config: Co
 
   return (
     <form
+      id="cfo-ajustes"
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -193,11 +198,14 @@ function Formulario({ config, api, onCerrar, onGuardado }: { readonly config: Co
           </div>
         </fieldset>
       ))}
-      <div className="flex justify-end">
-        <Button type="submit" loading={guardando} disabled={lectura || guardando || hayErrores || nCambios === 0}>
-          {nCambios === 0 ? t("restaurantes.cfoAjustes.sinCambios") : t("restaurantes.cfoAjustes.guardarN", { count: nCambios })}
-        </Button>
-      </div>
+      {pie
+        ? createPortal(
+            <Button type="submit" form="cfo-ajustes" loading={guardando} disabled={lectura || guardando || hayErrores || nCambios === 0}>
+              {nCambios === 0 ? t("restaurantes.cfoAjustes.sinCambios") : t("restaurantes.cfoAjustes.guardarN", { count: nCambios })}
+            </Button>,
+            pie,
+          )
+        : null}
     </form>
   );
 }

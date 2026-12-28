@@ -3,9 +3,9 @@ import { COLOR_ETIQUETA, componerCorreo, escapeHtml, URL_PANEL } from "./layout.
 import type { CorreoListo, FilaPlantilla } from "./layout.ts";
 
 const SEVERIDAD = {
-  critica: { texto: "Alerta crítica", color: COLOR_ETIQUETA.rojo },
-  alta: { texto: "Alerta alta", color: COLOR_ETIQUETA.ambar },
-  media: { texto: "Alerta media", color: COLOR_ETIQUETA.azul },
+  critica: { texto: "Alerta crítica", gravedad: "Crítica", color: COLOR_ETIQUETA.rojo },
+  alta: { texto: "Alerta alta", gravedad: "Alta", color: COLOR_ETIQUETA.ambar },
+  media: { texto: "Alerta media", gravedad: "Media", color: COLOR_ETIQUETA.azul },
 } as const;
 
 /** Una ruta interna (`/superadmin/...`) o una URL http(s) completa; lo demas no lleva boton. */
@@ -35,7 +35,8 @@ export function correoAlertaPlataforma(a: {
     portada: "aviso",
     etiqueta: SEVERIDAD[a.severidad],
     parrafosHtml: [escapeHtml(a.detalle)],
-    ...(a.datos.length > 0 ? { tabla: { filas: a.datos } } : {}),
+    // La gravedad va escrita: la etiqueta de color no sale en texto plano ni en lo informativo.
+    tabla: { filas: [{ etiqueta: "Gravedad", valor: SEVERIDAD[a.severidad].gravedad }, ...a.datos] },
     ...(url ? { boton: { texto: "Revisar en la consola", url } } : {}),
     ...(a.tecnicos.length > 0 ? { nota: `<strong>Datos técnicos</strong><br>${a.tecnicos.map((t) => `${escapeHtml(t.etiqueta)}: ${escapeHtml(t.valor)}`).join("<br>")}` } : {}),
     marcaTagline: "Alertas de plataforma",

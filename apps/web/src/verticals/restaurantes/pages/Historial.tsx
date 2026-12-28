@@ -297,18 +297,6 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
 
       {/* Filtros en una sola linea de pildoras (Rovaq): periodo, sucursal, incidencias / no entregados, busqueda, estado y fechas. */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("restaurantes.historial.filtros")}>
-        <span className="relative inline-flex items-center max-[700px]:w-full min-[701px]:order-last min-[701px]:ml-auto">
-          <Search className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" aria-hidden="true" />
-          <Input
-            type="search"
-            aria-label={t("restaurantes.historial.buscarAria")}
-            placeholder={t("restaurantes.historial.buscar")}
-            value={busquedaTexto}
-            maxLength={60}
-            onChange={(e) => setBusquedaTexto(e.target.value)}
-            className="w-full rounded-full pl-9 min-[701px]:w-64"
-          />
-        </span>
         {/* En el teléfono, en una línea que se desliza. */}
         <div className="flex flex-wrap items-center gap-2 [scrollbar-width:none] max-[700px]:w-full max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:p-0.5 max-[700px]:[&>*]:shrink-0">
           <span className="relative inline-flex items-center">
@@ -370,6 +358,18 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             ))}
           </Selector>
         </div>
+        <span className="relative inline-flex items-center max-[700px]:-order-1 max-[700px]:w-full min-[701px]:ml-auto">
+          <Search className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            aria-label={t("restaurantes.historial.buscarAria")}
+            placeholder={t("restaurantes.historial.buscar")}
+            value={busquedaTexto}
+            maxLength={60}
+            onChange={(e) => setBusquedaTexto(e.target.value)}
+            className="w-full rounded-full pl-9 min-[701px]:w-64"
+          />
+        </span>
       </div>
 
       {error && <EstadoError mensaje={error} onReintentar={() => { generacionRef.current += 1; void load(true); }} />}

@@ -9,7 +9,7 @@ main.acc h1{font-size:30px;line-height:1.3;font-weight:600;letter-spacing:-.4px;
 .acc-sub{color:var(--muted-c);margin-top:6px}
 .acc-in .btn{width:100%} .acc-in .btn:disabled{opacity:.55;cursor:not-allowed}
 .acc-in>.btn,.acc-correo{margin-top:22px} .acc-correo{display:grid;gap:12px}
-.acc-o{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:12.5px;line-height:18px;color:var(--muted-c)} .acc-o::before,.acc-o::after{content:"";flex:1;height:1px;background:var(--line)} .acc-o+.btn{margin-top:14px} .acc-in>.acc-estado{margin-top:10px}
+.acc-o{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:12.5px;line-height:18px;color:var(--muted-c)} .acc-o::before,.acc-o::after{content:"";flex:1;height:1px;background:var(--line)} .acc-o+.btn{margin-top:14px} .acc-in>.acc-estado{margin-top:8px} .acc-estado .acc-o{height:44px;margin:0} .acc-in>.acc-estado+.btn{margin-top:8px}
 .acc-sesion{margin-top:20px;display:grid;gap:12px} .acc-sesion>p:first-child{font-size:13.5px;line-height:1.5;color:var(--muted-c)} .acc-sesion strong{color:var(--ink);overflow-wrap:anywhere} .acc-sesion .acc-o{margin-top:4px} .acc-sesion+.btn,.acc-sesion+.acc-correo{margin-top:16px}
 .acc-alerta{margin-top:16px;border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:12px;padding:12px 14px;background:var(--panel);color:var(--ink);font-size:13.5px;font-weight:600}
 /* Alto fijo: enviado, error y reposo miden lo mismo, así el formulario no se mueve. */
@@ -24,7 +24,7 @@ main.acc h1{font-size:30px;line-height:1.3;font-weight:600;letter-spacing:-.4px;
 .acc-panel ul{display:grid;gap:14px;margin-top:28px} .acc-panel li{display:flex;align-items:center;gap:12px;color:var(--on-oscuro);font-size:15px} .acc-panel li .lucide{width:18px;height:18px;flex:none;color:#fff}
 @media (min-width:861px){main.acc{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)} .acc-form{padding:22px clamp(32px,5vw,80px)} .acc-panel{display:flex;padding:56px clamp(32px,5vw,80px)}}
 @media (max-width:860px){.acc-in input{font-size:16px} .acc-ayuda summary{min-height:44px}}
-@media (max-height:820px){.acc-form{padding-block:12px} .acc-in{padding:8px 0} .acc-logo{margin-bottom:18px} .acc-in>.btn,.acc-correo{margin-top:14px} .acc-o,.acc-o+.btn{margin-top:10px} .acc-in>.acc-estado{margin-top:6px} .acc-pie{margin-top:4px} .acc-nota{margin-top:8px} .acc-idiomas{margin-top:2px}}
+@media (max-height:820px){.acc-form{padding-block:12px} .acc-in{padding:8px 0} .acc-logo{margin-bottom:18px} .acc-in>.btn,.acc-correo{margin-top:14px} .acc-o,.acc-o+.btn{margin-top:10px} .acc-in>.acc-estado,.acc-in>.acc-estado+.btn{margin-top:4px} .acc-pie{margin-top:4px} .acc-nota{margin-top:8px} .acc-idiomas{margin-top:2px}}
 /* Elegir producto y mensajes públicos */
 .pub{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 18px}
 .pub h1{font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.8px;color:var(--ink);text-align:center}

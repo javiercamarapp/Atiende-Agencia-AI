@@ -265,7 +265,7 @@
 /* En el teléfono los botones del encabezado van en su renglón, a la izquierda y con el principal primero. */
 @media (max-width:700px){.ph-a{margin-left:0;width:100%} .ph-a>.btn-p{order:-1}}
 /* Desplegables nativos: una sola flecha, la misma en todos los navegadores. */
-.sk-app details>summary{list-style:none} .sk-app details>summary::-webkit-details-marker{display:none} .sk-app details>summary::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);transition:transform var(--t) var(--ease)} .sk-app details[open]>summary::after{transform:translateY(2px) rotate(225deg)} @media (prefers-reduced-motion:reduce){.sk-app details>summary::after{transition:none}}
+.sk-app details>summary{list-style:none} .sk-app details>summary::-webkit-details-marker{display:none} .sk-app details>summary:not(.cop-ctl,.maplibregl-ctrl-attrib-button)::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);transition:transform var(--t) var(--ease)} .sk-app details[open]>summary:not(.cop-ctl,.maplibregl-ctrl-attrib-button)::after{transform:translateY(2px) rotate(225deg)} @media (prefers-reduced-motion:reduce){.sk-app details>summary:not(.cop-ctl,.maplibregl-ctrl-attrib-button)::after{transition:none}}
 .badge.sin-punto.b-gris::before,.badge.sin-punto.b-acc::before{display:none}
 .filas>*+*{border-top:1px solid var(--line)} .fila{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 18px}
 .nota{border-radius:14px;background:var(--bg);padding:9px 14px;font-size:12.5px;color:var(--muted-c)}

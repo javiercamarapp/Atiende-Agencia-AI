@@ -122,7 +122,8 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
       <PageHeader
         titulo={t("restaurantes.cfo.titulo")}
         descripcion={angosto ? undefined : contexto}
-        avisos={false}
+        // Con datos, el aviso va bajo las pestañas; mientras carga o si falla no hay pestañas y va bajo el título.
+        avisos={carga.estado !== "listo"}
         className="min-[1180px]:-order-2 min-[1180px]:min-h-[3.25rem]"
       />
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>

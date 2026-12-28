@@ -280,21 +280,6 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       {/* Filtros en una sola linea de pildoras (Rovaq); las etiquetas quedan para lectores de pantalla. */}
       {/* Movil: buscador a todo el ancho y filtros en dos columnas parejas; desde sm, una fila de pildoras que se envuelve. */}
       <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 max-[860px]:-order-1 sm:flex sm:flex-wrap sm:items-center">
-        <div className="col-span-3 w-full sm:order-last sm:ml-auto sm:w-64">
-          <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
-            {t("restaurantes.clientes.buscar")}
-          </Label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
-            <Input
-              id="restaurantes-clientes-buscar"
-              placeholder={t("restaurantes.clientes.buscarPlaceholder")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="rounded-full pl-9"
-            />
-          </div>
-        </div>
         {/* Quien no recibe la distribucion conserva el selector de nivel. */}
         {conNivel && (
           <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
@@ -326,7 +311,22 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           <span className="max-sm:hidden">{t("restaurantes.clientes.masFiltros")}</span>
           {ocultosActivos > 0 ? ` (${ocultosActivos})` : ""}
         </Button>
-        <div id="clientes-mas-filtros" hidden={!masFiltros} className={cn("col-span-3 grid-cols-2 gap-2 sm:order-last sm:w-full sm:flex-wrap", masFiltros && "grid sm:flex")}>
+        <div className="col-span-3 w-full max-sm:-order-1 sm:ml-auto sm:w-64">
+          <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
+            {t("restaurantes.clientes.buscar")}
+          </Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
+            <Input
+              id="restaurantes-clientes-buscar"
+              placeholder={t("restaurantes.clientes.buscarPlaceholder")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="rounded-full pl-9"
+            />
+          </div>
+        </div>
+        <div id="clientes-mas-filtros" hidden={!masFiltros} className={cn("col-span-3 grid-cols-2 gap-2 sm:w-full sm:flex-wrap", masFiltros && "grid sm:flex")}>
           <Selector id="restaurantes-clientes-frecuencia" aria-label={t("restaurantes.clientes.filtro.frecuencia")} size="sm" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaCliente | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.cualquiera")}</option>
           <option value="una_vez">{t("restaurantes.clientes.filtro.unaVez")}</option>
