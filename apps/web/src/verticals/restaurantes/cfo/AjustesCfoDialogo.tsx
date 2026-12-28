@@ -98,7 +98,7 @@ export function AjustesCfoDialogo({ abierto, onCerrar, api, onGuardado }: Ajuste
   const t = useT(restaurantesCfoAjustes);
   const { carga, recargar } = useCargaCfo(() => (abierto ? fetchConfig(api) : Promise.reject(new Error("cerrado"))), [abierto, api.propertyId, api.token]);
   return (
-    <FormDialog open={abierto} onOpenChange={(o) => !o && onCerrar()} titulo={t("restaurantes.cfoAjustes.titulo")} subtitulo={t("restaurantes.cfoAjustes.subtitulo")} anchoClase="max-w-3xl" anchoRiel="200px" footer={<span />}>
+    <FormDialog open={abierto} onOpenChange={(o) => !o && onCerrar()} titulo={t("restaurantes.cfoAjustes.titulo")} subtitulo={t("restaurantes.cfoAjustes.subtitulo")} anchoClase="max-w-3xl" footer={<span />}>
       <div className="space-y-3 pr-1" data-testid="ajustes-cfo">
         {!abierto ? null : carga.estado === "cargando" ? (
           <EstadoCargando etiqueta={t("restaurantes.cfoAjustes.cargando")} />

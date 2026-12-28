@@ -36,9 +36,13 @@ export function KpiTile({ icono, etiqueta, valor, formato = "numero", tendencia,
   const texto = noMedible ? "—" : resolverFormato(formato)(valor);
   return (
     <div className={cn("kpi h-full", className)} aria-busy={cargando || undefined}>
-      <span className="kpi-l">
-        {icono}
-        <span className="line-clamp-2 min-w-0">{etiqueta}</span>
+      <span className="kpi-c">
+        <span className="kpi-l">
+          <span className="line-clamp-2 min-w-0">{etiqueta}</span>
+        </span>
+        <span className="placa placa-s" aria-hidden="true">
+          {icono}
+        </span>
       </span>
       <div
         data-testid="kpi-tile-valor"

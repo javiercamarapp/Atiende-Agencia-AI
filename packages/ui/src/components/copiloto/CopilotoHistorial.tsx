@@ -3,12 +3,14 @@ import type { KeyboardEvent } from "react";
 import { Edit, Pencil, Search, Trash2, X } from "lucide-react";
 import { AtiendeWordmark } from "../AtiendeLogo";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { HOJA_UMBRAL_CIERRE_PX } from "../ui/drawer";
 import { Skeleton } from "../ui/skeleton";
 import { RegionCargando } from "../CargandoDelegado";
 import { agruparConversaciones, partirUltimoMes, type GrupoHistorial } from "./formato";
 import { useIdiomaCopiloto, type ClaveCopiloto } from "./idioma";
 import type { ConversacionResumen, CopilotoTransporte } from "./tipos";
+
+/** Arrastre hacia abajo (px) a partir del cual la hoja se cierra. */
+const HOJA_UMBRAL_CIERRE_PX = 80;
 
 /** Tope de conversaciones que lista el servidor (el panel avisa cuando se llega). */
 export const TOPE_HISTORIAL = 100;

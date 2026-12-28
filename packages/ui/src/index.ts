@@ -218,7 +218,6 @@ export {
   Drawer,
   Modal,
   ANCHOS_SUPERPOSICION,
-  HOJA_UMBRAL_CIERRE_PX,
   tamanoDrawerPara,
   type DrawerProps,
   type ModalProps,
