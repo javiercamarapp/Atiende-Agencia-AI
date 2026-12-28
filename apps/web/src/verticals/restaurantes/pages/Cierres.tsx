@@ -227,7 +227,7 @@ function Contenido({
               {t("restaurantes.cierres.zona", { zona: lista.zonaHoraria, hoy: formatoDia(lista.hoy) })}
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button type="button" variant="link" size="sm" className="h-auto min-h-8 p-0 text-xs">
+                  <Button type="button" variant="link" size="sm" className="h-auto min-h-8 p-0 text-xs max-[860px]:min-h-11">
                     {tituloDefiniciones}
                   </Button>
                 </PopoverTrigger>

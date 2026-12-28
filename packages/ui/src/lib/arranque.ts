@@ -12,7 +12,8 @@
  *   3. Seguro: a los `ARRANQUE_TOPE_MS` se suelta pase lo que pase (la hoja tiene ademas un tope CSS por si React nunca monta).
  * La condicion se lee del DOM (no de un registro de React) para cubrir chunks y Suspense que aun no montan.
  */
-export const ARRANQUE_ESTABLE_MS = 600;
+/** Un respiro para que la pantalla monte sus propias cargas; más largo solo tapaba contenido ya listo. */
+export const ARRANQUE_ESTABLE_MS = 200;
 export const ARRANQUE_NAVEGACION_MS = 150;
 export const ARRANQUE_RETARDO_MS = 250;
 export const ARRANQUE_MINIMO_MS = 400;

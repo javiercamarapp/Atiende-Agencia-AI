@@ -52,7 +52,7 @@ export function AvisosCfo({ vista }: { readonly vista: Pick<VistaCfoBase, "aviso
     vista.avisos.length > 0 ? (
       <Popover>
         <PopoverTrigger asChild>
-          <Button type="button" variant="link" size="sm" className="h-auto min-h-8 p-0 text-xs" data-testid="cfo-avisos" data-avisos="">
+          <Button type="button" variant="link" size="sm" className="h-auto min-h-8 p-0 text-xs max-[860px]:min-h-11" data-testid="cfo-avisos" data-avisos="">
             {vista.avisos.length === 1 ? t("restaurantes.cfo.avisosUno") : t("restaurantes.cfo.avisosN", { n: vista.avisos.length })}
           </Button>
         </PopoverTrigger>
