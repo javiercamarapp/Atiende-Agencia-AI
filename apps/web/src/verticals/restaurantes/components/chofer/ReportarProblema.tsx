@@ -54,14 +54,14 @@ export function ReportarProblema({ entrega, onCerrar, onConfirmar }: ReportarPro
       anchoClase="max-w-lg"
       bloquearCierre={enviando}
       footer={
-        <>
+        <div className="flex w-full flex-col-reverse gap-2 md:flex-row md:justify-end">
           <Button type="button" className="h-14 w-full md:w-auto" variant="outline" disabled={enviando} onClick={onCerrar}>
             {t("restaurantes.volver")}
           </Button>
           <Button type="button" className="h-14 w-full md:w-auto" variant="danger" loading={enviando} disabled={enviando || faltaNota} onClick={() => void enviar()}>
             {t("restaurantes.chofer.problema.reportar")}
           </Button>
-        </>
+        </div>
       }
     >
       <div className="flex flex-col gap-4">
