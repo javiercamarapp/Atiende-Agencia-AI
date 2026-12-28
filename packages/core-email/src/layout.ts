@@ -29,18 +29,10 @@ const PARTIBLE = "overflow-wrap:anywhere;word-break:break-word;";
 export const COLOR_ETIQUETA = { azul: AZUL, ambar: "#B45309", rojo: "#B91C1C" } as const;
 const FONDO_ETIQUETA: Readonly<Record<string, string>> = { [AZUL]: "#E8EFFE", "#B45309": "#FEF3E2", "#B91C1C": "#FDECEC" };
 
-/** Franjas 1200x280 que se muestran a 600x140 (apps/web/public/email/<nombre>.jpg): un objeto centrado, sin datos. Lo urgente, el acceso, los
- * pedidos y los resúmenes van SIN imagen: se leen de entrada. Los .jpg anteriores (acceso, bienvenida, pedido, resumen, prueba, seguridad) se
- * quedan publicados para los correos que ya salieron con ellos. */
-export type ImagenCorreo = "correo-seguridad" | "correo-equipo" | "correo-mostrador" | "correo-reparto" | "correo-fachada" | "correo-prueba";
-const ALT_IMAGEN: Readonly<Record<ImagenCorreo, string>> = {
-  "correo-seguridad": "Seguridad de la cuenta",
-  "correo-equipo": "Equipo del restaurante",
-  "correo-mostrador": "Mostrador del restaurante",
-  "correo-reparto": "Reparto a domicilio",
-  "correo-fachada": "Bienvenida a atiende",
-  "correo-prueba": "Prueba de atiende",
-};
+/** Portada de cada familia: 1200x514 que se muestra a 600x257 (apps/web/public/email/portada-<nombre>.jpg), un objeto centrado sobre azul marino, sin
+ * texto ni personas. Todo correo lleva una (decision del dueño, 28-dic-2026). Es adorno: `alt` vacio y ningun dato en ella; con imagenes bloqueadas
+ * queda la franja azul. Los .jpg anteriores se quedan publicados para los correos que ya salieron con ellos. */
+export type PortadaCorreo = "acceso" | "seguridad" | "fachada" | "equipo" | "mostrador" | "reparto" | "prueba" | "aviso" | "resumen" | "pedido";
 
 /** ¿El lector del correo podría volver enlace este texto (un dominio, una ruta o una dirección)? Un nombre que escribió otra persona y que lo parezca no se
  *  pone en un correo que sale con el remitente de Atiende hacia alguien de fuera de la cuenta. */
@@ -96,7 +88,7 @@ export interface SeccionPlantilla {
   readonly titulo: string;
   /** Texto de avance que la bandeja muestra junto al asunto. */
   readonly preheader: string;
-  readonly imagen?: ImagenCorreo;
+  readonly portada: PortadaCorreo;
   readonly etiqueta?: EtiquetaPlantilla;
   /** HTML ya escapado; solo <strong> y <br> (el texto plano se deriva de aqui). */
   readonly parrafosHtml: readonly string[];
@@ -257,6 +249,12 @@ const ESTILO = `
   [data-ogsc] .enlace{color:#9DBBFF !important;}`;
 
 const TAGLINE = "Pedidos por WhatsApp y voz para restaurantes";
+/** Pie de todo correo: a donde volver y las reglas del servicio. */
+const ENLACES_PIE = [
+  ["app.useatiende.ai", URL_PANEL],
+  ["Privacidad", `${URL_PANEL}/privacidad`],
+  ["Términos", `${URL_PANEL}/terminos`],
+] as const;
 
 export function renderCorreo(s: SeccionPlantilla): string {
   const colorEtiqueta = s.etiqueta && FONDO_ETIQUETA[s.etiqueta.color] ? s.etiqueta.color : AZUL;
@@ -288,11 +286,7 @@ export function renderCorreo(s: SeccionPlantilla): string {
         ${encabezadoHtml(s.marca)}
       </td></tr>
       <tr><td class="tarjeta" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid ${LINEA};border-radius:20px;overflow:hidden;">
-        ${
-          s.imagen
-            ? `<img src="${URL_IMAGENES}/${s.imagen}.jpg" width="600" height="140" alt="${ALT_IMAGEN[s.imagen]}" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;border-radius:19px 19px 0 0;background-color:#DFE9FE;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:80px;font-weight:700;text-align:center;color:${MARINO};">`
-            : ""
-        }
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td bgcolor="${MARINO}" style="background-color:${MARINO};border-radius:19px 19px 0 0;font-size:0;line-height:0;"><img src="${URL_IMAGENES}/portada-${s.portada}.jpg" width="600" height="257" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;border-radius:19px 19px 0 0;"></td></tr></table>
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="cuerpo" style="padding:32px 40px 16px 40px;">
         ${
           s.etiqueta
@@ -314,7 +308,8 @@ export function renderCorreo(s: SeccionPlantilla): string {
       </td></tr>
       <tr><td align="left" style="padding:22px 8px 0 8px;">
         <p class="t2" style="${PARTIBLE}margin:0 0 6px 0;font-family:${FUENTE};font-size:13px;line-height:19px;color:${TEXTO};"><strong>atiende</strong> · ${escapeHtml(s.marcaTagline ?? TAGLINE)}</p>
-        <p class="t2" style="${PARTIBLE}margin:0;font-family:${FUENTE};font-size:12px;line-height:18px;color:${TEXTO};">${escapeHtml(s.piePorQueLlego)}</p>
+        <p class="t2" style="${PARTIBLE}margin:0 0 8px 0;font-family:${FUENTE};font-size:12px;line-height:18px;color:${TEXTO};">${escapeHtml(s.piePorQueLlego)}</p>
+        <p class="t2" style="${PARTIBLE}margin:0;font-family:${FUENTE};font-size:12px;line-height:18px;color:${TEXTO};">${ENLACES_PIE.map(([texto, url]) => `<a href="${url}" target="_blank" class="enlace" style="color:${AZUL};text-decoration:underline;">${texto}</a>`).join("&nbsp;&nbsp;·&nbsp;&nbsp;")}</p>
       </td></tr>
     </table>
     <!--[if mso]></td></tr></table><![endif]-->
@@ -349,7 +344,7 @@ export function renderCorreoTexto(s: SeccionPlantilla): string {
     s.tabla && s.tabla.filas.length > 0 ? `${s.tabla.titulo ? `${s.tabla.titulo}\n` : ""}${filas(s.tabla.filas)}` : "",
     s.boton ? `${s.boton.texto}:\n${s.boton.url}` : "",
     s.nota ? htmlATexto(s.nota) : "",
-    `--\natiende · ${s.marcaTagline ?? TAGLINE}\n${s.piePorQueLlego}`,
+    `--\natiende · ${s.marcaTagline ?? TAGLINE}\n${s.piePorQueLlego}\n${ENLACES_PIE.map(([texto, url]) => (url === URL_PANEL ? url : `${texto}: ${url}`)).join("\n")}`,
   ];
   return bloques.filter((b) => b !== "").join("\n\n");
 }

@@ -17,6 +17,7 @@ export function correoAvisoDuenio(a: AvisoDuenioCorreo): CorreoListo {
   return componerCorreo(a.titulo, {
     titulo: a.titulo,
     preheader: a.cuerpo ?? "Ábrelo en tu panel para atenderlo.",
+    portada: "aviso",
     etiqueta: a.critico ? { texto: "Requiere atención ahora", color: COLOR_ETIQUETA.rojo } : { texto: "Por revisar", color: COLOR_ETIQUETA.ambar },
     parrafosHtml: [a.cuerpo ? escapeHtml(a.cuerpo) : "Ábrelo en tu panel para atenderlo."],
     tabla: { filas: [{ etiqueta: "Restaurante", valor: a.organizacion }] },
@@ -49,6 +50,7 @@ export function correoResumenDia(r: { readonly organizacion: string; readonly sl
   return componerCorreo(`Resumen del ${dia} · ${r.organizacion}`, {
     titulo: `Resumen del ${dia}`,
     preheader: `${conteo(pedidos)} y ${pesos(ventas)} en ventas.`,
+    portada: "resumen",
     parrafosHtml: [`Así cerró <strong>${escapeHtml(una ? `${r.organizacion}, ${una.nombre}` : r.organizacion)}</strong>.`],
     cifra: { etiqueta: "Ventas", valor: pesos(ventas) },
     kpis: [

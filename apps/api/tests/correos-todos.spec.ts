@@ -23,11 +23,11 @@ describe.each(Object.entries(CORREOS))("%s", (_id, c) => {
   it("enlaces e imagenes por https; cada imagen con medidas, texto alternativo y archivo en el repositorio", () => {
     for (const [, u] of c.html.matchAll(/(?:href|src)="([^"]+)"/g)) expect(u).toMatch(/^https:\/\//);
     const imagenes = [...c.html.matchAll(/<img [^>]+>/g)].map((m) => m[0]);
-    // El logotipo de atiende, salvo al cliente final: ahí firma el restaurante (su logo, o su nombre sin imagen). La franja, solo en
-    // correos de cuenta, invitación y prueba: el acceso, los pedidos, los resúmenes y lo urgente se leen de entrada.
-    const franja = /contrasena|verificacion|registro|invitacion|prueba|dos-pasos/.test(_id) ? 1 : 0;
+    // El logotipo de atiende, salvo al cliente final: ahí firma el restaurante (su logo, o su nombre sin imagen). Y la portada, en todos.
+    expect(c.html.match(/\/email\/portada-[a-z]+\.jpg"/g)).toHaveLength(1);
+    for (const enlace of ["/privacidad", "/terminos"]) for (const cuerpo of [c.html, c.texto]) expect(cuerpo).toContain(`https://app.useatiende.ai${enlace}`);
     const encabezado = _id.includes("-pedido") ? (_id.includes("con-logo") ? 1 : 0) : 1;
-    expect(imagenes).toHaveLength(encabezado + franja);
+    expect(imagenes).toHaveLength(encabezado + 1);
     for (const i of imagenes) {
       expect(i).toMatch(/width="\d+" height="\d+" alt="[^"]*"/);
       const archivo = i.match(/app\.useatiende\.ai\/((?:email|iconos)\/[^"]+)"/)![1]!;

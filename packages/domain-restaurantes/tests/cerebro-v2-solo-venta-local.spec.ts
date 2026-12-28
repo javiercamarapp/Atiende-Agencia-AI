@@ -10,6 +10,9 @@ import * as p from "../src/whatsapp/cerebro-v2/politicas-pm.ts";
 import { PM_POLICY_RULES_V2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { createLlmWhatsAppTurnHandler } from "../src/whatsapp/llm-turn-handler.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "de 40 a 50 minutos" };
 const MENCION = /galer/i;

@@ -32,6 +32,7 @@ export function correoAlertaPlataforma(a: {
   return componerCorreo(a.titulo, {
     titulo: a.titulo,
     preheader: a.detalle.slice(0, 140),
+    portada: "aviso",
     etiqueta: SEVERIDAD[a.severidad],
     parrafosHtml: [escapeHtml(a.detalle)],
     ...(a.datos.length > 0 ? { tabla: { filas: a.datos } } : {}),
@@ -47,6 +48,7 @@ export function correoResumenPlataforma(r: { readonly fecha: string; readonly na
   return componerCorreo(`Resumen diario de operación — ${fecha}`, {
     titulo: `Operación del ${fecha}`,
     preheader: r.narrativa.slice(0, 140),
+    portada: "resumen",
     etiqueta: r.alertas > 0 ? { texto: r.alertas === 1 ? "1 alerta por revisar" : `${r.alertas} alertas por revisar`, color: COLOR_ETIQUETA.ambar } : { texto: "Sin alertas", color: COLOR_ETIQUETA.azul },
     parrafosHtml: [escapeHtml(r.narrativa).replace(/\n+/g, "<br>")],
     kpis: r.kpis,
@@ -67,7 +69,7 @@ export function correoPrueba(c: { readonly organizacion: string; readonly diasAn
   return componerCorreo(asunto, {
     titulo: terminada ? "Tu prueba terminó" : `Tu prueba termina en ${dias}`,
     preheader: "Revisa Plan y uso para elegir el plan de tu cuenta.",
-    imagen: "correo-prueba",
+    portada: "prueba",
     etiqueta: { texto: "Plan de tu cuenta", color: COLOR_ETIQUETA.ambar },
     parrafosHtml: [`La prueba de <strong>${escapeHtml(c.organizacion)}</strong> ${terminada ? "terminó" : `termina en ${dias}`}. Revisa Plan y uso para elegir el plan de tu cuenta.`],
     tabla: { filas: [{ etiqueta: "Restaurante", valor: c.organizacion }, ...(fecha ? [{ etiqueta: terminada ? "Terminó el" : "Termina el", valor: fecha }] : [])] },

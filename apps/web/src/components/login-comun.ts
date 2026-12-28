@@ -1,5 +1,6 @@
 // Tipos y validación del correo que comparten las pantallas de acceso.
 import type { ReactNode } from "react";
+import type { LoginSession } from "../lib/auth-client.ts";
 
 export interface VerticalLoginHero {
   /** Ruta relativa a `import.meta.env.BASE_URL` (p. ej. "images/login-hero-citas.jpg"). */
@@ -29,6 +30,8 @@ export interface VerticalLoginProps {
   readonly placeholderCorreo?: string;
   /** `olvidoContrasena` (por defecto activo): enlace "¿Olvidaste tu contraseña?" (PL-21); se apaga solo si la vertical no usa contraseña. */
   readonly metodos?: { readonly google?: boolean; readonly magicLink?: boolean; readonly olvidoContrasena?: boolean };
+  /** Con ella se ofrece también entrar con contraseña, a quien ya creó una. `?metodo=contrasena` abre la pantalla en ese modo. */
+  readonly onLoggedIn?: (session: LoginSession, landingPath: string) => void;
   readonly hero: VerticalLoginHero;
   /** Reemplaza el pie por defecto ("Pídele a tu negocio que te dé de alta"). */
   readonly pie?: ReactNode;

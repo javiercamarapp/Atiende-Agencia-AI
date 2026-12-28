@@ -62,7 +62,7 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
   const html = leer(join(RAIZ, "apps", "web", "public", "aviso-privacidad.html"));
   it("nombra al responsable, su domicilio y el correo ARCO confirmados, y está vigente a la fecha", () => {
     for (const texto of [md, html]) {
-      expect(texto).toContain("ATIENDE SA de CV");
+      expect(texto).toContain("Javier Eduardo Cámara Menéndez");
       expect(texto).toContain("Calle 43 No. 147A entre 38 y 36D, colonia Benito Juárez Norte, Mérida, Yucatán, C.P. 97119");
       expect(texto).toContain("ventas@likida.ai");
       expect(texto).toContain("21 de octubre de 2026");
@@ -77,7 +77,7 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
     }
   });
   it("el HTML estático conserva las frases clave del md y ninguna promesa sin respaldo", () => {
-    for (const frase of ["Versión:</strong> 1.3", "Conforme a la ley aplicable", "medidas previstas y documentadas", "la versión vigente y su fecha aparecen al inicio"]) {
+    for (const frase of ["Versión:</strong> 1.4", "Conforme a la ley aplicable", "medidas previstas y documentadas", "la versión vigente y su fecha aparecen al inicio"]) {
       expect(html).toContain(frase);
     }
     for (const texto of [md, html]) {
@@ -86,6 +86,13 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
       expect(texto).not.toMatch(/historial de versiones/);
     }
   });
+  it("v1.4: el responsable coincide con la verificación de Meta y no se nombra una sociedad", () => {
+    for (const texto of [md, html]) {
+      expect(texto).not.toMatch(/atiende[^\n]{0,6} s\.?a\.? de c\.?v/i);
+      expect(texto).toMatch(/Google Cloud, Microsoft Azure o Amazon Web Services/);
+    }
+  });
+
   it("v1.3: divulga la ubicación de los repartidores, quién la ve y que dura 7 días", () => {
     for (const texto of [md, html]) {
       expect(texto).toMatch(/Ubicación de repartidores[^\n]*Compartir ubicación[^\n]*enlace de seguimiento/);
@@ -117,7 +124,7 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
     for (const texto of [md, html]) {
       expect(texto).toMatch(/el responsable del tratamiento de sus datos es (\*\*|<strong>)el restaurante/);
       expect(texto).toMatch(/persona encargada/);
-      expect(texto).toMatch(/el responsable es (\*\*|<strong>)ATIENDE SA de CV/);
+      expect(texto).toMatch(/el responsable es (\*\*|<strong>)Javier Eduardo Cámara Menéndez/);
       expect(texto).toMatch(/Atiende como responsable/);
       expect(texto).toMatch(/Atiende remitirá su solicitud al restaurante responsable/);
       expect(texto).toMatch(/Atiende remitirá su solicitud al restaurante o le informará el domicilio/);

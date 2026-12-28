@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 import { INSTRUCCION_COTIZACION_CON_PROMOCION, INSTRUCCION_DATO_DEL_LOCAL_SIN_ESCALAR, INSTRUCCION_GRATIS_SIN_ESCALAR, INSTRUCCION_PROMOCION_AVISADA, INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_PROMOCION_PUBLICADA_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const TEL = "9991234567";
 const CONFIG = { agentName: null, businessName: null, toneStyle: null, deliveryTimeText: "de 30 a 45 minutos", escalationReasonsOff: [] };

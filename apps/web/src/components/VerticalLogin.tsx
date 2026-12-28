@@ -1,14 +1,17 @@
-// Inicio de sesión: formulario a la izquierda y, en escritorio, el panel azul a la derecha. Solo Google (si el entorno lo tiene) y enlace por
-// correo, sin contraseña (decisión del dueño, 6-nov): quien hoy tiene contraseña entra igual con el enlace a su mismo correo. El enlace solo se
-// envía a cuentas existentes, nunca crea una, y reenviarlo espera 60 s. El texto por vertical vive en login-copia.ts.
+// Inicio de sesión: formulario a la izquierda y, en escritorio, el panel azul a la derecha. Google (si el entorno lo tiene), enlace por correo (lo
+// normal) y contraseña para quien ya creó una (decisión del dueño, 28-dic-2026): mismo campo de correo, y el cambio de método está en su renglón.
+// El enlace solo se envía a cuentas existentes, nunca crea una, y reenviarlo espera 60 s; también sirve a quien olvidó la contraseña.
+// El texto por vertical vive en login-copia.ts.
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { BarChart3, Mail, MessageCircle, Truck } from "lucide-react";
+import { BarChart3, LogIn, Mail, MessageCircle, Truck } from "lucide-react";
 import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, Input, cn, leerIdioma, useI18n } from "@atiende/ui";
 import { iniciarMagicLink, mensajeGoogleError, mensajeMagicLinkError, urlIniciarGoogleLogin, verificarGoogleConfigurado } from "../lib/google-auth.ts";
-import { decideLandingPath, marcarEntradaPedida, readPersistedSession } from "../lib/auth-client.ts";
+import { decideLandingPath, login, LoginError, marcarEntradaPedida, persistSession, readPersistedSession } from "../lib/auth-client.ts";
 import type { LoginSession } from "../lib/auth-client.ts";
+import { SegundoFactorRequerido } from "../lib/segundo-factor.ts";
+import { SegundoFactorPantalla } from "../shell/SegundoFactorPantalla.tsx";
 import { esCorreoValido, type VerticalLoginProps } from "./login-comun.ts";
 import { copiaLogin } from "./login-copia.ts";
 import "../pages/acceso.css";
@@ -33,10 +36,12 @@ export function VerticalLogin(props: VerticalLoginProps) {
   return <FormularioAcceso {...props} sesion={sesion} />;
 }
 
-function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps & { readonly sesion: LoginSession | null }) {
+function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, placeholderCorreo = "tu@negocio.com", metodos, onLoggedIn, hero, pie }: VerticalLoginProps & { readonly sesion: LoginSession | null }) {
   const conGoogle = metodos?.google ?? true;
   const conMagicLink = metodos?.magicLink ?? true;
   const [correo, setCorreo] = useState("");
+  const [clave, setClave] = useState("");
+  const [reto, setReto] = useState<string | null>(null);
   const [errorCorreo, setErrorCorreo] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [enviadoA, setEnviadoA] = useState<string | null>(null);
@@ -48,6 +53,7 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
   const [searchParams, setSearchParams] = useSearchParams();
   // i18n: `?lang=` manda en esta pantalla; sin el, la preferencia guardada. Solo el clic en ES/EN la guarda (cambiarIdioma).
   const { cambiarIdioma: guardarIdiomaElegido } = useI18n();
+  const [conClave, setConClave] = useState(() => onLoggedIn !== undefined && searchParams.get("metodo") === "contrasena");
   const lang = searchParams.get("lang");
   const locale = lang === "en" || lang === "es" ? lang : leerIdioma();
   const en = locale === "en";
@@ -94,6 +100,41 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
     window.location.href = urlIniciarGoogleLogin(apiBaseUrl, vertical);
   }
 
+  function cambiarMetodo() {
+    setConClave((c) => !c);
+    setClave("");
+    setErrorCorreo(null);
+    setErrorEnvio(null);
+    setEnviadoA(null);
+  }
+
+  function alEntrar(session: LoginSession) {
+    persistSession(window.localStorage, session);
+    onLoggedIn?.(session, decideLandingPath(session));
+  }
+
+  async function entrarConClave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (enviando) return;
+    setErrorEnvio(null);
+    if (!esCorreoValido(correo)) {
+      setErrorCorreo(tr("Escribe un correo válido, por ejemplo tu@negocio.com.", "Enter a valid email, such as you@business.com."));
+      return;
+    }
+    setErrorCorreo(null);
+    setEnviando(true);
+    try {
+      alEntrar(await login(fetch, apiBaseUrl, correo, clave));
+    } catch (err) {
+      if (err instanceof SegundoFactorRequerido) setReto(err.reto);
+      else if (en) setErrorEnvio("We couldn’t sign you in. Check your email and password.");
+      else setErrorEnvio(err instanceof LoginError ? err.message : "No se pudo iniciar sesión. Revisa tu conexión e intenta de nuevo.");
+      setClave("");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   async function enviarMagicLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (enviando || espera > 0) return;
@@ -127,6 +168,8 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
   const magicLinkError = searchParams.get("magic_link_error");
   const alertaExterna = googleError ? mensajeGoogleError(googleError, en) : magicLinkError ? mensajeMagicLinkError(magicLinkError, en) : searchParams.get("sesion") === "vencida" ? tr("Tu sesión venció. Vuelve a entrar.", "Your session expired. Sign in again.") : null;
   const errorFormulario = errorCorreo ?? errorEnvio;
+
+  if (reto) return <SegundoFactorPantalla apiBaseUrl={apiBaseUrl} reto={reto} onSesion={alEntrar} onReiniciar={() => setReto(null)} />;
 
   const ICONOS = [MessageCircle, Truck, BarChart3];
   return (
@@ -175,7 +218,8 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
           {googleHabilitado && conMagicLink && <p className="acc-o">{tr("o", "or")}</p>}
 
           {conMagicLink && (
-            <form onSubmit={enviarMagicLink} className="acc-correo" aria-label={tr("Acceder por correo", "Sign in by email")} noValidate>
+            <form onSubmit={conClave ? entrarConClave : enviarMagicLink} className="acc-correo" aria-label={tr("Acceder por correo", "Sign in by email")} noValidate>
+              <div className="relative">
               <FormField id={idCorreo} label={tr("Correo", "Email")}>
                 {(campo) => (
                   <Input
@@ -192,17 +236,36 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
                   />
                 )}
               </FormField>
-              <button type="submit" disabled={enviando || espera > 0} aria-busy={enviando || undefined} className={cn("btn btn-l", sesion ? "btn-s" : "btn-p")}>
-                <Mail aria-hidden="true" />
-                {/* Tres textos en la misma celda (solo uno visible): cambiar de estado o de segundo no mueve nada. */}
-                <span className="acc-pila">
-                  <span className={cn((enviando || espera > 0) && "invisible")}>{tr("Continuar con correo", "Continue with email")}</span>
-                  <span className={cn((enviando || espera === 0) && "invisible")}>
-                    {tr("Reintentar en", "Try again in")} <span className="tabular-nums">{segundosVisibles(espera || ESPERA_REENVIO_S)}</span> s
+                {/* Después del campo en el orden de tabulación, a la vista en el renglón de la etiqueta: no cambia la altura. */}
+                {onLoggedIn && (
+                  <button type="button" onClick={cambiarMetodo} className="acc-metodo">
+                    {conClave ? tr("Recibir un enlace", "Email me a link") : tr("Usar contraseña", "Use password")}
+                  </button>
+                )}
+              </div>
+              {conClave && (
+                <FormField label={tr("Contraseña", "Password")}>
+                  <Input type="password" autoComplete="current-password" aria-required="true" value={clave} onChange={(e) => setClave(e.target.value)} />
+                </FormField>
+              )}
+              {conClave ? (
+                <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className={cn("btn btn-l", sesion ? "btn-s" : "btn-p")}>
+                  <LogIn aria-hidden="true" />
+                  {tr("Entrar", "Sign in")}
+                </button>
+              ) : (
+                <button type="submit" disabled={enviando || espera > 0} aria-busy={enviando || undefined} className={cn("btn btn-l", sesion ? "btn-s" : "btn-p")}>
+                  <Mail aria-hidden="true" />
+                  {/* Tres textos en la misma celda (solo uno visible): cambiar de estado o de segundo no mueve nada. */}
+                  <span className="acc-pila">
+                    <span className={cn((enviando || espera > 0) && "invisible")}>{tr("Continuar con correo", "Continue with email")}</span>
+                    <span className={cn((enviando || espera === 0) && "invisible")}>
+                      {tr("Reintentar en", "Try again in")} <span className="tabular-nums">{segundosVisibles(espera || ESPERA_REENVIO_S)}</span> s
+                    </span>
+                    <span className={cn(!enviando && "invisible")}>{tr("Enviando…", "Sending…")}</span>
                   </span>
-                  <span className={cn(!enviando && "invisible")}>{tr("Enviando…", "Sending…")}</span>
-                </span>
-              </button>
+                </button>
+              )}
               <div className="acc-estado" data-estado={enviadoA && !errorFormulario ? "enviado" : errorFormulario ? "error" : "reposo"}>
                 {enviadoA && !errorFormulario && (
                   <div role="status">
@@ -221,14 +284,16 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
             </form>
           )}
 
+            {!conClave && (
             <details className="acc-ayuda">
               <summary>{tr("¿Necesitas ayuda para entrar?", "Need help signing in?")}</summary>
               <p>
-                {tr("No necesitas contraseña. Usa el correo con el que tu equipo te dio de alta y abre el enlace seguro que recibas", "No password needed. Use the email your team added and open the secure link you receive")}
+                {tr("No necesitas contraseña: usa el correo con el que tu equipo te dio de alta y abre el enlace seguro que recibas", "No password needed. Use the email your team added and open the secure link you receive")}
                 {googleHabilitado && tr(", o entra con Google si es ese mismo correo", ", or sign in with Google if it is that same email")}
                 {tr(". Revisa también la carpeta de correo no deseado.", ". Check your spam folder too.")}
               </p>
             </details>
+            )}
 
             <p className="acc-pie">
               {(!en && pie) || (
@@ -245,8 +310,9 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
             </p>
 
             <p className="acc-nota">
-              {tr("Acceso reservado a equipos autorizados. Inicia sesión sin contraseña con", "For authorized teams. Sign in without a password using")}{" "}
-              {googleHabilitado && tr("Google o ", "Google or ")}
+              {tr("Acceso reservado a equipos autorizados. Entra con", "For authorized teams. Sign in with")}{" "}
+              {googleHabilitado && (onLoggedIn ? "Google, " : tr("Google o ", "Google or "))}
+              {onLoggedIn && tr("tu contraseña o ", "your password or ")}
               {tr("un enlace seguro en tu correo. Al continuar, aceptas los", "a secure email link. By continuing, you accept the")}{" "}
               <a href="/terminos">{tr("Términos de Servicio", "Terms of Service")}</a> {tr("y el", "and the")}{" "}
               <a href="/privacidad">{tr("Aviso de Privacidad", "Privacy Notice")}</a> {tr("de atiende.ai.", "of atiende.ai.")}

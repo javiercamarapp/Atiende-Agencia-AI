@@ -433,6 +433,7 @@ export function App() {
         {CatalogoOverlaysPage ? <Route path="/dev/catalogo" element={<CatalogoOverlaysPage />} /> : null}
         <Route path="/restaurantes/login" element={<RestaurantesLoginRoute />} />
         <Route path="/restaurantes/acceso-repartidor" element={<AccesoRepartidorRoute />} />
+        <Route path="/restaurantes/acceso-contrasena" element={<Navigate to="/restaurantes/login?metodo=contrasena" replace />} />
         {/* PL-21: enlaces del correo de restaurantes (restablecer contraseña / verificar correo): públicos, sin shell ni sesión. */}
         <Route path="/restaurantes/restablecer-contrasena" element={<RestablecerContrasenaPage apiBaseUrl={API_BASE_URL} vertical="restaurantes" />} />
         <Route path="/restaurantes/verificar-correo" element={<VerificarCorreoPage apiBaseUrl={API_BASE_URL} vertical="restaurantes" />} />
