@@ -1,10 +1,12 @@
 // Una cifra de la consola: etiqueta, cifra y una línea de apoyo. Sin dato: lo dice y por qué; nunca un 0 inventado.
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { CifraTexto, Progreso, cn, useT, conPct } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 
 export interface CifraConsolaProps {
   readonly etiqueta: string;
+  /** Placa de 28 a la derecha del rótulo: en una fila la llevan todas las cifras. */
+  readonly icono?: ComponentType<{ readonly className?: string }>;
   /** Texto ya formateado; `null` = sin dato. */
   readonly valor: string | null;
   readonly nota?: ReactNode;
@@ -21,11 +23,20 @@ export interface CifraConsolaProps {
   readonly testid?: string;
 }
 
-export function CifraConsola({ etiqueta, valor, nota, sinDato, delta, avance, meta, oscura = false, testid = "stat-card" }: CifraConsolaProps) {
+export function CifraConsola({ etiqueta, icono: Icono, valor, nota, sinDato, delta, avance, meta, oscura = false, testid = "stat-card" }: CifraConsolaProps) {
   const t = useT(superadminComun);
   return (
     <div data-testid={testid} className={cn("kpi h-full", oscura && "acc")}>
-      <span className="kpi-l">{etiqueta}</span>
+      {Icono ? (
+        <span className="kpi-c">
+          <span className="kpi-l">{etiqueta}</span>
+          <span className="placa placa-s" aria-hidden="true">
+            <Icono />
+          </span>
+        </span>
+      ) : (
+        <span className="kpi-l">{etiqueta}</span>
+      )}
       <b className="kpi-v" aria-label={valor === null ? `${etiqueta}: ${t("superadmin.comun.sinDato")}` : undefined}>{valor === null ? <span className="sd">{t("superadmin.comun.sinDato")}</span> : <CifraTexto texto={valor} />}</b>
       {valor !== null && typeof avance === "number" ? (
         <span className="block w-full">

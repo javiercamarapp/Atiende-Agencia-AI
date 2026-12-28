@@ -2,8 +2,8 @@
 // promedio por pedido, por sucursal y por día local. Solo lectura (owner/admin). Todo es agregado: sin teléfonos ni mensajes.
 // Rótulos veraces: el costo LLM es de la ORGANIZACIÓN (la base lo guarda por día y rol, no por conversación ni sucursal), así que
 // "Costo LLM promedio por pedido" es un promedio del periodo, no el costo real de cada pedido. Sin dato = "—" con su razón.
+import { Activity, Check, CircleX, Coins, Eye, HandHelping, Send } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Activity } from "lucide-react";
 import { Callout, DataTable, EstadoCargando, EstadoError, EstadoVacio, Leyenda, Linea, PageContainer, PageHeader, Plegado, Selector, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, Tarjeta, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
@@ -61,8 +61,9 @@ function EntregaAvisos({ entrega }: { readonly entrega: WhatsappEntrega | undefi
   return (
     <div className="stack" data-testid="entrega-avisos">
       <div className="kpis">
-        <StatCard label={t("restaurantes.indicadoresWhatsapp.entrega.enviados")} value={String(r.enviados)} nota={t("restaurantes.indicadoresWhatsapp.entrega.enviadosNota")} />
+        <StatCard icon={Send} label={t("restaurantes.indicadoresWhatsapp.entrega.enviados")} value={String(r.enviados)} nota={t("restaurantes.indicadoresWhatsapp.entrega.enviadosNota")} />
         <StatCard
+          icon={Check}
           label={t("restaurantes.indicadoresWhatsapp.entrega.tasa")}
           value={formatoPct(r.entregaPct)}
           {...(r.entregaPct === null
@@ -70,11 +71,12 @@ function EntregaAvisos({ entrega }: { readonly entrega: WhatsappEntrega | undefi
             : { nota: `${t("restaurantes.indicadoresWhatsapp.entrega.tasaNota", { entregados: r.entregados, enviados: r.enviados })}${r.sinEstado > 0 ? t("restaurantes.indicadoresWhatsapp.entrega.sinConfirmacion", { n: r.sinEstado }) : ""}` })}
         />
         <StatCard
+          icon={Eye}
           label={t("restaurantes.indicadoresWhatsapp.entrega.lectura")}
           value={formatoPct(r.lecturaPct)}
           {...(r.lecturaPct === null ? { sinDato: t("restaurantes.indicadoresWhatsapp.entrega.sinEntregados") } : { nota: t("restaurantes.indicadoresWhatsapp.entrega.lecturaNota", { leidos: r.leidos, entregados: r.entregados }) })}
         />
-        <StatCard label={t("restaurantes.indicadoresWhatsapp.entrega.fallidos")} value={String(r.fallidos)} nota={t("restaurantes.indicadoresWhatsapp.entrega.fallidosNota")} />
+        <StatCard icon={CircleX} label={t("restaurantes.indicadoresWhatsapp.entrega.fallidos")} value={String(r.fallidos)} nota={t("restaurantes.indicadoresWhatsapp.entrega.fallidosNota")} />
       </div>
       {motivos.length > 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="entrega-motivos">
@@ -231,6 +233,7 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
 
       <div className="kpis !grid-cols-2">
         <StatCard
+          icon={HandHelping}
           label={t("restaurantes.indicadoresWhatsapp.kpi.handoff")}
           value={formatoPct(r.handoffPct)}
           {...(r.handoffPct === null
@@ -238,6 +241,7 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
             : { nota: `${t("restaurantes.indicadoresWhatsapp.kpi.handoffNota", { con: r.conversacionesConHandoff, total: r.conversaciones })}. ${t("restaurantes.indicadoresWhatsapp.barra.aparte")}` })}
         />
         <StatCard
+          icon={Coins}
           label={t("restaurantes.indicadoresWhatsapp.kpi.costoPedido")}
           value={formatoMxn(r.costoLlmPorPedidoCentavosMxn)}
           {...(sinCostoPorPedido ? { sinDato: [sinCostoPorPedido, costoPeriodo].filter(Boolean).join(" ") } : { nota: [t("restaurantes.indicadoresWhatsapp.kpi.costoPedidoNota"), costoPeriodo].filter(Boolean).join(" · ") })}

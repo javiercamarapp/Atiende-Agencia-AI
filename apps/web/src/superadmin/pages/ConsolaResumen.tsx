@@ -42,7 +42,7 @@ import type { Clave, DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminConsola } from "@atiende/ui/i18n/superadmin/consola";
-import { LogIn, TriangleAlert } from "lucide-react";
+import { LogIn, TriangleAlert, Bot, Coins, Banknote, ShoppingBag, type LucideIcon } from "lucide-react";
 import { CifraConsola, LineaDatos } from "../components/CifraConsola.tsx";
 import type { DatoLinea } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
@@ -142,8 +142,8 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const nombre = primerNombreOCorreo(staffFullName, staffEmail ?? "");
 
   const lee = (medir: (d: ConsolaResumen) => Lectura) => leer(resumen, medir);
-  const cifra = (testid: string, etiqueta: string, m: Lectura, oscura = false) =>
-    "sinDato" in m ? <CifraConsola testid={testid} etiqueta={etiqueta} valor={null} sinDato={m.sinDato} oscura={oscura} /> : <CifraConsola testid={testid} etiqueta={etiqueta} valor={m.value} nota={m.nota} delta={m.delta} avance={m.avance} meta={m.meta} oscura={oscura} />;
+  const cifra = (testid: string, etiqueta: string, icono: LucideIcon, m: Lectura, oscura = false) =>
+    "sinDato" in m ? <CifraConsola testid={testid} icono={icono} etiqueta={etiqueta} valor={null} sinDato={m.sinDato} oscura={oscura} /> : <CifraConsola testid={testid} icono={icono} etiqueta={etiqueta} valor={m.value} nota={m.nota} delta={m.delta} avance={m.avance} meta={m.meta} oscura={oscura} />;
 
   // ---- las cuatro cifras que mandan; el ingreso dice de donde sale (Facturacion lo calcula con otra fuente) ---------------------
   const principales = (
@@ -151,6 +151,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       {cifra(
         "kpi-mrr",
         t("superadmin.consola.odometro"),
+        Banknote,
         lee((d) => {
           const m = d.mrr.valor;
           if (!m) return nulo(d.mrr.razon, t("superadmin.consola.sinDatoMrr"));
@@ -164,6 +165,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       {cifra(
         "stat-card",
         t("superadmin.consola.kpi.gastoIa"),
+        Coins,
         lee((d) => {
           const g = d.gastoIa.valor;
           if (!g) return nulo(d.gastoIa.razon, t("superadmin.consola.kpi.sinGastoIa"));
@@ -177,6 +179,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       {cifra(
         "stat-card",
         t("superadmin.consola.kpi.operaciones"),
+        ShoppingBag,
         lee((d) => {
           const o = d.operaciones.valor;
           return o ? { value: entero(o.total), nota: t("superadmin.consola.kpi.enTotal") } : nulo(d.operaciones.razon, t("superadmin.consola.kpi.sinOperaciones"));
@@ -186,6 +189,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       {cifra(
         "stat-card",
         t("superadmin.consola.kpi.sinHumano"),
+        Bot,
         lee((d) => {
           const x = d.resueltasSinHumano.valor;
           if (!x) return nulo(d.resueltasSinHumano.razon, t("superadmin.consola.kpi.sinMetrica"));

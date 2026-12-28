@@ -3,6 +3,7 @@
 // su step-up y su bitacora. La pestana activa vive en la URL (`?tab=`) para poder enlazarla y para que las rutas viejas redirijan a su
 // pestana. En Consumo, dos cifras que salen del MISMO endpoint del Resumen (GET /superadmin/consola/resumen): gasto historico de IA y
 // costo de IA por operacion atendida (gasto / operaciones; `null` con su motivo si falta cualquiera de las dos, nunca un cero).
+import { Coins, Receipt } from "lucide-react";
 import { useT } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
@@ -48,9 +49,9 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
   // Las dos cifras son de la IA: solo acompanan a Consumo; las demas pestanas abren con lo suyo.
   const cifras = (
     <div className="grid grid-cols-2 gap-3">
-      <CifraConsola etiqueta={t("superadmin.costos.kpi.gasto")} valor={gasto ? usd(gasto.totalUsd) : null} sinDato={cargando ? "" : (error ?? resumen?.gastoIa.razon ?? t("superadmin.costos.kpi.sinGasto"))} />
+      <CifraConsola icono={Coins} etiqueta={t("superadmin.costos.kpi.gasto")} valor={gasto ? usd(gasto.totalUsd) : null} sinDato={cargando ? "" : (error ?? resumen?.gastoIa.razon ?? t("superadmin.costos.kpi.sinGasto"))} />
       <CifraConsola
-        etiqueta={t("superadmin.costos.kpi.porOperacion")}
+        icono={Receipt} etiqueta={t("superadmin.costos.kpi.porOperacion")}
         valor={typeof porOperacion?.valor === "number" ? `US$${porOperacion.valor.toFixed(4)}` : null}
         nota={porOperacion?.nota}
         sinDato={cargando ? "" : (error ?? porOperacion?.razon)}

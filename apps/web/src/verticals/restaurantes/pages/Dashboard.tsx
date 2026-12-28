@@ -401,7 +401,9 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                   {avisoVentas.join(" ")}
                 </p>
               )}
-              <RadioSegmentado name="resumen-periodo" label={t("restaurantes.resumen.periodo")} opciones={PERIOD_OPTIONS.map((o) => ({ id: o.id, rotulo: <span title={o.label}>{t(`restaurantes.resumen.periodoCorto.${o.id}`)}</span> }))} value={period} onChange={(p) => { eligio.current = true; setPeriodoVacio(null); setPeriod(p); }} className="mb-3 max-[480px]:[&_label]:px-2" />
+              <div className="mt-2">
+                <RadioSegmentado name="resumen-periodo" label={t("restaurantes.resumen.periodo")} opciones={PERIOD_OPTIONS.map((o) => ({ id: o.id, rotulo: <span title={o.label}>{t(`restaurantes.resumen.periodoCorto.${o.id}`)}</span> }))} value={period} onChange={(p) => { eligio.current = true; setPeriodoVacio(null); setPeriod(p); }} className="mb-3 max-[480px]:[&_label]:px-2" />
+              </div>
               {error !== null ? (
                 <p role="alert" className="sm">
                   {t("restaurantes.resumen.errorKpis")}{" "}

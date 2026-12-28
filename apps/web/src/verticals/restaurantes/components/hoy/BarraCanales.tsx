@@ -1,5 +1,6 @@
 // Barra apilada «por canal» con etiquetas y conteos (el color nunca es la unica señal: cada tramo lleva su texto). Tonos de serie: verde y ambar son de
 // estados, y un canal no es bueno ni malo.
+import { ConLogo } from "../../../../components/LogoServicio.tsx";
 import { Card, CardContent, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { CanalTurno } from "../../lib/turno-hoy.ts";
@@ -30,7 +31,7 @@ export function BarraCanales({ canales }: { readonly canales: readonly CanalTurn
               {canales.map((c, i) => (
                 <li key={c.canal} className="flex items-center gap-1.5">
                   <span aria-hidden="true" className={`size-2 rounded-full ${TRAMOS[i % TRAMOS.length]}`} />
-                  {c.etiqueta} <span className="tabular-nums text-muted-foreground">{c.total} ({c.porcentaje}%)</span>
+                  <ConLogo nombre={c.etiqueta} /> <span className="tabular-nums text-muted-foreground">{c.total} ({c.porcentaje}%)</span>
                 </li>
               ))}
             </ul>

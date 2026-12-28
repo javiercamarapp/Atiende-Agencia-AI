@@ -8,7 +8,7 @@
 // MRR sin foto previa) se muestra como «—» con su razon, jamas como cero.
 import { Fragment, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Download } from "lucide-react";
+import { Download, Percent, ChartColumn, Coins, Banknote } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Cascada, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, PageContainer, Plegado, Rejilla, formatMoney, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
@@ -333,10 +333,10 @@ export function SuperAdminPylVerticalPage({ apiBaseUrl, token, incrustada = fals
           {datos.tipoCambio === null && <Callout tone="warning">{t("superadmin.costos.pyl.sinCambio")}</Callout>}
           {pasos ? null : (
             <div className="kpis">
-              <CifraConsola etiqueta={t("superadmin.costos.pyl.ingreso")} valor={mxn(p.total.ingresoMxn)} nota={p.total.organizacionesSinIngreso > 0 ? sinIngreso(p.total.organizacionesSinIngreso) : t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.ingreso) })} />
-              <CifraConsola etiqueta={t("superadmin.costos.pyl.costo")} valor={p.total.cogsDirectoMxn === null ? null : mxn(p.total.cogsDirectoMxn)} nota={t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.cogsDirecto) })} sinDato={t("superadmin.costos.pyl.faltaCambio")} />
-              <CifraConsola etiqueta={t("superadmin.costos.pyl.contribucion")} valor={p.total.contribucionPct === null ? null : pct(p.total.contribucionPct)} nota={p.total.contribucionMxn === null ? undefined : mxn(p.total.contribucionMxn)} sinDato={t("superadmin.costos.pyl.faltaCambioIngreso")} />
-              <CifraConsola etiqueta={t("superadmin.costos.pyl.bruto")} valor={p.total.margenBrutoPct === null ? null : pct(p.total.margenBrutoPct)} nota={p.total.margenBrutoMxn === null ? undefined : mxn(p.total.margenBrutoMxn)} sinDato={t(p.infra.disponible ? "superadmin.costos.pyl.faltaCambioIngreso" : "superadmin.costos.pyl.faltaInfra")} />
+              <CifraConsola icono={Banknote} etiqueta={t("superadmin.costos.pyl.ingreso")} valor={mxn(p.total.ingresoMxn)} nota={p.total.organizacionesSinIngreso > 0 ? sinIngreso(p.total.organizacionesSinIngreso) : t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.ingreso) })} />
+              <CifraConsola icono={Coins} etiqueta={t("superadmin.costos.pyl.costo")} valor={p.total.cogsDirectoMxn === null ? null : mxn(p.total.cogsDirectoMxn)} nota={t("superadmin.costos.pyl.vsPrevio", { delta: delta(c.total.cogsDirecto) })} sinDato={t("superadmin.costos.pyl.faltaCambio")} />
+              <CifraConsola icono={Percent} etiqueta={t("superadmin.costos.pyl.contribucion")} valor={p.total.contribucionPct === null ? null : pct(p.total.contribucionPct)} nota={p.total.contribucionMxn === null ? undefined : mxn(p.total.contribucionMxn)} sinDato={t("superadmin.costos.pyl.faltaCambioIngreso")} />
+              <CifraConsola icono={ChartColumn} etiqueta={t("superadmin.costos.pyl.bruto")} valor={p.total.margenBrutoPct === null ? null : pct(p.total.margenBrutoPct)} nota={p.total.margenBrutoMxn === null ? undefined : mxn(p.total.margenBrutoMxn)} sinDato={t(p.infra.disponible ? "superadmin.costos.pyl.faltaCambioIngreso" : "superadmin.costos.pyl.faltaInfra")} />
             </div>
           )}
           <Rejilla cols="g2">

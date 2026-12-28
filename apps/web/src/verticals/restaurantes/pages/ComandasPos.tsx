@@ -4,12 +4,13 @@
 //   * Estado del POS: modo efectivo y adaptador. Sin adaptador real el selector de modo queda deshabilitado y se explica el 409.
 //   * Cola por sucursal con filtros de estado; "Copiar para POS" y "Marcar capturada" (nota opcional = folio del POS).
 //   * Umbral de aviso de captura manual por sucursal (owner/admin; requiere la migracion 054).
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Callout, Chips, ComandaPapel, EstadoCargando, EstadoError, EstadoVacio, formatMoney, FormField, Input, notify, PageContainer, PageHeader, Plegado, Selector, StatusBadge, useConfirm, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesComandas } from "@atiende/ui/i18n/restaurantes/comandas";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
-import { ClipboardCopy, Clock, Info, RefreshCw } from "lucide-react";
+import { ClipboardCopy, Clock, RefreshCw } from "lucide-react";
 import { fechaHoraEsMx, horaEsMx } from "../../../lib/formato-fecha.ts";
 import { minutosDesde, textoMinutos } from "../lib/semaforo.ts";
 import { fetchBranches } from "../dashboard-client.ts";
@@ -247,7 +248,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
         <section className="stack" aria-label={t("restaurantes.comandas.estadoAria")}>
           {!real && (
             <p className="m-0 flex items-center gap-2 text-ui text-muted-foreground" data-testid="pos-no-conectado">
-              <Info className="size-4 shrink-0" aria-hidden="true" />
+              <LogoServicio nombre="SoftRestaurant" tam="s" />
               {t("restaurantes.comandas.noConectado.linea")}
             </p>
           )}

@@ -1,6 +1,7 @@
 // CFO-07 · barra de filtros del CFO en un renglón: rango (atajos y calendario, máx. 400 días), selector múltiple de sucursales con «Todas»
 // (para el admin acotado dice «Tus N sucursales») y «Filtros», que guarda «Comparar contra», Total / Por sucursal y Exportar.
 // Todo es un control real: el estado vive en la URL (la dueña de ese estado es `CfoLayout`), nada es maqueta.
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useState } from "react";
 import { Download, SlidersHorizontal, Store } from "lucide-react";
 import { COMPARAR_CFO } from "@atiende/domain-restaurantes/cfo";
@@ -135,7 +136,7 @@ function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: O
       {exportar.visible && (
         <div className="flex w-full items-center gap-2 border-t border-border pt-3" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
           <Button type="button" variant="outline" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="h-11 flex-1 gap-1.5 min-[861px]:h-9" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
-            <Download className="size-3.5" aria-hidden="true" />
+            <LogoServicio nombre="Excel" tam="s" />
             {t("restaurantes.cfo.filtros.excel")}
           </Button>
           {exportar.pdf && <Button type="button" variant="outline" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="h-11 flex-1 gap-1.5 min-[861px]:h-9" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>

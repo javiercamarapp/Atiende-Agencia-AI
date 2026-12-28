@@ -2,9 +2,10 @@
 // negocio (día local de la sucursal). Solo owner/admin. Todo es agregado: sin teléfonos, nombres ni direcciones. Los periodos ya
 // terminados que aún no tienen cierre se ofrecen con un botón REAL que llama al API (idempotente: repetirlo devuelve el mismo cierre).
 // Un cierre generado no se recalcula: se rotula con su hora de generación. Sin dato = "—" con su razón (nunca 0 inventado).
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Banknote, Check } from "lucide-react";
+import { Banknote, Check, Globe, Phone, UserRound } from "lucide-react";
 import { AvisoFila, BarChartSimple, Button, ChartCard, CifraTexto, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Rejilla, Tarjeta, cn, formatMoney, notify, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesCierres } from "@atiende/ui/i18n/restaurantes/cierres";
@@ -310,7 +311,7 @@ function PorCanal({ cierre }: { readonly cierre: CierreFila }) {
         barra
         aria={t("restaurantes.cierres.porCanal.aria")}
         sinDatos={t("restaurantes.cierres.kpi.sinPedidos")}
-        filas={canales.map((c) => ({ id: c.canal, etiqueta: etiquetaCanal(c.canal, t), sub: t("restaurantes.cierres.fila", { pedidos: String(c.pedidos), cancelados: String(c.cancelados) }), valor: c.ventasCentavos, texto: formatoMxn(c.ventasCentavos) }))}
+        filas={canales.map((c) => ({ id: c.canal, icono: c.canal === "whatsapp" ? <LogoServicio nombre="WhatsApp" /> : <span className="placa" aria-hidden="true">{c.canal === "voice" ? <Phone /> : c.canal === "admin" ? <UserRound /> : <Globe />}</span>, etiqueta: etiquetaCanal(c.canal, t), sub: t("restaurantes.cierres.fila", { pedidos: String(c.pedidos), cancelados: String(c.cancelados) }), valor: c.ventasCentavos, texto: formatoMxn(c.ventasCentavos) }))}
       />
     </Tarjeta>
   );

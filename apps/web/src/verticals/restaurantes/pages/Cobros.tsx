@@ -2,6 +2,7 @@
 // las liquidaciones de Uber Eats, Rappi y DiDi importadas A MANO (CSV), mas el % de ventas por apps contra directo. Solo owner/admin (`cfo.ver`).
 // Una comparacion sin dato del otro lado se pinta «—» (nunca 0). La importacion pasa por una vista previa que muestra la organizacion y la
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
+import { ConLogo, LogosServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Banknote, CalendarCheck, ChevronDown, Receipt, Upload } from "lucide-react";
 import {
@@ -305,7 +306,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         )}
       </Tarjeta>
 
-      <Tarjeta variante="flush" titulo={t("restaurantes.cobros.plataformas.titulo")}>
+      <Tarjeta variante="flush" titulo={t("restaurantes.cobros.plataformas.titulo")} accion={<LogosServicio nombres={Object.values(NOMBRE_PLATAFORMA)} />}>
         <p className="px-[18px] pb-3 text-ui text-muted-foreground" data-testid="cobros-apps">
           {canales.pctApps === null ? "" : `${t("restaurantes.cobros.kpi.apps")}: ${formatoPct(canales.pctApps)}. `}
           {deQuien}.{vista.plataformas.length === 0 && lotes.length === 0 ? ` ${t("restaurantes.cobros.plataformas.vacioMensaje")}` : ""}
@@ -317,7 +318,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
             obtenerId={(p) => p.plataforma}
             paginacion={false}
             columnas={[
-              { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), principal: true, celda: (p) => NOMBRE_PLATAFORMA[p.plataforma] },
+              { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), principal: true, celda: (p) => <ConLogo nombre={NOMBRE_PLATAFORMA[p.plataforma]} /> },
               { id: "filas", encabezado: t("restaurantes.cobros.col.filas"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (p) => p.filas },
               { id: "bruto", encabezado: t("restaurantes.cobros.col.bruto"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (p) => formatoMxn(p.brutoCentavos) },
               { id: "comision", encabezado: t("restaurantes.cobros.col.comision"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (p) => formatoMxn(p.comisionCentavos) },
@@ -335,7 +336,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
               paginacion={false}
               columnas={[
                 { id: "archivo", encabezado: t("restaurantes.cobros.col.archivo"), principal: true, celda: (l) => l.archivoNombre },
-                { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), celda: (l) => NOMBRE_PLATAFORMA[l.plataforma] },
+                { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), celda: (l) => <ConLogo nombre={NOMBRE_PLATAFORMA[l.plataforma]} /> },
                 { id: "sucursal", encabezado: t("restaurantes.cobros.col.sucursal"), celda: (l) => nombreSucursal(l.propertyId) },
                 { id: "periodo", encabezado: t("restaurantes.cobros.col.periodo"), className: "whitespace-nowrap tabular-nums", celda: (l) => t("restaurantes.cobros.periodo", { desde: dia(l.periodoDesde), hasta: dia(l.periodoHasta) }) },
                 { id: "neto", encabezado: t("restaurantes.cobros.col.neto"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (l) => formatoMxn(l.netoCentavos) },

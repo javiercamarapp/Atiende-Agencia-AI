@@ -347,7 +347,7 @@ function ContestaAhora({ cobertura }: { readonly cobertura: CoberturaWire }) {
   const respaldo = cobertura.guardia.slice(1).map((g) => g.nombre ?? t("restaurantes.turnos.sinNombre"));
   return (
     <section aria-label={t("restaurantes.turnos.contesta")} data-testid="contesta-ahora" className="card flex min-h-14 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 !py-2 text-sm">
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-soft text-sm font-semibold text-primary">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-white">
         {iniciales(nombre)}
       </span>
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">

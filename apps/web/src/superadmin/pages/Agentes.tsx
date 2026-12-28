@@ -5,8 +5,9 @@
 //     caracteres, step-up MFA (StepUpDialog, via fetchConStepUp) y confirmacion; Cancelar y Escape NUNCA ejecutan;
 //   * las corridas recientes salen de GET /superadmin/agentes/corridas y el detalle de cada una (traza) se abre en un Dialog.
 // Base sin migrar: aviso honesto, sin tablas ni controles que no funcionarian.
+import { ConLogo, LogoServicio } from "../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useState } from "react";
-import { Power } from "lucide-react";
+import { Power, Bot } from "lucide-react";
 import {
   Button,
   Callout,
@@ -251,18 +252,18 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
 
       {panel.disponible && (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("superadmin.agentes.agentes")}</CardTitle>
-            </CardHeader>
-            <CardContent>
+          {/* Cada agente es su propia tarjeta, como en Likida: nunca un recuadro dentro de otro. */}
+          <section className="stack">
+            <h2 className="sec-t">{t("superadmin.agentes.agentes")}</h2>
+            <div>
               {panel.agentes.length === 0 ? (
                 <EstadoVacio compacto mensaje={t("superadmin.agentes.vacio")} />
               ) : (
-                <ul aria-label={t("superadmin.agentes.tabla")} className="grid list-none gap-3 p-0 lg:grid-cols-2">
+                <ul aria-label={t("superadmin.agentes.tabla")} className="grid list-none gap-4 p-0 lg:grid-cols-2">
                   {panel.agentes.map((a) => (
-                    <li key={a.id} data-agente={a.id} className="grid content-start gap-3 rounded-card border border-border p-4">
+                    <li key={a.id} data-agente={a.id} className="card grid content-start gap-3 p-[18px]">
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                        <LogoServicio nombre={a.canal === "whatsapp" ? "WhatsApp" : ""} respaldo={<span className="placa" aria-hidden="true"><Bot /></span>} />
                         <div className="min-w-0 flex-1 basis-40">
                           <h3 className="text-sm font-semibold text-foreground" title={a.id}>{a.nombre}</h3>
                           <p className="text-xs text-muted-foreground">{[a.disparador, etiqueta("origen", a.canal)].join(" · ")}</p>
@@ -280,7 +281,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
                         <Dato etiqueta={t("superadmin.agentes.col.costo30")}>{usd(a.costo30dUsd)}</Dato>
                         <Dato etiqueta={t("superadmin.agentes.col.tope")}>{a.presupuestoDiaUsd === null ? gris(t("superadmin.agentes.sinTope")) : usd(a.presupuestoDiaUsd)}</Dato>
                         <Dato etiqueta={t("superadmin.agentes.col.ultima")}>{a.ultimaCorrida ? fecha(a.ultimaCorrida.en) : gris(t("superadmin.agentes.sinCorridas"))}</Dato>
-                        <Dato etiqueta={t("superadmin.agentes.col.modelo")}>{a.modelo ?? gris("—")}</Dato>
+                        <Dato etiqueta={t("superadmin.agentes.col.modelo")}>{a.modelo ? <ConLogo nombre={a.modelo} /> : gris("—")}</Dato>
                       </dl>
                     </li>
                   ))}
@@ -289,8 +290,8 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
               <p className="mt-2 text-xs text-muted-foreground">
                 {t("superadmin.agentes.nota")}
               </p>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           <Card>
             <CardHeader>

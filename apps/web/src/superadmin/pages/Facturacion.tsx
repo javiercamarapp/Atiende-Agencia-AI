@@ -12,7 +12,7 @@
 // disponible sin precio configurado") -- este archivo NUNCA calcula ni
 // inventa un número, solo formatea lo que la API ya resolvió.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, RefreshCw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, RefreshCw, ArrowLeftRight, Building2, Banknote } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, etiquetasTraducidas, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
@@ -463,10 +463,10 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
       )}
 
       <div className="kpis">
-        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.morosos")} valor={String(resumen.morosos)} />
-        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.mrr")} valor={resumen.mrrMxn === null ? null : `$${formatMoney(resumen.mrrMxn, 2)}`} nota={`MXN · ${t("superadmin.costos.fact.kpi.mrrNota")}`} sinDato={t("superadmin.costos.fact.kpi.mrrSinDato")} />
-        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.cuentas")} valor={String(resumen.totalOrganizaciones)} />
-        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.stripe")} valor={String(resumen.webhooks.totalProcesados)} nota={resumen.webhooks.ultimoProcesadoAt ? t("superadmin.costos.fact.kpi.stripeNota", { fecha: fechaHora(resumen.webhooks.ultimoProcesadoAt) }) : undefined} />
+        <CifraConsola icono={CircleAlert} etiqueta={t("superadmin.costos.fact.kpi.morosos")} valor={String(resumen.morosos)} />
+        <CifraConsola icono={Banknote} etiqueta={t("superadmin.costos.fact.kpi.mrr")} valor={resumen.mrrMxn === null ? null : `$${formatMoney(resumen.mrrMxn, 2)}`} nota={`MXN · ${t("superadmin.costos.fact.kpi.mrrNota")}`} sinDato={t("superadmin.costos.fact.kpi.mrrSinDato")} />
+        <CifraConsola icono={Building2} etiqueta={t("superadmin.costos.fact.kpi.cuentas")} valor={String(resumen.totalOrganizaciones)} />
+        <CifraConsola icono={ArrowLeftRight} etiqueta={t("superadmin.costos.fact.kpi.stripe")} valor={String(resumen.webhooks.totalProcesados)} nota={resumen.webhooks.ultimoProcesadoAt ? t("superadmin.costos.fact.kpi.stripeNota", { fecha: fechaHora(resumen.webhooks.ultimoProcesadoAt) }) : undefined} />
       </div>
 
       {sinPrecio > 0 && <p className="text-xs text-muted-foreground">{sinPrecio === 1 ? t("superadmin.costos.fact.sinPrecioUna") : t("superadmin.costos.fact.sinPrecio", { n: sinPrecio })}</p>}

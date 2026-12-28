@@ -3,6 +3,7 @@
 // `GET .../admin/customers/:id/ficha` y cada control escribe por su endpoint (rol, organizacion y bitacora en el servidor).
 // Contra una base sin la migracion 049 la ficha completa responde 503 "no disponible aun": se muestra ese estado honesto
 // y la ficha basica de siempre (nivel, direcciones, lo que mas pide), nunca datos inventados.
+import { ConLogo } from "../../../components/LogoServicio.tsx";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -389,7 +390,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
       <Card>
         <CardContent className="p-[18px]">
           <div className="mb-4 flex items-center gap-3">
-            <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-ui font-semibold uppercase text-primary">
+            <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-ui font-semibold uppercase text-white">
               {iniciales || <User className="size-5" strokeWidth={1.75} />}
             </span>
             <span className="min-w-0">
@@ -576,7 +577,7 @@ function ComprasCuerpo({ metricas, reintentar, respaldo, sinFrecuencia = false, 
             ) : listas.procedencia && listas.procedencia.length > 0 ? (
               listas.procedencia.map((p) => (
                 <StatusBadge key={p} dot={false} tone="neutral" className="px-2 py-0.5">
-                  {etiquetaProcedencia(p)}
+                  <ConLogo nombre={p.startsWith("whatsapp_") ? "WhatsApp" : p === "uber" ? "Uber Eats" : p}>{etiquetaProcedencia(p)}</ConLogo>
                 </StatusBadge>
               ))
             ) : (

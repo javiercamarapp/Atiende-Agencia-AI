@@ -1,9 +1,10 @@
 // R-17 -- boton "Exportar" de la cabecera de Historial y Clientes: CTA secundario (outline) con menu CSV (Excel) / PDF. Solo se pinta para
 // owner/admin (el servidor exige lo mismo con 403). Llama al endpoint real; errores (p. ej. 413 por pasar del tope de filas) se muestran con su mensaje.
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useState } from "react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, notify, useT } from "@atiende/ui";
 import { restaurantesExportar } from "@atiende/ui/i18n/restaurantes/exportar";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import { descargarExportacion, guardarArchivo } from "../lib/exportar-client.ts";
 import type { FormatoExportacion } from "../lib/exportar-client.ts";
 
@@ -56,7 +57,7 @@ export function BotonExportar({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => void exportar("csv")}>
-          <FileSpreadsheet />
+          <LogoServicio nombre="Excel" tam="s" />
           {t("restaurantes.exportar.csv")}
 
         </DropdownMenuItem>

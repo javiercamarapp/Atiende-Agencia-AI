@@ -2,6 +2,8 @@
 // GET /superadmin/agentes/:ficha (apps/api/src/routes/superadmin-agentes-fichas.ts, migracion 0049). Solo lectura: ningun control
 // escribe; el interruptor de cada agente sigue en el Panel de agentes e Interruptores.
 // Cada bloque maneja cargando, error y "no disponible aun" (base sin la 0049); un campo `null` se pinta "—" con su razon, nunca 0.
+import { ConLogo } from "../../components/LogoServicio.tsx";
+import { Coins, Cpu, MessageSquare, Phone, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { BarChartSimple, Callout, CeldaConBarra, ChartCard, EstadoCargando, EstadoError, EstadoVacio, PageContainer, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
@@ -22,11 +24,11 @@ type Medida = { readonly value: string; readonly nota?: string } | { readonly si
 const nulo = (razon: string | undefined, porDefecto: string): { readonly sinDato: string } => ({ sinDato: razon ?? porDefecto });
 
 /** Una cifra de la ficha: dato real, "Cargando…", error del bloque o "—" + razon del campo. Nunca un cero inventado. */
-function tarjeta<F extends FichaBase>(ficha: Carga<F>, etiqueta: string, medir: (f: F) => Medida) {
-  if (ficha.estado === "cargando") return <CifraConsola etiqueta={etiqueta} valor={null} sinDato={tr("superadmin.agentes.cargandoCorto")} />;
-  if (ficha.estado === "error") return <CifraConsola etiqueta={etiqueta} valor={null} sinDato={ficha.mensaje} />;
+function tarjeta<F extends FichaBase>(ficha: Carga<F>, icono: LucideIcon, etiqueta: string, medir: (f: F) => Medida) {
+  if (ficha.estado === "cargando") return <CifraConsola icono={icono} etiqueta={etiqueta} valor={null} sinDato={tr("superadmin.agentes.cargandoCorto")} />;
+  if (ficha.estado === "error") return <CifraConsola icono={icono} etiqueta={etiqueta} valor={null} sinDato={ficha.mensaje} />;
   const m = medir(ficha.data);
-  return "sinDato" in m ? <CifraConsola etiqueta={etiqueta} valor={null} sinDato={m.sinDato} /> : <CifraConsola etiqueta={etiqueta} valor={m.value} nota={m.nota} />;
+  return "sinDato" in m ? <CifraConsola icono={icono} etiqueta={etiqueta} valor={null} sinDato={m.sinDato} /> : <CifraConsola icono={icono} etiqueta={etiqueta} valor={m.value} nota={m.nota} />;
 }
 
 function Bloque({ ficha, onReintentar, children }: { readonly ficha: Carga<FichaBase>; readonly onReintentar: () => void; readonly children: (f: FichaBase) => ReactNode }) {
@@ -40,7 +42,7 @@ function CostoPorModelo({ ficha, onReintentar }: { readonly ficha: Carga<FichaBa
   const t = useT(superadminAgentes);
   const mayor = Math.max(0, ...((ficha.estado === "ok" ? ficha.data.costoPorModelo.valor : null) ?? []).map((m) => m.costoUsd));
   const columnas: readonly DataTableColumna<FichaModeloFila>[] = [
-    { id: "modelo", encabezado: t("superadmin.agentes.col.modelo"), principal: true, valorOrden: (m) => m.modelo, celda: (m) => <span className="text-xs">{m.modelo}</span> },
+    { id: "modelo", encabezado: t("superadmin.agentes.col.modelo"), principal: true, valorOrden: (m) => m.modelo, celda: (m) => <span className="text-xs"><ConLogo nombre={m.modelo} /></span> },
     { id: "proveedor", encabezado: t("superadmin.agentes.col.proveedor"), valorOrden: (m) => m.proveedor, celda: (m) => <span className="text-muted-foreground">{m.proveedor}</span> },
     { id: "llamadas", encabezado: t("superadmin.agentes.col.llamadas"), alinear: "right", valorOrden: (m) => m.llamadas, celda: (m) => fmtEntero(m.llamadas) },
     { id: "respaldo", encabezado: t("superadmin.agentes.col.respaldo"), alinear: "right", valorOrden: (m) => m.fallbacks, celda: (m) => fmtEntero(m.fallbacks) },
@@ -101,10 +103,10 @@ export function SuperAdminAgenteWhatsappPage({ apiBaseUrl, token, incrustada = f
         </Callout>
       )}
       <div className="kpis">
-        {tarjeta(carga, t("superadmin.agentes.wa.gastado"), gastadoMedida)}
-        {tarjeta(carga, t("superadmin.agentes.wa.llamadas"), llamadasMedida)}
-        {tarjeta(carga, t("superadmin.agentes.wa.conversaciones"), (f) => conteoMedida(f.conversaciones, fmtEntero, t("superadmin.agentes.wa.sinConversaciones")))}
-        {tarjeta(carga, t("superadmin.agentes.wa.voz"), (f) => conteoMedida(f.minutosVoz, fmtDecimal, t("superadmin.agentes.wa.sinVoz")))}
+        {tarjeta(carga, Coins, t("superadmin.agentes.wa.gastado"), gastadoMedida)}
+        {tarjeta(carga, Cpu, t("superadmin.agentes.wa.llamadas"), llamadasMedida)}
+        {tarjeta(carga, MessageSquare, t("superadmin.agentes.wa.conversaciones"), (f) => conteoMedida(f.conversaciones, fmtEntero, t("superadmin.agentes.wa.sinConversaciones")))}
+        {tarjeta(carga, Phone, t("superadmin.agentes.wa.voz"), (f) => conteoMedida(f.minutosVoz, fmtDecimal, t("superadmin.agentes.wa.sinVoz")))}
       </div>
       <div className="grid g21">
         <ChartCard titulo={t("superadmin.agentes.wa.porDia")} subtitulo={t("superadmin.agentes.wa.7dias")} tamano="S">

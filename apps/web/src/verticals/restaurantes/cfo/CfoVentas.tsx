@@ -1,5 +1,7 @@
 // CFO-07 · pestaña Ventas: tendencia con comparativa, canales, heatmap hora × día, cascada bruta → neta sin IVA, forma de pago, propinas y
 // cancelaciones. Cada pieza lleva su drill-down a la lista de pedidos (sin PII) y su tabla «Ver datos». Cifras `null` = «—», nunca 0.
+import { Globe, Phone } from "lucide-react";
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import type { CascadaVentas, CompararCfo, FiltroPedidosDetalle, VentasColumna, VentasVista } from "@atiende/domain-restaurantes/cfo";
 import {
   BarrasAgrupadas,
@@ -121,6 +123,7 @@ function Canales({ d, abrir, de }: PiezaVentas) {
         filas={d.porCanal.map((c) => ({ c, filtro: { es_venta: true, canal: c.canal, source: c.source === "importado" ? "whatsapp" : c.source } as const })).map(({ c, filtro }) => ({
           id: `${c.canal}-${c.source}`,
           etiqueta: nombre(c),
+          icono: c.source === "whatsapp" ? <LogoServicio nombre="WhatsApp" /> : <span className="placa" aria-hidden="true">{c.source === "voice" ? <Phone /> : <Globe />}</span>,
           sub: t("restaurantes.cfoVentas.parteDeVentas", { pct: porcentaje(c.mixVentasPct) }),
           valor: c.netaCentavos,
           texto: pesos(c.netaCentavos),

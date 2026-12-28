@@ -7,7 +7,7 @@
 // apps/api/src/salud/motor.ts (nunca un LLM opinando). Mismo patrón que
 // GastoApi.tsx/Facturacion.tsx: sin librerías de gráficas/fecha nuevas.
 import { useEffect, useState } from "react";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, ListChecks, Clock, MailX } from "lucide-react";
 import { AvisoFila, Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, PageContainer, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { TareaEsperada } from "@atiende/ui/plan/TareaEsperada";
@@ -261,18 +261,18 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
 
       <div className="kpis k3">
         <CifraConsola
-          etiqueta={t("superadmin.operacion.salud.kpi.tareas")}
+          icono={ListChecks} etiqueta={t("superadmin.operacion.salud.kpi.tareas")}
           valor={tareas ? t("superadmin.operacion.salud.kpi.tareasValor", { ok: tareas.ok, total: tareas.total }) : null}
           sinDato={sinLectura}
           nota={tareas ? t("superadmin.operacion.salud.kpi.tareasNota", { error: tareas.error, vencido: tareas.vencido, sin: tareas.sinLatido }) : undefined}
         />
         <CifraConsola
-          etiqueta={t("superadmin.operacion.salud.kpi.muertos")}
+          icono={MailX} etiqueta={t("superadmin.operacion.salud.kpi.muertos")}
           valor={mensajes ? fmtEntero(mensajes.muertos) : null}
           sinDato={sinLectura}
           nota={mensajes ? t(mensajes.muertos > 0 ? "superadmin.operacion.salud.kpi.muertosNota" : "superadmin.operacion.salud.kpi.muertosCero") : undefined}
         />
-        <CifraConsola etiqueta={t("superadmin.operacion.salud.kpi.pendientes")} valor={mensajes ? fmtEntero(mensajes.pendientes) : null} sinDato={sinLectura} />
+        <CifraConsola icono={Clock} etiqueta={t("superadmin.operacion.salud.kpi.pendientes")} valor={mensajes ? fmtEntero(mensajes.pendientes) : null} sinDato={sinLectura} />
       </div>
 
       <Card id="salud-tareas" className="scroll-mt-24">

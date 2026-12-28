@@ -7,6 +7,7 @@
 // y para los bloques de la ficha, `Input` para la búsqueda, `Badge` para el tier,
 // `Button` para volver) — mismo acabado que RestaurantesShell.tsx. La lógica de
 // fetch/estado de abajo es idéntica: solo cambia el JSX.
+import { ConLogo } from "../../../components/LogoServicio.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -400,7 +401,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                       to={`/restaurantes/${orgSlug}/clientes/${c.id}`}
                       className="flex items-center gap-3 px-[18px] py-3 no-underline transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase text-primary">
+                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold uppercase text-white">
                         {(c.name ?? "").trim() ? (c.name ?? "").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("") : <Users className="size-4" strokeWidth={1.75} />}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -416,7 +417,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                             )}
                             {c.procedencia?.map((p) => (
                               <StatusBadge key={p} dot={false} tone="neutral" className="px-2 py-0.5">
-                                {etiquetaProcedencia(p)}
+                                <ConLogo nombre={p.startsWith("whatsapp_") ? "WhatsApp" : p === "uber" ? "Uber Eats" : p}>{etiquetaProcedencia(p)}</ConLogo>
                               </StatusBadge>
                             ))}
                             {c.marcas && c.marcas.length > 0 && (

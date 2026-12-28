@@ -1,6 +1,7 @@
 // CFO-08 · pestaña SoftRestaurant, en tres bloques: (a) comandas que enviamos, (b) importar el reporte exportado de SoftRestaurant (con lotes cargados y su
 // cobertura) y (c) domicilio vs presencial con el cuadre diario básico (semáforo con los umbrales de la configuración del CFO). Cada bloque carga por su cuenta:
 // uno que falla no tumba a los otros. Cifras `null` = «—».
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CircleCheck, FileUp, Gauge, Inbox, Keyboard, Settings2 } from "lucide-react";
@@ -280,7 +281,7 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
 
       <section aria-labelledby="sr-b" className="stack" data-testid="sr-bloque-importar">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Paso n={2} id="sr-b">{t("restaurantes.cfoSr.seccionImportar")}</Paso>
+          <Paso n={2} id="sr-b"><LogoServicio nombre="SoftRestaurant" tam="s" />{t("restaurantes.cfoSr.seccionImportar")}</Paso>
           {puedeImportar && (
             <Button type="button" variant="outline" onClick={() => setImportando(true)} className="gap-1.5" data-testid="sr-importar-abrir">
               <FileUp className="size-4" aria-hidden="true" />

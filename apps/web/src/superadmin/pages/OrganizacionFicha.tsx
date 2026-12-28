@@ -4,7 +4,7 @@
 // inexistente da un 404 honesto (estado vacio con enlace de regreso), no una pantalla en blanco. Un solo <h1> (PageHeader).
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { DoorOpen, KeyRound } from "lucide-react";
+import { DoorOpen, KeyRound, ShoppingBag, MessageSquare, Coins, Percent, type LucideIcon } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Rejilla, StatusBadge, etiquetasTraducidas, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
 import { comun } from "@atiende/ui/i18n/comun";
@@ -158,7 +158,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
   }
 
   const margenCampo = margen.estado === "listo" ? margen.campo : undefined;
-  const cifra = (etiqueta: string, dato: { value: string; sinDato?: string }, nota?: string) => <CifraConsola etiqueta={etiqueta} valor={dato.sinDato ? null : dato.value} sinDato={dato.sinDato} nota={nota} />;
+  const cifra = (icono: LucideIcon, etiqueta: string, dato: { value: string; sinDato?: string }, nota?: string) => <CifraConsola icono={icono} etiqueta={etiqueta} valor={dato.sinDato ? null : dato.value} sinDato={dato.sinDato} nota={nota} />;
   const enLinea = (id: string, etiqueta: string, dato: { value: string; sinDato?: string }, nota?: string) => ({ id, etiqueta, valor: dato.sinDato ? null : dato.value, razon: dato.sinDato, nota });
   // Con algo fallido, los errores abren la ficha; sin nada, van al final.
   const hayErrores = (f.errores.outboxMuerto.valor ?? 0) > 0 || (f.errores.denegaciones30d.valor ?? 0) > 0;
@@ -286,10 +286,11 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
           {t("superadmin.ficha.uso")}
         </h2>
         <div className="kpis">
-          {cifra(t("superadmin.ficha.operaciones"), datoCard(f.uso.operaciones30d, entero))}
-          {cifra(t("superadmin.ficha.conversaciones"), datoCard(f.uso.conversaciones30d, entero))}
-          {cifra(t("superadmin.ficha.costoIa"), datoCard(f.costo.llm30dUsd, usd))}
+          {cifra(ShoppingBag, t("superadmin.ficha.operaciones"), datoCard(f.uso.operaciones30d, entero))}
+          {cifra(MessageSquare, t("superadmin.ficha.conversaciones"), datoCard(f.uso.conversaciones30d, entero))}
+          {cifra(Coins, t("superadmin.ficha.costoIa"), datoCard(f.costo.llm30dUsd, usd))}
           {cifra(
+            Percent,
             t("superadmin.ficha.margen", { mes: mesLegible(f.mes) }),
             datoCard(margenCampo, (m) => `${mxn(m.mxn)} (${Math.round(m.pct)} %)`, true),
             margenCampo?.valor ? t("superadmin.ficha.ingresoEsperado", { monto: mxn(margenCampo.valor.ingresoMxn) }) : undefined,
