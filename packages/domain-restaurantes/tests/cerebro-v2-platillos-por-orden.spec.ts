@@ -10,6 +10,9 @@ import { bloquePlatillosComoOrdenes, piezasEsperadasDePlatilloPorOrden, platillo
 import { adaptarPromptPmV2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { buildPmSystemPrompt } from "../src/whatsapp/perfil-pm.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 describe("platillosPorOrdenPedidos / bloque del turno", () => {
   it("cuenta los platillos por orden que nombra el cliente", () => {

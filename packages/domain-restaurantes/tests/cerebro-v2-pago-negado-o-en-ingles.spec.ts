@@ -7,6 +7,9 @@ import { datosDelMensaje, formaDePagoNombrada, normalizar } from "../src/agent-t
 import { invokeAgentTool, PAGO_NO_DICHO_POR_EL_CLIENTE } from "../src/agent-tools/registry.ts";
 import { motivoDelRechazoParaCliente, razonDelRechazo } from "../src/whatsapp/cerebro-v2/texto-final.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
 

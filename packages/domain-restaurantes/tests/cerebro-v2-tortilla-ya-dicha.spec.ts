@@ -7,6 +7,9 @@ import { describe, expect, it } from "vitest";
 import { invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { tortillaDichaPorElCliente } from "../src/agent-tools/tortilla-dicha.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const CARRITO = ["Taco Al Pastor (individual)", "Tacos de Bistec de Res (orden de 3)", "Quesadilla de Champiñones", "Naranjada"];
 const dicha = (producto: string, ...mensajes: string[]) => tortillaDichaPorElCliente(producto, CARRITO, mensajes);

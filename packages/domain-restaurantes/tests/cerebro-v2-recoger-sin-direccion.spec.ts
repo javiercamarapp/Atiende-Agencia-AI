@@ -3,6 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
 

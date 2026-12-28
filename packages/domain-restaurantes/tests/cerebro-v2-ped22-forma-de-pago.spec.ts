@@ -8,6 +8,9 @@ import { invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { cambioSoloDeFormaDePago } from "../src/whatsapp/cerebro-v2/pago.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
 import { nuevoViaje, pedidosDe, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
 

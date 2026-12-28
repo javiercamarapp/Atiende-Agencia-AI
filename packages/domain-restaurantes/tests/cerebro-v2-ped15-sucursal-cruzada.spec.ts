@@ -9,6 +9,9 @@ import { adaptarPromptPmV2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { buildPmSystemPrompt } from "../src/whatsapp/perfil-pm.ts";
 import { PM_PAQUETE_B_REGLAS } from "../src/whatsapp/prompt-pm-paquete-b.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const PM = { perfil: "taqueria_pm" as const, agentName: null, businessName: null, toneStyle: null, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
 

@@ -8,6 +8,9 @@ import { invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { adaptarPromptPmV2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { buildPmSystemPrompt } from "../src/whatsapp/perfil-pm.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { usarRelojDeMediodia } from "./support/reloj-mediodia.ts";
+
+usarRelojDeMediodia();
 
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "a domicilio de 60 a 75 min (pico: 75 a 90)", escalationReasonsOff: [] };
 
