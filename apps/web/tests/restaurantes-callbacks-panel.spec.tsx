@@ -154,4 +154,30 @@ describe("duracion", () => {
   it("minutos hasta 59, luego horas y días, con singular y plural", () => {
     expect([1, 59, 60, 150, 1440, 2885].map(duracion)).toEqual(["1 min", "59 min", "1 hora", "2 horas", "1 día", "2 días"]);
   });
+
+  it("Reprogramar pide fecha y hora futura y la manda con el intento", async () => {
+    enrutar([{ ...NUEVO, estado: "en_curso" }], (u, init) => (u.endsWith("/callbacks/cb-1/intentos") && init?.method === "POST" ? json({ id: "i-1" }) : undefined));
+    rendered = renderComponent(<CallbacksPanel ctx={STAFF} />);
+    await esperar();
+    const mandados = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/callbacks/cb-1/intentos"));
+    click(boton("Reprogramar")!);
+    await esperar();
+    const campo = document.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+    expect(campo).not.toBeNull();
+    const confirmar = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button, [role="dialog"] button')).find((b) => b.textContent === "Reprogramar")!;
+    const escribir = (v: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, v);
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    escribir("2020-01-01T10:00");
+    click(confirmar());
+    await esperar();
+    expect(mandados()).toHaveLength(0);
+    escribir("2099-01-01T10:00");
+    click(confirmar());
+    await esperar();
+    expect(mandados()).toHaveLength(1);
+    expect(JSON.parse(String(mandados()[0]![1]!.body))).toEqual({ resultado: "reprogramar", proximoIntentoEn: new Date("2099-01-01T10:00").toISOString() });
+  });
 });

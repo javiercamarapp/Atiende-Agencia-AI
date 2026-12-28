@@ -37,6 +37,7 @@ import { restaurantesHistorial } from "@atiende/ui/i18n/restaurantes/historial";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "lucide-react";
 import { etiquetaFolio, fetchOrders, ORDER_STATUS_LABELS, updateOrderStatus } from "../lib/orders-client.ts";
+import { fetchRepartidores, type RepartidorMember } from "../lib/staff-client.ts";
 import type { OrderStatus, OrderSummary } from "../lib/orders-client.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { usePedidoAbierto } from "../lib/use-pedido-abierto.ts";
@@ -94,6 +95,17 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
   // Clic en una fila = detalle del pedido a pagina completa (como el original); «Volver» regresa a la lista con los mismos filtros.
   const { detalleId, abrir: abrirPedido, cambiar: cambiarPedido, cerrar: cerrarDetalle } = usePedidoAbierto();
   const [historialDe, setHistorialDe] = useState<OrderSummary | null>(null);
+  // El nombre de quien entregó solo se pide al abrir un detalle; si falla, el detalle se queda sin nombre, como siempre.
+  const [repartidores, setRepartidores] = useState<readonly RepartidorMember[] | null>(null);
+  const hayDetalle = Boolean(detalleId);
+  useEffect(() => {
+    if (!hayDetalle) return;
+    let vivo = true;
+    fetchRepartidores(fetch, apiBaseUrl, token, propertyId).then((r) => vivo && setRepartidores(r)).catch(() => vivo && setRepartidores(null));
+    return () => {
+      vivo = false;
+    };
+  }, [hayDetalle, apiBaseUrl, token, propertyId]);
   const { pedirTexto, dialogo } = useConfirm();
   // Generacion de la carga vigente (QA-restaurantes-R1-botones-06/07): cambiar un filtro la incrementa y una respuesta de una
   // generacion anterior (mas lenta) se descarta en vez de pisar el filtro actual, igual que Auditoria.tsx.
@@ -215,7 +227,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
           token={token}
           propertyId={propertyId}
           orderId={detalleId}
-          repartidores={null}
+          repartidores={repartidores}
           onVolver={cerrarDetalle}
           onSelect={cambiarPedido}
           onHistorial={setHistorialDe}

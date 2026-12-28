@@ -34,6 +34,8 @@ export interface ConfirmCampo {
   readonly placeholder?: string;
   /** Textarea en lugar de input de una linea. */
   readonly multilinea?: boolean;
+  /** Fecha y hora con el selector del navegador (solo de una línea). El valor es `AAAA-MM-DDTHH:mm`, hora local. */
+  readonly tipo?: "text" | "datetime-local";
   /** Si es true (por defecto), el texto no puede quedar vacio (se recorta con trim). */
   readonly requerido?: boolean;
   readonly minLength?: number;
@@ -192,6 +194,7 @@ export function ConfirmDialog({
                     {...controlProps}
                     ref={campoRef as React.Ref<HTMLInputElement>}
                     value={valor}
+                    type={campo.tipo ?? "text"}
                     placeholder={campo.placeholder}
                     maxLength={campo.maxLength}
                     onChange={(e) => setValor(e.target.value)}

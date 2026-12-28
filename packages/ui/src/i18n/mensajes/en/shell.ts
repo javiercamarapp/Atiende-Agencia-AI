@@ -57,7 +57,7 @@ export const shellEn: Traduccion<typeof shell> = {
   "shell.buscar.sinResultados": "No results for “{q}”.",
   "shell.buscar.buscando": "Searching customers, orders and products…",
   "shell.buscar.error": "Customers, orders and products could not be searched. Screens are still available.",
-  "shell.buscar.noDisponible": "Customer, order and product search is not available yet: it requires migration 112.",
+  "shell.buscar.noDisponible": "Customer, order and product search is not available right now.",
   "shell.buscar.minimo": "Type at least 2 letters to also search customers, orders and products.",
   "shell.buscar.ayuda": "Arrows to move, Enter to open, Esc to close.",
   "shell.preguntale": "Ask",
