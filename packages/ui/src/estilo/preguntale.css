@@ -255,15 +255,15 @@
 .cop-velo { position: fixed; inset: 0; z-index: 50; background: var(--scrim); }
 .cop-hist.cop-hist {
   position: fixed;
-  top: 8px;
-  right: 8px;
-  bottom: 8px;
+  top: 0;
+  right: 0;
+  bottom: 0;
   left: auto;
   z-index: 51;
-  width: min(420px, calc(100vw - 16px));
+  width: min(480px, 100vw);
   max-width: none;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border: 0;
+  border-radius: 0;
   background-color: hsl(var(--card));
   box-shadow: var(--shadow-pop);
 }
@@ -288,7 +288,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: 50%;
   color: hsl(var(--muted-foreground));
 }
 .cop-hist-cerrar.cop-hist-cerrar::after { content: ""; position: absolute; inset: -8px; }
@@ -313,9 +313,9 @@
   flex: none;
   gap: 6px;
   height: var(--at-ctl-h, 32px);
-  padding: 0 12px;
+  padding: 0 14px;
   border: 1px solid hsl(var(--primary-soft-hover));
-  border-radius: 8px;
+  border-radius: 999px;
   background-color: hsl(var(--primary-soft));
   color: hsl(var(--primary-ink));
   font-size: 13px;
@@ -378,22 +378,11 @@
 .cop-hist-marca-logo [data-atiende-wordmark] svg { width: auto; height: 12px; }
 .cop-hist-marca-logo [data-atiende-wordmark] > span { font-size: 13px; line-height: 13px; }
 
-/* < 820 px: hoja inferior de 90dvh con agarradera, sin logo. */
+/* < 820 px: el mismo cajon, a todo el ancho. */
+.cop-hist-agarre { display: none; }
 @media (max-width: 819.98px) {
-  .cop-hist.cop-hist {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: 90dvh;
-    border-width: 1px 0 0;
-    border-radius: 16px 16px 0 0;
-    box-shadow: var(--shadow-hoja, var(--shadow-pop));
-  }
-  .cop-hist-agarre { display: flex; flex-shrink: 0; justify-content: center; padding: 8px 0 4px; touch-action: none; }
-  .cop-hist-agarre > span { width: 36px; height: 4px; border-radius: 999px; background-color: hsl(var(--border-strong)); }
-  .cop-hist-cerrar.cop-hist-cerrar { top: 32px; width: 32px; height: 32px; }
+  .cop-hist.cop-hist { width: 100%; }
+  .cop-hist-cerrar.cop-hist-cerrar { top: 12px; width: 32px; height: 32px; }
   .cop-hist-marca { display: none; }
   .cop-hist-pie { padding-bottom: calc(12px + var(--safe-area-bottom, 0px)); }
 }
@@ -407,9 +396,6 @@
   .anim .cop-pregunta.cop-pregunta { animation: cop-sube 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   .anim .cop-pregunta.cop-pregunta:nth-child(2) { animation-delay: 50ms; }
   .anim .cop-pregunta.cop-pregunta:nth-child(3) { animation-delay: 100ms; }
-}
-@media (prefers-reduced-motion: no-preference) and (max-width: 819.98px) {
-  .cop-hist.cop-hist { animation: at-hoja-entra 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cop-hist.cop-hist { animation: none; }

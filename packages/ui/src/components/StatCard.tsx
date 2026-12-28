@@ -15,7 +15,7 @@ export interface StatCardDelta {
 }
 
 export interface StatCardProps {
-  /** Opcional: la regla de la casa es sin ícono junto a la etiqueta de una cifra. */
+  /** Placa de 28 arriba a la derecha: en una fila la llevan todas las cifras o ninguna. */
   icon?: IconType;
   label: string;
   value: string;
@@ -69,9 +69,15 @@ export function StatCard({ icon: Icon, label, value, nota, delta, deltaNota: del
   const pie = pieDe({ t, mostrarSinDato, sinDato, delta, deltaNota, nota });
   return (
     <div data-testid="stat-card" className={cn("kpi h-full", tono === "dark" && "dark", tono === "acc" && "acc", className)} aria-busy={cargando || undefined}>
-      <span className="kpi-l">
-        {Icon ? <Icon className="size-[15px] shrink-0 opacity-80" strokeWidth={1.8} aria-hidden="true" /> : null}
-        <span className="line-clamp-2 min-w-0">{label}</span>
+      <span className={Icon ? "kpi-c" : undefined}>
+        <span className="kpi-l">
+          <span className="line-clamp-2 min-w-0">{label}</span>
+        </span>
+        {Icon ? (
+          <span className="placa placa-s" aria-hidden="true">
+            <Icon />
+          </span>
+        ) : null}
       </span>
       <Valor
         className="kpi-v"

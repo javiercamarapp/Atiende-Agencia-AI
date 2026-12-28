@@ -498,7 +498,7 @@ function Dato({ etiqueta, children, ...resto }: { readonly etiqueta: string; rea
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{etiqueta}</dt>
-      <dd className="m-0 text-ui font-medium tabular-nums text-foreground" {...resto}>
+      <dd className="m-0 text-[17px] font-semibold leading-snug tabular-nums text-foreground" {...resto}>
         {children}
       </dd>
     </div>
@@ -530,8 +530,8 @@ function ComprasCuerpo({ metricas, reintentar, respaldo, sinFrecuencia = false, 
               )}
               <div>
                 <dt className="text-xs text-muted-foreground">{t(listas.totalGastado === undefined ? "restaurantes.clienteFicha.compras" : "restaurantes.clienteFicha.totalGastado")}</dt>
-                {listas.totalGastado !== undefined && <dd className="m-0 text-ui font-medium tabular-nums text-foreground">${formatMoney(listas.totalGastado)}</dd>}
-                <dd className={listas.totalGastado === undefined ? "m-0 text-ui font-medium text-foreground" : "m-0 text-xs text-muted-foreground"}>{t("restaurantes.clienteFicha.pedidosVigentes", { n: listas.pedidos })}</dd>
+                {listas.totalGastado !== undefined && <dd className="m-0 text-[17px] font-semibold leading-snug tabular-nums text-foreground">${formatMoney(listas.totalGastado)}</dd>}
+                <dd className={listas.totalGastado === undefined ? "m-0 text-[17px] font-semibold leading-snug text-foreground" : "m-0 text-xs text-muted-foreground"}>{t("restaurantes.clienteFicha.pedidosVigentes", { n: listas.pedidos })}</dd>
               </div>
               {!sinFrecuencia && (
                 <Dato etiqueta={t("restaurantes.clienteFicha.frecuencia")} data-testid="compras-frecuencia">

@@ -174,7 +174,7 @@ describe("ComandasPosPage -- cola", () => {
     stub();
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
     await esperar();
-    const tab = [...rendered.container.querySelectorAll("[role='tab']")].find((t) => t.textContent?.startsWith("Falló")) as HTMLElement;
+    const tab = [...rendered.container.querySelectorAll("button.chip")].find((t) => t.textContent?.startsWith("Falló")) as HTMLElement;
     await act(async () => {
       tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
       tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));

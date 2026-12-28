@@ -58,7 +58,7 @@ test.describe("restaurantes R2 botones: Comandas al POS @recorrido", () => {
     await ir(page, "/comandas-pos");
     await expect(page.getByTestId("comanda-cmd-3001")).toBeVisible();
     await mock.inyectarFalla({ metodo: "GET", ruta: "estado=enviada", status: 503 });
-    await main(page).getByRole("tab", { name: /^Enviando al POS/ }).click();
+    await main(page).getByRole("button", { name: /^Enviando al POS/ }).click();
     await expect(main(page).getByRole("alert").filter({ has: page.getByRole("button", { name: "Reintentar" }) })).toBeVisible();
     await expect(page.getByTestId("comanda-cmd-3001"), "la comanda Capturar a mano no pertenece al filtro Enviando al POS").toHaveCount(0);
   });
