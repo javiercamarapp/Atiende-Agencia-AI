@@ -2,8 +2,8 @@
 // con correo" / magic link), mismo criterio de UX que Likida. PR-5 del plan de
 // diseño-ux: ya no es una copia de la pantalla, usa el <VerticalLogin> unificado y
 // solo aporta el copy y la imagen de restaurantes. `POST /auth/login`
-// (email+password) sigue existiendo en el backend (lo usan `accept-invite` y los
-// tests), pero esta pantalla nunca lo expone.
+// (email+password) sigue existiendo en el backend, pero esta pantalla nunca lo
+// expone: quien ya tiene contraseña usa `/restaurantes/acceso-contrasena`.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { LoginSession } from "../../../lib/auth-client.ts";

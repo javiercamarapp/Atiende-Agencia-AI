@@ -16,6 +16,7 @@ import { EstadoCargando, Toaster, VerticalNoEncontrado } from "@atiende/ui/arran
 const CatalogoOverlaysPage = import.meta.env.DEV ? cargaPerezosa(() => import("./pages/CatalogoOverlays.tsx"), "CatalogoOverlaysPage") : null;
 const SeguimientoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Seguimiento.tsx"), "SeguimientoPage");
 const RestaurantesLoginPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Login.tsx"), "RestaurantesLoginPage");
+const AccesoContrasenaPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AccesoContrasena.tsx"), "AccesoContrasenaPage");
 const AccesoRepartidorPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AccesoRepartidor.tsx"), "AccesoRepartidorPage");
 const RestaurantesDashboardPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Dashboard.tsx"), "RestaurantesDashboardPage");
 const RestaurantesShell = cargaPerezosa(() => import("./verticals/restaurantes/RestaurantesShell.tsx"), "RestaurantesShell");
@@ -152,6 +153,11 @@ function RestaurantesLoginRoute() {
 function AccesoRepartidorRoute() {
   const navigate = useNavigate();
   return <AccesoRepartidorPage apiBaseUrl={API_BASE_URL} onLoggedIn={(session, landingPath) => navigate(rutaTrasEntrar(window.localStorage, landingPath), { state: { session, vertical: "restaurantes", email: session.email } })} />;
+}
+
+function AccesoContrasenaRoute() {
+  const navigate = useNavigate();
+  return <AccesoContrasenaPage apiBaseUrl={API_BASE_URL} onLoggedIn={(session, landingPath) => navigate(rutaTrasEntrar(window.localStorage, landingPath), { state: { session, vertical: "restaurantes", email: session.email } })} />;
 }
 
 const RestaurantesDashboardRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesDashboardPage {...ctx} />);
@@ -433,6 +439,7 @@ export function App() {
         {CatalogoOverlaysPage ? <Route path="/dev/catalogo" element={<CatalogoOverlaysPage />} /> : null}
         <Route path="/restaurantes/login" element={<RestaurantesLoginRoute />} />
         <Route path="/restaurantes/acceso-repartidor" element={<AccesoRepartidorRoute />} />
+        <Route path="/restaurantes/acceso-contrasena" element={<AccesoContrasenaRoute />} />
         {/* PL-21: enlaces del correo de restaurantes (restablecer contraseña / verificar correo): públicos, sin shell ni sesión. */}
         <Route path="/restaurantes/restablecer-contrasena" element={<RestablecerContrasenaPage apiBaseUrl={API_BASE_URL} vertical="restaurantes" />} />
         <Route path="/restaurantes/verificar-correo" element={<VerificarCorreoPage apiBaseUrl={API_BASE_URL} vertical="restaurantes" />} />
