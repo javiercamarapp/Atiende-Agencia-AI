@@ -142,7 +142,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
   }));
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.enVivo.titulo")}
         descripcion={t("restaurantes.enVivo.descripcion")}
@@ -278,7 +278,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
               {repartos.length === 0 ? (
                 <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.lista.sinRepartidores")} />
               ) : (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="en-vivo-repartidores">
+                <ul className="-mx-2 my-0 flex list-none flex-col gap-1 p-0" data-testid="en-vivo-repartidores">
                   {repartos.map(({ repartidor: r, entregas }) => {
                     const id = idRepartidor(r.userId);
                     const nombre = r.nombre ?? t("restaurantes.enVivo.rep.sinNombre");

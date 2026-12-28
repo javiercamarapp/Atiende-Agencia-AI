@@ -164,7 +164,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
   const abrirPlatillo = (p: FilaProducto) => (matriz && matriz.sucursales.length === 1 && matriz.puedeEditar ? setEdicion({ producto: p, sucursal: matriz.sucursales[0]! }) : setElegido(p));
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.reportesOps.disp.titulo")} descripcion={t("restaurantes.reportesOps.disp.descripcion")} />
       {estado.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.reportesOps.disp.titulo")} /> : null}
       {estado.fase === "error" ? <EstadoError titulo={t("restaurantes.reportesOps.disp.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} /> : null}

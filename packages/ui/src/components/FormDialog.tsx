@@ -22,6 +22,8 @@ export interface FormDialogProps {
   readonly subtitulo?: string;
   /** Lo que ayuda a decidir (valor actual, vista previa, lo que falta): bajo el titulo en escritorio; en movil, arriba del formulario y de 120 px como maximo. */
   readonly contexto?: React.ReactNode;
+  /** El contexto se ve entero también en teléfono: cuando recortarlo escondería a qué afecta la acción. */
+  readonly contextoCompleto?: boolean;
   /** Pasos de un formulario multi-paso real. Omitir en formularios de un solo paso. */
   readonly pasos?: readonly FormDialogPaso[];
   readonly pasoActivo?: string;
@@ -43,7 +45,12 @@ export interface FormDialogProps {
 /** En teléfono el contexto se recorta a 120 px y se desplaza: solo entonces entra en el orden del teclado. Un cuadro después, para que el foco con que
  *  abre el diálogo siga yendo al formulario. */
 function alcanzableSiSeDesplaza(el: HTMLDivElement | null): void {
-  if (el) requestAnimationFrame(() => el.scrollHeight > el.clientHeight + 1 && el.setAttribute("tabindex", "0"));
+  if (el)
+    requestAnimationFrame(() => {
+      if (el.scrollHeight <= el.clientHeight + 1) return;
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("data-recortado", "");
+    });
 }
 
 const CON_TABLA = /max-w-[3-7]xl/;
@@ -58,6 +65,7 @@ export function FormDialog({
   titulo,
   subtitulo,
   contexto,
+  contextoCompleto = false,
   pasos,
   pasoActivo,
   children,
@@ -92,7 +100,7 @@ export function FormDialog({
     <>
       <div className={cn("flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-[18px]", altoMinimoClase)}>
         {contexto ? (
-          <div data-testid="form-dialog-contexto" ref={alcanzableSiSeDesplaza} className="nota min-w-0 shrink-0 text-ui text-foreground max-md:max-h-[120px] max-md:overflow-y-auto">
+          <div data-testid="form-dialog-contexto" ref={alcanzableSiSeDesplaza} className={cn("nota min-w-0 shrink-0 text-ui text-foreground", !contextoCompleto && "max-md:max-h-[120px] max-md:overflow-y-auto")}>
             {contexto}
           </div>
         ) : null}

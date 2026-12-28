@@ -92,7 +92,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
   const nombreSucursal = (id: string) => (datos.estado === "listo" ? (datos.datos.sucursales.find((s) => s.propertyId === id)?.nombre ?? "—") : "—");
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.cobros.titulo")}
         descripcion={t("restaurantes.cobros.descripcion")}

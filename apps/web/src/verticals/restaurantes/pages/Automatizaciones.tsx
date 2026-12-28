@@ -164,7 +164,7 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
   }
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.automatizaciones.titulo")} descripcion={t("restaurantes.automatizaciones.descripcion")} avisos={false} />
       <Tabs value={vista} onValueChange={(v) => setVista(v === "historial" ? "historial" : "pendientes")}>
         <TabsList>

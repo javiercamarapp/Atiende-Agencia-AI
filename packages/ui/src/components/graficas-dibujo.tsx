@@ -127,7 +127,7 @@ export function Barras({ valores, etiquetas = [], alto = 160, aria, formato = en
                   <title>{textos?.[i] ?? `${etiquetas[i] ?? ""}: ${formato(v)}`}</title>
                 </rect>
                 {(ancla - i) % paso === 0 ? (
-                  <text className="axis" x={f1(i * bw + bw / 2)} y={alto - 4} textAnchor="middle">
+                  <text className="axis" x={f1(i === 0 && bw < 44 ? 0 : i === valores.length - 1 && bw < 44 ? valores.length * bw : i * bw + bw / 2)} y={alto - 4} textAnchor={bw < 44 && i === 0 ? "start" : bw < 44 && i === valores.length - 1 ? "end" : "middle"}>
                     {etiquetas[i] ?? ""}
                   </text>
                 ) : null}

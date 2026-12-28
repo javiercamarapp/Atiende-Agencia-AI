@@ -55,7 +55,8 @@ function SelectorSucursales({ filtros, alcance, onCambiar }: Pick<FiltrosCfoProp
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" className="h-11 min-w-0 flex-1 justify-start gap-1.5 px-3 min-[861px]:h-9 sm:max-w-56 sm:flex-none" aria-label={t("restaurantes.cfo.filtros.sucursalesAria", { etiqueta: etiquetaSucursales(alcance, elegidas) })} data-testid="filtro-sucursales">
           <Store className="size-3.5" aria-hidden="true" />
-          <span className="truncate">{etiquetaSucursales(alcance, elegidas)}</span>
+          <span className="truncate max-sm:hidden">{etiquetaSucursales(alcance, elegidas)}</span>
+          <span className="truncate sm:hidden">{elegidas === null && alcance.organizacionCompleta ? t("restaurantes.cfo.filtros.todasCorto") : etiquetaSucursales(alcance, elegidas)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72" aria-label={t("restaurantes.cfo.filtros.elegirSucursales")}>

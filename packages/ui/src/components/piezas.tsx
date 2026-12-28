@@ -111,7 +111,9 @@ export function Lista({ children, etiqueta }: { readonly children: React.ReactNo
 }
 
 /** Renglón de lista: ícono en cuadro, título, línea secundaria y lo que va al final. Con `to` es enlace. */
-export function FilaLista({ to, icono: Icono, titulo, sub, fin, onClick }: {
+export function FilaLista({ to, icono: Icono, logo, titulo, sub, fin, onClick }: {
+  /** Logo oficial del servicio en su placa; ocupa el lugar del ícono. */
+  readonly logo?: React.ReactNode;
   readonly to?: string;
   readonly icono?: IconType;
   readonly titulo: React.ReactNode;
@@ -121,7 +123,8 @@ export function FilaLista({ to, icono: Icono, titulo, sub, fin, onClick }: {
 }) {
   const cuerpo = (
     <>
-      {Icono ? (
+      {logo ?? null}
+      {!logo && Icono ? (
         <span className="ico" aria-hidden="true">
           <Icono />
         </span>

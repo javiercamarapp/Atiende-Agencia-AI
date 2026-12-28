@@ -379,7 +379,7 @@ export function RepartoPage(ctx: RestaurantesShellContext) {
   const [externos, reintentarExternos] = useLectura((s) => fetchRepartidoresExternos(fetch, apiBaseUrl, token, propertyId, s), [apiBaseUrl, token, propertyId]);
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.reparto.pagina.titulo")} descripcion={t("restaurantes.reparto.pagina.descripcion")} />
       <SeccionVigilancia carga={vigilancia} reintentar={reintentarVigilancia} />
       <SeccionMetricas carga={metricas} reintentar={reintentarMetricas} />

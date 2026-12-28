@@ -4,8 +4,9 @@
 // aprobacion de un SEGUNDO superadmin (doble control, migracion 0038). Backend real: apps/api/src/routes/superadmin-organizaciones.ts (ver
 // docs/SUPERADMIN_ORGANIZACIONES.md). Confirmar pide tu codigo MFA (step-up).
 // "Plan de cuenta" NO es el plan de cobro: no toca Stripe ni la facturacion.
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { useEffect, useState, type FormEvent } from "react";
-import { Building2, MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, Textarea, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
@@ -277,23 +278,19 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
   const propsContenedor = embebida ? { className: "space-y-4 [&>*]:min-w-0" } : { padding: "none" as const, className: "[&>*]:min-w-0" };
   return (
     <Contenedor {...propsContenedor}>
-      <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">
-        <div className="min-w-0">
-          {!embebida && (
-            <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-              <Building2 className="w-5 h-5" strokeWidth={1.75} />
-              {t("superadmin.gestion.titulo")}
-            </h1>
-          )}
-          <p className={embebida ? "max-w-[820px] text-ui text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>{t("superadmin.gestion.descripcion")}</p>
-        </div>
-        {disponible && (
-          <Button className="shrink-0 gap-1.5" onClick={abrirAlta}>
-            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
-            {t("superadmin.gestion.alta")}
-          </Button>
-        )}
-      </div>
+      <EncabezadoPagina
+        incrustada={embebida}
+        titulo={t("superadmin.gestion.titulo")}
+        descripcion={t("superadmin.gestion.descripcion")}
+        acciones={
+          disponible ? (
+            <Button onClick={abrirAlta}>
+              <Plus />
+              {t("superadmin.gestion.alta")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {!disponible && (
         <p role="alert" className="text-sm text-muted-foreground">

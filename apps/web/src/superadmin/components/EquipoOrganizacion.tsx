@@ -167,7 +167,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
               {datos.miembros.length === 0 ? (
                 <EstadoVacio compacto titulo={t("superadmin.equipo.sinMiembrosTitulo")} mensaje={t("superadmin.equipo.sinMiembros")} />
               ) : (
-                <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.equipo.miembros")}>
+                <ul className="divide-y divide-border" aria-label={t("superadmin.equipo.miembros")}>
                   {datos.miembros.map((m) => (
                     <li key={m.userId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 text-ui">
                       <span className="min-w-0">
@@ -197,7 +197,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
               {datos.invitaciones.length === 0 ? (
                 <p className="py-1.5 text-ui text-muted-foreground">{t("superadmin.equipo.sinInvitaciones")}</p>
               ) : (
-                <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.equipo.invitaciones")}>
+                <ul className="divide-y divide-border" aria-label={t("superadmin.equipo.invitaciones")}>
                   {datos.invitaciones.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-1.5 text-ui" data-invitacion={i.id}>
                       <span className="min-w-0">

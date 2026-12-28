@@ -509,6 +509,8 @@ export function App() {
           <Route path="/superadmin/seguridad" element={<SuperAdminSeguridadPestanasRoute />} />
           <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadPestanasRoute />} />
           <Route path="/superadmin/notificaciones" element={<SuperAdminNotificacionesRoute />} />
+          {/* Una dirección que no existe conserva el menú y la sesión. Las redirecciones de abajo son exactas y ganan. */}
+          <Route path="/superadmin/*" element={<VerticalNoEncontrado volverA="/superadmin" />} />
         </Route>
         {/* Rutas que cambiaron de lugar (SA-L-01): la vieja redirige a la nueva, sin 404. */}
         {Object.entries(REDIRECCIONES_SUPERADMIN).map(([desde, hacia]) => (

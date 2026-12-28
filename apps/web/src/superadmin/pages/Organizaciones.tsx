@@ -7,6 +7,7 @@
 // Un dato que no se pudo medir se pinta "—" con su razon, nunca 0. El margen es de la zona CFO (step-up y bitacora): se pide APARTE y, si se
 // rechaza, solo esa columna queda en blanco. Base sin la migracion 0052: aviso honesto y las columnas nuevas en "—".
 // Un solo <h1> (PageHeader). La barra de pagina (icono + nombre) la pone el shell.
+import { HuecosEncabezado, useHuecosEncabezado } from "../components/EncabezadoPagina.tsx";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DoorOpen } from "lucide-react";
@@ -71,6 +72,7 @@ export function pestanaCuentas(valor: string | null): PestanaCuentas {
 
 export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
   const t = useT(comun, superadminComun, superadminOrganizaciones, superadminPaginas);
+  const huecos = useHuecosEncabezado(t("superadmin.organizaciones.descripcion"));
   const [params, setParams] = useSearchParams();
   const tab = pestanaCuentas(params.get("tab"));
   const [resumen, setResumen] = useState<Carga<RespuestaResumen>>({ estado: "cargando" });
@@ -198,7 +200,8 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <PageHeader
         titulo={t("superadmin.paginas.cuentas.titulo")}
-        descripcion={t("superadmin.organizaciones.descripcion")}
+        descripcion={huecos.descripcion}
+        acciones={huecos.acciones}
       />
       <Tabs value={tab} onValueChange={(v) => setParams(pestanaCuentas(v) === "clientes" ? {} : { tab: pestanaCuentas(v) }, { replace: true })} className="grid gap-4">
         <TabsList aria-label={t("superadmin.organizaciones.tabs")}>
@@ -256,11 +259,15 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
         </TabsContent>
 
         <TabsContent value="gestion" className="mt-0">
-          <SuperAdminGestionOrganizacionesPage apiBaseUrl={apiBaseUrl} token={token} embebida />
+          <HuecosEncabezado.Provider value={huecos.valor}>
+            <SuperAdminGestionOrganizacionesPage apiBaseUrl={apiBaseUrl} token={token} embebida />
+          </HuecosEncabezado.Provider>
         </TabsContent>
 
         <TabsContent value="entradas" className="mt-0">
-          <SuperAdminImpersonacionPage apiBaseUrl={apiBaseUrl} token={token} cuentas={filas} incrustada />
+          <HuecosEncabezado.Provider value={huecos.valor}>
+            <SuperAdminImpersonacionPage apiBaseUrl={apiBaseUrl} token={token} cuentas={filas} incrustada />
+          </HuecosEncabezado.Provider>
         </TabsContent>
       </Tabs>
       {dialogo}

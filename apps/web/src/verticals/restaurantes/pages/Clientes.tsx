@@ -194,7 +194,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const ocultosActivos = [frecuencia, branchId, procedencia, segmento].filter((x) => x !== "").length;
 
   return (
-    <PageContainer padding="none">
+    <PageContainer padding="none" className="max-[860px]:[&>[data-testid=ranura-avisos-pagina]]:-order-2">
       <PageHeader
         titulo={t("restaurantes.clientes.titulo")}
         // En el teléfono el buscador sube bajo el título y las cifras van después.

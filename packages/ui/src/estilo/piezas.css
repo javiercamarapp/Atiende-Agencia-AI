@@ -85,7 +85,7 @@
 .kpi-v a:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 /* La tarjeta entera abre su enlace; lo que tenga botón propio (la ayuda) queda encima. */
 .kpi-v a::after{content:"";position:absolute;inset:0;border-radius:inherit} .kpi button{position:relative;z-index:1}
-.kpi.dark{background:var(--oscuro);border-color:var(--oscuro)} .kpi.dark .kpi-l,.kpi.dark .kpi-s{color:var(--on-oscuro-2)} .kpi.dark .kpi-v{color:var(--on-oscuro)} .kpi.dark .sd{color:var(--on-oscuro-2)} .kpi.acc,.kpis:not(:has(>:is(.acc,.dark)))>.kpi:first-child{border-top:3px solid var(--oscuro)}
+.kpi.dark{background:var(--oscuro);border-color:var(--oscuro)} .kpi.dark .kpi-l,.kpi.dark .kpi-s{color:var(--on-oscuro-2)} .kpi.dark .kpi-v{color:var(--on-oscuro)} .kpi.dark .sd{color:var(--on-oscuro-2)} .kpi.acc,.kpis:not(.sin-filo,:has(>:is(.acc,.dark)))>.kpi:first-child{border-top:3px solid var(--oscuro)}
 .sd{color:var(--muted-c);font-weight:550} .kpi-v .sd{font-size:.62em;letter-spacing:0} .agente .met b .sd{font-size:14px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--h-btn);padding:0 14px;border-radius:99px;font-weight:650;border:1px solid transparent;white-space:nowrap;position:relative;overflow:hidden;transition:background var(--t) var(--ease),transform var(--t) var(--ease),border-color var(--t)}
 .btn-p{background:var(--accent-c);color:#fff} .btn-p:hover{background:var(--accent-h)} .btn-p:active,.btn-p.press{background:var(--accent-h);transform:scale(.97)}
@@ -225,7 +225,7 @@
 /* ---------- Atiende: marca, sucursal, medidor de cocina, overlays y piezas propias de restaurantes ---------- */
 .sk-app{min-height:100dvh} .sk-col{min-height:100dvh}
 .sk-marca{display:flex;align-items:center;gap:10px;min-width:0;flex:none;color:var(--ink)} .sk-marca i{width:1px;height:20px;background:var(--line-2);flex:none} .sk-marca .neg{display:flex;align-items:center;gap:8px;min-width:0;font-weight:650;font-size:14px;max-width:190px} .sk-marca .neg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .logo-neg{width:28px;height:28px;border-radius:9px;object-fit:contain;flex:none;background:#fff;border:1px solid var(--line)} .logo-neg.mono{display:inline-grid;place-items:center;background:var(--accent-soft);color:var(--accent-c);font-size:12px;font-weight:750;border:0} .logo-neg[data-tamano="44"]{width:44px;height:44px;border-radius:13px} .logo-neg.mono[data-tamano="44"]{font-size:18px}
-.sk-suc{flex:0 0 auto;width:max-content;max-width:260px;min-width:120px} @media (min-width:1331px){.sk-suc~.sk-search{min-width:100px;flex-shrink:99}} @media (min-width:1331px) and (max-width:1500px){.sk-suc~.sk-search kbd{display:none}} .sk-suc p,.sk-suc label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} .sk-suc button,.sk-suc [data-testid=selector-sucursal-unica]{height:var(--h-ctl);border-radius:99px;background:var(--panel);border:1px solid var(--line);padding:0 12px;box-shadow:none;font-weight:600;color:var(--ink)}
+.sk-suc{flex:0 0 auto;width:max-content;max-width:260px;min-width:120px} @media (min-width:1280px) and (max-width:1420px){.sk-suc{min-width:150px} .sk-suc~.sk-search{flex:none;min-width:0;width:var(--h-ctl);padding:0;justify-content:center;border-radius:50%} .sk-suc~.sk-search :is(span,kbd),.sk-suc~.sk-user .nm{display:none} .sk-suc~.sk-user>button{padding:0 4px}} @media (min-width:1421px){.sk-suc~.sk-search{min-width:100px;flex-shrink:99}} @media (min-width:1421px) and (max-width:1500px){.sk-suc~.sk-search kbd{display:none}} .sk-suc p,.sk-suc label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} .sk-suc button,.sk-suc [data-testid=selector-sucursal-unica]{height:var(--h-ctl);border-radius:99px;background:var(--panel);border:1px solid var(--line);padding:0 12px;box-shadow:none;font-weight:600;color:var(--ink)}
 .sk-rail .med{width:42px;height:42px;display:grid;place-items:center} .sk-rail svg.anillo{width:36px;height:36px} .anillo circle{fill:none;stroke-width:4;stroke:var(--oscuro-line)} .anillo circle.v{stroke:#fff;stroke-linecap:round} .anillo circle.v[data-nivel=alto]{stroke:#ffd479} .anillo text{fill:#fff;font:700 9px var(--font-sans)} .anillo text[data-corto]{font-size:13.4px}
 .sk-pagina{display:contents} .sk-pag{display:flex;flex-direction:column;gap:var(--gap);min-width:0} .sk-pag>.ph{margin-bottom:2px} .sk-pag>.tabs,.sk-pag>.toolbar{margin-bottom:0}
 .ph-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:12.5px;color:var(--muted-c)} .ph-migas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted-c);margin-bottom:6px} .ph-migas a:hover{text-decoration:underline;text-underline-offset:3px} .ph-migas .ic{width:13px;height:13px} .ph>div:first-child{min-width:0;flex:0 1 auto}
@@ -267,6 +267,12 @@
 /* Desplegables nativos: una sola flecha, la misma en todos los navegadores. */
 .sk-app details>summary{list-style:none} .sk-app details>summary::-webkit-details-marker{display:none} .sk-app details>summary:not(.cop-ctl,.maplibregl-ctrl-attrib-button)::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);transition:transform var(--t) var(--ease)} .sk-app details[open]>summary:not(.cop-ctl,.maplibregl-ctrl-attrib-button)::after{transform:translateY(2px) rotate(225deg)} @media (prefers-reduced-motion:reduce){.sk-app details>summary:not(.cop-ctl,.maplibregl-ctrl-attrib-button)::after{transition:none}}
 .badge.sin-punto.b-gris::before,.badge.sin-punto.b-acc::before{display:none}
+/* Pedido en teléfono: los dos botones se reparten el renglón y «más» no cae solo al siguiente. */
+@media (max-width:480px){.ped-a{flex-wrap:nowrap} .ped-a>.btn:not([aria-haspopup]){flex:1 1 auto;min-width:0;padding:0 10px;font-size:13px}}
+.sk-brand>a{display:flex}
+/* Una tabla en el cuerpo con relleno va de orilla a orilla: su primera celda ya trae los 18 del título. */
+[data-cuerpo].px-\[18px\]>.tbl-w,[data-cuerpo].px-\[18px\]>div>.tbl-w,.card:not(.flush)>.card-b>.tbl-w,.card:not(.flush)>.card-b>div>.tbl-w,.card .plegado-b>.tbl-w,.card .plegado-b>div>.tbl-w,.card[data-cuerpo]>.tbl-w,.card[data-cuerpo]>div>.tbl-w,.card[data-cuerpo]>div>div>.tbl-w{width:calc(100% + 36px)!important;margin-inline:-18px;max-width:none}
+.nota[data-recortado]{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),#0003);mask-image:linear-gradient(#000 calc(100% - 28px),#0003)}
 .filas>*+*{border-top:1px solid var(--line)} .fila{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 18px}
 .nota{border-radius:14px;background:var(--bg);padding:9px 14px;font-size:12.5px;color:var(--muted-c)}
 .sub{border:1px solid var(--line);border-radius:16px;padding:12px 14px} .card :is(ul,ol)>.sub{border-width:0 0 1px;border-radius:0;padding:12px 0} .card :is(ul,ol)>.sub:last-child{border-bottom:0;padding-bottom:0}
@@ -298,8 +304,8 @@
 }
 
 /* Con la etiqueta de cuenta en la barra cede el buscador, no el nombre ni la etiqueta. */
-@media (min-width:1280px) and (max-width:1640px){.sk-top:has(.sk-ctag) .sk-search{flex:0 1 150px;min-width:36px} .sk-top:has(.sk-ctag) .sk-search kbd{display:none} .sk-top .sk-ctag{flex-shrink:0;min-width:max-content}}
-@media (min-width:1280px) and (max-width:1420px){.sk-top:has(.sk-ctag) .sk-user .nm{display:none} .sk-top:has(.sk-ctag) .sk-user>button{padding:0 4px}}
+@media (min-width:1280px) and (max-width:1640px){.sk-top:has(.sk-ctag) .sk-search{flex:0 1 300px;min-width:36px} .sk-top:has(.sk-ctag) .sk-search kbd{display:none} .sk-top .sk-ctag{flex-shrink:0;min-width:max-content}}
+@media (min-width:1280px) and (max-width:1640px){.sk-top:has(.sk-ctag) .sk-user .nm{display:none} .sk-top:has(.sk-ctag) .sk-user>button{padding:0 4px}}
 
 /* ---------- «El pase»: piezas compartidas ---------- */
 .img-pase{flex:none;object-fit:contain;user-select:none;pointer-events:none} .vacio-box .img-pase{width:96px;height:96px;margin:-4px 0 2px}

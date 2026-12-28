@@ -55,7 +55,7 @@ export function IndicadoresOperacionPage({ apiBaseUrl, token, propertyId, role, 
   const datos = estado.fase === "ok" && estado.datos.disponible ? estado.datos : null;
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.reportesOps.ind.titulo")}
         descripcion={t("restaurantes.reportesOps.ind.descripcion")}

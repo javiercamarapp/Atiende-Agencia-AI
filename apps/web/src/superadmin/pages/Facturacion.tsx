@@ -464,7 +464,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
 
       <div className="kpis">
         <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.morosos")} valor={String(resumen.morosos)} />
-        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.mrr")} valor={resumen.mrrMxn === null ? null : mxn(resumen.mrrMxn)} nota={t("superadmin.costos.fact.kpi.mrrNota")} sinDato={t("superadmin.costos.fact.kpi.mrrSinDato")} />
+        <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.mrr")} valor={resumen.mrrMxn === null ? null : `$${formatMoney(resumen.mrrMxn, 2)}`} nota={`MXN · ${t("superadmin.costos.fact.kpi.mrrNota")}`} sinDato={t("superadmin.costos.fact.kpi.mrrSinDato")} />
         <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.cuentas")} valor={String(resumen.totalOrganizaciones)} />
         <CifraConsola etiqueta={t("superadmin.costos.fact.kpi.stripe")} valor={String(resumen.webhooks.totalProcesados)} nota={resumen.webhooks.ultimoProcesadoAt ? t("superadmin.costos.fact.kpi.stripeNota", { fecha: fechaHora(resumen.webhooks.ultimoProcesadoAt) }) : undefined} />
       </div>

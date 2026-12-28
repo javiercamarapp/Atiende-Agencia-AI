@@ -135,7 +135,7 @@ export function SolicitudesPage({ apiBaseUrl, token, propertyId, role, fetchImpl
   const filas = estado.fase === "ok" ? estado.datos.items : [];
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.reportesOps.sol.titulo")} descripcion={t("restaurantes.reportesOps.sol.descripcion")} />
       {!gestion ? <SinPermiso titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.sol.soloGestion")} /> : null}
       {gestion ? (

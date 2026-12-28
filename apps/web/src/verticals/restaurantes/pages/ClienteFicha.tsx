@@ -202,7 +202,20 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
         </Link>
       </Button>
 
-      {error && <EstadoError mensaje={error} onReintentar={reintentarCarga} />}
+      {error && !/no existe/i.test(error) && <EstadoError mensaje={error} onReintentar={reintentarCarga} />}
+      {/* Reintentar no sirve si el cliente no existe: es un vacío con salida, no una falla. */}
+      {error && /no existe/i.test(error) && (
+        <EstadoVacio
+          imagen="clientes"
+          titulo={error}
+          mensaje={t("restaurantes.clienteFicha.noExisteMensaje")}
+          accion={
+            <Button asChild>
+              <Link to={`/restaurantes/${orgSlug}/clientes`}>{t("restaurantes.clienteFicha.volver")}</Link>
+            </Button>
+          }
+        />
+      )}
       {!ficha && !basica && !error && <EstadoCargando etiqueta={t("restaurantes.clienteFicha.cargando")} />}
       {noDisponible && <Callout tone="warning">{t("restaurantes.clienteFicha.noDisponible")}</Callout>}
 

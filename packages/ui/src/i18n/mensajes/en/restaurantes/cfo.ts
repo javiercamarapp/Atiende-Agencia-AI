@@ -29,6 +29,7 @@ export const restaurantesCfoEn: Traduccion<typeof restaurantesCfo> = {
   "restaurantes.cfo.pagina.operacion": "Operations & agent",
   "restaurantes.cfo.pagina.softrestaurant": "SoftRestaurant",
   "restaurantes.cfo.filtros.todasSucursales": "All branches",
+  "restaurantes.cfo.filtros.todasCorto": "All",
   "restaurantes.cfo.filtros.unaSucursal": "1 branch",
   "restaurantes.cfo.filtros.nSucursales": "{n} branches",
   "restaurantes.cfo.filtros.todas": "All",

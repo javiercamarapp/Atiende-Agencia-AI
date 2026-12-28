@@ -26,6 +26,7 @@ export const restaurantesClienteFichaEn: Traduccion<typeof restaurantesClienteFi
   "restaurantes.clienteFicha.errorCargar": "Couldn't load the customer.",
   "restaurantes.clienteFicha.errorGuardar": "Couldn't save the change.",
   "restaurantes.clienteFicha.volver": "Back to customers",
+  "restaurantes.clienteFicha.noExisteMensaje": "The link may be old, or this customer may have been merged with another.",
   "restaurantes.clienteFicha.cargando": "Loading customer…",
   "restaurantes.clienteFicha.sinPedidos": "This customer doesn't have any orders yet.",
   "restaurantes.clienteFicha.sinNombre": "No name",

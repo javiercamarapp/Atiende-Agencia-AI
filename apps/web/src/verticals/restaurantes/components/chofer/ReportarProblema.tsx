@@ -64,7 +64,7 @@ export function ReportarProblema({ entrega, onCerrar, onConfirmar }: ReportarPro
         </>
       }
     >
-      <div className="flex flex-col gap-4 p-5">
+      <div className="flex flex-col gap-4">
         <RadioSegmentado name="motivo-problema" label={t("restaurantes.chofer.problema.motivo")} opciones={opciones} value={motivo} onChange={setMotivo} disabled={enviando} className="!rounded-2xl flex-col items-stretch" />
         <FormField
           label={motivo === "otro" ? t("restaurantes.chofer.problema.quePaso") : t("restaurantes.chofer.problema.nota")}

@@ -294,7 +294,6 @@ function Agotados({ d, abrir }: { readonly d: ProductosVista; readonly abrir: Cf
             filas={hoy}
             obtenerId={(f) => `${f.propertyId}-${f.productId}`}
             paginacion={false}
-            vista="tabla"
             columnas={[
               { id: "n", encabezado: t("restaurantes.cfoPlatillos.col.platillo"), principal: true, celda: (f) => <span className="flex items-center gap-3"><FotoPlatillo src={fotoEn(fotos, f.productId)} nombre={f.nombre} tamano={56} /><span>{f.nombre}</span></span> },
               { id: "s", encabezado: t("restaurantes.cfoPlatillos.col.sucursal"), celda: (f) => nombreSucursal.get(f.propertyId) ?? SIN_DATO },

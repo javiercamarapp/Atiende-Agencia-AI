@@ -68,7 +68,7 @@ export const restaurantesChoferEn: Traduccion<typeof restaurantesChofer> = {
   "restaurantes.chofer.tarjeta.deshacer": "Undo ({s}s)",
   "restaurantes.chofer.confirmar.titulo": "Did you deliver order #{numero}?",
   "restaurantes.chofer.confirmar.tituloVacio": "Deliver order",
-  "restaurantes.chofer.confirmar.descripcion": "For {cliente}. Total: ${total}.",
+  "restaurantes.chofer.confirmar.descripcion": "For {cliente} · Total: ${total}.",
   "restaurantes.chofer.confirmar.cobro": " If you collected cash, leave the amount; if you didn't collect, clear it.",
   "restaurantes.chofer.confirmar.si": "Yes, delivered",
   "restaurantes.chofer.confirmar.monto": "Amount collected",

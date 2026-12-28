@@ -172,7 +172,7 @@ describe("dialogos de la entrega ES/EN", () => {
   it("confirmar entrega en ingles, con el nombre del cliente tal cual", async () => {
     await enIngles(<ConfirmarEntrega entrega={ENTREGA} onCerrar={() => undefined} onConfirmar={async () => undefined} />);
     const texto = document.body.textContent ?? "";
-    for (const en of ["Did you deliver order #145?", "For Ana R.. Total: $", "If you collected cash, leave the amount", "Yes, delivered", "Back", "Amount collected"]) expect(texto, en).toContain(en);
+    for (const en of ["Did you deliver order #145?", "For Ana R. · Total: $", "If you collected cash, leave the amount", "Yes, delivered", "Back", "Amount collected"]) expect(texto, en).toContain(en);
     expect(texto).not.toContain("Entregaste");
     sinClavesCrudas(document.body.innerHTML);
   });
@@ -181,7 +181,7 @@ describe("dialogos de la entrega ES/EN", () => {
     await montar(<ConfirmarEntrega entrega={ENTREGA} onCerrar={() => undefined} onConfirmar={async () => undefined} />);
     const texto = document.body.textContent ?? "";
     expect(texto).toContain("¿Entregaste el pedido #145?");
-    expect(texto).toContain("Para Ana R.. Total $708.00. Si cobraste en efectivo, deja el monto; si no cobraste, vacíalo.");
+    expect(texto).toContain("Para Ana R. · Total $708.00. Si cobraste en efectivo, deja el monto; si no cobraste, vacíalo.");
   });
 
   it("«No pude entregar» en ingles: titulo, motivos y botones", async () => {

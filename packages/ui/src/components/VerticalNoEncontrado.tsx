@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Compass } from "lucide-react";
+import { PageHeader } from "./PageHeader";
 import { EstadoVacio } from "./EstadoVacio";
 import { Button } from "./ui/button";
 import { shell } from "../i18n/mensajes/shell.ts";
@@ -15,17 +15,18 @@ export interface VerticalNoEncontradoProps {
 export function VerticalNoEncontrado({ volverA, volverEtiqueta }: VerticalNoEncontradoProps) {
   const t = useT(shell);
   return (
+    <>
+    <PageHeader titulo={t("shell.noEncontrada.titulo")} pestanas={false} />
     <EstadoVacio
-      icon={Compass}
+      imagen="ruta"
       titulo={t("shell.noEncontrada.titulo")}
-      // Nivel 1 de la pantalla: sin el, el encabezado del shell tomaba el nombre de la ruta mas cercana («Resumen»).
-      tituloNivel1
       mensaje={t("shell.noEncontrada.mensaje")}
       accion={
-        <Button asChild variant="outline" size="sm">
+        <Button asChild>
           <Link to={volverA}>{volverEtiqueta ?? t("shell.volverAlPanel")}</Link>
         </Button>
       }
     />
+    </>
   );
 }

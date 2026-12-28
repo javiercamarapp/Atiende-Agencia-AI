@@ -214,6 +214,7 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
     <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.operacion.cola.titulo")}
+        atras={{ to: `/restaurantes/${orgSlug}/pedidos` }}
         meta={<span aria-live="off">{etiquetaActualizado(ultimaOk, ahoraMs)}</span>}
         acciones={
           <Button type="button" variant={sonido ? "outline" : "default"} className="h-auto min-h-12 whitespace-normal py-2 text-base" onClick={() => (sonido ? desactivarSonido() : void activarSonido())} iconLeft={sonido ? <Volume2 className="size-5" aria-hidden="true" /> : <VolumeX className="size-5" aria-hidden="true" />}>

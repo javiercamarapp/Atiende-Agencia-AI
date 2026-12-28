@@ -29,6 +29,7 @@ export const restaurantesCfo = {
   "restaurantes.cfo.pagina.operacion": "Operación y agente",
   "restaurantes.cfo.pagina.softrestaurant": "SoftRestaurant",
   "restaurantes.cfo.filtros.todasSucursales": "Todas las sucursales",
+  "restaurantes.cfo.filtros.todasCorto": "Todas",
   "restaurantes.cfo.filtros.unaSucursal": "1 sucursal",
   "restaurantes.cfo.filtros.nSucursales": "{n} sucursales",
   "restaurantes.cfo.filtros.todas": "Todas",

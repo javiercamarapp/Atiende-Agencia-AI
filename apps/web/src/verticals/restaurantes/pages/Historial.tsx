@@ -260,12 +260,14 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
             <span className="block truncate font-medium text-foreground">{o.customerName}</span>
             {o.items.length > 0 ? <span className="block truncate text-ui font-normal text-foreground" title={resumenProductos(o.items)}>{resumenProductos(o.items)}</span> : null}
             {o.customerPhone ? <span className="block text-xs font-normal tabular-nums text-muted-foreground">{telefonoLegible(o.customerPhone)}</span> : null}
+            {/* En tableta el folio y la sucursal bajan aquí: sus columnas le quitaban el nombre al cliente. */}
+            <span className="block truncate text-xs font-normal text-muted-foreground min-[1181px]:hidden">{[etiquetaFolio(o), o.branch].filter(Boolean).join(" · ")}</span>
           </span>
         </span>
       ),
     },
-    { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "w-[130px] whitespace-nowrap text-xs text-muted-foreground", celda: (o) => etiquetaFolio(o) },
-    { id: "sucursal", encabezado: t("restaurantes.historial.col.sucursal"), celda: (o) => o.branch ?? "—" },
+    { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "w-[130px] whitespace-nowrap text-xs text-muted-foreground max-[1180px]:hidden", celda: (o) => etiquetaFolio(o) },
+    { id: "sucursal", encabezado: t("restaurantes.historial.col.sucursal"), className: "max-[1180px]:hidden", celda: (o) => o.branch ?? "—" },
     { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "w-[110px] font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
     { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
     // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
@@ -298,7 +300,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
       {/* Filtros en una sola linea de pildoras (Rovaq): periodo, sucursal, incidencias / no entregados, busqueda, estado y fechas. */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("restaurantes.historial.filtros")}>
         {/* En el teléfono, en una línea que se desliza. */}
-        <div className="flex flex-wrap items-center gap-2 [scrollbar-width:none] max-[700px]:w-full max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:p-0.5 max-[700px]:[&>*]:shrink-0">
+        <div className="flex flex-wrap items-center gap-2 [scrollbar-width:none] max-[700px]:w-full max-[700px]:flex-nowrap max-[700px]:overflow-x-auto max-[700px]:pr-6 max-[700px]:[mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] max-[700px]:p-0.5 max-[700px]:[&>*]:shrink-0">
           <span className="relative inline-flex items-center">
             <CalendarDays className="pointer-events-none absolute left-3 z-10 size-3.5 text-muted-foreground" aria-hidden="true" />
             <Selector aria-label={t("restaurantes.historial.periodo")} value={periodo} onChange={(e) => elegirPeriodo(e.target.value)} wrapperClassName="w-auto" className="rounded-full pl-9">
@@ -406,7 +408,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       </span>
                       {o.items.length > 0 ? <span className="block truncate text-ui text-foreground">{resumenProductos(o.items)}</span> : null}
                       <span className="mt-1 flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), horaEsMx(o.createdAt), o.customerPhone ? telefonoLegible(o.customerPhone) : null].filter(Boolean).join(" · ")}</span>
+                        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">{[etiquetaFolio(o), horaEsMx(o.createdAt)].filter(Boolean).join(" · ")}</span>
                         <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge>
                       </span>
                       </span>

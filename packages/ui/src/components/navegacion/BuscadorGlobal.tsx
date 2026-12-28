@@ -174,6 +174,7 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, busc
     <Modal open={abierto} onOpenChange={onOpenChange} titulo={t("shell.buscar.titulo")} tamano="md" notaPie={t("shell.buscar.ayuda")}>
       <Input
         ref={campo}
+        className="shrink-0"
         type="search"
         autoFocus
         value={q}

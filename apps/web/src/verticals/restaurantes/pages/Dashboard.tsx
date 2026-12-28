@@ -4,9 +4,10 @@
 // TODO número sale de un endpoint real: /admin/mapas/{resumen,en-vivo} para el momento y /admin/kpis/* para el periodo. Sin dato =
 // «sin dato»; el delta solo existe con periodo comparable. Lo complementario (zona, voz, bandeja) es "best effort": si falla, su
 // bloque lo dice y el resto no se afecta. El repartidor no tiene Inicio: el marco ya lo manda a /repartidor.
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { type KeyboardEvent as TeclaReact, type PointerEvent as PunteroReact, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Bike, ClipboardList, Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, PackageCheck, Settings2, Timer, Users } from "lucide-react";
+import { Bike, ClipboardList, Clock, HandHelping, Landmark, MapPin, Mic, Package, PackageCheck, Settings2, Timer, Users } from "lucide-react";
 import {
   Barras,
   Button,
@@ -473,7 +474,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             <Lista etiqueta={t("restaurantes.resumen.tusAgentes")}>
               <FilaLista
                 to={`${base}/agente-whatsapp`}
-                icono={MessageCircle}
+                logo={<LogoServicio nombre="WhatsApp" />}
                 titulo={t("restaurantes.resumen.agenteWhatsapp")}
                 sub={ultimaWa ? t("restaurantes.resumen.ultimaConversacion", { cuando: ultimaWa }) : t("restaurantes.resumen.sinConversaciones")}
                 fin={<VentaDeAgente pedidos={channels.whatsapp.orders} venta={channels.whatsapp.revenue} />}

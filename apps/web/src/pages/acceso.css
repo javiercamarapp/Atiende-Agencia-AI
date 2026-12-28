@@ -14,6 +14,7 @@ main.acc h1{font-size:30px;line-height:1.3;font-weight:600;letter-spacing:-.4px;
 .acc-alerta{margin-top:16px;border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:12px;padding:12px 14px;background:var(--panel);color:var(--ink);font-size:13.5px;font-weight:600}
 /* Alto fijo: enviado, error y reposo miden lo mismo, así el formulario no se mueve. */
 .acc-estado{height:44px;overflow:hidden;font-size:13px;line-height:1.55;color:var(--muted-c)} .acc-estado strong{color:var(--ink)} .acc-estado [role=alert]{color:var(--bad)} .acc-estado p:first-child:not(:only-child){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc-metodo::after{content:"";position:absolute;inset:-8px -6px} @media (pointer:coarse){.acc-in .btn{min-height:44px}}
 .acc-metodo{position:absolute;top:-6px;right:0;min-height:28px;padding:0 2px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .acc-pila{display:grid;justify-items:center} .acc-pila>span{grid-area:1/1}
 .acc-ayuda summary{cursor:pointer;font-weight:600;color:var(--accent-c);list-style:none;min-height:32px;display:flex;align-items:center} .acc-ayuda summary::-webkit-details-marker{display:none} .acc-ayuda p{font-size:13px;color:var(--muted-c);margin:2px 0 8px}
@@ -27,7 +28,7 @@ main.acc h1{font-size:30px;line-height:1.3;font-weight:600;letter-spacing:-.4px;
 @media (max-height:820px){.acc-form{padding-block:12px} .acc-in{padding:8px 0} .acc-logo{margin-bottom:18px} .acc-in>.btn,.acc-correo{margin-top:14px} .acc-o,.acc-o+.btn{margin-top:10px} .acc-in>.acc-estado,.acc-in>.acc-estado+.btn{margin-top:4px} .acc-pie{margin-top:4px} .acc-nota{margin-top:8px} .acc-idiomas{margin-top:2px}}
 /* Elegir producto y mensajes públicos */
 .pub{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 18px}
-.pub h1{font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.8px;color:var(--ink);text-align:center}
+.pub h1{font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.8px;color:var(--ink);text-align:center}
 @media (prefers-reduced-motion:no-preference){.acc-in,.pub>*{animation:acc-entra .45s var(--ease) both} .acc-panel-in>*{animation:sube .5s var(--ease) both} .acc-panel-in>*:nth-child(2){animation-delay:.08s} .acc-panel-in>*:nth-child(3){animation-delay:.16s}}
 /* Solo opacidad: un desplazamiento contaría como desborde y haría aparecer la barra. */
 @keyframes acc-entra{from{opacity:0}to{opacity:1}}

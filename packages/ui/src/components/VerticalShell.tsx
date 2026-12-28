@@ -685,7 +685,7 @@ export function VerticalShell({
         {medidor ? (
           <>
             <i />
-            <Link to={medidor.to ?? inicio} className="!grid !h-auto !w-[50px] justify-items-center gap-0.5 !rounded-xl py-1.5 text-center text-xs font-semibold leading-tight" data-tip={medidor.etiqueta} aria-label={[medidor.etiqueta, medidor.aviso].filter(Boolean).join(", ")} data-testid="riel-medidor">
+            <Link to={medidor.to ?? inicio} className="!grid !h-auto !w-[42px] justify-items-center gap-0.5 !rounded-xl py-1.5 text-center text-xs font-semibold leading-tight" data-tip={medidor.etiqueta} aria-label={[medidor.etiqueta, medidor.aviso].filter(Boolean).join(", ")} data-testid="riel-medidor">
               <Comandera abiertos={medidor.abiertos} capacidad={medidor.capacidad} fondo="oscuro" />
               <span aria-hidden="true" className="text-white">
                 {medidor.titulo}
