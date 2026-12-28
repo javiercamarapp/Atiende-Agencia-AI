@@ -666,6 +666,7 @@ export function correoDeAviso(a: { readonly nivel: number; readonly minutos: num
   const correo = componerCorreo(`${prefijoNivel(a.nivel)}${a.urgente ? "URGENTE: " : ""}Un cliente de WhatsApp espera a una persona`, {
     titulo: "Un cliente espera a una persona",
     preheader: `Lleva ${minutos} min sin respuesta. Ábrelo en el panel.`,
+    portada: "aviso",
     etiqueta: a.urgente || a.nivel >= 3 ? { texto: a.urgente ? "Urgente" : "Escalado al dueño", color: COLOR_ETIQUETA.rojo } : { texto: a.nivel === 2 ? "Recordatorio" : "Por atender", color: COLOR_ETIQUETA.ambar },
     parrafosHtml: [`Un cliente de WhatsApp espera respuesta de una persona desde hace <strong>${minutos} min</strong>. Ábrelo en el panel, en Avisos del agente, y márcalo como atendido al resolverlo.`, ...(a.nivel >= 3 ? ["Este aviso ya se escaló al dueño."] : [])],
     boton: { texto: "Abrir el panel", url: `${URL_PANEL}/restaurantes/login` },

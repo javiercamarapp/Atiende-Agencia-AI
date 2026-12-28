@@ -23,7 +23,7 @@ const PODRAS: Record<StaffInviteVerticalRole, string> = {
   staff: "Podrás tomar pedidos, moverlos en la cocina y contestar conversaciones.",
   repartidor: "Podrás ver los pedidos que te asignen, abrir la ruta y marcar la entrega.",
 };
-const IMAGEN = { owner: "correo-equipo", admin: "correo-equipo", staff: "correo-mostrador", repartidor: "correo-reparto" } as const;
+const PORTADA = { owner: "equipo", admin: "equipo", staff: "mostrador", repartidor: "reparto" } as const;
 
 export interface StaffInviteCorreo {
   readonly email: string;
@@ -52,7 +52,7 @@ export function correoInvitacionStaff(c: StaffInviteCorreo): Correo {
   return componerCorreo(restaurante ? `Te invitaron a ${restaurante} · ${rol}` : `Te invitaron a unirte a atiende · ${rol}`, {
     titulo: restaurante ? `Te invitaron a ${restaurante}` : "Te invitaron al equipo",
     preheader: `Activa tu cuenta antes del ${c.expiresAtTexto}.`,
-    imagen: IMAGEN[c.verticalRole],
+    portada: PORTADA[c.verticalRole],
     parrafosHtml: [`Te invitaron ${donde ? `al panel de <strong>${donde}</strong>` : "al panel del restaurante"} en atiende con el rol <strong>${escapeHtml(rol)}</strong>. ${PODRAS[c.verticalRole]}`, "Activa tu cuenta para entrar; si ya tienes una con este correo, entra con ella y acepta."],
     boton: { texto: "Aceptar la invitación", url: c.acceptUrl },
     enlaceVisible: true,

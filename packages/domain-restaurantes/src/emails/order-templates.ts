@@ -52,6 +52,7 @@ export function correoConfirmacionPedido(c: PedidoCorreo): Correo {
   return componerCorreo(`Pedido confirmado${c.branch ? ` · ${c.branch}` : ""} · ${formatMxn(c.total)}`, {
     titulo: "Su pedido quedó confirmado",
     preheader: `Recibimos su pedido${c.branch ? ` en ${c.branch}` : ""}. Total: ${formatMxn(c.total)}.`,
+    portada: "pedido",
     ...marcaDe(c),
     parrafosHtml: [`Hola, ${escapeHtml(c.clienteNombre)}. Recibimos su pedido${c.branch ? ` en <strong>${escapeHtml(c.branch)}</strong>` : ""}.`],
     ticket: { renglones: c.items.map((i) => ({ cantidad: i.quantity, nombre: i.name, importe: formatMxn(i.price * i.quantity) })), total: { etiqueta: "Total", valor: formatMxn(c.total) } },
@@ -77,6 +78,7 @@ export function correoRespaldoEstadoPedido(c: RespaldoEstadoPedidoCorreo): Corre
   return componerCorreo(`Novedad sobre su pedido${c.branch ? ` · ${c.branch}` : ""}`, {
     titulo: "Novedad sobre su pedido",
     preheader: mensaje,
+    portada: "pedido",
     ...marcaDe(c),
     parrafosHtml: [`Hola, ${escapeHtml(c.clienteNombre)}. ${escapeHtml(mensaje)}`],
     ticket: { renglones: [], total: { etiqueta: "Total", valor: formatMxn(c.total) } },

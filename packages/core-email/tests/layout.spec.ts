@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { componerCorreo, correoEnlaceAcceso, correoEnlaceRegistro, correoResumenPlataforma, describirDispositivo, logoParaCorreo, renderCorreo, renderCorreoTexto, textoVigencia } from "../src/index.ts";
 
-const base = { titulo: "Título", preheader: "Avance", parrafosHtml: ["Hola"], piePorQueLlego: "Porque sí." };
+const base = { portada: "aviso" as const, titulo: "Título", preheader: "Avance", parrafosHtml: ["Hola"], piePorQueLlego: "Porque sí." };
 
 describe("marco de los correos", () => {
   it("escapa titulo, preheader, etiqueta, filas, boton y pie", () => {
@@ -41,7 +41,7 @@ describe("marca del restaurante, ticket y barras", () => {
     expect(con).not.toContain("atiende-logo.png");
     for (const malo of ["https://cdn.ejemplo.mx/logo.svg", "http://cdn.ejemplo.mx/logo.png", `x" onerror="a()`, "", null]) {
       expect(logoParaCorreo(malo)).toBeNull();
-      expect(renderCorreo({ ...base, marca: { nombre: "Tacos", logoUrl: malo } })).not.toMatch(/<img/);
+      expect(renderCorreo({ ...base, marca: { nombre: "Tacos", logoUrl: malo } })).not.toMatch(/<img [^>]*src="(?!https:\/\/app\.useatiende\.ai\/email\/portada-)/);
     }
   });
 
