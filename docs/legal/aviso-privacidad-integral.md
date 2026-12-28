@@ -21,7 +21,7 @@ El responsable del tratamiento de sus datos personales es:
 - **Teléfono:** `[[POR COMPLETAR: teléfono de contacto]]`
 - **Persona o departamento de datos personales** (Art. 29 de la Ley): `[[POR COMPLETAR: nombre o área que atiende las solicitudes]]`
 
-**Quién opera la tecnología.** El restaurante atiende a sus clientes con un asistente virtual de **Atiende** (**Atiende AI, S.A. de C.V.**, domicilio: Calle 43 No. 147A por 38 y 36D, Colonia Benito Juárez Norte, Mérida, Yucatán (confirmar ciudad y estado), C.P. `[[POR COMPLETAR: código postal]]`),
+**Quién opera la tecnología.** El restaurante atiende a sus clientes con un asistente virtual de **Atiende** (**Javier Eduardo Cámara Menéndez, nombre comercial Atiende**, domicilio: Calle 43 No. 147A por 38 y 36D, Colonia Benito Juárez Norte, Mérida, Yucatán (confirmar ciudad y estado), C.P. `[[POR COMPLETAR: código postal]]`),
 que trata los datos **por cuenta del restaurante** como persona encargada. Atiende no usa sus datos para fines propios distintos de prestar el servicio
 al restaurante. Sobre los datos de sus propios usuarios y prospectos, Atiende es responsable y tiene su propio aviso (Anexo B).
 
@@ -205,7 +205,7 @@ Si considera que su derecho a la protección de datos ha sido vulnerado, puede a
 
 > BORRADOR técnico, no asesoría legal; marcadores por completar como en el resto del documento.
 
-**Responsable:** **Atiende AI, S.A. de C.V.**, domicilio: Calle 43 No. 147A por 38 y 36D, Colonia Benito Juárez Norte, Mérida, Yucatán (confirmar ciudad y estado), C.P. `[[POR COMPLETAR: código postal]]`; correo de privacidad: `[[POR COMPLETAR: correo ARCO, probablemente ventas@likida.ai — CONFIRMAR]]`; teléfono: `[[POR COMPLETAR: teléfono]]`; persona o área de datos personales: `[[POR COMPLETAR: nombre o área]]`.
+**Responsable:** **Javier Eduardo Cámara Menéndez, nombre comercial Atiende**, domicilio: Calle 43 No. 147A por 38 y 36D, Colonia Benito Juárez Norte, Mérida, Yucatán (confirmar ciudad y estado), C.P. `[[POR COMPLETAR: código postal]]`; correo de privacidad: `[[POR COMPLETAR: correo ARCO, probablemente ventas@likida.ai — CONFIRMAR]]`; teléfono: `[[POR COMPLETAR: teléfono]]`; persona o área de datos personales: `[[POR COMPLETAR: nombre o área]]`.
 
 **A quién aplica:** personas que usan el panel de Atiende (personal de restaurantes y administradores), prospectos y clientes que contratan el servicio. No aplica a los comensales de un restaurante: para ellos
 el responsable es el restaurante y Atiende solo es encargada (secciones 1 a 15).

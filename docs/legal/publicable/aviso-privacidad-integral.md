@@ -1,6 +1,6 @@
 # Aviso de Privacidad Integral
 
-**Versión:** 1.3 · **Vigente a partir de su publicación en esta página** (fecha de última actualización: 27 de diciembre de 2026). La versión 1.0 estuvo vigente desde el 21 de octubre de 2026; la 1.1, desde el 6 de noviembre de 2026, detalla los proveedores de voz, la 1.2, desde el 24 de diciembre de 2026, agrega Google Maps (sección 6.1), y la 1.3 agrega la ubicación de los repartidores (secciones 3 y 7).
+**Versión:** 1.4 · **Vigente a partir de su publicación en esta página** (fecha de última actualización: 28 de diciembre de 2026). La versión 1.0 estuvo vigente desde el 21 de octubre de 2026; la 1.1, desde el 6 de noviembre de 2026, detalla los proveedores de voz, la 1.2, desde el 24 de diciembre de 2026, agrega Google Maps (sección 6.1), la 1.3, desde el 27 de diciembre de 2026, agrega la ubicación de los repartidores (secciones 3 y 7), y la 1.4 corrige quién es el responsable (sección 1 y Anexo B) y precisa dónde se alojan los modelos de inteligencia artificial (sección 6.1).
 
 Este aviso está vigente a la fecha indicada y sustituye a cualquier versión anterior. Se emite conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP), publicada en el Diario Oficial de la Federación el 20 de marzo de 2025.
 
@@ -10,13 +10,13 @@ Este aviso está vigente a la fecha indicada y sustituye a cualquier versión an
 
 Quién es el responsable depende de quién sea usted:
 
-**a) Si es cliente final de un restaurante** (escribe o llama para hacer un pedido): el responsable del tratamiento de sus datos es **el restaurante** con el que habla; su nombre se indica en la conversación y su domicilio puede pedirlo en la sucursal. Si lo pide por ventas@likida.ai, Atiende remitirá su solicitud al restaurante o le informará el domicilio si lo tiene registrado. **ATIENDE SA de CV** (en adelante, "Atiende") es la **persona encargada**: opera el asistente virtual y trata esos datos por cuenta del restaurante, y no los usa para fines propios distintos de prestar el servicio. En este caso, "nosotros" se refiere al restaurante, con el apoyo técnico de Atiende.
+**a) Si es cliente final de un restaurante** (escribe o llama para hacer un pedido): el responsable del tratamiento de sus datos es **el restaurante** con el que habla; su nombre se indica en la conversación y su domicilio puede pedirlo en la sucursal. Si lo pide por ventas@likida.ai, Atiende remitirá su solicitud al restaurante o le informará el domicilio si lo tiene registrado. **Javier Eduardo Cámara Menéndez** (en adelante, "Atiende") es la **persona encargada**: opera el asistente virtual y trata esos datos por cuenta del restaurante, y no los usa para fines propios distintos de prestar el servicio. En este caso, "nosotros" se refiere al restaurante, con el apoyo técnico de Atiende.
 
-**b) Si usa o prueba Atiende** (personal de restaurantes y administradores del panel, prospectos y clientes que contratan el servicio): el responsable es **ATIENDE SA de CV**, descrito en el Anexo B.
+**b) Si usa o prueba Atiende** (personal de restaurantes y administradores del panel, prospectos y clientes que contratan el servicio): el responsable es **Javier Eduardo Cámara Menéndez** (nombre comercial: Atiende), descrito en el Anexo B.
 
 **Datos de Atiende**
 
-- **Razón social:** ATIENDE SA de CV.
+- **Responsable:** Javier Eduardo Cámara Menéndez, persona física, que opera con el nombre comercial Atiende.
 - **Domicilio:** Calle 43 No. 147A entre 38 y 36D, colonia Benito Juárez Norte, Mérida, Yucatán, C.P. 97119.
 - **Correo para asuntos de privacidad y derechos ARCO:** ventas@likida.ai
 - **Teléfono y persona o departamento de datos personales** (Art. 29 de la Ley): las solicitudes y consultas de privacidad las atiende el área responsable de Atiende por el correo ventas@likida.ai; para otro medio de contacto, solicítelo a ese mismo correo.
@@ -79,7 +79,7 @@ Atiende usa proveedores tecnológicos para prestar el servicio. **Los tratan par
 | Meta (WhatsApp) | Enviar y recibir los mensajes de WhatsApp | Mensajes, teléfono, ubicación compartida |
 | ElevenLabs (Eleven Labs Inc., Estados Unidos) | Pedidos por teléfono: convertir su voz en texto y generar la voz del asistente | Audio de la llamada y su transcripción, con lo que usted diga en ella (nombre, dirección, teléfono, pedido). Puede conservarlos conforme a su propia política de privacidad |
 | Deepgram | Respaldo de ElevenLabs: convertir voz en texto y texto en voz si ElevenLabs falla | Audio de la llamada y su transcripción |
-| OpenRouter y los proveedores de modelos que enruta (por ejemplo Google, OpenAI o Anthropic) | Entender los mensajes, las notas de voz y las llamadas y tomar el pedido; se solicitan con retención cero de datos cuando el modelo lo ofrece | Texto del turno y, cuando aplica, la nota de voz o el audio de la llamada |
+| OpenRouter y los proveedores de modelos que enruta (por ejemplo Google, OpenAI o Anthropic), alojados en Google Cloud, Microsoft Azure o Amazon Web Services | Entender los mensajes, las notas de voz y las llamadas y tomar el pedido; se solicitan con retención cero de datos cuando el modelo lo ofrece | Texto del turno y, cuando aplica, la nota de voz o el audio de la llamada |
 | Google (Gemini) | Modelo de lenguaje y, en algunas configuraciones, voz del asistente | Texto y audio del turno |
 | Twilio | Recibir y transportar llamadas telefónicas | Número, metadatos y audio de la llamada |
 | LiveKit | Transmitir el audio de la llamada en tiempo real | Audio de la llamada |
@@ -172,7 +172,7 @@ Si considera que su derecho a la protección de datos ha sido vulnerado, puede a
 
 ## Anexo B. Atiende como responsable: usuarios del panel, prospectos y clientes de Atiende
 
-**Responsable:** ATIENDE SA de CV, Calle 43 No. 147A entre 38 y 36D, colonia Benito Juárez Norte, Mérida, Yucatán, C.P. 97119; correo de privacidad: ventas@likida.ai.
+**Responsable:** Javier Eduardo Cámara Menéndez (nombre comercial: Atiende), Calle 43 No. 147A entre 38 y 36D, colonia Benito Juárez Norte, Mérida, Yucatán, C.P. 97119; correo de privacidad: ventas@likida.ai.
 
 **A quién aplica:** personas que usan o prueban Atiende: personal de restaurantes y administradores del panel, prospectos y clientes que contratan el servicio. No aplica a los clientes finales de un restaurante: para ellos el responsable es el restaurante y Atiende es la persona encargada (sección 1).
 
