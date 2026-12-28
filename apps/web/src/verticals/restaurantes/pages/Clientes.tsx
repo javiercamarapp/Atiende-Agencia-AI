@@ -250,7 +250,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       )}
 
       {veVentas && (
-        <section aria-labelledby="clientes-distribucion-titulo" className={cn("space-y-1.5 max-sm:[&_.chips]:flex-nowrap max-sm:[&_.chips]:overflow-x-auto max-sm:[&_.chip]:shrink-0", esperaNiveles && "min-h-[58px]")} data-testid="distribucion-tier">
+        <section aria-labelledby="clientes-distribucion-titulo" className={cn("space-y-1.5 max-sm:[&_.chips]:flex-nowrap max-sm:[&_.chips]:overflow-x-auto max-sm:[&_.chip]:shrink-0", esperaNiveles && "min-h-[57px]")} data-testid="distribucion-tier">
           <h2 id="clientes-distribucion-titulo" className="sr-only">
             {t("restaurantes.clientes.distribucion.titulo")}
           </h2>
