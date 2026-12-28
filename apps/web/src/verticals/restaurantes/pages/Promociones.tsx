@@ -22,6 +22,7 @@ import { Button, Callout, Checkbox, EstadoCargando, EstadoError, EstadoVacio, Fo
 import type { Traductor } from "@atiende/ui";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { Cupon as DibujoCupon } from "@atiende/ui/plan/Cupon";
+import { comun } from "@atiende/ui/i18n/comun";
 import { restaurantesPromociones } from "@atiende/ui/i18n/restaurantes/promociones";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
 import { SinPermiso } from "../components/SinPermiso.tsx";
@@ -308,7 +309,7 @@ export function PromocionesPage(ctx: RestaurantesShellContext) {
 }
 
 function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShellContext) {
-  const t = useT(restaurantesPromociones, restaurantesReglas);
+  const t = useT(comun, restaurantesPromociones, restaurantesReglas);
   const [promotions, setPromotions] = useState<readonly Promotion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Los errores de crear/editar se pintan DENTRO de su dialogo (QA-restaurantes-R1-botones-17): el estado de la pagina queda

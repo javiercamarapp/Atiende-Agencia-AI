@@ -17,11 +17,13 @@ export interface RutaSuperadmin {
 /** "Resumen": la raiz, todas las cuentas de un vistazo. */
 export const RESUMEN: RutaSuperadmin = { to: "/superadmin", label: "Resumen", icon: LayoutGrid, end: true };
 
+const AGENTES: RutaSuperadmin = { to: "/superadmin/agentes", label: "Agentes", icon: Bot };
+
 /** Las siete paginas del menu, en su orden. */
 export const PAGINAS_SUPERADMIN: readonly RutaSuperadmin[] = [
   RESUMEN,
   { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
-  { to: "/superadmin/agentes", label: "Agentes", icon: Bot },
+  AGENTES,
   { to: "/superadmin/costos-facturacion", label: "Consumo y costos", icon: Coins },
   { to: "/superadmin/operacion", label: "Operación", icon: Activity },
   { to: "/superadmin/seguridad", label: "Seguridad", icon: KeyRound },
@@ -32,7 +34,7 @@ export const PAGINAS_SUPERADMIN: readonly RutaSuperadmin[] = [
 export const MOVIL_SUPERADMIN: readonly RutaSuperadmin[] = [
   { to: "/superadmin", label: "Resumen", icon: Newspaper, end: true },
   { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
-  { to: "/superadmin/agentes", label: "Agentes", icon: Bot },
+  AGENTES,
   { to: "/superadmin/operacion", label: "Operación", icon: Activity },
 ];
 

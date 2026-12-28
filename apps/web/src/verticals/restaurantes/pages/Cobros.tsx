@@ -27,6 +27,7 @@ import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { CuadreDia, type FilaCuadre } from "@atiende/ui/plan/CuadreDia";
 import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
 import { useFormatos } from "@atiende/ui/i18n/formato";
+import { comun } from "@atiende/ui/i18n/comun";
 import { restaurantesCobros } from "@atiende/ui/i18n/restaurantes/cobros";
 import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
@@ -359,7 +360,7 @@ interface ImportarDialogoProps {
 }
 
 function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalInicial, orgSlug, enviar }: ImportarDialogoProps) {
-  const t = useT(restaurantesCobros);
+  const t = useT(comun, restaurantesCobros);
   const dia = useDia();
   const [plataforma, setPlataforma] = useState<Plataforma>("rappi");
   const [sucursal, setSucursal] = useState(sucursales.some((s) => s.propertyId === sucursalInicial) ? sucursalInicial : (sucursales[0]?.propertyId ?? ""));
