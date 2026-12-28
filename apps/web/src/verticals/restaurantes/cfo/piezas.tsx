@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { PlugZap } from "lucide-react";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, Confianza, VistaCfoBase } from "@atiende/domain-restaurantes/cfo";
-import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, Popover, PopoverContent, PopoverTrigger, StatusBadge, useI18n, useT } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, PageHeader, Popover, PopoverContent, PopoverTrigger, StatusBadge, useI18n, useT } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import type { StatusTone } from "@atiende/ui";
 import { SinPermiso } from "../components/SinPermiso.tsx";
@@ -52,7 +52,7 @@ export function AvisosCfo({ vista }: { readonly vista: Pick<VistaCfoBase, "aviso
     vista.avisos.length > 0 ? (
       <Popover>
         <PopoverTrigger asChild>
-          <Button type="button" variant="link" size="sm" className="h-auto min-h-8 p-0 text-xs" data-testid="cfo-avisos" data-avisos="">
+          <Button type="button" variant="link" size="sm" className="h-auto min-h-8 p-0 text-xs max-[860px]:min-h-11" data-testid="cfo-avisos" data-avisos="">
             {vista.avisos.length === 1 ? t("restaurantes.cfo.avisosUno") : t("restaurantes.cfo.avisosN", { n: vista.avisos.length })}
           </Button>
         </PopoverTrigger>
@@ -89,10 +89,15 @@ export function AvisoNoSustitucion({ texto }: { readonly texto?: string }) {
   );
 }
 
-/** `pantallaCompleta`: sustituye a toda la pagina CFO (sin su encabezado), asi que su titulo es el nivel 1 de la pantalla. */
+/** `pantallaCompleta`: sustituye a toda la pagina CFO, asi que pone tambien su encabezado. */
 export function SinAccesoCfo({ pantallaCompleta = false }: { readonly pantallaCompleta?: boolean }) {
   const t = useT(restaurantesCfo);
-  return <SinPermiso titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} nivel={pantallaCompleta ? 1 : 2} />;
+  return (
+    <>
+      {pantallaCompleta ? <PageHeader titulo={t("restaurantes.cfo.titulo")} /> : null}
+      <SinPermiso titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} />
+    </>
+  );
 }
 
 export function NoDisponibleCfo() {

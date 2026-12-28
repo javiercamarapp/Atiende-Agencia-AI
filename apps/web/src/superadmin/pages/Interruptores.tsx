@@ -157,9 +157,9 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
         subtitulo={efecto ?? undefined}
         contexto={
           alcanza.length > 0 ? (
-            <div className="pr-7">
-              <p className="m-0 text-xs text-muted-foreground">{t("superadmin.operacion.int.dlg.alcance")}</p>
-              <ul className="m-0 mt-1 list-none space-y-1 p-0 text-xs">
+            <div>
+              <p className="m-0 text-xs text-muted-foreground">{t("superadmin.operacion.int.dlg.alcance")} ({alcanza.length})</p>
+              <ul className="m-0 mt-1 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 text-xs">
                 {alcanza.map((n) => (
                   <li key={n}>{n}</li>
                 ))}
@@ -167,6 +167,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
             </div>
           ) : undefined
         }
+        contextoCompleto
         anchoClase="max-w-2xl"
         footer={
           <>

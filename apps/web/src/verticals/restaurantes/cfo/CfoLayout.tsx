@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { SearchX } from "lucide-react";
 import type { FiltroPedidosDetalle } from "@atiende/domain-restaurantes/cfo";
-import { Callout, EstadoCargando, EstadoVacio, PageContainer, PageHeader, cn, notify, useT } from "@atiende/ui";
+import { Callout, EstadoCargando, EstadoVacio, PageContainer, PageHeader, cn, notify, useT, RanuraAvisosPagina } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -103,6 +103,9 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
     }
   }
 
+  const sinSecciones = carga.estado === "sin_acceso" || carga.estado === "no_disponible";
+  const tabParams = escribirFiltros(quitarDrill(sp), filtrosEf);
+
   // Un renglón: qué fechas se ven y los avisos de la pestaña (llegan por portal al `hueco`). En escritorio ocupa el lugar de la descripción; en el teléfono va bajo la barra.
   const contexto = (
     <span data-testid="cfo-contexto" className={cn("group/contexto flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground", angosto ? "-my-1.5 hidden min-h-8 has-[[data-avisos]]:flex has-[[data-periodo]]:flex" : "flex")}>
@@ -122,26 +125,31 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
       <PageHeader
         titulo={t("restaurantes.cfo.titulo")}
         descripcion={angosto ? undefined : contexto}
-        // En el teléfono la barra de arriba ya dice «Estadísticas»: el título queda para el lector y la primera cifra sube.
-        className="max-[860px]:!sr-only min-[1180px]:-order-2 min-[1180px]:min-h-[3.25rem]"
+        avisos={sinSecciones}
+        className="min-[1180px]:-order-2 min-[1180px]:min-h-[3.25rem]"
       />
+      {/* Las pestañas salen desde la carga y también si falla: así el aviso no cambia de lugar al llegar los datos. */}
+      {sinSecciones ? null : (
+        <>
+          <nav ref={tira} aria-label={t("restaurantes.cfo.secciones")} data-mas={mas} className="tabs !mb-0">
+            {PAGINAS_CFO.map((p) => {
+              const activa = p.slug === slugActual;
+              return (
+                <Link key={p.slug} to={`${base}/cfo/${p.slug}?${tabParams.toString()}`} aria-current={activa ? "page" : undefined} data-testid={`pestana-${p.slug}`} className={cn("tab", activa && "on")}>
+                  {p.etiqueta}
+                </Link>
+              );
+            })}
+          </nav>
+          <RanuraAvisosPagina />
+        </>
+      )}
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>
         {(alcance) => {
           const paginaProps: CfoPaginaProps = { api, role, orgSlug, base, filtros: filtrosEf, alcance, setFiltros, abrirPedidos, pedidosDe: pedidosAbiertos(sp) ? filtroDeParams(sp) : null, pestanasDisponibles: disponibles, sinWhatsapp: capacidades?.whatsapp === false, logoDe: (id) => sucursales?.find((s) => s.propertyId === id)?.logoUrl ?? null };
           const Pagina = pagina?.componente;
-          const tabParams = escribirFiltros(quitarDrill(sp), filtrosEf);
           return (
             <>
-              <nav ref={tira} aria-label={t("restaurantes.cfo.secciones")} data-mas={mas} className="tabs !mb-0">
-                {PAGINAS_CFO.map((p) => {
-                  const activa = p.slug === slugActual;
-                  return (
-                    <Link key={p.slug} to={`${base}/cfo/${p.slug}?${tabParams.toString()}`} aria-current={activa ? "page" : undefined} data-testid={`pestana-${p.slug}`} className={cn("tab", activa && "on")}>
-                      {p.etiqueta}
-                    </Link>
-                  );
-                })}
-              </nav>
               {/* Desde 1180 px va en el renglón del título (`order` la sube sobre los avisos globales); en todos, al desplazar se queda pegada bajo la barra del marco. */}
               <div
                 ref={barra}

@@ -2,7 +2,7 @@
 // "Agregar no contactar" (step-up MFA). Backend real: apps/api/src/routes/superadmin-supresion.ts
 // (ver docs/SUPRESION.md). Base sin migrar: aviso honesto y sin controles que no funcionarian.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { BellOff } from "lucide-react";
+import { BellOff, UserX } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, localeActivo, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
@@ -129,7 +129,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
         descripcion={t("superadmin.seguridad.sup.descripcion")}
         acciones={
           datos.disponible ? (
-            <Button size="sm" onClick={abrirDialogo}>
+            <Button onClick={abrirDialogo}>
               {t("superadmin.seguridad.sup.agregar")}
             </Button>
           ) : undefined
@@ -153,9 +153,9 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
         ) : (
           <>
             <div className="kpis">
-              <CifraConsola etiqueta={t("superadmin.seguridad.sup.total")} valor={String(datos.total)} />
+              <CifraConsola icono={BellOff} etiqueta={t("superadmin.seguridad.sup.total")} valor={String(datos.total)} />
               {datos.porMotivo.slice(0, 3).map((m) => (
-                <CifraConsola key={m.clave} etiqueta={texto(t, "motivo", m.clave)} valor={String(m.total)} />
+                <CifraConsola key={m.clave} icono={UserX} etiqueta={texto(t, "motivo", m.clave)} valor={String(m.total)} />
               ))}
             </div>
             <Card>

@@ -26,6 +26,7 @@ export const restaurantesClienteFicha = {
   "restaurantes.clienteFicha.errorCargar": "No se pudo cargar el cliente.",
   "restaurantes.clienteFicha.errorGuardar": "No se pudo guardar el cambio.",
   "restaurantes.clienteFicha.volver": "Volver a clientes",
+  "restaurantes.clienteFicha.noExisteMensaje": "Puede que el enlace sea viejo o que el cliente se haya unido con otro.",
   "restaurantes.clienteFicha.cargando": "Cargando cliente…",
   "restaurantes.clienteFicha.sinPedidos": "Este cliente todavía no tiene ningún pedido registrado.",
   "restaurantes.clienteFicha.sinNombre": "Sin nombre",

@@ -3,6 +3,7 @@
 // `GET .../admin/customers/:id/ficha` y cada control escribe por su endpoint (rol, organizacion y bitacora en el servidor).
 // Contra una base sin la migracion 049 la ficha completa responde 503 "no disponible aun": se muestra ese estado honesto
 // y la ficha basica de siempre (nivel, direcciones, lo que mas pide), nunca datos inventados.
+import { ConLogo } from "../../../components/LogoServicio.tsx";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -202,7 +203,20 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
         </Link>
       </Button>
 
-      {error && <EstadoError mensaje={error} onReintentar={reintentarCarga} />}
+      {error && !/no existe/i.test(error) && <EstadoError mensaje={error} onReintentar={reintentarCarga} />}
+      {/* Reintentar no sirve si el cliente no existe: es un vacío con salida, no una falla. */}
+      {error && /no existe/i.test(error) && (
+        <EstadoVacio
+          imagen="clientes"
+          titulo={error}
+          mensaje={t("restaurantes.clienteFicha.noExisteMensaje")}
+          accion={
+            <Button asChild>
+              <Link to={`/restaurantes/${orgSlug}/clientes`}>{t("restaurantes.clienteFicha.volver")}</Link>
+            </Button>
+          }
+        />
+      )}
       {!ficha && !basica && !error && <EstadoCargando etiqueta={t("restaurantes.clienteFicha.cargando")} />}
       {noDisponible && <Callout tone="warning">{t("restaurantes.clienteFicha.noDisponible")}</Callout>}
 
@@ -376,7 +390,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
       <Card>
         <CardContent className="p-[18px]">
           <div className="mb-4 flex items-center gap-3">
-            <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-ui font-semibold uppercase text-primary">
+            <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-ui font-semibold uppercase text-white">
               {iniciales || <User className="size-5" strokeWidth={1.75} />}
             </span>
             <span className="min-w-0">
@@ -498,7 +512,7 @@ function Dato({ etiqueta, children, ...resto }: { readonly etiqueta: string; rea
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{etiqueta}</dt>
-      <dd className="m-0 text-ui font-medium tabular-nums text-foreground" {...resto}>
+      <dd className="m-0 text-[17px] font-semibold leading-snug tabular-nums text-foreground" {...resto}>
         {children}
       </dd>
     </div>
@@ -530,8 +544,8 @@ function ComprasCuerpo({ metricas, reintentar, respaldo, sinFrecuencia = false, 
               )}
               <div>
                 <dt className="text-xs text-muted-foreground">{t(listas.totalGastado === undefined ? "restaurantes.clienteFicha.compras" : "restaurantes.clienteFicha.totalGastado")}</dt>
-                {listas.totalGastado !== undefined && <dd className="m-0 text-ui font-medium tabular-nums text-foreground">${formatMoney(listas.totalGastado)}</dd>}
-                <dd className={listas.totalGastado === undefined ? "m-0 text-ui font-medium text-foreground" : "m-0 text-xs text-muted-foreground"}>{t("restaurantes.clienteFicha.pedidosVigentes", { n: listas.pedidos })}</dd>
+                {listas.totalGastado !== undefined && <dd className="m-0 text-[17px] font-semibold leading-snug tabular-nums text-foreground">${formatMoney(listas.totalGastado)}</dd>}
+                <dd className={listas.totalGastado === undefined ? "m-0 text-[17px] font-semibold leading-snug text-foreground" : "m-0 text-xs text-muted-foreground"}>{t("restaurantes.clienteFicha.pedidosVigentes", { n: listas.pedidos })}</dd>
               </div>
               {!sinFrecuencia && (
                 <Dato etiqueta={t("restaurantes.clienteFicha.frecuencia")} data-testid="compras-frecuencia">
@@ -563,7 +577,7 @@ function ComprasCuerpo({ metricas, reintentar, respaldo, sinFrecuencia = false, 
             ) : listas.procedencia && listas.procedencia.length > 0 ? (
               listas.procedencia.map((p) => (
                 <StatusBadge key={p} dot={false} tone="neutral" className="px-2 py-0.5">
-                  {etiquetaProcedencia(p)}
+                  <ConLogo nombre={p.startsWith("whatsapp_") ? "WhatsApp" : p === "uber" ? "Uber Eats" : p}>{etiquetaProcedencia(p)}</ConLogo>
                 </StatusBadge>
               ))
             ) : (
@@ -713,7 +727,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
       }
     >
       {domicilios.length === 0 && editando === null && <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinDomicilios")}</p>}
-      <ul className="m-0 grid list-none gap-3 p-0">
+      <ul className="m-0 list-none p-0">
         {domicilios.map((d) => (
           <li key={d.id} className="sub text-ui">
             <div className="flex flex-wrap items-center gap-2">
@@ -886,7 +900,7 @@ function Pedidos({ pedidos, ejecutar, api }: { readonly pedidos: FichaCliente["o
       {pedidos.length === 0 ? (
         <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinPedidosRegistrados")}</p>
       ) : (
-        <ul className="m-0 grid list-none gap-3 p-0">
+        <ul className="m-0 list-none p-0">
           {pedidos.map((p) => (
             <li key={p.id} className="sub text-ui">
               <div className="flex flex-wrap items-center gap-2">

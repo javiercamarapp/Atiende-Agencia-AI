@@ -1,7 +1,9 @@
 // Importar cartera de clientes (CSV o Excel): elegir archivo -> mapeo asistido de columnas -> vista previa con errores por renglon ->
 // importar. Todo es real: la vista previa y la importacion llaman a POST .../admin/customers/import[/preview] (normalizacion de
 // telefonos, tope de 5,000 renglones, huella del archivo para no duplicar, bitacora). No crea pedidos ni manda mensajes a nadie.
-import { useRef, useState } from "react";
+import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
+import { comun } from "@atiende/ui/i18n/comun";
+import { useState } from "react";
 import { Upload } from "lucide-react";
 import { Button, Callout, Checkbox, FormDialog, FormField, Label, Selector, notify, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
@@ -37,7 +39,7 @@ function mensaje(err: unknown, porDefecto: string): string {
 }
 
 export function ImportarClientesDialog({ open, onOpenChange, apiBaseUrl, token, propertyId, onTerminado }: ImportarClientesDialogProps) {
-  const t = useT(restaurantesComun, restaurantesClientes);
+  const t = useT(comun, restaurantesComun, restaurantesClientes);
   const [archivo, setArchivo] = useState<ArchivoLeido | null>(null);
   const [conEncabezado, setConEncabezado] = useState(true);
   const [mapeo, setMapeo] = useState<MapeoColumnas>(SIN_MAPEO);
@@ -46,7 +48,6 @@ export function ImportarClientesDialog({ open, onOpenChange, apiBaseUrl, token, 
   const [leyendo, setLeyendo] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
 
   function reiniciar() {
     setArchivo(null);
@@ -55,7 +56,6 @@ export function ImportarClientesDialog({ open, onOpenChange, apiBaseUrl, token, 
     setVista(null);
     setResultado(null);
     setError(null);
-    if (inputRef.current) inputRef.current.value = "";
   }
 
   /** Cancelar y Cerrar dejan el dialogo limpio, igual que la X o Escape. */
@@ -180,14 +180,13 @@ export function ImportarClientesDialog({ open, onOpenChange, apiBaseUrl, token, 
         {!resultado && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="clientes-import-archivo">{t("restaurantes.clientes.imp.archivo", { max: IMPORTACION_MAX_FILAS })}</Label>
-            <input
+            <ZonaArchivo
               id="clientes-import-archivo"
-              ref={inputRef}
-              type="file"
               accept=".csv,.txt,.tsv,.xlsx,text/csv"
-              className="block w-full text-sm text-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-canvas file:px-3 file:py-1.5 file:text-xs file:font-medium"
-              onChange={(e) => void elegirArchivo(e.target.files?.[0])}
-              disabled={trabajando}
+              alElegir={(f) => void elegirArchivo(f)}
+              elegido={archivo?.nombre ?? null}
+              deshabilitado={trabajando}
+              textos={{ invita: t("comun.archivo.invita"), ayuda: t("comun.archivo.tabla"), cambiar: t("comun.archivo.cambiar") }}
             />
             {leyendo && <p className="text-xs text-muted-foreground">{t("restaurantes.clientes.imp.leyendo")}</p>}
           </div>

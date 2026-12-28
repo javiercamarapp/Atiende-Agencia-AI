@@ -48,7 +48,7 @@ test.describe("restaurantes comandas al POS", () => {
     await expect(page.getByText("Nada por capturar")).toBeVisible();
 
     // 5) "Resueltas" muestra la comanda capturada; en Pedidos la insignia cambia a "En POS".
-    await page.getByRole("tab", { name: "Resueltas" }).click();
+    await page.getByRole("button", { name: "Resueltas" }).click();
     await expect(page.getByTestId("estado-cmd-3001")).toHaveText("Capturada a mano");
     await expect(page.getByTestId("comanda-cmd-3001")).toContainText("T1-004512");
     await page.goto(`${BASE}/pedidos`);

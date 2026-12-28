@@ -4,9 +4,6 @@
 // destructivo con icono, Toaster (region asertiva, limite apilado, barra de autocierre), centro de notificaciones,
 // Panel y EstadoVacio. Teclado, foco, aria y reduced-motion (el CSS global apaga animaciones: se verifica el contrato).
 import { act } from "react";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { MemoryRouter } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +31,7 @@ describe("Dialog: tamanos y cabecera con icono", () => {
       </Dialog>,
     );
     expect(dialogo().className).toContain(clase);
-    expect(TAMANOS_MODAL.md).toBe("max-w-lg");
+    expect(TAMANOS_MODAL.md).toContain("520px");
   });
 
   it("DialogHeader con icono pinta la insignia circular (decorativa) y conserva titulo y descripcion enlazados", () => {
@@ -73,7 +70,7 @@ describe("Dialog: tamanos y cabecera con icono", () => {
 });
 
 describe("FormDialogElegante", () => {
-  it("cabecera centrada con insignia, franja de marca, titulo accesible y boton de ancho completo", () => {
+  it("es la misma ventana que FormDialog: titulo accesible, sin franja y con Cancelar", () => {
     const onGuardar = vi.fn();
     rendered = renderComponent(
       <FormDialogElegante open onOpenChange={() => {}} icono={Trash2} titulo="Editar horario" subtitulo="Dias y horas" onGuardar={onGuardar}>
@@ -81,9 +78,9 @@ describe("FormDialogElegante", () => {
       </FormDialogElegante>,
     );
     const d = dialogo();
-    expect(d.querySelector(".bg-gradient-to-r")?.className).toContain("to-franja");
+    expect(d.querySelector(".bg-gradient-to-r")).toBeNull();
     expect(document.getElementById(d.getAttribute("aria-labelledby")!)?.textContent).toBe("Editar horario");
-    expect(boton("Guardar cambios").className).toContain("w-full");
+    expect(boton("Cancelar")).toBeDefined();
     click(boton("Guardar cambios"));
     // el boton es submit dentro de <form>: Enter/clic guarda
     act(() => d.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
@@ -134,28 +131,20 @@ describe("Toaster / notify", () => {
     });
   });
 
-  it("cada toast lleva su duracion para la barra de autocierre; las persistentes (con accion) no tienen barra", async () => {
+  it("pildora oscura de radio 12, sin barra de autocierre", async () => {
     rendered = renderComponent(<Toaster />);
     await act(async () => {
       notify.warning("Aviso");
-      notify.success("Borrado", { deshacer: { onClick: () => {} } });
       await new Promise((r) => setTimeout(r, 80));
     });
-    const toasts = [...document.body.querySelectorAll<HTMLElement>("[data-sonner-toast]")];
-    const estilos = toasts.map((t) => t.getAttribute("style") ?? "");
-    expect(estilos.some((e) => e.includes("--toast-ms: 6000ms"))).toBe(true);
-    expect(estilos.some((e) => e.includes("--toast-ms: 0ms"))).toBe(true);
-    expect(toasts.every((t) => t.className.includes("toast-progreso"))).toBe(true);
+    const toast = document.body.querySelector<HTMLElement>("[data-sonner-toast]")!;
+    expect(toast.className).toContain("rounded-[12px]");
+    expect(toast.className).toContain("var(--oscuro)");
+    expect(toast.className).not.toContain("toast-progreso");
     await act(async () => {
       notify.dismiss();
       await new Promise((r) => setTimeout(r, 260));
     });
-  });
-
-  it("la barra de autocierre se apaga con prefers-reduced-motion y se pausa al pasar el cursor (contrato del CSS)", () => {
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../packages/ui/src/index.css"), "utf8");
-    expect(css).toMatch(/\.toast-progreso:hover::after[^}]*animation-play-state:\s*paused/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.toast-progreso::after\s*\{\s*display:\s*none/);
   });
 });
 

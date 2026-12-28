@@ -2,8 +2,9 @@
 // las liquidaciones de Uber Eats, Rappi y DiDi importadas A MANO (CSV), mas el % de ventas por apps contra directo. Solo owner/admin (`cfo.ver`).
 // Una comparacion sin dato del otro lado se pinta «—» (nunca 0). La importacion pasa por una vista previa que muestra la organizacion y la
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
+import { ConLogo, LogosServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useId, useState } from "react";
-import { ChevronDown, Receipt, Upload } from "lucide-react";
+import { Banknote, CalendarCheck, ChevronDown, Receipt, Upload } from "lucide-react";
 import {
   Button,
   CifraKpi,
@@ -21,13 +22,13 @@ import {
   Tarjeta,
   cn,
   notify,
-  useT,
-} from "@atiende/ui";
+  useT, DialogClose } from "@atiende/ui";
 import { BarraPartes, partesCuadran, type ParteBarra } from "@atiende/ui/plan/BarraPartes";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { CuadreDia, type FilaCuadre } from "@atiende/ui/plan/CuadreDia";
 import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
 import { useFormatos } from "@atiende/ui/i18n/formato";
+import { comun } from "@atiende/ui/i18n/comun";
 import { restaurantesCobros } from "@atiende/ui/i18n/restaurantes/cobros";
 import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
@@ -92,7 +93,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
   const nombreSucursal = (id: string) => (datos.estado === "listo" ? (datos.datos.sucursales.find((s) => s.propertyId === id)?.nombre ?? "—") : "—");
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.cobros.titulo")}
         descripcion={t("restaurantes.cobros.descripcion")}
@@ -242,8 +243,13 @@ function Cobrado({ totales }: { readonly totales: CobrosVista["totales"] }) {
   const lista = partes.filter((p) => p.valor !== 0).map((p) => `${p.etiqueta} ${formatoMxn(p.valor)}`);
   const cuadran = partesCuadran(totales.cobradoCentavos, partes);
   return (
-    <section className="kpi" aria-label={t("restaurantes.cobros.kpi.cobrado")} data-testid="cobros-cobrado">
-      <span className="kpi-l">{t("restaurantes.cobros.kpi.cobrado")}</span>
+    <section className="kpi acc" aria-label={t("restaurantes.cobros.kpi.cobrado")} data-testid="cobros-cobrado">
+      <span className="kpi-c">
+        <span className="kpi-l">{t("restaurantes.cobros.kpi.cobrado")}</span>
+        <span className="placa placa-s" aria-hidden="true">
+          <Banknote />
+        </span>
+      </span>
       <span className="flex flex-wrap items-baseline gap-x-3">
         <b className="kpi-v">
           <CifraTexto texto={formatoMxn(totales.cobradoCentavos)} />
@@ -274,6 +280,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         <Cobrado totales={totales} />
         <div data-testid="cobros-cuadre" className="grid">
           <CifraKpi
+            icono={CalendarCheck}
             etiqueta={t("restaurantes.cobros.cuadre.dias")}
             valor={conCierre === 0 ? null : t("restaurantes.cobros.cuadre.valor", { n: cuadre.cuadran, total: conCierre })}
             sub={
@@ -299,7 +306,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         )}
       </Tarjeta>
 
-      <Tarjeta variante="flush" titulo={t("restaurantes.cobros.plataformas.titulo")}>
+      <Tarjeta variante="flush" titulo={t("restaurantes.cobros.plataformas.titulo")} accion={<LogosServicio nombres={Object.values(NOMBRE_PLATAFORMA)} />}>
         <p className="px-[18px] pb-3 text-ui text-muted-foreground" data-testid="cobros-apps">
           {canales.pctApps === null ? "" : `${t("restaurantes.cobros.kpi.apps")}: ${formatoPct(canales.pctApps)}. `}
           {deQuien}.{vista.plataformas.length === 0 && lotes.length === 0 ? ` ${t("restaurantes.cobros.plataformas.vacioMensaje")}` : ""}
@@ -311,7 +318,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
             obtenerId={(p) => p.plataforma}
             paginacion={false}
             columnas={[
-              { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), principal: true, celda: (p) => NOMBRE_PLATAFORMA[p.plataforma] },
+              { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), principal: true, celda: (p) => <ConLogo nombre={NOMBRE_PLATAFORMA[p.plataforma]} /> },
               { id: "filas", encabezado: t("restaurantes.cobros.col.filas"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (p) => p.filas },
               { id: "bruto", encabezado: t("restaurantes.cobros.col.bruto"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (p) => formatoMxn(p.brutoCentavos) },
               { id: "comision", encabezado: t("restaurantes.cobros.col.comision"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (p) => formatoMxn(p.comisionCentavos) },
@@ -329,7 +336,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
               paginacion={false}
               columnas={[
                 { id: "archivo", encabezado: t("restaurantes.cobros.col.archivo"), principal: true, celda: (l) => l.archivoNombre },
-                { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), celda: (l) => NOMBRE_PLATAFORMA[l.plataforma] },
+                { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), celda: (l) => <ConLogo nombre={NOMBRE_PLATAFORMA[l.plataforma]} /> },
                 { id: "sucursal", encabezado: t("restaurantes.cobros.col.sucursal"), celda: (l) => nombreSucursal(l.propertyId) },
                 { id: "periodo", encabezado: t("restaurantes.cobros.col.periodo"), className: "whitespace-nowrap tabular-nums", celda: (l) => t("restaurantes.cobros.periodo", { desde: dia(l.periodoDesde), hasta: dia(l.periodoHasta) }) },
                 { id: "neto", encabezado: t("restaurantes.cobros.col.neto"), alinear: "right", className: "whitespace-nowrap tabular-nums", celda: (l) => formatoMxn(l.netoCentavos) },
@@ -354,7 +361,7 @@ interface ImportarDialogoProps {
 }
 
 function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalInicial, orgSlug, enviar }: ImportarDialogoProps) {
-  const t = useT(restaurantesCobros);
+  const t = useT(comun, restaurantesCobros);
   const dia = useDia();
   const [plataforma, setPlataforma] = useState<Plataforma>("rappi");
   const [sucursal, setSucursal] = useState(sucursales.some((s) => s.propertyId === sucursalInicial) ? sucursalInicial : (sucursales[0]?.propertyId ?? ""));
@@ -431,7 +438,12 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
       bloquearCierre={trabajando}
       footer={
         <>
-          <Button type="button" variant="outline" disabled={trabajando || !archivo} onClick={() => void previsualizar()}>
+          <DialogClose asChild>
+            <Button type="button" variant="outline" disabled={trabajando}>
+              {t("comun.cancelar")}
+            </Button>
+          </DialogClose>
+          <Button type="button" variant="ghost" disabled={trabajando || !archivo} onClick={() => void previsualizar()}>
             {t("restaurantes.cobros.importar.vistaPrevia")}
           </Button>
           <Button type="button" loading={trabajando} disabled={!vista || !valida || vista.aceptados === 0} onClick={() => void importar()} data-testid="cobros-importar-confirmar">

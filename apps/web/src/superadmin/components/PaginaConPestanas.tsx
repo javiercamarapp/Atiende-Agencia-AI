@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageContainer, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger, useT } from "@atiende/ui";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
+import { HuecosEncabezado, useHuecosEncabezado } from "./EncabezadoPagina.tsx";
 
 export interface PestanaPagina {
   readonly valor: string;
@@ -36,6 +37,8 @@ export function PaginaConPestanas({
   const [params, setParams] = useSearchParams();
   const activa = pestanaActiva(pestanas, params.get("tab"));
   const lista = useRef<HTMLDivElement>(null);
+  // La pestana puede traer su propia frase y sus botones: van en el encabezado de la pagina, no en otro renglon.
+  const huecos = useHuecosEncabezado(descripcion, acciones);
   // En el celular la fila se desplaza: la pestana abierta por enlace siempre queda a la vista.
   useEffect(() => {
     lista.current?.querySelector("[data-state=active]")?.scrollIntoView?.({ block: "nearest", inline: "center" });
@@ -43,7 +46,7 @@ export function PaginaConPestanas({
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <PageHeader titulo={titulo} descripcion={descripcion} acciones={acciones} />
+      <PageHeader titulo={titulo} descripcion={huecos.descripcion} acciones={huecos.acciones} />
       {cabecera}
       <Tabs value={activa} onValueChange={(v) => setParams({ tab: pestanaActiva(pestanas, v) }, { replace: true })} className="grid gap-2.5">
         <TabsList ref={lista} aria-label={t("superadmin.paginas.secciones", { pagina: titulo })}>
@@ -55,7 +58,7 @@ export function PaginaConPestanas({
         </TabsList>
         {pestanas.map((p) => (
           <TabsContent key={p.valor} value={p.valor} className="mt-0">
-            {p.contenido}
+            <HuecosEncabezado.Provider value={huecos.valor}>{p.contenido}</HuecosEncabezado.Provider>
           </TabsContent>
         ))}
       </Tabs>

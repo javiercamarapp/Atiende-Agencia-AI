@@ -5,6 +5,7 @@
 // REGLA DE LA CASA: nunca una cifra inventada. Sin tipo de cambio el costo en MXN y el
 // margen se muestran como "—" con su razon; sin plan o con plan sin precio, el ingreso
 // se muestra como "—" con su razon. El costo en USD siempre se muestra.
+import { Banknote, Coins, Percent, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, formatMoney, statusTone, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
@@ -370,15 +371,15 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
             </Callout>
           )}
           <div className={!conCambio && conRiesgo === 0 ? "grid grid-cols-2 gap-3" : "kpis"}>
-            {conCambio ? <CifraConsola etiqueta={t("superadmin.costos.margen.kpi.margen")} valor={r.margenPct === null ? null : conPct(r.margenPct.toFixed(1))} nota={r.margenMxn === null ? undefined : mxn(r.margenMxn)} sinDato={`${sinCalcular}. ${t("superadmin.costos.margen.kpi.margenSin")}`} /> : null}
+            {conCambio ? <CifraConsola icono={Percent} etiqueta={t("superadmin.costos.margen.kpi.margen")} valor={r.margenPct === null ? null : conPct(r.margenPct.toFixed(1))} nota={r.margenMxn === null ? undefined : mxn(r.margenMxn)} sinDato={`${sinCalcular}. ${t("superadmin.costos.margen.kpi.margenSin")}`} /> : null}
             <CifraConsola
-              etiqueta={t("superadmin.costos.margen.kpi.ingreso")}
+              icono={Banknote} etiqueta={t("superadmin.costos.margen.kpi.ingreso")}
               valor={mxn(r.ingresoMxn)}
               nota={r.organizacionesSinIngreso === 1 ? t("superadmin.costos.margen.kpi.ingresoSinUna") : r.organizacionesSinIngreso > 1 ? t("superadmin.costos.margen.kpi.ingresoSin", { n: r.organizacionesSinIngreso }) : t("superadmin.costos.margen.kpi.ingresoNota")}
             />
-            <CifraConsola etiqueta={t("superadmin.costos.margen.kpi.costo")} valor={r.costoMxn === null ? `US$${formatMoney(r.costoUsd)}` : mxn(r.costoMxn)} nota={r.costoMxn === null ? t("superadmin.costos.margen.kpi.costoNota") : `US$${formatMoney(r.costoUsd)}`} />
+            <CifraConsola icono={Coins} etiqueta={t("superadmin.costos.margen.kpi.costo")} valor={r.costoMxn === null ? `US$${formatMoney(r.costoUsd)}` : mxn(r.costoMxn)} nota={r.costoMxn === null ? t("superadmin.costos.margen.kpi.costoNota") : `US$${formatMoney(r.costoUsd)}`} />
             {conCambio || conRiesgo > 0 ? <CifraConsola
-              etiqueta={t("superadmin.costos.margen.kpi.riesgo")}
+              icono={TriangleAlert} etiqueta={t("superadmin.costos.margen.kpi.riesgo")}
               valor={conRiesgo === 0 && sinMargen > 0 ? null : String(conRiesgo)}
               nota={[t("superadmin.costos.margen.kpi.riesgoNota", { alto: r.enRiesgoAlto, medio: r.enRiesgoMedio, umbral: datos.umbralMargenPct }), sinMargen > 0 ? t("superadmin.costos.margen.kpi.riesgoSin", { n: sinMargen, total: datos.organizaciones.length }) : null].filter(Boolean).join(". ")}
               sinDato={`${sinCalcular}. ${t("superadmin.costos.margen.kpi.riesgoSin", { n: sinMargen, total: datos.organizaciones.length })}`}

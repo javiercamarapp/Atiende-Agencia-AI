@@ -17,10 +17,11 @@
 // prosa cuándo algo bloquea el arranque) solo se usa si la integración no tiene su
 // frase corta en el catálogo (`superadmin.operacion.inte.uso.<id>`).
 import { useEffect, useState } from "react";
-import { CheckCircle2, RefreshCw } from "lucide-react";
+import { CheckCircle2, Plug, RefreshCw } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, Plegado, StatusBadge, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { LogoServicio } from "../../components/LogoServicio.tsx";
 import { mensajeAviso } from "../lib/avisos.ts";
 import { LineaDatos } from "../components/CifraConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
@@ -81,6 +82,7 @@ function FilaIntegracion({ integracion, opcional = false }: { readonly integraci
   const t = useT(superadminOperacion);
   return (
     <li className="li items-start">
+      <LogoServicio nombre={`${integracion.nombre} ${integracion.id.replaceAll("-", " ")}`} respaldo={<span className="placa" aria-hidden="true"><Plug /></span>} />
       <div className="sp">
         <p className="li-t">{integracion.nombre}</p>
         <p className="li-s">{usoDe(t, integracion)}</p>
@@ -97,7 +99,7 @@ function FilaIntegracion({ integracion, opcional = false }: { readonly integraci
           </details>
         )}
       </div>
-      <StatusBadge tone={integracion.configurada || opcional ? "neutral" : "warning"} className="shrink-0">{t(integracion.configurada ? "superadmin.operacion.inte.configurada" : "superadmin.operacion.inte.faltan")}</StatusBadge>
+      <StatusBadge tone={integracion.configurada ? "success" : opcional ? "neutral" : "warning"} className="shrink-0">{t(integracion.configurada ? "superadmin.operacion.inte.configurada" : "superadmin.operacion.inte.faltan")}</StatusBadge>
     </li>
   );
 }
@@ -140,7 +142,7 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
         titulo="Integraciones"
         descripcion={t("superadmin.operacion.inte.descripcion")}
         acciones={
-          <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
+          <Button type="button" variant="outline" onClick={() => void cargar()} disabled={cargando}>
             <RefreshCw className={cargando ? "animate-spin" : undefined} />
             {t(cargando ? "superadmin.operacion.inte.actualizando" : "superadmin.operacion.inte.actualizar")}
           </Button>

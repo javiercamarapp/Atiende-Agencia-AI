@@ -16,6 +16,7 @@
 // atención (ninguna tabla existe en el schema base) — ambos requieren una
 // migración de esquema nueva más una decisión de producto que esta fase no debe
 // inventar sin dirección explícita.
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, EstadoCargando, EstadoError, Input, Label, Selector, notify, PageContainer, PageHeader, Plegado, Tarjeta, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
@@ -260,7 +261,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
 
       {conectarPrimero === null && !error ? <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} /> : null}
       {conectarPrimero ? (
-        <Tarjeta titulo={t("restaurantes.configuracion.whatsapp.conecta")} etiqueta={t("restaurantes.configuracion.whatsapp.conecta")}>
+        <Tarjeta titulo={<span className="flex items-center gap-2.5"><LogoServicio nombre="WhatsApp" />{t("restaurantes.configuracion.whatsapp.conecta")}</span>} etiqueta={t("restaurantes.configuracion.whatsapp.conecta")}>
           <div className="flex flex-col gap-4">
             <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.configuracion.whatsapp.conectaTexto")}</p>
             {conexion}

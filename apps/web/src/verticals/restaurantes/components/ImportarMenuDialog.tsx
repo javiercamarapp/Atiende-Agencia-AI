@@ -2,7 +2,9 @@
 // incluir o no) -> guardar. Todo es real: la lectura llama a POST .../admin/menu/importar/extraer (modelo barato con ZDR para PDF/foto,
 // parser para CSV; no escribe nada) y el guardado a .../guardar (categorias + productos + precio en ESTA sucursal, sin duplicar).
 // Nada se guarda sin precio: las filas con duda «Sin precio» quedan sin marcar hasta que el dueño escribe uno.
-import { useRef, useState } from "react";
+import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
+import { comun } from "@atiende/ui/i18n/comun";
+import { useState } from "react";
 import { Upload } from "lucide-react";
 import { Button, Callout, Checkbox, DataTable, FormDialog, Input, Label, StatusBadge, useT } from "@atiende/ui";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
@@ -49,20 +51,18 @@ function precioValido(t: string): number | null {
 }
 
 export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, propertyId, fetchImpl = fetch, onTerminado }: ImportarMenuDialogProps) {
-  const t = useT(restaurantesProductos);
+  const t = useT(comun, restaurantesProductos);
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoImportacionMenu | null>(null);
   const [trabajando, setTrabajando] = useState<"leyendo" | "guardando" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
 
   function reiniciar() {
     setFilas(null);
     setAviso(null);
     setResultado(null);
     setError(null);
-    if (inputRef.current) inputRef.current.value = "";
   }
 
   async function elegirArchivo(f: File | undefined) {
@@ -180,14 +180,13 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
         {!filas && !resultado && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="menu-import-archivo">{t("restaurantes.menuImp.archivo")}</Label>
-            <input
+            <ZonaArchivo
               id="menu-import-archivo"
-              ref={inputRef}
-              type="file"
               accept=".pdf,.jpg,.jpeg,.png,.webp,.csv,.tsv,.txt,application/pdf,image/*,text/csv"
-              className="block w-full text-sm text-foreground file:mr-3 file:rounded-full file:border file:border-border file:bg-canvas file:px-3 file:py-1.5 file:text-xs file:font-medium"
-              onChange={(e) => void elegirArchivo(e.target.files?.[0])}
-              disabled={trabajando !== null}
+              alElegir={(f) => void elegirArchivo(f)}
+              elegido={null}
+              deshabilitado={trabajando !== null}
+              textos={{ invita: t("comun.archivo.invita"), ayuda: t("comun.archivo.menu"), cambiar: t("comun.archivo.cambiar") }}
             />
             <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.menuImp.csvAyuda")}</p>
             {trabajando === "leyendo" && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.menuImp.leyendo")}</p>}

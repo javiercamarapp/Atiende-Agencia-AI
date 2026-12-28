@@ -4,6 +4,7 @@
 // Sin QR: no hay libreria de QR en este repo y no se agrega una dependencia nueva solo
 // para esto -- se muestra el secreto para captura manual y el enlace otpauth:// (que las
 // apps autenticadoras de escritorio y los gestores de contrasenas abren directo).
+import { LogosServicio } from "../../components/LogoServicio.tsx";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, ListaPorDia, NativeSelect, PageContainer, StatusBadge, Textarea, cn, localeActivo, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
@@ -230,6 +231,9 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
             {enrolamiento && (
               <form onSubmit={activar} className="grid items-end gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
                 <p className="text-sm text-muted-foreground md:col-span-3">{t("superadmin.seguridad.pasos")}</p>
+                <div className="md:col-span-3">
+                  <LogosServicio nombres={["Google Authenticator", "1Password"]} />
+                </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="mfa-secreto">{t("superadmin.seguridad.clave")}</Label>
                   <Input id="mfa-secreto" readOnly value={enrolamiento.secreto} className="font-mono" onFocus={(e) => e.currentTarget.select()} />

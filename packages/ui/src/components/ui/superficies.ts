@@ -7,12 +7,12 @@
  * inferior (`sheet-up`), todo apagado por prefers-reduced-motion (index.css).
  */
 
-/** Anchos del modal: sm confirmaciones, md formularios cortos, lg formularios medios, xl con riel/tablas. */
+/** Un solo ancho de modal, 520 px como en Likida; `xl` (640) solo para lo que lleva tabla. */
 export const TAMANOS_MODAL = {
-  sm: "max-w-sm",
-  md: "max-w-lg",
-  lg: "max-w-2xl",
-  xl: "max-w-4xl",
+  sm: "max-w-[min(520px,calc(100vw-32px))]",
+  md: "max-w-[min(520px,calc(100vw-32px))]",
+  lg: "max-w-[min(520px,calc(100vw-32px))]",
+  xl: "max-w-[min(640px,calc(100vw-32px))]",
 } as const;
 export type TamanoModal = keyof typeof TAMANOS_MODAL;
 
@@ -22,9 +22,9 @@ export const OVERLAY_MODAL =
 
 /** Caja del modal en escritorio (centrada) y hoja inferior en movil. */
 export const CAJA_MODAL =
-  "fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-full gap-4 overflow-y-auto capa capa-modal p-[18px] data-[state=closed]:animate-modal-out";
-export const CAJA_MODAL_MOVIL =
-  "max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:m-0 max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-2xl max-md:pb-[calc(1.25rem+var(--safe-area-bottom))] max-md:data-[state=open]:animate-sheet-up max-md:data-[state=closed]:animate-sheet-down";
+  "fixed inset-0 z-50 m-auto grid h-fit max-h-[92dvh] w-full gap-4 overflow-y-auto capa capa-modal p-[18px] data-[state=closed]:animate-modal-out";
+/** En telefono es la misma ventana centrada, a 16 px de cada orilla. */
+export const CAJA_MODAL_MOVIL = "max-md:w-[calc(100vw-32px)]";
 
 /** Boton de cierre: 44 px tactil en movil, 32 px en escritorio. */
 export const BOTON_CIERRE_MODAL =

@@ -7,6 +7,7 @@
 // y para los bloques de la ficha, `Input` para la búsqueda, `Badge` para el tier,
 // `Button` para volver) — mismo acabado que RestaurantesShell.tsx. La lógica de
 // fetch/estado de abajo es idéntica: solo cambia el JSX.
+import { ConLogo } from "../../../components/LogoServicio.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -30,7 +31,7 @@ import {
   useT,
 } from "@atiende/ui";
 import { restaurantesClientes } from "@atiende/ui/i18n/restaurantes/clientes";
-import { Search, SlidersHorizontal, Upload, Users } from "lucide-react";
+import { Crown, Receipt, Repeat, Search, SlidersHorizontal, Upload, Users } from "lucide-react";
 import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
@@ -194,15 +195,15 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const ocultosActivos = [frecuencia, branchId, procedencia, segmento].filter((x) => x !== "").length;
 
   return (
-    <PageContainer padding="none">
+    <PageContainer padding="none" className="max-[860px]:[&>[data-testid=ranura-avisos-pagina]]:-order-2">
       <PageHeader
         titulo={t("restaurantes.clientes.titulo")}
-        // En el teléfono la barra de arriba ya dice «Clientes»: el buscador sube y las cifras van después.
-        className="max-[860px]:-order-2 max-[860px]:[&_h1]:sr-only"
+        // En el teléfono el buscador sube bajo el título y las cifras van después.
+        className="max-[860px]:-order-2"
         acciones={
           <>
             {puedeImportar && (
-              <Button type="button" size="sm" variant="outline" onClick={() => setImportando(true)}>
+              <Button type="button" variant="outline" onClick={() => setImportando(true)}>
                 <Upload className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 {t("restaurantes.clientes.importar")}
               </Button>
@@ -217,20 +218,22 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       {esperaCifras && (
         <div className="kpis" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="kpi h-[102px]" />
+            <div key={i} className="kpi h-[120px]" />
           ))}
         </div>
       )}
       {k && (
         <section aria-label={t("restaurantes.clientes.kpis.aria")} className="kpis" data-testid="cartera-kpis">
-          <CifraKpi etiqueta={t("restaurantes.clientes.kpis.clientes")} valor={String(k.total ?? 0)} sub={t("restaurantes.clientes.kpis.carteraTotal")} />
-          <CifraKpi etiqueta={t("restaurantes.clientes.kpis.recurrentes")} valor={String(k.recurrentes ?? 0)} sub={t("restaurantes.clientes.kpis.recurrentesNota")} />
+          <CifraKpi icono={Users} etiqueta={t("restaurantes.clientes.kpis.clientes")} valor={String(k.total ?? 0)} sub={t("restaurantes.clientes.kpis.carteraTotal")} />
+          <CifraKpi icono={Repeat} etiqueta={t("restaurantes.clientes.kpis.recurrentes")} valor={String(k.recurrentes ?? 0)} sub={t("restaurantes.clientes.kpis.recurrentesNota")} />
           <CifraKpi
+            icono={Receipt}
             etiqueta={t("restaurantes.clientes.kpis.ticket")}
             valor={k.ticketPromedio === null || k.ticketPromedio === undefined ? "—" : `$${formatMoney(k.ticketPromedio)}`}
             sub={t(k.ticketPromedio === null || k.ticketPromedio === undefined ? "restaurantes.clientes.kpis.sinPedidos" : "restaurantes.clientes.kpis.pedidosVigentes")}
           />
           <CifraKpi
+            icono={Crown}
             etiqueta={t("restaurantes.clientes.kpis.masFrecuente")}
             valor={k.masFrecuente ? t("restaurantes.clientes.kpis.nPedidos", { n: k.masFrecuente.pedidos }) : "—"}
             sub={
@@ -248,7 +251,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       )}
 
       {veVentas && (
-        <section aria-labelledby="clientes-distribucion-titulo" className={cn("space-y-1.5 max-sm:[&_.chips]:flex-nowrap max-sm:[&_.chips]:overflow-x-auto max-sm:[&_.chip]:shrink-0", esperaNiveles && "min-h-[58px]")} data-testid="distribucion-tier">
+        <section aria-labelledby="clientes-distribucion-titulo" className={cn("space-y-1.5 max-sm:[&_.chips]:flex-nowrap max-sm:[&_.chips]:overflow-x-auto max-sm:[&_.chip]:shrink-0", esperaNiveles && "min-h-[57px]")} data-testid="distribucion-tier">
           <h2 id="clientes-distribucion-titulo" className="sr-only">
             {t("restaurantes.clientes.distribucion.titulo")}
           </h2>
@@ -278,21 +281,6 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       {/* Filtros en una sola linea de pildoras (Rovaq); las etiquetas quedan para lectores de pantalla. */}
       {/* Movil: buscador a todo el ancho y filtros en dos columnas parejas; desde sm, una fila de pildoras que se envuelve. */}
       <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 max-[860px]:-order-1 sm:flex sm:flex-wrap sm:items-center">
-        <div className="col-span-3 w-full sm:w-56">
-          <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
-            {t("restaurantes.clientes.buscar")}
-          </Label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
-            <Input
-              id="restaurantes-clientes-buscar"
-              placeholder={t("restaurantes.clientes.buscarPlaceholder")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="rounded-full pl-9"
-            />
-          </div>
-        </div>
         {/* Quien no recibe la distribucion conserva el selector de nivel. */}
         {conNivel && (
           <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
@@ -324,6 +312,21 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           <span className="max-sm:hidden">{t("restaurantes.clientes.masFiltros")}</span>
           {ocultosActivos > 0 ? ` (${ocultosActivos})` : ""}
         </Button>
+        <div className="col-span-3 w-full max-sm:-order-1 sm:ml-auto sm:w-64">
+          <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
+            {t("restaurantes.clientes.buscar")}
+          </Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
+            <Input
+              id="restaurantes-clientes-buscar"
+              placeholder={t("restaurantes.clientes.buscarPlaceholder")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="rounded-full pl-9"
+            />
+          </div>
+        </div>
         <div id="clientes-mas-filtros" hidden={!masFiltros} className={cn("col-span-3 grid-cols-2 gap-2 sm:w-full sm:flex-wrap", masFiltros && "grid sm:flex")}>
           <Selector id="restaurantes-clientes-frecuencia" aria-label={t("restaurantes.clientes.filtro.frecuencia")} size="sm" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaCliente | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.cualquiera")}</option>
@@ -398,7 +401,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                       to={`/restaurantes/${orgSlug}/clientes/${c.id}`}
                       className="flex items-center gap-3 px-[18px] py-3 no-underline transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase text-primary">
+                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold uppercase text-white">
                         {(c.name ?? "").trim() ? (c.name ?? "").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("") : <Users className="size-4" strokeWidth={1.75} />}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -414,7 +417,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                             )}
                             {c.procedencia?.map((p) => (
                               <StatusBadge key={p} dot={false} tone="neutral" className="px-2 py-0.5">
-                                {etiquetaProcedencia(p)}
+                                <ConLogo nombre={p.startsWith("whatsapp_") ? "WhatsApp" : p === "uber" ? "Uber Eats" : p}>{etiquetaProcedencia(p)}</ConLogo>
                               </StatusBadge>
                             ))}
                             {c.marcas && c.marcas.length > 0 && (

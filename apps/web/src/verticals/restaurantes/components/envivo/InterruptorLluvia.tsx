@@ -3,7 +3,8 @@
 // equipo (notificación in-app). Owner/admin/staff con alcance a la sucursal; el servidor (admin-envio.ts + restaurantes.lluvia_cambiar)
 // es el enforcement real. Base sin la 115: lo dice en vez de mostrar un control que no haría nada.
 import { useEffect, useId, useState } from "react";
-import { EstadoError, Switch, formatMoney, notify, useT } from "@atiende/ui";
+import { Button, Switch, formatMoney, notify, useT } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { fetchLluvia, updateLluvia } from "../../lib/envio-client.ts";
 import type { EstadoLluvia } from "../../lib/envio-client.ts";
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export function InterruptorLluvia({ apiBaseUrl, token, propertyId }: Props) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(comun, restaurantesEnVivo);
   const id = useId();
   const [lluvia, setLluvia] = useState<EstadoLluvia | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +51,16 @@ export function InterruptorLluvia({ apiBaseUrl, token, propertyId }: Props) {
     }
   }
 
-  if (error) return <EstadoError titulo={t("restaurantes.enVivo.lluvia.error")} mensaje={error} compacto onReintentar={() => void cargar()} />;
+  // Un renglón en el sitio del interruptor: una tarjeta de error aquí empujaba el título y el mapa.
+  if (error)
+    return (
+      <span role="alert" className="flex items-center gap-2 text-xs text-destructive" title={error}>
+        {t("restaurantes.enVivo.lluvia.error")}
+        <Button type="button" variant="outline" size="sm" onClick={() => void cargar()}>
+          {t("comun.reintentar")}
+        </Button>
+      </span>
+    );
   if (!lluvia) return <span className="text-xs text-muted-foreground">{t("restaurantes.enVivo.lluvia.cargando")}</span>;
   if (!lluvia.disponible) return <span className="text-xs text-muted-foreground">{t("restaurantes.enVivo.lluvia.noDisponible")}</span>;
 

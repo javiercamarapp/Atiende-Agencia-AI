@@ -1,6 +1,7 @@
 // R-15 -- pestanas "Historial del dia" y "Mi perfil" del panel del repartidor (Repartidor.tsx). Cada pestana carga SOLO cuando se abre
 // (la primera pestana, "Mis pedidos", no cambia) y llama a endpoints reales: GET .../repartidor/historial-dia, GET|PUT .../repartidor/perfil.
 // Estados honestos: cargando, error con reintento, vacio ("Sin entregas hoy") y "no disponible aun" cuando la base no tiene la migracion 044.
+import { Banknote, CreditCard, Landmark, PackageCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, StatCard, StatusBadge, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
@@ -41,15 +42,15 @@ export function HistorialDiaTab({ apiBaseUrl, token, propertyId, fetchImpl }: Pr
     <div className="flex flex-col gap-3" data-testid="repartidor-historial-dia">
       <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.chofer.historial.encabezado", { fecha: formatoDia(fecha) })}</p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <StatCard label={t("restaurantes.chofer.historial.entregados")} value={String(totales.pedidos)} nota={t("restaurantes.chofer.historial.total", { monto: formatoMxn(totales.totalCentavos) })} />
+        <StatCard icon={PackageCheck} label={t("restaurantes.chofer.historial.entregados")} value={String(totales.pedidos)} nota={t("restaurantes.chofer.historial.total", { monto: formatoMxn(totales.totalCentavos) })} />
         <StatCard
-          label={t("restaurantes.chofer.historial.efectivo")}
+          icon={Banknote} label={t("restaurantes.chofer.historial.efectivo")}
           value={formatoMxn(totales.efectivoCentavos)}
           nota={t("restaurantes.chofer.historial.efectivoPedidos", { count: totales.efectivoPedidos })}
         />
-        <StatCard label={t("restaurantes.chofer.historial.tarjeta")} value={formatoMxn(totales.tarjetaCentavos)} nota={t("restaurantes.chofer.historial.tarjetaNota")} />
+        <StatCard icon={CreditCard} label={t("restaurantes.chofer.historial.tarjeta")} value={formatoMxn(totales.tarjetaCentavos)} nota={t("restaurantes.chofer.historial.tarjetaNota")} />
         {(totales.transferenciaPedidos ?? 0) > 0 && (
-          <StatCard label={t("restaurantes.chofer.historial.transferencia")} value={formatoMxn(totales.transferenciaCentavos ?? 0)} nota={t("restaurantes.chofer.historial.transferenciaPedidos", { count: totales.transferenciaPedidos ?? 0 })} />
+          <StatCard icon={Landmark} label={t("restaurantes.chofer.historial.transferencia")} value={formatoMxn(totales.transferenciaCentavos ?? 0)} nota={t("restaurantes.chofer.historial.transferenciaPedidos", { count: totales.transferenciaPedidos ?? 0 })} />
         )}
       </div>
       {totales.sinMetodoPedidos > 0 && (

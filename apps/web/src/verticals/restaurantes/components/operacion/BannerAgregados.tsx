@@ -41,7 +41,7 @@ export function BannerAgregados({ apiBaseUrl, token, propertyId, orgSlug, activo
   if (guardarLugar)
     return (
       <AvisoPagina>
-        <div className="aviso h-12" aria-hidden="true" />
+        <div className="aviso h-11 max-[860px]:h-[60px]" aria-hidden="true" />
       </AvisoPagina>
     );
   if (pendientes === 0) return null;

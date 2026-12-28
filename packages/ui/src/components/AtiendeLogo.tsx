@@ -150,18 +150,18 @@ export function AtiendeWordmark({
     return (
       <span
         data-atiende-wordmark="tinta"
-        className={`inline-flex items-center ${respetarMinimos ? "min-w-[100px]" : ""} ${sidebar ? "h-[18px] gap-1.5" : "gap-2"} ${className}`}
+        className={`inline-flex items-center ${respetarMinimos ? "min-w-[100px]" : ""} ${sidebar ? "h-[22px] gap-2" : "gap-2"} ${className}`}
       >
         <AtiendeMark
           variante="tinta"
           tono={tono}
           respetarMinimos={respetarMinimos}
           espacioLibre={espacioLibre}
-          className={markClassName || (sidebar ? "h-[18px] w-auto shrink-0" : "h-7 w-auto")}
+          className={markClassName || (sidebar ? "h-[22px] w-auto shrink-0" : "h-7 w-auto")}
           animado={animado}
         />
         <span
-          className={`font-display font-bold tracking-tight ${TONO[tono]} ${sidebar ? "text-lg leading-[18px]" : "text-2xl"}`}
+          className={`font-display font-bold tracking-tight ${TONO[tono]} ${sidebar ? "text-[1.3125rem] leading-[22px]" : "text-2xl"}`}
         >
           atiende
         </span>

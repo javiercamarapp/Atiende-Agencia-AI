@@ -373,7 +373,7 @@ describe("<AjustesCfoDialogo /> · Ajustes del CFO", () => {
     await esperarHasta(() => document.body.textContent!.includes("Escribe un número entero."), "entero");
     changeValue(doc("[data-testid=ajuste-caidaPct]") as HTMLInputElement, "");
     await esperarHasta(() => document.body.textContent!.includes("Escribe un número."), "vacío no permitido");
-    expect(doc("form button[type=submit]")!.hasAttribute("disabled")).toBe(true);
+    expect(doc("button[type=submit][form=cfo-ajustes]")!.hasAttribute("disabled")).toBe(true);
   });
 
   it("activo debe ser menor que perdido: si no, error en el navegador y no se guarda", async () => {
@@ -381,7 +381,7 @@ describe("<AjustesCfoDialogo /> · Ajustes del CFO", () => {
     await abrirAjustes(api);
     changeValue(doc("[data-testid=ajuste-activoDias]") as HTMLInputElement, "200");
     await esperarHasta(() => document.body.textContent!.includes("Debe ser mayor que los días de cliente activo."), "regla cruzada");
-    expect(doc("form button[type=submit]")!.hasAttribute("disabled")).toBe(true);
+    expect(doc("button[type=submit][form=cfo-ajustes]")!.hasAttribute("disabled")).toBe(true);
     changeValue(doc("[data-testid=ajuste-perdidoDias]") as HTMLInputElement, "300");
     await esperarHasta(() => !document.body.textContent!.includes("Debe ser mayor que los días de cliente activo."), "resuelto");
     expect(api.peticiones("PUT", "/config")).toHaveLength(0);
@@ -392,7 +392,7 @@ describe("<AjustesCfoDialogo /> · Ajustes del CFO", () => {
     await abrirAjustes(crearApiCfo({ "GET /config": { status: 200, cuerpo: { ...base, puedeGuardar: false } } }));
     expect((doc("[data-testid=ajuste-ivaPct]") as HTMLInputElement).disabled).toBe(true);
     expect(doc("[data-testid=ajustes-cfo]")!.textContent).toContain("Solo el dueño o un administrador de toda la organización puede cambiar estos ajustes");
-    expect(doc("form button[type=submit]")!.hasAttribute("disabled")).toBe(true);
+    expect(doc("button[type=submit][form=cfo-ajustes]")!.hasAttribute("disabled")).toBe(true);
   });
 
   it("error al guardar: muestra el mensaje del servidor y el diálogo sigue abierto", async () => {

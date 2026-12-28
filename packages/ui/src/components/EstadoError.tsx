@@ -50,7 +50,7 @@ export function EstadoError({
 
   return (
     <div role="alert" className={cn("vacio-box border-solid border-destructive/25 bg-card", compacto && "py-5", className)}>
-      <AlertTriangle aria-hidden="true" className="text-destructive" />
+      <span className="placa placa-l placa-critico" aria-hidden="true"><AlertTriangle /></span>
       <p className="font-semibold text-foreground">{titulo}</p>
       <p className="max-w-md text-ui">{tecnico ? t("comun.error.explicacionTecnica") : descripcion}</p>
       {tecnico && verDetalle ? <p className="max-w-md break-all rounded-item bg-soft px-2.5 py-1.5 text-xs">{descripcion}</p> : null}

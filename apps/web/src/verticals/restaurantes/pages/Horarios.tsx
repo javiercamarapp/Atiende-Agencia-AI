@@ -121,7 +121,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
   const TODO_EL_DIA: TurnoHorario = { dias: [0, 1, 2, 3, 4, 5, 6], abre: "00:00", cierra: "00:00" };
 
   return (
-    <PageContainer padding="none" className="gap-3">
+    <PageContainer padding="none">
       <PageHeader
         titulo={`${t("restaurantes.enVivo.horarios.titulo")}${nombreSucursal ? ` · ${nombreSucursal}` : ""}`}
         descripcion={t("restaurantes.enVivo.horarios.descripcion")}

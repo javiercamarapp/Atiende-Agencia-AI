@@ -2,7 +2,7 @@
 // aquí se manda únicamente la que cambia. Una sucursal sin minutos propios usa los de fábrica, y así se cuenta.
 import { useEffect, useMemo, useState } from "react";
 import { Plus, X } from "lucide-react";
-import { Button, Card, CardContent, EstadoVacio, Input, Selector, useT } from "@atiende/ui";
+import { Button, EstadoVacio, Input, Selector, useT } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
 import { guardarUmbralEntrega } from "../lib/avisos-client.ts";
 import type { AvisosWire, UmbralSucursalWire } from "../lib/avisos-client.ts";
@@ -109,13 +109,12 @@ export function useEntregaTardia({ apiBaseUrl, token, propertyId, datos, onGuard
   const quitar = (id: string) => setRegla((r) => ({ ...r, distintas: Object.fromEntries(Object.entries(r.distintas).filter(([k]) => k !== id)) }));
 
   const nodo = umbrales ? (
-    <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.tardia")}>
+    <section className="card flex flex-col gap-3 px-[18px] pb-[18px] pt-3.5" aria-label={t("restaurantes.avisos.tardia")}>
       <h2 className="sec-t">{t("restaurantes.avisos.tardia")}</h2>
       {umbrales.length === 0 ? (
         <EstadoVacio mensaje={t("restaurantes.avisos.sinSucursales")} />
       ) : (
-        <Card>
-          <CardContent className="grid gap-3">
+          <div className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <p className="li-t">{umbrales.length === 1 ? umbrales[0]!.nombre : t(distintas.length > 0 ? "restaurantes.avisos.lasDemas" : "restaurantes.avisos.todas")}</p>
               {campo(TODAS, t("restaurantes.avisos.graciaTodas"), regla.todas, (v) => setRegla((r) => ({ ...r, todas: v })))}
@@ -149,8 +148,7 @@ export function useEntregaTardia({ apiBaseUrl, token, propertyId, datos, onGuard
               </label>
             )}
             <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.avisos.tardiaIntro")}</p>
-          </CardContent>
-        </Card>
+          </div>
       )}
     </section>
   ) : null;

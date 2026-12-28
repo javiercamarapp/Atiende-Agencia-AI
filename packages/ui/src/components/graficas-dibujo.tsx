@@ -114,6 +114,8 @@ export function Barras({ valores, etiquetas = [], alto = 160, aria, formato = en
   const grosor = Math.min(bw * 0.68, 62);
   const paso = pasoRotulos(etiquetas, n, ancho);
   const ancla = hi ?? valores.length - 1;
+  // Un rótulo de la orilla solo se pega a ella si centrado se saldría del dibujo (12 px de letra ≈ 6.4 por carácter).
+  const ancla1 = (i: number): "start" | "end" | "middle" => ((etiquetas[i] ?? "").length * 6.4 <= bw || (i !== 0 && i !== valores.length - 1) ? "middle" : i === 0 ? "start" : "end");
   return (
     <div ref={ref} className="min-w-0">
       <Globo forma="barras">
@@ -127,7 +129,7 @@ export function Barras({ valores, etiquetas = [], alto = 160, aria, formato = en
                   <title>{textos?.[i] ?? `${etiquetas[i] ?? ""}: ${formato(v)}`}</title>
                 </rect>
                 {(ancla - i) % paso === 0 ? (
-                  <text className="axis" x={f1(i * bw + bw / 2)} y={alto - 4} textAnchor="middle">
+                  <text className="axis" x={f1(ancla1(i) === "start" ? 0 : ancla1(i) === "end" ? valores.length * bw : i * bw + bw / 2)} y={alto - 4} textAnchor={ancla1(i)}>
                     {etiquetas[i] ?? ""}
                   </text>
                 ) : null}

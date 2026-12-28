@@ -184,7 +184,7 @@ function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, orgSlug, crearA
           {/* Primero lo que se oye: la voz y el saludo, el ritmo y el estilo. Lo demás tiene un valor recomendado y queda en «Opciones avanzadas». */}
           <div className="grid g2 items-start max-[1000px]:grid-cols-1">
           <Pila>
-          <VozYSaludo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(crearAudio ? { crearAudio } : {})} />
+          {conVoz ? <VozYSaludo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(crearAudio ? { crearAudio } : {})} /> : null}
           {conVoz ? (
           <Card data-testid="seccion-voz">
             <CardHeader>

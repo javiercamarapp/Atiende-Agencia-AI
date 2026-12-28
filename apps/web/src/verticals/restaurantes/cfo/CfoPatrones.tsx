@@ -64,7 +64,7 @@ function Semanal({ d }: { readonly d: PatronesVista }) {
   return (
     <ChartCard titulo={t("restaurantes.cfoPatrones.semanal")} subtitulo={t("restaurantes.cfoPatrones.semanalSub")} tamano="M">
       {fuerte && (fuerte.promedioDiaCentavos ?? 0) > 0 && (
-        <p className="mb-3 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="dia-fuerte">
+        <p className="mb-3 text-[15px] font-semibold leading-snug tracking-[-.3px] text-foreground" data-testid="dia-fuerte">
           {t("restaurantes.cfoPatrones.diaFuerte", { dia: fuerte.etiqueta, monto: pesos(fuerte.promedioDiaCentavos) })}
         </p>
       )}

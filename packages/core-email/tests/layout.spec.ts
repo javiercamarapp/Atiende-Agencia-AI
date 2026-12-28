@@ -55,7 +55,7 @@ describe("marca del restaurante, ticket y barras", () => {
   it("una barra sin peso no se pinta y el valor queda escrito", () => {
     const html = renderCorreo({ ...base, barras: { titulo: "Por sucursal", filas: [{ etiqueta: "Norte", valor: "$0", peso: 0 }, { etiqueta: "Centro", valor: "$10", peso: 1 }] } });
     expect(html).toContain("Norte");
-    expect(html.match(/height="12" bgcolor/g)).toHaveLength(1);
+    expect(html.match(/height="10" bgcolor/g)).toHaveLength(1);
   });
 });
 

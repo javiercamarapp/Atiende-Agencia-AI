@@ -1,3 +1,4 @@
+import type { NombreImagenPase } from "../ImagenPase";
 import type { CopilotoDirecta } from "./tipos";
 
 /** Qué forma tendrá la respuesta: la que el catálogo del servidor ya eligió para esa consulta. */
@@ -21,6 +22,16 @@ const FORMA: Readonly<Record<string, FormaRespuesta>> = {
   cfo_agente: "lista",
 };
 const PATRONES: Readonly<Record<string, FormaRespuesta>> = { dia_semana: "barras", hora: "barras", colonias: "lista" };
+
+const IMAGEN: Readonly<Record<string, NombreImagenPase>> = {
+  ventas_por_dia: "grafica", horas_pico: "reloj", ventas_por_sucursal: "fachada", productos_mas_vendidos: "carta", pedidos_por_canal: "conversacion",
+  ticket_medio: "comanda", clientes_recurrentes: "clientes", promociones: "promocion", cfo_resumen: "archivo", cfo_clientes: "clientes",
+  cfo_lo_mas_importante: "campana", cfo_estado_resultados: "archivo", cfo_comparar_sucursales: "fachada", cfo_platillos: "carta", cfo_agente: "llamada",
+  cfo_patrones: "calendario",
+};
+
+/** La ilustración de la tarjeta, según de qué trata la consulta. */
+export const imagenDe = (directa: CopilotoDirecta | undefined): NombreImagenPase | null => (directa ? (IMAGEN[directa.tool] ?? null) : null);
 
 /** `null` = consulta que no está en la lista (otra vertical, texto libre): la tarjeta va sin trazo. */
 export function formaDe(directa: CopilotoDirecta | undefined): FormaRespuesta | null {

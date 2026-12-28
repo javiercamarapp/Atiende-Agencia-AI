@@ -110,20 +110,20 @@ describe("SuperAdminCostosFacturacionPage", () => {
   it("falta el gasto, faltan las operaciones o hay cero operaciones: '—' con su motivo, nunca un cero", async () => {
     stubResumen(resumen({ operaciones: { valor: null, razon: "Ninguna vertical reporta operaciones." } }));
     rendered = await montar("/superadmin/costos-facturacion");
-    expect(valores(rendered)).toEqual(["US$40.00", "—"]);
+    expect(valores(rendered)).toEqual(["US$40.00", "sin dato"]);
     expect(rendered.container.textContent).toContain("Ninguna vertical reporta operaciones.");
     rendered.unmount();
 
     stubResumen(resumen({ gastoIa: { valor: null, razon: "Sin dato de gasto." } }));
     rendered = await montar("/superadmin/costos-facturacion");
-    expect(valores(rendered)).toEqual(["—", "—"]);
+    expect(valores(rendered)).toEqual(["sin dato", "sin dato"]);
     expect(rendered.container.textContent).toContain("Sin dato de gasto.");
   });
 
   it("si el resumen falla, las dos cifras muestran el error y las pestanas siguen funcionando", async () => {
     stubResumen({ message: "boom" }, false);
     rendered = await montar("/superadmin/costos-facturacion");
-    expect(valores(rendered)).toEqual(["—", "—"]);
+    expect(valores(rendered)).toEqual(["sin dato", "sin dato"]);
     expect(rendered.container.textContent).toContain("No se pudo cargar");
     expect(rendered.container.querySelector('[data-testid="hija-consumo"]')).not.toBeNull();
   });

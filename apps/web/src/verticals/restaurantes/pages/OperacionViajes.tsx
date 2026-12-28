@@ -144,7 +144,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
       <PageHeader titulo={t("restaurantes.viajes.titulo")} meta={<span>{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
       <div className={enDosColumnas ? "w-full space-y-4 pb-6" : "mx-auto w-full max-w-3xl space-y-4 pb-6"}>
         {sinConexion && (
-          <div role="status" className="flex items-center gap-2 rounded-[18px] bg-warning-tint px-4 py-3 text-ui text-warning">
+          <div role="status" className="flex items-center gap-2 rounded-full bg-warning-tint px-4 py-3 text-ui text-warning">
             <WifiOff className="size-5 shrink-0" aria-hidden="true" />
             {t("restaurantes.operacion.sinConexionReintentando")}
           </div>
@@ -169,7 +169,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
                       disabled={!puedeDespachar}
                       aria-checked={puedeDespachar ? marcado : undefined}
                       data-testid={`viaje-pedido-${p.numero}`}
-                      className={`flex min-h-14 w-full items-center gap-3 rounded-lg border-2 bg-card p-3 text-left ${marcado ? "border-primary" : "border-border"}`}
+                      className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-card p-3 text-left ${marcado ? "border-primary bg-soft" : "border-border"}`}
                       onClick={() => {
                         const nueva = alternarSeleccion(seleccion, p.id);
                         setTopeAvisado(nueva === seleccion && !marcado);
@@ -204,7 +204,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
           {topeAvisado && <p role="status" className="text-sm text-muted-foreground">{t("restaurantes.viajes.tope", { max: MAX_LOTE })}</p>}
 
           {porSalir.length > 0 && puedeDespachar && (
-            <div className="space-y-4 card p-4">
+            <div className="space-y-4 card px-[18px] py-3.5">
               {/* La caja se llena con lo marcado: cuántos caben todavía y cuánto dinero sale. */}
               <div className="space-y-2" data-testid="viaje-carga">
                 <div className="flex items-center gap-4">

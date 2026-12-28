@@ -2489,7 +2489,7 @@
             ]
           },
           {
-            "texto": "Pensiones explica 36.2 % [mayor_aporte] de el aumento.",
+            "texto": "Pensiones explica 36.2 % [mayor_aporte] del aumento.",
             "refs": [
               "mayor_aporte"
             ]
@@ -2515,7 +2515,7 @@
             ]
           }
         ],
-        "texto": "En el periodo del 2026-09-21 al 2026-09-27 (todas tus sucursales), el agente vendió $238,185.80 [ventas_netas] en 837 [pedidos] pedidos, con un ticket promedio de $284.57 [ticket]. Eso es 4.9 % [variacion_ventas] más que el periodo anterior. Pensiones explica 36.2 % [mayor_aporte] de el aumento. Lo más importante: Las compensaciones de Galerías se duplicaron [hallazgo_1], con $398.02 [impacto_1] en juego. También: Las compensaciones de Chicxulub se duplicaron [hallazgo_2], con $283.05 [impacto_2] en juego. El costo del agente fue de $4.83 [costo_pedido_agente] por pedido, sin incluir el costo de Meta, que no está medido.",
+        "texto": "En el periodo del 2026-09-21 al 2026-09-27 (todas tus sucursales), el agente vendió $238,185.80 [ventas_netas] en 837 [pedidos] pedidos, con un ticket promedio de $284.57 [ticket]. Eso es 4.9 % [variacion_ventas] más que el periodo anterior. Pensiones explica 36.2 % [mayor_aporte] del aumento. Lo más importante: Las compensaciones de Galerías se duplicaron [hallazgo_1], con $398.02 [impacto_1] en juego. También: Las compensaciones de Chicxulub se duplicaron [hallazgo_2], con $283.05 [impacto_2] en juego. El costo del agente fue de $4.83 [costo_pedido_agente] por pedido, sin incluir el costo de Meta, que no está medido.",
         "referencias": {
           "ventas_netas": "$238,185.80",
           "pedidos": "837",
@@ -5437,7 +5437,7 @@
             ]
           },
           {
-            "texto": "Prolongación Montejo explica 681 % [mayor_aporte] de el aumento.",
+            "texto": "Prolongación Montejo explica 681 % [mayor_aporte] del aumento.",
             "refs": [
               "mayor_aporte"
             ]
@@ -5461,7 +5461,7 @@
             ]
           }
         ],
-        "texto": "En el periodo del 2026-09-21 al 2026-09-27 (2 sucursales seleccionadas), el agente vendió $95,326.75 [ventas_netas] en 329 [pedidos] pedidos, con un ticket promedio de $289.75 [ticket]. Eso es 0.5 % [variacion_ventas] más que el periodo anterior. Prolongación Montejo explica 681 % [mayor_aporte] de el aumento. Lo más importante: Prolongación Montejo tiene 1 comanda vencida sin capturar en SoftRestaurant [hallazgo_1]. El costo del agente fue de $4.76 [costo_pedido_agente] por pedido, sin incluir el costo de Meta, que no está medido. El margen de contribución es -$63,588.48 [margen_contribucion].",
+        "texto": "En el periodo del 2026-09-21 al 2026-09-27 (2 sucursales seleccionadas), el agente vendió $95,326.75 [ventas_netas] en 329 [pedidos] pedidos, con un ticket promedio de $289.75 [ticket]. Eso es 0.5 % [variacion_ventas] más que el periodo anterior. Prolongación Montejo explica 681 % [mayor_aporte] del aumento. Lo más importante: Prolongación Montejo tiene 1 comanda vencida sin capturar en SoftRestaurant [hallazgo_1]. El costo del agente fue de $4.76 [costo_pedido_agente] por pedido, sin incluir el costo de Meta, que no está medido. El margen de contribución es -$63,588.48 [margen_contribucion].",
         "referencias": {
           "ventas_netas": "$95,326.75",
           "pedidos": "329",

@@ -2,6 +2,7 @@
 // de 30 dias y cuanto recurre al modelo de respaldo. Backend real: GET /superadmin/model-ops (apps/api/src/routes/superadmin-agentes-fichas.ts).
 // SOLO LECTURA: el modelo de cada rol se cambia con LLM_MODELS_JSON y un despliegue de configuracion (docs/LLM-GATEWAY.md). Un campo `null` se
 // pinta "—" con su razon, nunca 0. El estado del circuit breaker no se muestra: este endpoint no lo consulta.
+import { ConLogo, LogoServicio } from "../../components/LogoServicio.tsx";
 import { Callout, CeldaConBarra, ChartCard, EstadoCargando, EstadoError, FilaLista, Lista, PageContainer, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminAgentes } from "@atiende/ui/i18n/superadmin/agentes";
@@ -45,7 +46,7 @@ function Contenido({ d }: { readonly d: ModelOps }) {
       valorOrden: (f) => f.modelo,
       celda: (f) => (
         <div className="grid gap-0.5 text-xs">
-          <span>{f.modelo ?? "—"}</span>
+          <span>{f.modelo ? <ConLogo nombre={f.modelo} /> : "—"}</span>
           {f.escalera.length > 1 && <span className="text-muted-foreground">{t("superadmin.agentes.mo.respaldo", { modelos: f.escalera.slice(1).map((e) => e.modelo).join(", ") })}</span>}
         </div>
       ),
@@ -77,7 +78,7 @@ function Contenido({ d }: { readonly d: ModelOps }) {
           ) : (
             <Lista etiqueta={t("superadmin.agentes.costoModelo")}>
               {conCosto.map((m) => (
-                <FilaLista key={m.modelo} titulo={m.modelo} fin={<span className="tabular-nums text-foreground">{fmtUsd(m.costoUsd)}</span>} />
+                <FilaLista key={m.modelo} logo={<LogoServicio nombre={m.modelo} />} titulo={m.modelo} fin={<span className="tabular-nums text-foreground">{fmtUsd(m.costoUsd)}</span>} />
               ))}
             </Lista>
           )

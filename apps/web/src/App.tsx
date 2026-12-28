@@ -76,7 +76,7 @@ const SuperAdminWhatsappMetaPage = cargaPerezosa(() => import("./superadmin/page
 const PrivacidadOrganizacionPage = cargaPerezosa(() => import("./pages/PrivacidadOrganizacion.tsx"), "PrivacidadOrganizacionPage");
 const SuperAdminCostosFacturacionPage = cargaPerezosa(() => import("./superadmin/pages/CostosFacturacion.tsx"), "SuperAdminCostosFacturacionPage");
 const NotificacionesPagina = cargaPerezosa(() => import("./components/NotificacionesPagina.tsx"), "NotificacionesPagina");
-const PlanYUsoPagina = cargaPerezosa(() => import("./components/PlanYUsoPagina.tsx"), "PlanYUsoPagina");
+const PlanYUsoRestaurantes = cargaPerezosa(() => import("./components/PlanYUsoPagina.tsx"), "PlanYUsoRestaurantes");
 const RestaurantesCopilotoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Copiloto.tsx"), "RestaurantesCopilotoPage");
 const RestaurantesCfoPage = cargaPerezosa(() => import("./verticals/restaurantes/cfo/CfoLayout.tsx"), "CfoLayout");
 const RestaurantesResumenGeneralPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/ResumenGeneral.tsx"), "ResumenGeneralPage");
@@ -347,7 +347,7 @@ function SuperAdminNotificacionesRoute() {
 // Pagina de notificaciones (campana): una sola pagina compartida, montada en el shell de cada vertical.
 const RestaurantesNotificacionesRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <NotificacionesPagina apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} />);
 // Plan y uso (PL-16): una sola pagina compartida, montada en el shell de cada vertical.
-const RestaurantesPlanRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <PlanYUsoPagina apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} />);
+const RestaurantesPlanRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <PlanYUsoRestaurantes role={ctx.role} apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} />);
 // Seguridad de la cuenta (PL-21): pagina compartida (correo, contrasena, Google, sesiones) en el shell de cada vertical.
 const RestaurantesSeguridadRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <SeguridadCuentaPagina apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} orgSlug={ctx.orgSlug} vertical="restaurantes" />);
 
@@ -401,7 +401,7 @@ export const PANTALLAS_DEL_PANEL: TablaPantallas = {
   "/copiloto": [RestaurantesCopilotoPage],
   "/general": [RestaurantesResumenGeneralPage],
   "/notificaciones": [NotificacionesPagina],
-  "/plan": [PlanYUsoPagina],
+  "/plan": [PlanYUsoRestaurantes],
   "/seguridad": [SeguridadCuentaPagina],
   "/cfo": [RestaurantesCfoPage, estadisticas.resumen],
   ...Object.fromEntries(Object.entries(estadisticas).map(([slug, pieza]) => [`/cfo/${slug}`, [RestaurantesCfoPage, pieza]])),
@@ -509,6 +509,8 @@ export function App() {
           <Route path="/superadmin/seguridad" element={<SuperAdminSeguridadPestanasRoute />} />
           <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadPestanasRoute />} />
           <Route path="/superadmin/notificaciones" element={<SuperAdminNotificacionesRoute />} />
+          {/* Una dirección que no existe conserva el menú y la sesión. Las redirecciones de abajo son exactas y ganan. */}
+          <Route path="/superadmin/*" element={<VerticalNoEncontrado volverA="/superadmin" />} />
         </Route>
         {/* Rutas que cambiaron de lugar (SA-L-01): la vieja redirige a la nueva, sin 404. */}
         {Object.entries(REDIRECCIONES_SUPERADMIN).map(([desde, hacia]) => (

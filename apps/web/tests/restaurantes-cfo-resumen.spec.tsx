@@ -97,7 +97,7 @@ describe("<CfoResumen /> · con datos", () => {
       // Cuatro a la vista (ventas en la única tarjeta oscura) y ocho en «Más indicadores».
       "ventas_netas", "pedidos", "ticket", "cancelacion_pct", "mix_domicilio", "descuento_pct", "costo_pedido_agente", "margen_contribucion", "clientes_activos", "frecuentes_pct", "tasa_cierre_agente", "entrega_p90",
     ]);
-    expect(qa(".kpi.dark").map((k) => k.getAttribute("data-kpi"))).toEqual(["ventas_netas"]);
+    expect(qa(".kpi.acc").map((k) => k.getAttribute("data-kpi"))).toEqual(["ventas_netas"]);
     const mas = q("[data-testid=plegado]")!;
     expect(mas.querySelectorAll("[data-testid=kpi-cfo]")).toHaveLength(8);
     expect(mas.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");

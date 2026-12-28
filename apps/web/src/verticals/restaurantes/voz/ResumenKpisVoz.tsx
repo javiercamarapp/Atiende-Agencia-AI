@@ -1,6 +1,7 @@
 // KPI del Resumen del agente de voz (como el original: pedidos completados, participacion, cancelacion, llamadas, escalacion y concurrencia),
 // con datos reales: pedidos por canal (kpis/channels, ultimos 30 dias) y telemetria de llamadas (voz/kpi, mes en curso). Lo que no existe
 // se dice como «no disponible aun: requiere X»; nunca una cifra inventada. Las metas son referencias fijas de producto, no datos.
+import { CircleCheck, HandHelping, Phone, PhoneIncoming } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, EstadoCargando, EstadoError, StatCard, localeActivo, useT, conPct } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
@@ -86,30 +87,30 @@ export function ResumenKpisVoz({ apiBaseUrl, token, propertyId, role, fetchImpl 
 
   return (
     <section aria-label={t("restaurantes.indicadoresVoz.kpis.seccion")} className="space-y-2" data-testid="resumen-kpis-voz">
-      <div className="grid gap-[var(--gap)] lg:grid-cols-2">
+      <div className="grid gap-[var(--gap)] lg:grid-cols-2 [&>div]:flex [&>div]:flex-col [&_.kpis]:flex-1">
       <div className="min-w-0 space-y-2">
       <h2 className="sec-t">
         {t("restaurantes.indicadoresVoz.kpis.grupoPedidos")} <span className="font-normal text-muted-foreground">· {t("restaurantes.indicadoresVoz.kpis.alcancePedidos", { periodo: t(canales.periodo.acotado ? "restaurantes.indicadoresVoz.kpis.periodo30" : "restaurantes.indicadoresVoz.kpis.periodoTodo") })}</span>
       </h2>
       <div className="kpis !grid-cols-2">
-        <StatCard tono="dark" label={t("restaurantes.indicadoresVoz.kpis.completados")} value={formatoPct1(completados)} nota={completados === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : `${t("restaurantes.indicadoresVoz.kpis.completadosNota", { completados: v.completed, pedidos: v.orders })} · ${t("restaurantes.indicadoresVoz.kpis.canceladosPct", { cancelados: t("restaurantes.indicadoresVoz.kpis.cancelados", { count: v.cancelled }), pct: formatoPct1(cancelacion) })}`} variante="neutra" />
-        <StatCard label={t("restaurantes.indicadoresVoz.kpis.participacion")} value={formatoPct1(participacion)} nota={participacion === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidos") : t("restaurantes.indicadoresVoz.kpis.participacionNota", { pedidos: v.orders, total: canales.totalOrders })} variante="neutra" />
+        <StatCard icon={CircleCheck} tono="acc" label={t("restaurantes.indicadoresVoz.kpis.completados")} value={formatoPct1(completados)} nota={completados === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : `${t("restaurantes.indicadoresVoz.kpis.completadosNota", { completados: v.completed, pedidos: v.orders })} · ${t("restaurantes.indicadoresVoz.kpis.canceladosPct", { cancelados: t("restaurantes.indicadoresVoz.kpis.cancelados", { count: v.cancelled }), pct: formatoPct1(cancelacion) })}`} variante="neutra" />
+        <StatCard icon={PhoneIncoming} label={t("restaurantes.indicadoresVoz.kpis.participacion")} value={formatoPct1(participacion)} nota={participacion === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidos") : t("restaurantes.indicadoresVoz.kpis.participacionNota", { pedidos: v.orders, total: canales.totalOrders })} variante="neutra" />
       </div>
       </div>
       <div className="min-w-0 space-y-2">
       <h2 className="sec-t">
         {t("restaurantes.indicadoresVoz.kpis.grupoLlamadas")} <span className="font-normal text-muted-foreground">· {t("restaurantes.indicadoresVoz.kpis.alcanceLlamadas")}</span>
       </h2>
-      <div className="kpis !grid-cols-2">
+      <div className="kpis sin-filo !grid-cols-2">
         {mes ? (
-          <StatCard label={t("restaurantes.indicadoresVoz.kpis.llamadasMes")} value={String(mes.llamadas)} nota={t("restaurantes.indicadoresVoz.kpis.cerradas", { count: mes.llamadasCerradas })} variante="neutra" />
+          <StatCard icon={Phone} label={t("restaurantes.indicadoresVoz.kpis.llamadasMes")} value={String(mes.llamadas)} nota={t("restaurantes.indicadoresVoz.kpis.cerradas", { count: mes.llamadasCerradas })} variante="neutra" />
         ) : (
-          <StatCard label={t("restaurantes.indicadoresVoz.kpis.llamadasMes")} value="—" sinDato={sinLlamadas} variante="neutra" />
+          <StatCard icon={Phone} label={t("restaurantes.indicadoresVoz.kpis.llamadasMes")} value="—" sinDato={sinLlamadas} variante="neutra" />
         )}
         {mes ? (
-          <StatCard label={t("restaurantes.indicadoresVoz.kpis.escalacion")} value={formatoPct1(mes.tasaHandoffPct)} nota={mes.tasaHandoffPct === null ? t("restaurantes.indicadoresVoz.kpis.sinCerradas") : t("restaurantes.indicadoresVoz.kpis.llamadas", { count: mes.escaladas })} variante="neutra" />
+          <StatCard icon={HandHelping} label={t("restaurantes.indicadoresVoz.kpis.escalacion")} value={formatoPct1(mes.tasaHandoffPct)} nota={mes.tasaHandoffPct === null ? t("restaurantes.indicadoresVoz.kpis.sinCerradas") : t("restaurantes.indicadoresVoz.kpis.llamadas", { count: mes.escaladas })} variante="neutra" />
         ) : (
-          <StatCard label={t("restaurantes.indicadoresVoz.kpis.escalacion")} value="—" sinDato={sinLlamadas} variante="neutra" />
+          <StatCard icon={HandHelping} label={t("restaurantes.indicadoresVoz.kpis.escalacion")} value="—" sinDato={sinLlamadas} variante="neutra" />
         )}
       </div>
       </div>

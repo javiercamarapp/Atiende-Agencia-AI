@@ -25,7 +25,7 @@ export function MarcoPublico({ titulo, descripcion, children, ancho = "form", im
       <section className="flex flex-col gap-4 card p-6">
         <div>
           {imagen ? <ImagenPase nombre={imagen} tamano={96} className="mb-2 [@media(max-height:699px)]:hidden" /> : null}
-          <h1 className="!text-left !text-[22px]">{titulo}</h1>
+          <h1 className="!text-left !text-[26px]">{titulo}</h1>
           {descripcion && <p className="mt-1 text-ui text-muted-foreground">{descripcion}</p>}
         </div>
         {children}

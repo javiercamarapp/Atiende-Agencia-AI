@@ -427,7 +427,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
         </Tarjeta>
 
         {conComandaAlLado ? null : (
-          <div ref={barra} data-barra-guardar className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center gap-3 border-t border-border bg-background p-2 max-[860px]:bottom-[84px]">
+          <div ref={barra} data-barra-guardar className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center gap-3 border-t border-border bg-background p-2 max-[860px]:bottom-[84px] max-[860px]:-mx-[14px] max-[860px]:px-[14px] max-[860px]:after:pointer-events-none max-[860px]:after:absolute max-[860px]:after:inset-x-0 max-[860px]:after:top-full max-[860px]:after:h-24 max-[860px]:after:bg-background max-[860px]:after:content-['']">
             {falta.length > 0 ? (
               <button type="button" className="min-h-14 min-w-0 flex-1 text-left text-sm text-muted-foreground" data-testid="faltantes" onClick={() => irAlCampo(falta[0]!.campo)}>
                 <b className="block text-foreground">{t("restaurantes.captura.faltan", { count: falta.length, n: falta.length })}</b>

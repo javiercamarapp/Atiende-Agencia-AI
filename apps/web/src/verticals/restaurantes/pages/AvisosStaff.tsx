@@ -129,9 +129,11 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
       {!error && datos && datos.disponible && (
         <>
           <div className={esAdmin && datos.umbrales ? "grid g2 items-start" : "stack"}>
-          <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.mios")}>
-            <h2 className="sec-t">{t("restaurantes.avisos.mios")}</h2>
+          <section aria-label={t("restaurantes.avisos.mios")}>
             <Card>
+              <div className="card-h pb-2.5">
+                <h2 className="sec-t">{t("restaurantes.avisos.mios")}</h2>
+              </div>
               <CardContent className="p-0 pb-1">
                 <CabezaAvisos campana={t("restaurantes.avisos.campana")} correo={esAdmin ? t("restaurantes.avisos.correo") : undefined} />
                 {datos.eventos.map((e) => {
@@ -155,7 +157,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                               disabled={!encendido || ocupado === `yo:${e.tipo}`}
                               onChange={(ev) => void cambiar(e.tipo, { sonido: ev.target.checked })}
                             />
-                            <Button type="button" variant="outline" size="xs" className="max-md:h-11" onClick={reproducirAviso}>
+                            <Button type="button" variant="outline" size="sm" onClick={reproducirAviso}>
                               <Volume2 aria-hidden="true" />
                               {t("restaurantes.avisos.escuchar")}
                             </Button>
@@ -178,16 +180,16 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
           </div>
 
           {esAdmin && datos.equipo && (
-            <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.equipo")}>
-              <h2 className="sec-t">{t("restaurantes.avisos.equipo")}</h2>
-              <p className="m-0 text-xs text-muted-foreground">
-                {t("restaurantes.avisos.equipoIntro")}
-              </p>
+            <section className="card overflow-hidden" aria-label={t("restaurantes.avisos.equipo")}>
+              <div className="card-h pb-2.5">
+                <div className="min-w-0">
+                  <h2 className="sec-t">{t("restaurantes.avisos.equipo")}</h2>
+                  <p className="m-0 mt-0.5 text-xs text-muted-foreground">{t("restaurantes.avisos.equipoIntro")}</p>
+                </div>
+              </div>
               {datos.equipo.length === 0 ? (
                 <EstadoVacio mensaje={t("restaurantes.avisos.equipoVacio")} />
               ) : (
-                <Card className="overflow-hidden">
-                  <CardContent className="p-0">
                     <DataTable<MiembroAvisosWire>
                       etiqueta={t("restaurantes.avisos.tabla")}
                       filas={datos.equipo}
@@ -229,8 +231,6 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                         })),
                       ]}
                     />
-                  </CardContent>
-                </Card>
               )}
             </section>
           )}

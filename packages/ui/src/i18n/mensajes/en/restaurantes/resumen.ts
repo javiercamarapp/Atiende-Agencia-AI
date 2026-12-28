@@ -38,6 +38,7 @@ export const restaurantesResumenEn: Traduccion<typeof restaurantesResumen> = {
   "restaurantes.resumen.kpi.recurrentesSinDato": "No orders linked to customers yet",
   "restaurantes.resumen.kpi.recurrentesNota": "of those who have ordered at least once",
   "restaurantes.resumen.ventasNetas": "Net sales",
+  "restaurantes.resumen.deTodas": "all your branches",
   "restaurantes.resumen.frase": "Net sales · {periodo}: ",
   "restaurantes.resumen.verPedidos": "View orders",
   "restaurantes.resumen.verHistorial": "View history",

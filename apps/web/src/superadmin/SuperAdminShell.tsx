@@ -180,6 +180,8 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
         destinosBusqueda={DESTINOS}
         mobileItems={MOBILE_ITEMS}
         user={user}
+        etiquetaCuenta={t("consola.superadmin")}
+        accionesRapidas={PAGINAS_SUPERADMIN.filter((r) => !r.end).map((r) => ({ id: r.to, to: r.to, titulo: etiqueta(t, r), icono: r.icon }))}
         onLogout={() => void handleLogout()}
         loggingOut={loggingOut}
         header={{ title: t("consola.consolaAtiende"), resumenTo: "/superadmin" }}

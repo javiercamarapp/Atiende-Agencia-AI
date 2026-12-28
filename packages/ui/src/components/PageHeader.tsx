@@ -42,11 +42,13 @@ export interface PageHeaderProps {
   readonly guia?: readonly React.ReactNode[];
   /** `false`: no pintar aqui las pestañas del menu (fichas de detalle). */
   readonly pestanas?: boolean;
+  /** `false`: la pagina pinta sus propias pestanas y pone `RanuraAvisosPagina` debajo de ellas. */
+  readonly avisos?: boolean;
   readonly className?: string;
 }
 
 /** Encabezado de pagina: titulo de 34 px, una frase, acciones a la derecha y debajo las pestañas de la tarea. */
-export function PageHeader({ titulo, descripcion, acciones, migas, atras, meta, guia, pestanas = true, className }: PageHeaderProps) {
+export function PageHeader({ titulo, descripcion, acciones, migas, atras, meta, guia, pestanas = true, avisos = true, className }: PageHeaderProps) {
   const t = useT(comun, shell);
   const items = React.useContext(PestanasNavContext);
   return (
@@ -96,7 +98,7 @@ export function PageHeader({ titulo, descripcion, acciones, migas, atras, meta, 
         {acciones !== undefined && acciones !== null ? <div className="ph-a">{acciones}</div> : null}
       </header>
       {pestanas ? <PestanasNav items={items} etiqueta={t("shell.nav.secciones")} /> : null}
-      <RanuraAvisosPagina />
+      {avisos ? <RanuraAvisosPagina /> : null}
     </>
   );
 }

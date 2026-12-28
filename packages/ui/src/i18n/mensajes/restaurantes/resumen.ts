@@ -38,6 +38,7 @@ export const restaurantesResumen = {
   "restaurantes.resumen.kpi.recurrentesSinDato": "Aún no hay pedidos vinculados a clientes",
   "restaurantes.resumen.kpi.recurrentesNota": "de quienes ya pidieron al menos una vez",
   "restaurantes.resumen.ventasNetas": "Ventas netas",
+  "restaurantes.resumen.deTodas": "todas tus sucursales",
   "restaurantes.resumen.frase": "Ventas netas · {periodo}: ",
   "restaurantes.resumen.verPedidos": "Ver pedidos",
   "restaurantes.resumen.verHistorial": "Ver historial",

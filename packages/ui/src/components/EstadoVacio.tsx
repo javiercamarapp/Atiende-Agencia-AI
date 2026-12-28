@@ -56,7 +56,7 @@ export function EstadoVacio({
   const nivel = tituloNivel1 ? ({ role: "heading", "aria-level": 1 } as const) : {};
   return (
     <div role="status" className={cn("vacio-box", conImagen && "vacio-pase", compacto && "py-5", variante === "fila" && "sm:py-6", className)}>
-      {conImagen ? <ImagenPase nombre={imagen} /> : <Icon aria-hidden="true" />}
+      {conImagen ? <ImagenPase nombre={imagen} /> : <span className="placa placa-l" aria-hidden="true"><Icon /></span>}
       <p {...nivel} className="font-semibold text-foreground">{titulo}</p>
       <p className="max-w-md text-ui">{mensaje}</p>
       {accion ? <div className="mt-2">{accion}</div> : null}

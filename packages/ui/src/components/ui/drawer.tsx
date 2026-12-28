@@ -1,8 +1,5 @@
-// Panel lateral UNIFICADO (§3.7): Drawer (420/480/640) y Modal (440/560) con UNA anatomia -- cabecera (titulo 15/600 +
-// subtitulo 12 + cerrar de 28), cuerpo con scroll propio (padding 16, gap 12), pie con acciones a la derecha y, solo en el Drawer de
-// escritorio, el logo de Atiende de 64 px centrado al 60 % debajo del pie. Sobre Radix Dialog (dentro de @atiende/ui): Esc, clic fuera y
-// la X cierran; el foco queda atrapado, arranca en `[data-autofocus]` (o el primer campo) y vuelve al disparador.
-// En < 820 px el Drawer es una hoja inferior de 90dvh con agarradera (arrastrar > 80 px cierra), cerrar con area de 44 y sin logo.
+// Cajon (480/640) y Modal (520) con UNA anatomia, la de Likida: cabecera 14/18, cuerpo 18 con scroll propio y pie 12/18 con acciones a la
+// derecha. Radix Dialog: Esc, clic fuera y la X cierran; el foco queda atrapado, arranca en `[data-autofocus]` y vuelve al disparador.
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -13,8 +10,8 @@ import { comun } from "../../i18n/mensajes/comun.ts";
 
 /** Anchos unicos de las superposiciones (px). Un ancho heredado se redondea al estandar con `tamanoDrawerPara`. */
 export const ANCHOS_SUPERPOSICION = {
-  drawer: { sm: 420, md: 480, lg: 640 },
-  modal: { sm: 440, md: 560 },
+  drawer: { sm: 480, md: 480, lg: 640 },
+  modal: { sm: 520, md: 520 },
   popover: 340,
 } as const;
 export type TamanoDrawer = keyof typeof ANCHOS_SUPERPOSICION.drawer;
@@ -27,17 +24,14 @@ export function tamanoDrawerPara(anchoPx: number): TamanoDrawer {
   return "lg";
 }
 
-/** Arrastre hacia abajo (px) a partir del cual la hoja inferior se cierra. */
-export const HOJA_UMBRAL_CIERRE_PX = 80;
-
 const ANCHO_DRAWER: Record<TamanoDrawer, string> = {
-  sm: "min-[820px]:w-[min(420px,100vw)]",
-  md: "min-[820px]:w-[min(480px,100vw)]",
-  lg: "min-[820px]:w-[min(640px,100vw)]",
+  sm: "w-[min(480px,100vw)]",
+  md: "w-[min(480px,100vw)]",
+  lg: "w-[min(640px,100vw)]",
 };
 const ANCHO_MODAL: Record<TamanoModalPanel, string> = {
-  sm: "w-[min(440px,calc(100vw-32px))]",
-  md: "w-[min(560px,calc(100vw-32px))]",
+  sm: "w-[min(520px,calc(100vw-32px))]",
+  md: "w-[min(520px,calc(100vw-32px))]",
 };
 
 const VELO = "velo fixed inset-0 z-50 data-[state=closed]:animate-overlay-out";
@@ -96,25 +90,14 @@ function Pie({ pie, notaPie }: { pie?: React.ReactNode; notaPie?: React.ReactNod
 }
 
 export interface DrawerProps extends BaseProps {
-  /** sm 420 · md 480 · lg 640. @default "sm" */
+  /** sm y md 480 · lg 640. @default "sm" */
   readonly tamano?: TamanoDrawer;
 }
 
-/**
- * Panel lateral derecho flotante (a 8 px del borde, alto completo, radio 12) con el logo de Atiende al pie. En < 820 px es una hoja
- * inferior arrastrable sin logo.
- */
+/** Cajon lateral derecho, de borde a borde y sin curva; en telefono, a todo el ancho. */
 export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, tamano = "sm", children, className }: DrawerProps) {
   const contenido = React.useRef<HTMLDivElement>(null);
-  const arrastre = React.useRef<{ y: number; id: number } | null>(null);
   const devolverFoco = useRetornoFoco(open);
-
-  const moverPanel = (dy: number | null) => {
-    const panel = contenido.current;
-    if (!panel) return;
-    if (dy === null) panel.style.removeProperty("transform");
-    else panel.style.setProperty("transform", `translateY(${Math.max(0, dy)}px)`);
-  };
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -127,41 +110,13 @@ export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, ta
           onCloseAutoFocus={devolverFoco}
           className={cn(
             "capa capa-cajon fixed z-50 flex flex-col overflow-hidden outline-none",
-            // Escritorio: a la derecha, de borde a borde.
-            "min-[820px]:bottom-0 min-[820px]:right-0 min-[820px]:top-0 min-[820px]:data-[state=closed]:animate-out min-[820px]:data-[state=closed]:fade-out-0 min-[820px]:data-[state=closed]:slide-out-to-right-8",
+            // Pegado a la derecha y de alto completo en todos los anchos; en telefono ocupa toda la pantalla.
+            "bottom-0 right-0 top-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-8",
             ANCHO_DRAWER[tamano],
-            // Movil: hoja inferior de 90dvh, radio 16 arriba.
-            "max-[819.98px]:inset-x-0 max-[819.98px]:bottom-0 max-[819.98px]:max-h-[90dvh] max-[819.98px]:w-full max-[819.98px]:data-[state=closed]:animate-sheet-down",
             className,
           )}
           {...(subtitulo === undefined ? { "aria-describedby": undefined } : {})}
         >
-          {/* Agarradera de la hoja inferior: solo en < 820 px; arrastrar mas de 80 px hacia abajo cierra. Decorativa para lectores
-              de pantalla (cerrar tambien con Esc o la X). */}
-          <div
-            aria-hidden="true"
-            data-testid="drawer-agarre"
-            className="flex shrink-0 touch-none justify-center pb-1 pt-2 min-[820px]:hidden"
-            onPointerDown={(e) => {
-              arrastre.current = { y: e.clientY, id: e.pointerId };
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              if (arrastre.current?.id === e.pointerId) moverPanel(e.clientY - arrastre.current.y);
-            }}
-            onPointerUp={(e) => {
-              const inicio = arrastre.current;
-              arrastre.current = null;
-              moverPanel(null);
-              if (inicio && e.clientY - inicio.y > HOJA_UMBRAL_CIERRE_PX) onOpenChange(false);
-            }}
-            onPointerCancel={() => {
-              arrastre.current = null;
-              moverPanel(null);
-            }}
-          >
-            <span className="h-1 w-9 rounded-full bg-border-strong" />
-          </div>
           <Cabecera titulo={titulo} subtitulo={subtitulo} />
           <Cuerpo>{children}</Cuerpo>
           <Pie pie={pie} notaPie={notaPie} />
@@ -172,7 +127,7 @@ export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, ta
 }
 
 export interface ModalProps extends BaseProps {
-  /** sm 440 · md 560. @default "sm" */
+  /** Un solo ancho: 520. */
   readonly tamano?: TamanoModalPanel;
 }
 
@@ -190,7 +145,7 @@ export function Modal({ open, onOpenChange, titulo, subtitulo, pie, notaPie, tam
           onOpenAutoFocus={(e) => enfocarInicial(e, contenido.current)}
           onCloseAutoFocus={devolverFoco}
           className={cn(
-            "capa capa-modal fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-32px)] flex-col overflow-hidden outline-none data-[state=closed]:animate-modal-out",
+            "capa capa-modal fixed inset-0 z-50 m-auto flex h-fit max-h-[92dvh] flex-col overflow-hidden outline-none data-[state=closed]:animate-modal-out",
             ANCHO_MODAL[tamano],
             className,
           )}

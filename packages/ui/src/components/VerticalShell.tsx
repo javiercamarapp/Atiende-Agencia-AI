@@ -233,6 +233,8 @@ export interface VerticalShellProps {
   /** Lo que espera dentro del cajón «Más»: su número sale en ese botón. */
   readonly avisoMas?: AvisoMenu | null;
   readonly user: SidebarUser | null;
+  /** Pildora junto al menu que dice que cuenta se esta viendo (el back office de plataforma). */
+  readonly etiquetaCuenta?: string;
   /** Filas del menu de cuenta con destino real. */
   readonly sidebarPie?: SidebarPiePildora[];
   readonly onLogout: () => void;
@@ -334,7 +336,7 @@ function EnlaceMenu({ item, activo, onIr }: { item: SidebarItem; activo: boolean
 }
 
 /** La píldora de grupos. Abre con el puntero, con el foco o con clic; Esc cierra y devuelve el foco al grupo. */
-function BarraGrupos({ sections, activo }: { sections: readonly SidebarSection[]; activo: SidebarItem | null }) {
+function BarraGrupos({ sections, activo, enInicio }: { sections: readonly SidebarSection[]; activo: SidebarItem | null; enInicio: boolean }) {
   const t = useT(shell);
   const [abierto, setAbierto] = React.useState<string | null>(null);
   const [cerrado, setCerrado] = React.useState<string | null>(null);
@@ -358,7 +360,7 @@ function BarraGrupos({ sections, activo }: { sections: readonly SidebarSection[]
             return (
               <div
                 key={g.title}
-                className={cn("sk-g", g.items.some((d) => d.to === activo?.to) && "has-on", abierto === g.title && "abierto", cerrado === g.title && "cerrado")}
+                className={cn("sk-g", (activo ? g.items.some((d) => d.to === activo.to) : enInicio && i === 0) && "has-on", abierto === g.title && "abierto", cerrado === g.title && "cerrado")}
                 onMouseLeave={() => soltar(g.title)}
                 onBlur={(e) => {
                   if (!e.currentTarget.contains(e.relatedTarget as Node | null)) soltar(g.title);
@@ -475,6 +477,7 @@ export function VerticalShell({
   preguntarHref,
   marca,
   accionesRapidas = [],
+  etiquetaCuenta,
   medidor,
   destinosBusqueda = [],
   buscarRemoto,
@@ -544,6 +547,7 @@ export function VerticalShell({
   const iniciales = nombre.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
   const rol = [user?.rolEtiqueta ?? user?.rol, organizacion].filter(Boolean).join(" · ");
   const inicio = header.resumenTo ?? sections[0]?.items[0]?.to ?? "/";
+  const enInicio = pathname.replace(/\/+$/, "") === inicio;
   const enDock = mobileItems.some((d) => d.to === item?.to || (d.end ? pathname === d.to : pathname.startsWith(d.to) && d.to !== inicio)) || pathname === preguntarHref;
   const cerrarMas = () => setMasEn(null);
 
@@ -554,7 +558,7 @@ export function VerticalShell({
         {t("shell.saltarAlContenido")}
       </a>
       <div className="sk-col" ref={fijarMarco}>
-        <header className="sk-top" data-muchos={sections.length > 5 ? "" : undefined}>
+        <header className="sk-top" data-muchos={sections.length > 5 ? "" : undefined} data-caben={sections.length > 1 && sections.length < 6 ? "" : undefined}>
           <div className="sk-marca">
             <Link to={inicio} aria-label={["atiende", header.title].join(" · ")}>
               <AtiendeWordmark variante="tinta" tamano="sidebar" />
@@ -570,7 +574,8 @@ export function VerticalShell({
             <b>{nombrePantalla}</b>
             {sections.length > 1 && activo?.grupo && activo.grupo !== nombrePantalla ? <span>{activo.grupo}</span> : null}
           </div>
-          <BarraGrupos sections={sections} activo={item} />
+          <BarraGrupos sections={sections} activo={item} enInicio={enInicio} />
+          {etiquetaCuenta ? <span className="sk-ctag">{etiquetaCuenta}</span> : null}
           {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
           {branchSelector ? <div className="sk-suc !min-w-20 !flex-[0_1_auto] max-[860px]:hidden">{branchSelector}</div> : null}
           {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
@@ -659,19 +664,16 @@ export function VerticalShell({
       </div>
 
       <aside className="sk-rail" aria-label={t("shell.riel")} data-testid="riel-acciones">
-        <Link to={inicio} data-tip="Atiende" aria-label={header.title}>
-          <AtiendeMark variante="tinta" tono="negativo" className="h-[18px] w-auto [&_[data-atiende-punto]]:fill-white" />
+        <Link to={inicio} data-tip="Atiende" aria-label={header.title} className={enInicio ? "on" : undefined} aria-current={enInicio ? "page" : undefined}>
+          <AtiendeMark variante="tinta" tono={enInicio ? "positivo" : "negativo"} className={cn("h-[22px] w-auto", !enInicio && "[&_[data-atiende-punto]]:fill-white")} />
         </Link>
         <i />
-        <button type="button" data-tip={t("shell.buscar")} aria-label={t("shell.buscar")} onClick={abrirBuscador}>
-          <Search aria-hidden="true" />
-        </button>
         {preguntarHref ? (
           <Link to={preguntarHref} data-tip={t("shell.preguntale")} aria-label={t("shell.preguntale")} className={pathname === preguntarHref ? "on" : undefined}>
             <MessageCircle aria-hidden="true" />
           </Link>
         ) : null}
-        {accionesRapidas.length > 0 ? <i /> : null}
+        {accionesRapidas.length > 0 && preguntarHref ? <i /> : null}
         {accionesRapidas.map((a) => {
           const Icono = a.icono;
           const on = pathname === a.to;
@@ -684,7 +686,7 @@ export function VerticalShell({
         {medidor ? (
           <>
             <i />
-            <Link to={medidor.to ?? inicio} className="!grid !h-auto !w-[50px] justify-items-center gap-0.5 !rounded-xl py-1.5 text-center text-xs font-semibold leading-tight" data-tip={medidor.etiqueta} aria-label={[medidor.etiqueta, medidor.aviso].filter(Boolean).join(", ")} data-testid="riel-medidor">
+            <Link to={medidor.to ?? inicio} className="!grid !h-auto !w-[42px] justify-items-center gap-0.5 !rounded-xl py-1.5 text-center text-xs font-semibold leading-tight" data-tip={medidor.etiqueta} aria-label={[medidor.etiqueta, medidor.aviso].filter(Boolean).join(", ")} data-testid="riel-medidor">
               <Comandera abiertos={medidor.abiertos} capacidad={medidor.capacidad} fondo="oscuro" />
               <span aria-hidden="true" className="text-white">
                 {medidor.titulo}

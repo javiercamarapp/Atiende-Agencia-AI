@@ -171,7 +171,6 @@ export function CapturaCostosDialogo({ abierto, onCerrar, api, sucursales, puede
       titulo={t("restaurantes.cfoCostos.titulo")}
       subtitulo={t("restaurantes.cfoCostos.subtitulo")}
       anchoClase="max-w-3xl"
-      anchoRiel="256px"
       contexto={capturado ? <LoCapturado mes={mes} renglones={capturado.renglones} sucursales={sucursales} actual={{ ambito, concepto }} deshabilitado={guardando} onElegir={irA} /> : undefined}
       onGuardar={() => void guardar()}
       guardando={guardando}

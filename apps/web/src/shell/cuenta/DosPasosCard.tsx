@@ -2,6 +2,7 @@
 // quitarla. El servidor manda en todo (secreto cifrado, bloqueo por intentos, códigos de un solo uso). El QR se dibuja aquí: el secreto no sale.
 // Con el factor activo, el servidor lo pide en cada inicio de sesión (`sesionOReto`, apps/api/src/routes/auth.ts). Las sesiones ya abiertas siguen: al
 // activarlo se ofrece cerrarlas con el mecanismo de siempre (/auth/sessions/cerrar-todas).
+import { LogosServicio } from "../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Copy, Download, KeyRound, ShieldCheck } from "lucide-react";
@@ -117,7 +118,7 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
               {t("restaurantes.dosPasos.crearContrasena")}
             </Button>
           ) : (
-            <Button size="xs" className="max-md:h-11" onClick={() => abrir({ tipo: "verificar" })}>
+            <Button onClick={() => abrir({ tipo: "verificar" })}>
               {t("restaurantes.dosPasos.activar")}
             </Button>
           )}
@@ -128,13 +129,16 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
 
   return (
     <Card className="p-[18px]">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="sec-t">{t("restaurantes.dosPasos.titulo")}</h2>
         {estado !== null && estado !== "error" && estado.available && <StatusBadge tone={estado.enabled ? "success" : "neutral"}>{t(estado.enabled ? "restaurantes.dosPasos.activa" : "restaurantes.dosPasos.inactiva")}</StatusBadge>}
       </div>
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <p className="mt-1 text-xs text-muted-foreground">{t("restaurantes.dosPasos.texto")}</p>
+          <div className="mt-2">
+            <LogosServicio nombres={["Google Authenticator", "Microsoft Authenticator", "1Password"]} />
+          </div>
           <div className="mt-2.5 flex flex-col gap-2.5">{cuerpo}</div>
         </div>
         {estado !== null && estado !== "error" && estado.available ? <ImagenPase nombre={estado.enabled ? "seguridad" : "candado-abierto"} tamano={96} className="max-[480px]:hidden" /> : null}

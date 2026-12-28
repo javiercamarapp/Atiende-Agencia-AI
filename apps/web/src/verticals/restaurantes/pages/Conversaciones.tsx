@@ -2,9 +2,10 @@
 // responder), devolucion al agente, notas internas, cobertura de turno (quien esta de guardia) y registro de
 // callbacks. Contrato: lib/conversaciones-client.ts. Tres estados honestos: cargando, `disponible: false` (la
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, CircleAlert, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
-import { Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, Plegado, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, Plegado, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, notify, useConfirm, useT, RanuraAvisosPagina } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
 import { ArcoEspera } from "@atiende/ui/plan/ArcoEspera";
@@ -241,13 +242,14 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
 
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.conversaciones.titulo")} descripcion={t(conVoz ? "restaurantes.conversaciones.intro" : "restaurantes.conversaciones.introWa")} />
+      <PageHeader titulo={t("restaurantes.conversaciones.titulo")} descripcion={t(conVoz ? "restaurantes.conversaciones.intro" : "restaurantes.conversaciones.introWa")} avisos={false} />
 
       <Tabs value={pestana} onValueChange={setPestana}>
         <TabsList>
           <TabsTrigger value="bandeja">{t("restaurantes.conversaciones.tab.bandeja")}</TabsTrigger>
           <TabsTrigger value="callbacks">{t(conVoz ? "restaurantes.conversaciones.tab.callbacks" : "restaurantes.conversaciones.tab.callbacksWa")}</TabsTrigger>
         </TabsList>
+        <RanuraAvisosPagina />
 
         <TabsContent value="bandeja" className="flex flex-col gap-4">
           <p aria-live="polite" className="sr-only">
@@ -381,7 +383,7 @@ function FilaConversacion({ item, activa, nueva, onElegir }: { item: BandejaItem
   return (
     <li>
       <button type="button" onClick={onElegir} aria-current={activa ? "true" : undefined} className={cn("conv-i", activa && "on")}>
-        <ArcoEspera minutos={espera && e ? e.minutosEspera : null} tope={e?.topeMin ?? null} nivel={e?.nivel ?? 0} icono={item.canal === "voz" ? <Phone /> : <MessageSquare />} />
+        <ArcoEspera minutos={espera && e ? e.minutosEspera : null} tope={e?.topeMin ?? null} nivel={e?.nivel ?? 0} icono={item.canal === "voz" ? <Phone /> : <LogoServicio nombre="WhatsApp" />} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="li-t min-w-0 truncate tabular-nums">

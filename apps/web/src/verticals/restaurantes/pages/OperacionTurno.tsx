@@ -138,7 +138,7 @@ function EfectivoPorChofer({ datos }: { readonly datos: OperacionHoy }) {
         <>
           <div className="mb-3 flex items-end justify-between gap-3 border-b border-[var(--oscuro-line)] pb-3" data-testid="efectivo-total">
             <p className="m-0 min-w-0">
-              <b className="kpi-v block text-3xl font-semibold tabular-nums">${formatMoney(total)}</b>
+              <b className="kpi-v cifra-g tabular-nums">${formatMoney(total)}</b>
               <span className="muted block text-sm">{t("restaurantes.operacion.turno.efectivoFalta", { count: choferes.length })}</span>
             </p>
             <Banknote className="size-9 shrink-0 opacity-80" strokeWidth={1.4} aria-hidden="true" />

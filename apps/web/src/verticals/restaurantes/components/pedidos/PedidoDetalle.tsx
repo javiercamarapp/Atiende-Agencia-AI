@@ -205,7 +205,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             <div className="space-y-4 card p-[18px]">
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 ref={encabezado} tabIndex={-1} className="font-display text-2xl font-semibold text-foreground outline-none">{etiquetaVenta(detalle)}</h2>
+                  <h2 ref={encabezado} tabIndex={-1} className="sec-t outline-none">{etiquetaVenta(detalle)}</h2>
                   <StatusBadge tone={statusTone(ORDER_STATUS_TONES, detalle.status)}>
                     {ORDER_STATUS_LABELS[detalle.status]}
                   </StatusBadge>

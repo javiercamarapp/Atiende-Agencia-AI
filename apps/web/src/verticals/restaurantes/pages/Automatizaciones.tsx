@@ -4,7 +4,7 @@
 // Datos: GET/POST .../admin/propuestas (owner/admin/staff; la base filtra: el staff ve solo agotados y avisos de su sucursal).
 import { useCallback, useEffect, useState } from "react";
 import { Clock, Sparkles } from "lucide-react";
-import { DataTable, EstadoCargando, EstadoError, EstadoVacio, FilasEje, FotoPlatillo, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, TarjetaDecision, cn, notify, useConfirm, useT } from "@atiende/ui";
+import { DataTable, EstadoCargando, EstadoError, EstadoVacio, FilasEje, FotoPlatillo, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, TarjetaDecision, cn, notify, useConfirm, useT, RanuraAvisosPagina } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { VistaMensaje } from "@atiende/ui/plan/VistaMensaje";
 import { restaurantesAutomatizaciones } from "@atiende/ui/i18n/restaurantes/automatizaciones";
@@ -164,14 +164,15 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
   }
 
   return (
-    <PageContainer padding="none" className="gap-3">
-      <PageHeader titulo={t("restaurantes.automatizaciones.titulo")} descripcion={t("restaurantes.automatizaciones.descripcion")} />
+    <PageContainer padding="none">
+      <PageHeader titulo={t("restaurantes.automatizaciones.titulo")} descripcion={t("restaurantes.automatizaciones.descripcion")} avisos={false} />
       <Tabs value={vista} onValueChange={(v) => setVista(v === "historial" ? "historial" : "pendientes")}>
         <TabsList>
           <TabsTrigger aria-controls={undefined} value="pendientes">{t("restaurantes.automatizaciones.vista.pendientes")}</TabsTrigger>
           <TabsTrigger aria-controls={undefined} value="historial">{t("restaurantes.automatizaciones.vista.historial")}</TabsTrigger>
         </TabsList>
       </Tabs>
+      <RanuraAvisosPagina />
       {!puedeVer ? null : datos.estado === "cargando" ? (
         <EstadoCargando etiqueta={t("restaurantes.automatizaciones.titulo")} />
       ) : datos.estado === "no_disponible" ? (

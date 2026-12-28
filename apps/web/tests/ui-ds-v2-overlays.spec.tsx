@@ -276,16 +276,15 @@ describe("FormDialog", () => {
     expect(onGuardar).toHaveBeenCalledTimes(1); // no duplica el envio
   });
 
-  it("responsive: hoja inferior que sube en movil, riel de dos columnas en escritorio", () => {
-    rendered = renderComponent(<FormDialog {...base} anchoRiel="260px"><input aria-label="Nombre" /></FormDialog>);
+  it("una sola columna de 520 (640 si lleva tabla) y pie con Cancelar y Guardar", () => {
+    rendered = renderComponent(<FormDialog {...base}><input aria-label="Nombre" /></FormDialog>);
     const d = dialogo()!;
-    expect(d.className).toContain("max-md:bottom-0");
-    expect(d.className).toContain("max-md:data-[state=open]:animate-sheet-up");
-    expect(d.className).toContain("max-md:rounded-t-2xl");
-    const rejilla = d.querySelector<HTMLElement>(".grid")!;
-    expect(rejilla.className).toContain("grid-cols-1");
-    expect(rejilla.className).toContain("md:[grid-template-columns:var(--form-dialog-rail)_1fr]");
-    expect(rejilla.style.getPropertyValue("--form-dialog-rail")).toBe("260px");
+    expect(d.className).toContain("max-w-[520px]");
+    expect(d.className).not.toContain("max-md:bottom-0");
+    expect([...d.querySelectorAll(".capa-f button")].map((b) => b.textContent?.trim())).toEqual(["Cancelar", "Guardar cambios"]);
+    rendered.unmount();
+    rendered = renderComponent(<FormDialog {...base} anchoClase="max-w-3xl"><input aria-label="Nombre" /></FormDialog>);
+    expect(dialogo()!.className).toContain("max-w-[640px]");
   });
 
   it("pasos: lista con paso actual marcado y resumen para movil", () => {

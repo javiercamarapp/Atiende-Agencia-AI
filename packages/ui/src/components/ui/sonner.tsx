@@ -9,11 +9,8 @@ import { registrarModuloEs } from "../../i18n/mensajes/index.ts";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
-// Toast con el material de card de Likida (spec UNI-3c 6.5): radio 16, hairline,
-// bg-card, sombra de elevacion y texto de 13 px; sin blur ni fuente de pantalla.
-// El error usa el par peligro/tinte de Likida (--bad sobre --badbg) en lugar del
-// bloque rojo solido. Este es el unico componente compartido detras de cada
-// llamada a toast() en toda la app: se corrige una vez y aplica en toda la consola.
+// Aviso emergente de Likida: pildora oscura con icono y texto blancos. El tono lo dicen el icono y las palabras, no el fondo. Unico
+// componente detras de cada toast() de la app.
 //
 // Tema: antes `theme="system"` (seguia solo al sistema operativo e ignoraba el
 // ThemeSelector). Ahora sigue la clase `dark` de <html>, la misma que alterna
@@ -60,26 +57,20 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       toastOptions={{
         classNames: {
-          // Tarjeta premium: radio de dialogo, hairline, sombra elevada, 360 px comodos y barra de
-          // autocierre (clase `toast-progreso`, index.css). Familia unica con Dialog/Popover.
+          // Pildora oscura de Likida: radio 12, relleno 10/14, 14 px 600 y sin barra de autocierre.
           toast:
-            "group toast toast-progreso group-[.toaster]:w-[min(22.5rem,calc(100vw-2rem))] group-[.toaster]:items-start group-[.toaster]:gap-3 group-[.toaster]:overflow-hidden group-[.toaster]:rounded-dialog group-[.toaster]:border group-[.toaster]:border-border group-[.toaster]:bg-card group-[.toaster]:p-4 group-[.toaster]:text-ui group-[.toaster]:text-card-foreground group-[.toaster]:shadow-elevated",
+            "group toast group-[.toaster]:w-auto group-[.toaster]:min-w-[220px] group-[.toaster]:max-w-[min(420px,calc(100vw-2rem))] group-[.toaster]:items-center group-[.toaster]:gap-2.5 group-[.toaster]:rounded-[12px] group-[.toaster]:border-0 group-[.toaster]:!bg-[var(--oscuro)] group-[.toaster]:px-3.5 group-[.toaster]:py-2.5 group-[.toaster]:!text-white group-[.toaster]:shadow-elevated",
           title: "group-[.toast]:text-sm group-[.toast]:font-semibold group-[.toast]:leading-snug",
-          description: "group-[.toast]:mt-0.5 group-[.toast]:text-xs group-[.toast]:leading-snug group-[.toast]:text-muted-foreground",
-          icon: "group-[.toast]:mt-0.5 group-[.toast]:size-5 group-[.toast]:shrink-0",
+          description: "group-[.toast]:mt-0.5 group-[.toast]:text-xs group-[.toast]:leading-snug group-[.toast]:!text-white/80",
+          icon: "group-[.toast]:size-5 group-[.toast]:shrink-0",
           actionButton:
-            "group-[.toast]:h-8 group-[.toast]:rounded-full group-[.toast]:bg-primary group-[.toast]:px-3 group-[.toast]:text-xs group-[.toast]:font-semibold group-[.toast]:text-primary-foreground",
-          cancelButton: "group-[.toast]:h-8 group-[.toast]:rounded-full group-[.toast]:bg-canvas group-[.toast]:px-3 group-[.toast]:text-xs group-[.toast]:text-muted-foreground",
+            "group-[.toast]:h-8 group-[.toast]:rounded-full group-[.toast]:!bg-white group-[.toast]:px-3 group-[.toast]:text-xs group-[.toast]:font-semibold group-[.toast]:!text-[var(--accent-h)]",
+          cancelButton: "group-[.toast]:h-8 group-[.toast]:rounded-full group-[.toast]:!bg-white/15 group-[.toast]:px-3 group-[.toast]:text-xs group-[.toast]:!text-white",
           closeButton: "group-[.toast]:border-border group-[.toast]:bg-card group-[.toast]:text-muted-foreground group-[.toast]:hover:bg-canvas",
           // Sonner define su propio color de texto por defecto en [data-title]/
           // [data-description] (sobrevive a heredar el color del contenedor) -- se
           // fuerza aqui con selectores de descendiente.
-          success: "[&_[data-icon]]:text-success",
-          warning: "[&_[data-icon]]:text-warning",
-          info: "[&_[data-icon]]:text-info",
-          loading: "[&_[data-icon]]:text-muted-foreground",
-          error:
-            "group-[.toaster]:border-destructive/30 group-[.toaster]:bg-destructive-tint group-[.toaster]:text-destructive [&_[data-title]]:!text-destructive [&_[data-description]]:!text-destructive [&_[data-description]]:!opacity-85 [&_[data-icon]]:text-destructive",
+          error: "[&_[data-icon]]:text-white",
         },
       }}
       {...props}
@@ -120,9 +111,6 @@ function opcionesSonner(tipo: TipoNotify, o: NotifyOpciones | undefined) {
     id: o?.id,
     description: o?.description,
     duration,
-    // Barra de autocierre (index.css .toast-progreso): dura lo mismo que el toast; con
-    // duracion infinita (accion pendiente) no hay barra (--toast-ms: 0).
-    style: { "--toast-ms": Number.isFinite(duration) ? `${duration}ms` : "0ms" } as React.CSSProperties,
     action: accion ? { label: accion.etiqueta ?? traducir(leerIdioma(), o?.deshacer ? "comun.deshacer" : "comun.ver"), onClick: accion.onClick } : undefined,
   };
 }
@@ -135,7 +123,7 @@ export const notify = {
   },
   /** Toast persistente de "cargando" (sin barra); se reemplaza con el mismo `id`. */
   cargando: (mensaje: string, o?: Pick<NotifyOpciones, "description" | "id">) =>
-    toast.loading(mensaje, { id: o?.id, description: o?.description, style: { "--toast-ms": "0ms" } as React.CSSProperties }),
+    toast.loading(mensaje, { id: o?.id, description: o?.description }),
   info: (mensaje: string, o?: NotifyOpciones) => toast.info(mensaje, opcionesSonner("info", o)),
   /** Toast de progreso: cargando -> exito/error segun resuelva la promesa. */
   promise: <T,>(

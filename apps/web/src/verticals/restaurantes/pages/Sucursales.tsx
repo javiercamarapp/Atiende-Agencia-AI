@@ -247,6 +247,8 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
                     {t("restaurantes.sucursales.editar")}
                   </Button>
                 )}
+                {/* Quien no enciende agentes solo tiene «…»: va en el renglón del nombre. */}
+                {!pendiente && !REGLAS_ROLES.has(role) ? <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} conVoz={capacidades?.voz !== false} /> : null}
               </div>
 
               {b.status === "inactive" && REGLAS_ROLES.has(role) && porActivar.fase === "error" && <EstadoError className="mt-3" compacto mensaje={t("restaurantes.alta.falta.errorCargar")} onReintentar={() => void recargarPorActivar()} />}
@@ -267,7 +269,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
               )}
 
               {/* Los agentes de una sucursal que aún no abre no tienen a quién contestar: sus interruptores salen al activarla. */}
-              {!pendiente && <div className="mt-3">
+              {!pendiente && REGLAS_ROLES.has(role) && <div className="mt-3">
                 <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} conVoz={capacidades?.voz !== false} />
               </div>}
 
@@ -295,8 +297,8 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
                     />
                   </div>
                   </div>
-                  <fieldset className="m-0 flex flex-col gap-3 rounded-card border border-border p-3">
-                    <legend className="px-1 text-xs font-semibold text-foreground">{t("restaurantes.sucursales.ubicacion")}</legend>
+                  <fieldset className="m-0 flex flex-col gap-3 border-t border-border pt-3">
+                    <legend className="float-left mb-1 w-full pt-3 text-xs font-semibold text-foreground">{t("restaurantes.sucursales.ubicacion")}</legend>
                     <p className="m-0 text-xs text-muted-foreground">
                       {t("restaurantes.sucursales.ubicacionAyuda")}
                     </p>
@@ -393,8 +395,13 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
       {conMapa && <MapaSucursales puntos={puntos} />}
       </div>
       <p className="m-0 text-xs text-muted-foreground">
-        {t("restaurantes.sucursales.cerrarAntes")}{" "}
-        <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>.
+        {t("restaurantes.sucursales.cerrarAntes")}
+        {role === "owner" || role === "admin" ? (
+          <>
+            {" "}
+            {t("restaurantes.sucursales.miraPlan")} <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>.
+          </>
+        ) : null}
       </p>
       {creando && (
         <AsistenteSucursal

@@ -4,9 +4,10 @@
 // TODO número sale de un endpoint real: /admin/mapas/{resumen,en-vivo} para el momento y /admin/kpis/* para el periodo. Sin dato =
 // «sin dato»; el delta solo existe con periodo comparable. Lo complementario (zona, voz, bandeja) es "best effort": si falla, su
 // bloque lo dice y el resto no se afecta. El repartidor no tiene Inicio: el marco ya lo manda a /repartidor.
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { type KeyboardEvent as TeclaReact, type PointerEvent as PunteroReact, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, Settings2, Users } from "lucide-react";
+import { Bike, ClipboardList, Clock, HandHelping, Landmark, MapPin, Mic, Package, PackageCheck, Settings2, Timer, Users } from "lucide-react";
 import {
   Barras,
   Button,
@@ -126,8 +127,9 @@ export function RestaurantesDashboardPage(ctx: RestaurantesShellContext) {
   return ctx.sucursalInactiva ? <PrimerosPasos {...ctx} /> : <Inicio {...ctx} />;
 }
 
-function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades, espera: esperaDelMarco }: RestaurantesShellContext) {
+function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades, sucursales, espera: esperaDelMarco }: RestaurantesShellContext) {
   const { t } = useI18n(restaurantesResumen, restaurantesEnVivo);
+  const variasSucursales = (sucursales?.length ?? 0) > 1;
   /** Solo si la cuenta tiene el agente de voz encendido; sin esa señal (servidor anterior), lo que diga `voz`. */
   const vozEncendida = capacidades?.vozActiva ?? capacidades?.voz === true;
   const conTransferencias = capacidades?.transferencias !== false;
@@ -312,15 +314,17 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
       <Rejilla cols="g21">
         <Pila className="max-[1180px]:contents">
           <FilaKpi className={CIFRAS_JUNTAS}>
-            <CifraKpi etiqueta={t("restaurantes.enVivo.cifra.pendientes")} valor={cifra(r?.pedidosPendientes)} sub={notaVivo ?? t("restaurantes.resumen.ahora.porSalir")} to={`${base}/pedidos`} />
+            <CifraKpi icono={ClipboardList} etiqueta={t("restaurantes.enVivo.cifra.pendientes")} valor={cifra(r?.pedidosPendientes)} sub={notaVivo ?? t("restaurantes.resumen.ahora.porSalir")} to={`${base}/pedidos`} />
             <CifraKpi
+              icono={Bike}
               etiqueta={t("restaurantes.enVivo.cifra.enCamino")}
               valor={cifra(r?.pedidosEnCamino)}
               sub={notaVivo ?? (r ? t("restaurantes.resumen.ahora.repartidores", { count: r.repartidoresEnRuta.length, n: formatInt(r.repartidoresEnRuta.length) }) : undefined)}
               to={`${base}/en-vivo?filtro=en_camino`}
             />
-            <CifraKpi etiqueta={t("restaurantes.enVivo.cifra.entregadas")} valor={cifra(r?.entregadosHoy)} sub={notaVivo ?? (r?.ventaEntregadaHoyCentavos !== undefined ? t("restaurantes.resumen.ahora.venta", { monto: textoCentavos(r.ventaEntregadaHoyCentavos) }) : undefined)} to={`${base}/historial`} />
+            <CifraKpi icono={PackageCheck} etiqueta={t("restaurantes.enVivo.cifra.entregadas")} valor={cifra(r?.entregadosHoy)} sub={notaVivo ?? (r?.ventaEntregadaHoyCentavos !== undefined ? t("restaurantes.resumen.ahora.venta", { monto: textoCentavos(r.ventaEntregadaHoyCentavos) }) : undefined)} to={`${base}/historial`} />
             <CifraKpi
+              icono={Timer}
               etiqueta={t("restaurantes.enVivo.cifra.tiempoEntrega")}
               valor={r ? textoMinutos(r.tiempoPromedioEntregaMin) : null}
               sub={notaVivo ?? (r && r.tiempoPromedioEntregaMuestra > 0 ? t("restaurantes.resumen.ahora.muestra", { count: r.tiempoPromedioEntregaMuestra, n: formatInt(r.tiempoPromedioEntregaMuestra) }) : t("restaurantes.resumen.ahora.sinEntregas"))}
@@ -390,6 +394,8 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                       </span>
                     ) : null}
                     {sales.periodLabel}
+                    {/* Las ventas suman todo lo que esta persona puede ver, no solo la sucursal de arriba. */}
+                    {variasSucursales ? ` · ${t("restaurantes.resumen.deTodas")}` : null}
                   </>
                 )}
               </p>
@@ -398,7 +404,9 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                   {avisoVentas.join(" ")}
                 </p>
               )}
-              <RadioSegmentado name="resumen-periodo" label={t("restaurantes.resumen.periodo")} opciones={PERIOD_OPTIONS.map((o) => ({ id: o.id, rotulo: <span title={o.label}>{t(`restaurantes.resumen.periodoCorto.${o.id}`)}</span> }))} value={period} onChange={(p) => { eligio.current = true; setPeriodoVacio(null); setPeriod(p); }} className="mb-3 max-[480px]:[&_label]:px-2" />
+              <div className="mt-2">
+                <RadioSegmentado name="resumen-periodo" label={t("restaurantes.resumen.periodo")} opciones={PERIOD_OPTIONS.map((o) => ({ id: o.id, rotulo: <span title={o.label}>{t(`restaurantes.resumen.periodoCorto.${o.id}`)}</span> }))} value={period} onChange={(p) => { eligio.current = true; setPeriodoVacio(null); setPeriod(p); }} className="mb-3 max-[480px]:[&_label]:px-2" />
+              </div>
               {error !== null ? (
                 <p role="alert" className="sm">
                   {t("restaurantes.resumen.errorKpis")}{" "}
@@ -454,6 +462,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                 <span className="muted sm">
                   {channels.aiAdoptionPct === null ? "" : `${conPct(channels.aiAdoptionPct.toFixed(0))} · `}
                   {t("restaurantes.resumen.agentes.detalle", { monto: formatMoney(channels.voice.revenue + channels.whatsapp.revenue), periodo: channels.periodo.etiqueta })}
+                  {variasSucursales ? ` · ${t("restaurantes.resumen.deTodas")}` : null}
                   {metaPedidos === null ? "" : t("restaurantes.resumen.kpi.tuMeta", { meta: metaPedidos })}
                 </span>
               </p>
@@ -471,7 +480,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             <Lista etiqueta={t("restaurantes.resumen.tusAgentes")}>
               <FilaLista
                 to={`${base}/agente-whatsapp`}
-                icono={MessageCircle}
+                logo={<LogoServicio nombre="WhatsApp" />}
                 titulo={t("restaurantes.resumen.agenteWhatsapp")}
                 sub={ultimaWa ? t("restaurantes.resumen.ultimaConversacion", { cuando: ultimaWa }) : t("restaurantes.resumen.sinConversaciones")}
                 fin={<VentaDeAgente pedidos={channels.whatsapp.orders} venta={channels.whatsapp.revenue} />}
@@ -652,7 +661,7 @@ function ConfigResumenDialogo({
       onOpenChange={(o) => { if (!o) onCerrar(); }}
       titulo={t("restaurantes.resumen.config.titulo")}
       subtitulo={t("restaurantes.resumen.formula")}
-      anchoClase="max-w-3xl"
+      anchoClase="max-w-lg"
       onGuardar={() => void guardar()}
       guardando={guardando}
       guardarDeshabilitado={!vista.disponible}

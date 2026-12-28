@@ -153,7 +153,7 @@ export function narrarResumen(kpis: KpisResumen, hallazgos: readonly Hallazgo[],
   // Solo si la sucursal fue en el MISMO sentido que el total (aporte > 0); si no, «explica X % de la caída» sería falso.
   if (ap && ap.aportePct.valor != null && ap.aportePct.valor > 0 && variacion != null && variacion !== 0 && alcance.propertyIds.length > 1) {
     referencias["mayor_aporte"] = formatoPct(Math.abs(ap.aportePct.valor));
-    add({ texto: `${ap.sucursal} explica ${formatoPct(Math.abs(ap.aportePct.valor))} [mayor_aporte] de ${variacion < 0 ? "la caída" : "el aumento"}.`, refs: ["mayor_aporte"] }, 2);
+    add({ texto: `${ap.sucursal} explica ${formatoPct(Math.abs(ap.aportePct.valor))} [mayor_aporte] ${variacion < 0 ? "de la caída" : "del aumento"}.`, refs: ["mayor_aporte"] }, 2);
   }
 
   // Lo más importante

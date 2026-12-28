@@ -20,7 +20,7 @@ export interface ChartCardProps {
 
 export function ChartCard({ titulo, subtitulo, tamano = "M", soft = false, accion, children, className }: ChartCardProps) {
   return (
-    <Card data-testid="chart-card" className={cn("sube p-[18px]", soft && "soft", className)}>
+    <Card data-testid="chart-card" data-cuerpo="" className={cn("sube p-[18px]", soft && "soft", className)}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1 basis-40">
           <h3 className="sec-t line-clamp-2">{titulo}</h3>

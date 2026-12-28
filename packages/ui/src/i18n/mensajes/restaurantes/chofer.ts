@@ -68,7 +68,7 @@ export const restaurantesChofer = {
   "restaurantes.chofer.tarjeta.deshacer": "Deshacer ({s} s)",
   "restaurantes.chofer.confirmar.titulo": "¿Entregaste el pedido #{numero}?",
   "restaurantes.chofer.confirmar.tituloVacio": "Entregar pedido",
-  "restaurantes.chofer.confirmar.descripcion": "Para {cliente}. Total ${total}.",
+  "restaurantes.chofer.confirmar.descripcion": "Para {cliente} · Total ${total}.",
   "restaurantes.chofer.confirmar.cobro": " Si cobraste en efectivo, deja el monto; si no cobraste, vacíalo.",
   "restaurantes.chofer.confirmar.si": "Sí, entregado",
   "restaurantes.chofer.confirmar.monto": "Monto cobrado",

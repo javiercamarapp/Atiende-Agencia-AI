@@ -1,6 +1,7 @@
 // Lo que comparten las dos pantallas del repartidor (la del panel y la anterior), para que orden y palabras sean los mismos: navegar y llamar en una fila
 // arriba, y cuánto efectivo trae.
-import { Banknote, Navigation, Phone, Route } from "lucide-react";
+import { LogoServicio } from "../../../../components/LogoServicio.tsx";
+import { Banknote, Phone } from "lucide-react";
 import { Button, cn, formatMoney, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 
@@ -8,8 +9,8 @@ import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 const BOTON_ALTO = "h-14 w-full flex-col gap-0.5 px-1 text-xs";
 
 const APPS_PARA_NAVEGAR = [
-  { app: "Google Maps", Icono: Navigation, enlace: "google", aria: "restaurantes.chofer.tarjeta.navegarGoogleAria" },
-  { app: "Waze", Icono: Route, enlace: "waze", aria: "restaurantes.chofer.tarjeta.navegarWazeAria" },
+  { app: "Google Maps", enlace: "google", aria: "restaurantes.chofer.tarjeta.navegarGoogleAria" },
+  { app: "Waze", enlace: "waze", aria: "restaurantes.chofer.tarjeta.navegarWazeAria" },
 ] as const;
 
 export interface NavegarYLlamarProps {
@@ -27,16 +28,16 @@ export function NavegarYLlamar({ numero, navegar, ocupado, llamando, onLlamar }:
   const apps = APPS_PARA_NAVEGAR.flatMap((a) => (navegar?.[a.enlace] ? [{ ...a, href: navegar[a.enlace]! }] : []));
   return (
     <div className={cn("grid gap-2", apps.length === 2 ? "grid-cols-3" : apps.length === 1 ? "grid-cols-2" : "grid-cols-1")}>
-      {apps.map(({ app, Icono, href, aria }) =>
+      {apps.map(({ app, href, aria }) =>
         ocupado ? (
           <Button key={app} type="button" variant="outline" className={BOTON_ALTO} disabled>
-            <Icono />
+            <LogoServicio nombre={app} tam="s" />
             {app}
           </Button>
         ) : (
           <Button key={app} asChild variant="outline" className={BOTON_ALTO}>
             <a href={href} target="_blank" rel="noreferrer" aria-label={t(aria, { numero })}>
-              <Icono />
+              <LogoServicio nombre={app} tam="s" />
               {app}
             </a>
           </Button>

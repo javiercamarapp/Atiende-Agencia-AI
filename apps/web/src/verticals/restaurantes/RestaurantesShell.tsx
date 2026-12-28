@@ -354,6 +354,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       }}
       loggingOut={s.loggingOut}
       header={{ title: session.organizations.find((o) => o.slug === orgSlug)?.nombre ?? orgSlug, resumenTo: `/restaurantes/${orgSlug}` }}
+      etiquetaCuenta={branches.length > 1 ? undefined : session.organizations.find((o) => o.slug === orgSlug)?.nombre}
       branchSelector={branches.length > 1 ? sucursalSelector("restaurantes-sucursal-activa") : undefined}
       mobileSelector={branches.length > 1 ? sucursalSelector("restaurantes-sucursal-activa-movil") : null}
       contentKey={propertyId}

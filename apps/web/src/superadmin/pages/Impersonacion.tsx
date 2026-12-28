@@ -4,6 +4,7 @@
 // apps/api/src/routes/superadmin-impersonacion.ts. Mismo patrón de
 // sesión/manejo de errores/modal que BreakGlass.tsx (el mismo modelo de
 // seguridad que esta pantalla copia).
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { useEffect, useState, type FormEvent } from "react";
 import { LogIn, LogOut } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, Textarea, localeActivo, traductorActivo, useT } from "@atiende/ui";
@@ -188,16 +189,17 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, cuentas = [], i
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">
-        <div className="min-w-0">
-          {!incrustada && <h1 className="text-2xl font-semibold text-foreground">{t("superadmin.entradas.titulo")}</h1>}
-          <p className="text-ui text-muted-foreground">{t("superadmin.entradas.descripcion")}</p>
-        </div>
-        <Button className="shrink-0 gap-1.5" onClick={abrirModal}>
-          <LogIn className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-          {t("superadmin.entradas.entrar")}
-        </Button>
-      </div>
+      <EncabezadoPagina
+        incrustada={incrustada}
+        titulo={t("superadmin.entradas.titulo")}
+        descripcion={t("superadmin.entradas.descripcion")}
+        acciones={
+          <Button onClick={abrirModal}>
+            <LogIn aria-hidden="true" />
+            {t("superadmin.entradas.entrar")}
+          </Button>
+        }
+      />
 
       {!available && (
         <p role="alert" className="text-sm text-muted-foreground">

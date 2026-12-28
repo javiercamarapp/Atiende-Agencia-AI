@@ -343,7 +343,7 @@ describe("Reglas del autopiloto", () => {
     expect(cajas.every((c) => !c.checked)).toBe(true);
     expect(dialogo.textContent).toContain("Plantillas de WhatsApp sin aprobar en Meta: pedido_aprobado");
     expect(dialogo.textContent).toContain("SoftRestaurant aún no está conectado");
-    expect(dialogo.textContent).toContain("Los pedidos grandes, las cancelaciones y las quejas de WhatsApp llegan a «Por aprobar»");
+    expect(dialogo.textContent).toContain("Las cancelaciones y las quejas de WhatsApp llegan a «Por aprobar»");
   });
 
   it("valida rangos antes de llamar y guarda con PUT .../autopiloto/config", async () => {

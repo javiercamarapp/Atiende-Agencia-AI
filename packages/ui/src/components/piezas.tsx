@@ -46,7 +46,9 @@ export function FilaKpi({ children, columnas = 4, className }: { readonly childr
 }
 
 /** Una cifra con su etiqueta y una línea de apoyo. `valor` nulo = «sin dato», nunca un 0. */
-export function CifraKpi({ etiqueta, valor, sub, tono, to, delta }: {
+export function CifraKpi({ etiqueta, valor, sub, tono, to, delta, icono: Icono }: {
+  /** Placa de 28 arriba a la derecha. En una fila la llevan todas las cifras o ninguna. */
+  readonly icono?: IconType;
   readonly etiqueta: React.ReactNode;
   /** Texto ya formateado; `null` = sin dato. */
   readonly valor: string | null;
@@ -59,7 +61,16 @@ export function CifraKpi({ etiqueta, valor, sub, tono, to, delta }: {
   const cifra = valor === null ? <span className="sd">{t("datos.sinDatoCorto")}</span> : <CifraTexto texto={valor} />;
   return (
     <div className={cn("kpi", tono === "acc" && "acc", tono === "dark" && "dark")}>
-      <span className="kpi-l">{etiqueta}</span>
+      {Icono ? (
+        <span className="kpi-c">
+          <span className="kpi-l">{etiqueta}</span>
+          <span className="placa placa-s" aria-hidden="true">
+            <Icono />
+          </span>
+        </span>
+      ) : (
+        <span className="kpi-l">{etiqueta}</span>
+      )}
       <b className="kpi-v">{to ? <Link to={to}>{cifra}</Link> : cifra}</b>
       {sub || delta ? (
         <span className="kpi-s">
@@ -100,7 +111,9 @@ export function Lista({ children, etiqueta }: { readonly children: React.ReactNo
 }
 
 /** Renglón de lista: ícono en cuadro, título, línea secundaria y lo que va al final. Con `to` es enlace. */
-export function FilaLista({ to, icono: Icono, titulo, sub, fin, onClick }: {
+export function FilaLista({ to, icono: Icono, logo, titulo, sub, fin, onClick }: {
+  /** Logo oficial del servicio en su placa; ocupa el lugar del ícono. */
+  readonly logo?: React.ReactNode;
   readonly to?: string;
   readonly icono?: IconType;
   readonly titulo: React.ReactNode;
@@ -110,7 +123,8 @@ export function FilaLista({ to, icono: Icono, titulo, sub, fin, onClick }: {
 }) {
   const cuerpo = (
     <>
-      {Icono ? (
+      {logo ?? null}
+      {!logo && Icono ? (
         <span className="ico" aria-hidden="true">
           <Icono />
         </span>

@@ -1,6 +1,7 @@
 // CFO-07 · barra de filtros del CFO en un renglón: rango (atajos y calendario, máx. 400 días), selector múltiple de sucursales con «Todas»
 // (para el admin acotado dice «Tus N sucursales») y «Filtros», que guarda «Comparar contra», Total / Por sucursal y Exportar.
 // Todo es un control real: el estado vive en la URL (la dueña de ese estado es `CfoLayout`), nada es maqueta.
+import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useState } from "react";
 import { Download, SlidersHorizontal, Store } from "lucide-react";
 import { COMPARAR_CFO } from "@atiende/domain-restaurantes/cfo";
@@ -53,9 +54,10 @@ function SelectorSucursales({ filtros, alcance, onCambiar }: Pick<FiltrosCfoProp
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className="h-11 min-w-0 flex-1 justify-start gap-1.5 px-3 sm:h-9 sm:max-w-56 sm:flex-none" aria-label={t("restaurantes.cfo.filtros.sucursalesAria", { etiqueta: etiquetaSucursales(alcance, elegidas) })} data-testid="filtro-sucursales">
+        <Button type="button" variant="outline" className="h-11 min-w-0 flex-1 justify-start gap-1.5 px-3 min-[861px]:h-9 sm:max-w-56 sm:flex-none" aria-label={t("restaurantes.cfo.filtros.sucursalesAria", { etiqueta: etiquetaSucursales(alcance, elegidas) })} data-testid="filtro-sucursales">
           <Store className="size-3.5" aria-hidden="true" />
-          <span className="truncate">{etiquetaSucursales(alcance, elegidas)}</span>
+          <span className="truncate max-sm:hidden">{etiquetaSucursales(alcance, elegidas)}</span>
+          <span className="truncate sm:hidden">{elegidas === null && alcance.organizacionCompleta ? t("restaurantes.cfo.filtros.todasCorto") : etiquetaSucursales(alcance, elegidas)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72" aria-label={t("restaurantes.cfo.filtros.elegirSucursales")}>
@@ -94,7 +96,7 @@ function SelectorRango({ filtros, hoy, onCambiar, onError }: Pick<FiltrosCfoProp
         onError(error);
         if (error === null) onCambiar({ desde: r.desde, hasta: r.hasta });
       }}
-      className="h-11 w-auto min-w-0 shrink-0 px-3 max-sm:max-w-[60%] sm:h-9"
+      className="h-11 w-auto min-w-0 shrink-0 px-3 max-sm:max-w-[60%] min-[861px]:h-9"
       data-testid="filtro-rango"
     />
   );
@@ -133,11 +135,11 @@ function FiltrosSecundarios({ en, filtros, onCambiar, exportar, porSucursal }: O
       </div>}
       {exportar.visible && (
         <div className="flex w-full items-center gap-2 border-t border-border pt-3" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
-          <Button type="button" variant="outline" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="h-11 flex-1 gap-1.5 sm:h-9" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
-            <Download className="size-3.5" aria-hidden="true" />
+          <Button type="button" variant="outline" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="h-11 flex-1 gap-1.5 min-[861px]:h-9" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
+            <LogoServicio nombre="Excel" tam="s" />
             {t("restaurantes.cfo.filtros.excel")}
           </Button>
-          {exportar.pdf && <Button type="button" variant="outline" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="h-11 flex-1 gap-1.5 sm:h-9" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
+          {exportar.pdf && <Button type="button" variant="outline" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="h-11 flex-1 gap-1.5 min-[861px]:h-9" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
             <Download className="size-3.5" aria-hidden="true" />
             {t("restaurantes.cfo.filtros.pdf")}
           </Button>}
@@ -167,7 +169,7 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar, po
       <SelectorSucursales filtros={filtros} alcance={alcance} onCambiar={onCambiar} />
       <Popover>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" className="hidden shrink-0 gap-1.5 px-3 sm:inline-flex sm:h-9" aria-label={nombre} data-testid="filtros-mas-escritorio">
+          <Button type="button" variant="outline" className="hidden shrink-0 gap-1.5 px-3 sm:inline-flex min-[861px]:h-9" aria-label={nombre} data-testid="filtros-mas-escritorio">
             {contenido}
           </Button>
         </PopoverTrigger>

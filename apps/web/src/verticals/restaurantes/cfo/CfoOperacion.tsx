@@ -27,7 +27,7 @@ function Entregas({ d, abrir }: { readonly d: OperacionVista; readonly abrir: Cf
   return (
     <ChartCard titulo={t("restaurantes.cfoOperacion.entregas")} subtitulo={t("restaurantes.cfoOperacion.tramoSub")} tamano="M" accion={<BotonPedidos etiqueta={t("restaurantes.cfoOperacion.verTardias")} onClick={() => abrir({ entrega_tarde: true })} />}>
       {peor && (peor.tardePct.valor ?? 0) > 0 && (
-        <p className="mb-3 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="entregas-titular">
+        <p className="mb-3 text-[15px] font-semibold leading-snug tracking-[-.3px] text-foreground" data-testid="entregas-titular">
           {t("restaurantes.cfoOperacion.peorSucursal", { nombre: nombre(peor), pct: textoCifra(peor.tardePct, "pct") })}
         </p>
       )}
@@ -109,7 +109,7 @@ function CanalAgente({ titulo, tasa, total, partes, respaldo, nota, animar }: { 
   return (
     <div>
       <p className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
-        <span className="text-xl font-semibold leading-snug tracking-[-.4px] text-foreground">{titulo}</span>
+        <span className="text-[15px] font-semibold leading-snug tracking-[-.3px] text-foreground">{titulo}</span>
         <b className="text-ui font-semibold tabular-nums text-foreground">{tasa}</b>
       </p>
       {partesCuadran(total, partes) ? <BarraPartes total={total} partes={partes} texto={`${titulo}. ${partes.map((p) => `${p.etiqueta}: ${entero(p.valor)}`).join("; ")}`} animar={animar} /> : total > 0 && respaldo ? <p className="text-ui text-muted-foreground">{respaldo}</p> : null}

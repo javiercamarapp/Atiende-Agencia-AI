@@ -251,7 +251,7 @@ describe("accesibilidad de los pop-ups", () => {
     expect(document.activeElement).toBe(disparador);
   });
 
-  it("FormDialog: cierre circular de 44 px en movil (28 px en escritorio) con nombre 'Cerrar', franja de marca de 4 px y titulo de 16 px", () => {
+  it("FormDialog: una columna, cierre circular con nombre 'Cerrar' y cabecera de la familia de ventanas", () => {
     montar(
       <FormDialog open onOpenChange={() => {}} titulo="Nueva reserva" subtitulo="Captura los datos">
         <input aria-label="Nombre" />
@@ -259,10 +259,9 @@ describe("accesibilidad de los pop-ups", () => {
     );
     const d = abierto();
     const cerrar = d.querySelector<HTMLElement>('button[aria-label="Cerrar"]')!;
-    tiene(cerrar, "size-11", "md:size-7", "rounded-full");
-    // franja de marca del ModalFormularioLateral del repo suelto (h-1, primary -> franja)
-    tiene(d.querySelector(".bg-gradient-to-r"), "h-1", "from-primary", "to-franja");
-    tiene(document.getElementById(d.getAttribute("aria-labelledby")!), "text-base", "font-semibold");
+    tiene(cerrar, "icon-btn");
+    expect(document.getElementById(d.getAttribute("aria-labelledby")!)!.closest(".capa-h")).not.toBeNull();
+    expect(d.querySelector(".bg-gradient-to-r")).toBeNull();
   });
 
   it("los estados se anuncian: vacio como status, error como alert y carga como status ocupado con nombre", () => {

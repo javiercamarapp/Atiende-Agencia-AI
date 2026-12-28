@@ -294,7 +294,7 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   const sinConexion = carga.fase === "listo" && sondeo.fallosSeguidos > 0;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
           {t("restaurantes.chofer.enCamino", { count: activas })} · {etiquetaActualizado(ultimaOk, ahora)}

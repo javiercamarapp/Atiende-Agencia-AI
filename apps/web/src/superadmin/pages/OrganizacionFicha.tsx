@@ -4,7 +4,7 @@
 // inexistente da un 404 honesto (estado vacio con enlace de regreso), no una pantalla en blanco. Un solo <h1> (PageHeader).
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { DoorOpen, KeyRound } from "lucide-react";
+import { DoorOpen, KeyRound, ShoppingBag, MessageSquare, Coins, Percent, type LucideIcon } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Rejilla, StatusBadge, etiquetasTraducidas, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
 import { comun } from "@atiende/ui/i18n/comun";
@@ -86,7 +86,16 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
     return (
       <PageContainer padding="none">
         <PageHeader titulo={t("superadmin.ficha.noEncontrada")} atras={{ to: "/superadmin/organizaciones", etiqueta: t("superadmin.paginas.cuentas.titulo") }} />
-        <EstadoVacio titulo={t("superadmin.ficha.noEncontradaTitulo")} mensaje={t("superadmin.ficha.noEncontradaMensaje")} />
+        <EstadoVacio
+          imagen="archivo"
+          titulo={t("superadmin.ficha.noEncontradaTitulo")}
+          mensaje={t("superadmin.ficha.noEncontradaMensaje")}
+          accion={
+            <Button asChild>
+              <Link to="/superadmin/organizaciones">{t("superadmin.paginas.cuentas.titulo")}</Link>
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }
@@ -105,7 +114,9 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
     <PageHeader
       titulo={
         <span className="flex flex-wrap items-center gap-3">
+          <span className="contents max-sm:hidden">
           <LogosCuenta nombre={org.nombre} cara={f.disponible ? f.sucursales : undefined} tamano={44} />
+          </span>
           <span className="min-w-0">{org.nombre}</span>
         </span>
       }
@@ -147,7 +158,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
   }
 
   const margenCampo = margen.estado === "listo" ? margen.campo : undefined;
-  const cifra = (etiqueta: string, dato: { value: string; sinDato?: string }, nota?: string) => <CifraConsola etiqueta={etiqueta} valor={dato.sinDato ? null : dato.value} sinDato={dato.sinDato} nota={nota} />;
+  const cifra = (icono: LucideIcon, etiqueta: string, dato: { value: string; sinDato?: string }, nota?: string) => <CifraConsola icono={icono} etiqueta={etiqueta} valor={dato.sinDato ? null : dato.value} sinDato={dato.sinDato} nota={nota} />;
   const enLinea = (id: string, etiqueta: string, dato: { value: string; sinDato?: string }, nota?: string) => ({ id, etiqueta, valor: dato.sinDato ? null : dato.value, razon: dato.sinDato, nota });
   // Con algo fallido, los errores abren la ficha; sin nada, van al final.
   const hayErrores = (f.errores.outboxMuerto.valor ?? 0) > 0 || (f.errores.denegaciones30d.valor ?? 0) > 0;
@@ -161,7 +172,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
         {f.membresias.porRol.length === 0 ? (
           <p className="text-ui text-muted-foreground">{t("superadmin.ficha.sinPersonasOrg")}</p>
         ) : (
-          <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.staffPorRol")}>
+          <ul className="divide-y divide-border" aria-label={t("superadmin.ficha.staffPorRol")}>
             {f.membresias.porRol.map((r) => (
               <li key={r.rol} className="flex items-center justify-between py-1.5 text-ui">
                 <span className="text-foreground">{nombreAcceso(r.rol)}</span>
@@ -177,7 +188,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
           ) : f.membresias.ultimosAccesos.valor.length === 0 ? (
             <p className="text-ui text-muted-foreground">{t("superadmin.ficha.sinPersonas")}</p>
           ) : (
-            <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.ultimosAccesos")}>
+            <ul className="divide-y divide-border" aria-label={t("superadmin.ficha.ultimosAccesos")}>
               {f.membresias.ultimosAccesos.valor.map((a, i) => (
                 <li key={`${a.rol}-${i}`} className="flex items-center justify-between py-1.5 text-ui">
                   <span className="text-foreground">{nombreAcceso(a.rol)}</span>
@@ -205,7 +216,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
         <CardTitle>{t("superadmin.ficha.ultimosErrores")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <dl className="divide-y divide-dashed divide-line2 text-ui">
+        <dl className="divide-y divide-border text-ui">
           {(
             [
               ["superadmin.ficha.outbox", f.errores.outboxMuerto],
@@ -225,7 +236,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
           })}
         </dl>
         {f.errores.denegaciones30d.ultimas.length > 0 && (
-          <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.ultimasDenegaciones")}>
+          <ul className="divide-y divide-border" aria-label={t("superadmin.ficha.ultimasDenegaciones")}>
             {f.errores.denegaciones30d.ultimas.map((d, i) => (
               <li key={`${d.ruta}-${d.cuando}-${i}`} className="flex items-center justify-between gap-3 py-1.5 text-ui">
                 <span className="min-w-0 truncate text-xs text-foreground">{d.ruta}</span>
@@ -275,10 +286,11 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
           {t("superadmin.ficha.uso")}
         </h2>
         <div className="kpis">
-          {cifra(t("superadmin.ficha.operaciones"), datoCard(f.uso.operaciones30d, entero))}
-          {cifra(t("superadmin.ficha.conversaciones"), datoCard(f.uso.conversaciones30d, entero))}
-          {cifra(t("superadmin.ficha.costoIa"), datoCard(f.costo.llm30dUsd, usd))}
+          {cifra(ShoppingBag, t("superadmin.ficha.operaciones"), datoCard(f.uso.operaciones30d, entero))}
+          {cifra(MessageSquare, t("superadmin.ficha.conversaciones"), datoCard(f.uso.conversaciones30d, entero))}
+          {cifra(Coins, t("superadmin.ficha.costoIa"), datoCard(f.costo.llm30dUsd, usd))}
           {cifra(
+            Percent,
             t("superadmin.ficha.margen", { mes: mesLegible(f.mes) }),
             datoCard(margenCampo, (m) => `${mxn(m.mxn)} (${Math.round(m.pct)} %)`, true),
             margenCampo?.valor ? t("superadmin.ficha.ingresoEsperado", { monto: mxn(margenCampo.valor.ingresoMxn) }) : undefined,

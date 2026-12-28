@@ -68,9 +68,10 @@ export function useLecturaViva<T>(leer: (senal: AbortSignal) => Promise<Lectura<
           setEstado((prev) => (prev.fase === "ok" ? { ...prev, fallo: true } : { fase: "error", mensaje: err instanceof Error ? err.message : String(err) }));
         })
         .finally(() => {
-          window.clearTimeout(tope);
+          // La respuesta puede llegar con la pantalla ya cerrada: ahí solo se suelta el tope, sin programar otra lectura.
+          clearTimeout(tope);
           enCurso = null;
-          programar();
+          if (vivo) programar();
         });
     }
     consultar();
