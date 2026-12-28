@@ -131,6 +131,8 @@ export const cuentaEn: Traduccion<typeof cuenta> = {
   "cuenta.sinOrg.nota": "You're signed in, but no one has given you access to a business. Ask whoever manages your restaurant to invite you, then sign in again.",
   "cuenta.sinOrg.notaCorreo": "You're signed in as {correo}, but no one has given you access to a business. Ask whoever manages your restaurant to invite you, then sign in again.",
   "cuenta.sinOrg.otra": "Sign in with another account",
+  "cuenta.plan.sinAcceso": "You don't have access to Plan and usage",
+  "cuenta.plan.soloAdministracion": "Only the account's owner or administrators can see the plan and billing.",
   "cuenta.plan.titulo": "Plan and usage",
   "cuenta.plan.descripcion": "Your messages this month, your plan and your billing.",
   "cuenta.plan.cargando": "Loading plan…",

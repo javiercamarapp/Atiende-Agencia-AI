@@ -104,12 +104,13 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
   // Si el shell ya lo trae como item de navegacion no se duplica.
   const seguridadHref = seguridadHrefDe(notificacionesHref);
   const enNavegacion = (ruta: string | undefined) => shell.sections.some((sec) => sec.items.some((item) => item.to === ruta));
+  const administra = shell.user?.rol === "owner" || shell.user?.rol === "admin";
   const pie: SidebarPiePildora[] = [
     ...(shell.sidebarPie ?? []),
     // La campana del encabezado se quito: las notificaciones (y su punto de "sin leer") viven aqui, en escritorio y en "Mas" > "Cuenta".
     { label: t("nav.notificaciones"), to: notificacionesHref, icon: Bell, indicador: notif.hayNoLeidas, contador: notif.unreadCount },
     // El plan y la facturación los lleva el dueño (o quien administra).
-    ...(shell.user?.rol === "owner" || shell.user?.rol === "admin" ? [{ label: t("nav.planYUso"), to: planHrefDe(notificacionesHref), icon: CreditCard }] : []),
+    ...(administra ? [{ label: t("nav.planYUso"), to: planHrefDe(notificacionesHref), icon: CreditCard }] : []),
     ...(enNavegacion(seguridadHref) ? [] : [{ label: t("nav.seguridadCuenta"), to: seguridadHref, icon: ShieldCheck }]),
     ...(chat && chatDisponible && !enNavegacion(copilotoHref) ? [copilotoHref ? { label: t("nav.preguntaleATusDatos"), to: copilotoHref, icon: MessageCircle } : { label: t("nav.preguntaleATusDatos"), onClick: () => setChatAbierto(true), icon: MessageCircle }] : []),
   ];
@@ -124,7 +125,7 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
         preguntarHref={chat && chatDisponible && copilotoHref ? copilotoHref : undefined}
       >
         {/* PL-16: aviso de fin de prueba / tope de mensajes del plan. */}
-        <BannerPlan apiBaseUrl={apiBaseUrl} token={token} planHref={planHrefDe(notificacionesHref)} />
+        <BannerPlan apiBaseUrl={apiBaseUrl} token={token} planHref={planHrefDe(notificacionesHref)} conEnlace={administra} />
         {children}
       </VerticalShell>
       {chatAbierto && chat && (

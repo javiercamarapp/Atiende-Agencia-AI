@@ -395,8 +395,13 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
       {conMapa && <MapaSucursales puntos={puntos} />}
       </div>
       <p className="m-0 text-xs text-muted-foreground">
-        {t("restaurantes.sucursales.cerrarAntes")}{" "}
-        <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>.
+        {t("restaurantes.sucursales.cerrarAntes")}
+        {role === "owner" || role === "admin" ? (
+          <>
+            {" "}
+            {t("restaurantes.sucursales.miraPlan")} <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>.
+          </>
+        ) : null}
       </p>
       {creando && (
         <AsistenteSucursal

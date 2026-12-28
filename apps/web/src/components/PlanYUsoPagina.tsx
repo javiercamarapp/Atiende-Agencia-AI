@@ -7,6 +7,7 @@ import { CalendarClock, CreditCard, ExternalLink } from "lucide-react";
 import { AvisoFila, Button, Card, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tarjeta, localeActivo, useT, useTituloBarra } from "@atiende/ui";
 import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
+import { SinPermiso } from "../verticals/restaurantes/components/SinPermiso.tsx";
 import { PlanUsoError, abrirPortalFacturacion, leerPlanUso, numeroVisible } from "../lib/plan-uso-client.ts";
 import type { PlanUso } from "../lib/plan-uso-client.ts";
 
@@ -41,6 +42,18 @@ const esTecnico = (texto: string): boolean => /[A-Z]{2,}_[A-Z_]{2,}/.test(texto)
 export interface PlanYUsoPaginaProps {
   readonly apiBaseUrl: string;
   readonly token: string;
+}
+
+/** El plan y la facturación los ve quien es dueño o administra; a los demás la pantalla se los dice, aun entrando por la dirección. */
+export function PlanYUsoRestaurantes({ role, ...props }: PlanYUsoPaginaProps & { readonly role: string }) {
+  const t = useT(cuenta);
+  if (role === "owner" || role === "admin") return <PlanYUsoPagina {...props} />;
+  return (
+    <PageContainer>
+      <PageHeader titulo={t("cuenta.plan.titulo")} />
+      <SinPermiso titulo={t("cuenta.plan.sinAcceso")} mensaje={t("cuenta.plan.soloAdministracion")} />
+    </PageContainer>
+  );
 }
 
 export function PlanYUsoPagina({ apiBaseUrl, token }: PlanYUsoPaginaProps) {

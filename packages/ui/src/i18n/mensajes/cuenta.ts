@@ -131,6 +131,8 @@ export const cuenta = {
   "cuenta.sinOrg.nota": "Iniciaste sesión, pero nadie te ha dado acceso a un negocio. Pídele a quien administra tu restaurante que te invite y vuelve a entrar.",
   "cuenta.sinOrg.notaCorreo": "Iniciaste sesión como {correo}, pero nadie te ha dado acceso a un negocio. Pídele a quien administra tu restaurante que te invite y vuelve a entrar.",
   "cuenta.sinOrg.otra": "Entrar con otra cuenta",
+  "cuenta.plan.sinAcceso": "No tienes acceso a Plan y uso",
+  "cuenta.plan.soloAdministracion": "El plan y la facturación los ve quien es dueño o administra la cuenta.",
   "cuenta.plan.titulo": "Plan y uso",
   "cuenta.plan.descripcion": "Tus mensajes del mes, tu plan y tu facturación.",
   "cuenta.plan.cargando": "Cargando plan…",

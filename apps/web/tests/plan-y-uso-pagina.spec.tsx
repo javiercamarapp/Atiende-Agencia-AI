@@ -5,7 +5,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { BannerPlan } from "../src/components/BannerPlan.tsx";
-import { diaDelPeriodo, PlanYUsoPagina } from "../src/components/PlanYUsoPagina.tsx";
+import { diaDelPeriodo, PlanYUsoPagina, PlanYUsoRestaurantes } from "../src/components/PlanYUsoPagina.tsx";
 import { planHrefDe } from "../src/components/VerticalShellConectado.tsx";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -209,6 +209,35 @@ describe("BannerPlan", () => {
   it("dentro de la propia pagina Plan y uso el banner sobra", async () => {
     await montarBanner("/restaurantes/resto-a/plan");
     expect(rendered!.container.querySelector('[data-testid="banner-plan"]')).toBeNull();
+  });
+});
+
+describe("Plan y uso por rol", () => {
+  const abrir = async (role: string) => {
+    rendered = renderComponent(
+      <MemoryRouter>
+        <PlanYUsoRestaurantes role={role} apiBaseUrl="https://api.test" token="tok" />
+      </MemoryRouter>,
+    );
+    await esperar();
+    return rendered.container.textContent ?? "";
+  };
+  it.each(["owner", "admin"])("%s ve el plan", async (role) => {
+    expect(await abrir(role)).toContain("Plan Estandar");
+  });
+  it.each(["staff", "encargado"])("%s no lo ve ni lo pide al servidor", async (role) => {
+    expect(await abrir(role)).toContain("No tienes acceso a Plan y uso");
+    expect(llamadas).toEqual([]);
+  });
+  it("el aviso del plan sale sin botón para quien no administra", async () => {
+    rendered = renderComponent(
+      <MemoryRouter>
+        <BannerPlan apiBaseUrl="https://api.test" token="tok-staff" planHref="/restaurantes/resto-a/plan" conEnlace={false} />
+      </MemoryRouter>,
+    );
+    await esperar();
+    expect(rendered.container.querySelector('[data-testid="banner-plan"]')).not.toBeNull();
+    expect(rendered.container.querySelector("a")).toBeNull();
   });
 });
 
