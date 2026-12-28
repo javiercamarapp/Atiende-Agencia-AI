@@ -4,7 +4,7 @@
 // sucursal de la celda en la ruta. El staff la ve en solo lectura.
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Search } from "lucide-react";
-import { Button, CargandoLogo, DataTable, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EstadoError, EstadoVacio, FormField, FotoPlatillo, Input, PageContainer, PageHeader, StatusBadge, cn, notify, sinAcentos, useT, type DataTableColumna } from "@atiende/ui";
+import { Callout, Button, CargandoLogo, DataTable, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EstadoError, EstadoVacio, FormField, FotoPlatillo, Input, PageContainer, PageHeader, StatusBadge, cn, notify, sinAcentos, useT, type DataTableColumna } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
@@ -169,7 +169,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
       {estado.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.reportesOps.disp.titulo")} /> : null}
       {estado.fase === "error" ? <EstadoError titulo={t("restaurantes.reportesOps.disp.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} /> : null}
       {estado.fase === "ok" && !estado.datos.disponible ? <EstadoVacio imagen="carta" titulo={t("restaurantes.reportesOps.noDisponible")} mensaje={estado.datos.motivo} /> : null}
-      {matriz && !matriz.puedeEditar ? <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.reportesOps.disp.soloLectura")}</p> : null}
+      {matriz && !matriz.puedeEditar ? <Callout tone="neutral">{t("restaurantes.reportesOps.disp.soloLectura")}</Callout> : null}
       {matriz && filas.length === 0 ? <EstadoVacio imagen="carta" titulo={t("restaurantes.productos.sinProductos")} mensaje={t("restaurantes.reportesOps.disp.vacio")} /> : null}
       {matriz && filas.length > 0 && cuenta ? (
         <div className="flex flex-wrap items-center justify-between gap-3">

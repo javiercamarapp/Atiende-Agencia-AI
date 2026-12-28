@@ -117,7 +117,7 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
               {t("restaurantes.dosPasos.crearContrasena")}
             </Button>
           ) : (
-            <Button size="xs" className="max-md:h-11" onClick={() => abrir({ tipo: "verificar" })}>
+            <Button onClick={() => abrir({ tipo: "verificar" })}>
               {t("restaurantes.dosPasos.activar")}
             </Button>
           )}
@@ -128,7 +128,7 @@ export function DosPasosCard({ apiBaseUrl, token, vertical, estado: cuentaEstado
 
   return (
     <Card className="p-[18px]">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="sec-t">{t("restaurantes.dosPasos.titulo")}</h2>
         {estado !== null && estado !== "error" && estado.available && <StatusBadge tone={estado.enabled ? "success" : "neutral"}>{t(estado.enabled ? "restaurantes.dosPasos.activa" : "restaurantes.dosPasos.inactiva")}</StatusBadge>}
       </div>

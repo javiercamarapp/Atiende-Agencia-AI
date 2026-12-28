@@ -449,9 +449,11 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
       )}
 
       {canManage && invites && invites.length > 0 && (
-        <section className="flex flex-col gap-2" aria-labelledby="staff-pendientes">
-          <h2 id="staff-pendientes" className="sec-t">{t("restaurantes.staff.pendientes")}</h2>
-          <div className="card filas">
+        <section className="card" aria-labelledby="staff-pendientes">
+          <div className="card-h pb-2.5">
+            <h2 id="staff-pendientes" className="sec-t">{t("restaurantes.staff.pendientes")}</h2>
+          </div>
+          <div className="filas border-t border-border">
             {invites.map((inv) => (
               <div key={inv.id} className="fila">
                 <div>
@@ -478,24 +480,28 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
         </section>
       )}
 
-      <section className="flex flex-col gap-2" aria-labelledby="staff-directorio">
-        <h2 id="staff-directorio" className="sec-t">{t(canManage ? "restaurantes.staff.activo" : "restaurantes.staff.repartidoresActivos")}</h2>
-        {canManage && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.staff.activoAyuda")}</p>}
+      <section className="card overflow-hidden" aria-labelledby="staff-directorio">
+        <div className="card-h pb-3">
+          <div className="mr-auto min-w-0">
+            <h2 id="staff-directorio" className="sec-t">{t(canManage ? "restaurantes.staff.activo" : "restaurantes.staff.repartidoresActivos")}</h2>
+            {canManage && <p className="m-0 mt-0.5 text-xs text-muted-foreground">{t("restaurantes.staff.activoAyuda")}</p>}
+          </div>
+          {conBuscador ? (
+            <label className="relative block w-64 max-sm:w-full">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" aria-label={t("restaurantes.staff.buscar")} placeholder={t("restaurantes.staff.buscar")} value={busca} onChange={(e) => setBusca(e.target.value)} className="pl-9" />
+            </label>
+          ) : null}
+        </div>
         {!personas && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoStaff")} />}
         {personas && personas.length === 0 && <EstadoVacio imagen="equipo" titulo={t("restaurantes.staff.titulo")} mensaje={t(canManage ? "restaurantes.staff.sinStaff" : "restaurantes.staff.sinRepartidores")} />}
-        {conBuscador ? (
-          <label className="relative block max-w-sm">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" aria-label={t("restaurantes.staff.buscar")} placeholder={t("restaurantes.staff.buscar")} value={busca} onChange={(e) => setBusca(e.target.value)} className="pl-9" />
-          </label>
-        ) : null}
         {personas && personas.length > 0 && visibles.length === 0 ? (
-          <p role="status" className="m-0 text-sm text-muted-foreground">
+          <p role="status" className="m-0 px-[18px] pb-4 text-sm text-muted-foreground">
             {t("restaurantes.staff.nadieCoincide")}
           </p>
         ) : null}
         {visibles.length > 0 && (
-          <div className="card overflow-hidden">
+          <div className="border-t border-border">
             {GRUPOS.map((g) => {
               const suyas = visibles.filter((p) => p.rol === g);
               return suyas.length === 0 ? null : (

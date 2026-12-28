@@ -260,6 +260,12 @@
 .sk-pagina :where(.tbl-w):not(.card .tbl-w,.capa .tbl-w){background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-c);box-shadow:var(--shadow-s)} .card>.tbl-w,.card>div>.tbl-w{border-radius:0}
 /* Si la tabla cierra la tarjeta, sus esquinas siguen las de la tarjeta: la columna fija tiene fondo propio y taparía el borde. */
 .card>.tbl-w:last-child,.card>:last-child>.tbl-w:last-child,.card>:last-child>:last-child>.tbl-w:last-child{border-bottom-left-radius:calc(var(--radius-c) - 1px);border-bottom-right-radius:calc(var(--radius-c) - 1px)}
+.tbl td:first-child,.tbl th:first-child{padding-left:18px} .tbl td:last-child,.tbl th:last-child{padding-right:18px}
+@media (min-width:641px) and (max-width:1180px){.tbl td{padding-top:7px;padding-bottom:7px}}
+/* En el teléfono los botones del encabezado van en su renglón, a la izquierda y con el principal primero. */
+@media (max-width:700px){.ph-a{margin-left:0;width:100%} .ph-a>.btn-p{order:-1}}
+/* Desplegables nativos: una sola flecha, la misma en todos los navegadores. */
+.sk-app details>summary{list-style:none} .sk-app details>summary::-webkit-details-marker{display:none} .sk-app details>summary::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);transition:transform var(--t) var(--ease)} .sk-app details[open]>summary::after{transform:translateY(2px) rotate(225deg)} @media (prefers-reduced-motion:reduce){.sk-app details>summary::after{transition:none}}
 .badge.sin-punto.b-gris::before,.badge.sin-punto.b-acc::before{display:none}
 .filas>*+*{border-top:1px solid var(--line)} .fila{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 18px}
 .nota{border-radius:14px;background:var(--bg);padding:9px 14px;font-size:12.5px;color:var(--muted-c)}
@@ -283,7 +289,7 @@
 .placa :is(.ic,.lucide){width:17px;height:17px;stroke-width:1.8;color:inherit} .placa-s{width:28px;height:28px;border-radius:9px} .placa-s :is(.ic,.lucide){width:15px;height:15px} .placa-l{width:46px;height:46px;border-radius:15px} .placa-l :is(.ic,.lucide){width:22px;height:22px}
 .placa-ok{color:var(--ok);background:var(--ok-bg)} .placa-alerta{color:var(--warn);background:var(--warn-bg)} .placa-critico{color:var(--bad);background:var(--bad-bg)} :is(.card,.kpi).dark .placa{color:var(--on-oscuro);background:var(--oscuro-line);box-shadow:inset 0 0 0 1px var(--oscuro-line)}
 .logo-m{overflow:hidden;border-radius:10px;background:#fff;transition:transform var(--t) var(--ease)} .logo-m img{width:100%;height:100%;object-fit:contain} .logo-m img[data-vector]{width:62%;height:62%} @media (hover:hover) and (prefers-reduced-motion:no-preference){.li:hover .logo-m{transform:scale(1.06)}}
-.kpi-c{display:flex;align-items:center;gap:8px;min-width:0} .kpi-c .kpi-l{flex:1;min-width:0} .vacio-box .placa{margin-bottom:4px}
+.kpi-c{display:flex;align-items:center;gap:8px;min-width:0;min-height:34px} .kpi-c .kpi-l{flex:1;min-width:0;line-height:1.3} .vacio-box .placa{margin-bottom:4px}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
   :is(.btn-p,.btn-s,.btn-d):hover{transform:translateY(-1px)} :is(.btn-p,.btn-s,.btn-d):active{transform:scale(.97)}
   .btn>:is(.ic,.lucide):not(.animate-spin){transition:transform var(--t) var(--ease)} .btn:hover>:is(.ic,.lucide):not(.animate-spin){transform:translateX(1px) scale(1.06)}

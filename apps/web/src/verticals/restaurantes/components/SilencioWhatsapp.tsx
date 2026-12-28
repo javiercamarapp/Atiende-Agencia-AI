@@ -2,7 +2,7 @@
 // límites son los del servidor, que re-valida y exige alcance a toda la organización).
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Callout, Card, CardContent, EstadoCargando, EstadoError, FormField, Input, Switch, useT } from "@atiende/ui";
+import { Callout, EstadoCargando, EstadoError, FormField, Input, Switch, useT } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
 import { fetchSilencioWhatsapp, guardarSilencioWhatsapp } from "../lib/avisos-client.ts";
 import type { SilencioWhatsappWire } from "../lib/avisos-client.ts";
@@ -81,15 +81,15 @@ export function useSilencioWhatsapp({ apiBaseUrl, token, propertyId, permitido =
   }
 
   const nodo = (
-    <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.silencio.titulo")}>
-      <h2 className="sec-t">{t("restaurantes.avisos.silencio.titulo")}</h2>
-      <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.avisos.silencio.intro")}</p>
+    <section className="card flex flex-col gap-3 px-[18px] pb-[18px] pt-3.5" aria-label={t("restaurantes.avisos.silencio.titulo")}>
+      <div>
+        <h2 className="sec-t">{t("restaurantes.avisos.silencio.titulo")}</h2>
+        <p className="m-0 mt-0.5 text-xs text-muted-foreground">{t("restaurantes.avisos.silencio.intro")}</p>
+      </div>
       {errorCarga && <EstadoError mensaje={errorCarga} onReintentar={() => setVersion((n) => n + 1)} compacto />}
       {!datos && !errorCarga && <EstadoCargando lineas={2} />}
       {datos && !datos.disponible && <Callout tone="info">{t("restaurantes.avisos.silencio.noDisponible")}</Callout>}
       {datos?.disponible && (
-        <Card>
-          <CardContent>
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-4">
                 <p className="li-t m-0">{t("restaurantes.avisos.silencio.activo")}</p>
@@ -104,8 +104,6 @@ export function useSilencioWhatsapp({ apiBaseUrl, token, propertyId, permitido =
                 </FormField>
               </div>
             </div>
-          </CardContent>
-        </Card>
       )}
     </section>
   );

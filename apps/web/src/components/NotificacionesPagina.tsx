@@ -154,7 +154,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
         descripcion={t("notif.pagina.descripcion")}
         acciones={
           unreadCount > 0 ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => void leerTodas()} disabled={ocupado}>
+            <Button type="button" variant="outline" onClick={() => void leerTodas()} disabled={ocupado}>
               <CheckCheck className="size-[13px]" strokeWidth={1.75} />
               {t("notif.marcarTodas")}
             </Button>
@@ -231,9 +231,9 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
 
 function FiltroPildora({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <Button type="button" size="sm" variant={activo ? "default" : "ghost"} aria-pressed={activo} onClick={onClick}>
+    <button type="button" className={activo ? "chip on" : "chip"} aria-pressed={activo} onClick={onClick}>
       {children}
-    </Button>
+    </button>
   );
 }
 
