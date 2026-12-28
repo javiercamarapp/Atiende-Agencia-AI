@@ -73,7 +73,7 @@
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .stack{display:flex;flex-direction:column;gap:var(--gap)} .sp{flex:1} .mt{margin-top:var(--gap)} .mb{margin-bottom:var(--gap)} .muted{color:var(--muted-c)} .num{font-variant-numeric:tabular-nums;text-align:right} .strong{color:var(--ink);font-weight:700} .sm{font-size:12.5px} .nowrap{white-space:nowrap}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)} .kpis.k5{grid-template-columns:repeat(5,minmax(0,1fr))}
 /* Lo que sigue a las cifras respira aunque la página no ponga `mt`; dentro de `.stack`/`.grid` la separación ya la da el `gap`. */
-:where(.sk-app :not(.stack,.grid)>.kpis)+:where(.card,.toolbar,p){margin-top:var(--gap)}
+:where(.sk-app :not(.stack,.grid,.sk-pag)>.kpis)+:where(.card,.toolbar,p){margin-top:var(--gap)}
  .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:1100px){.kpis,.kpis.k5{grid-template-columns:repeat(2,minmax(0,1fr))} .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* Ventana mediana: con 5 cifras o más van 3 por renglón y la última llena el hueco; con 4 siguen 2 y 2. */
@@ -289,6 +289,10 @@
   :is(a,button).li :is(.ico,.placa),:is(a,button).li>.lucide{transition:transform var(--t) var(--ease)} :is(a,button).li:hover :is(.ico,.placa){transform:translateY(-1px)} :is(a,button).li:hover>.lucide:last-child{transform:translateX(3px)}
   .kpi:has(.kpi-v a){transition:transform var(--t) var(--ease),border-color var(--t)} .kpi:has(.kpi-v a):hover{transform:translateY(-2px);border-color:var(--line-2)} .kpi.acc:has(.kpi-v a):hover,.kpis:not(:has(>:is(.acc,.dark)))>.kpi:first-child:hover{border-top-color:var(--oscuro)}
 }
+
+/* Con la etiqueta de cuenta en la barra cede el buscador, no el nombre ni la etiqueta. */
+@media (min-width:1280px) and (max-width:1640px){.sk-top:has(.sk-ctag) .sk-search{flex:0 1 150px;min-width:36px} .sk-top:has(.sk-ctag) .sk-search kbd{display:none} .sk-top .sk-ctag{flex-shrink:0;min-width:max-content}}
+@media (min-width:1280px) and (max-width:1420px){.sk-top:has(.sk-ctag) .sk-user .nm{display:none} .sk-top:has(.sk-ctag) .sk-user>button{padding:0 4px}}
 
 /* ---------- «El pase»: piezas compartidas ---------- */
 .img-pase{flex:none;object-fit:contain;user-select:none;pointer-events:none} .vacio-box .img-pase{width:96px;height:96px;margin:-4px 0 2px}

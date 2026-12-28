@@ -654,7 +654,7 @@ function ConfigResumenDialogo({
       onOpenChange={(o) => { if (!o) onCerrar(); }}
       titulo={t("restaurantes.resumen.config.titulo")}
       subtitulo={t("restaurantes.resumen.formula")}
-      anchoClase="max-w-3xl"
+      anchoClase="max-w-lg"
       onGuardar={() => void guardar()}
       guardando={guardando}
       guardarDeshabilitado={!vista.disponible}

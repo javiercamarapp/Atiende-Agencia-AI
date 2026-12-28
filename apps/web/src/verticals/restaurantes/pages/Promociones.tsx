@@ -18,7 +18,7 @@
 // que cambia es que los formularios ya no viven siempre abiertos en la página.
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, FotoPlatillo, Input, Label, PageContainer, PageHeader, Plegado, Progreso, Selector, StatusBadge, Tarjeta, cn, formatMoney, useT, horaReloj } from "@atiende/ui";
+import { Button, Callout, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, FotoPlatillo, Input, Label, PageContainer, PageHeader, Plegado, Progreso, Selector, StatusBadge, Tarjeta, cn, formatMoney, useT, horaReloj, DialogClose } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { Cupon as DibujoCupon } from "@atiende/ui/plan/Cupon";
@@ -513,9 +513,16 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
         contexto={<CuponEnCurso form={form} />}
         anchoClase="max-w-3xl"
         footer={
-          <Button type="submit" form="restaurantes-promocion-nueva" className="w-full md:w-auto" loading={creating}>
-            {t("restaurantes.promociones.crearCodigo")}
-          </Button>
+          <>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" disabled={creating}>
+                {t("comun.cancelar")}
+              </Button>
+            </DialogClose>
+            <Button type="submit" form="restaurantes-promocion-nueva" loading={creating}>
+              {t("restaurantes.promociones.crearCodigo")}
+            </Button>
+          </>
         }
       >
         <form id="restaurantes-promocion-nueva" onSubmit={handleCreate} className="grid grid-cols-1 gap-4 sm:grid-cols-2">

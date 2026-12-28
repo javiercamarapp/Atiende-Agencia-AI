@@ -21,8 +21,7 @@ import {
   Tarjeta,
   cn,
   notify,
-  useT,
-} from "@atiende/ui";
+  useT, DialogClose } from "@atiende/ui";
 import { BarraPartes, partesCuadran, type ParteBarra } from "@atiende/ui/plan/BarraPartes";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { CuadreDia, type FilaCuadre } from "@atiende/ui/plan/CuadreDia";
@@ -437,7 +436,12 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
       bloquearCierre={trabajando}
       footer={
         <>
-          <Button type="button" variant="outline" disabled={trabajando || !archivo} onClick={() => void previsualizar()}>
+          <DialogClose asChild>
+            <Button type="button" variant="outline" disabled={trabajando}>
+              {t("comun.cancelar")}
+            </Button>
+          </DialogClose>
+          <Button type="button" variant="ghost" disabled={trabajando || !archivo} onClick={() => void previsualizar()}>
             {t("restaurantes.cobros.importar.vistaPrevia")}
           </Button>
           <Button type="button" loading={trabajando} disabled={!vista || !valida || vista.aceptados === 0} onClick={() => void importar()} data-testid="cobros-importar-confirmar">

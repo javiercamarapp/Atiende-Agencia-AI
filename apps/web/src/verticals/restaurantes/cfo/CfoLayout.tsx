@@ -122,9 +122,8 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
       <PageHeader
         titulo={t("restaurantes.cfo.titulo")}
         descripcion={angosto ? undefined : contexto}
-        // En el teléfono la barra de arriba ya dice «Estadísticas»: el título queda para el lector y la primera cifra sube.
         avisos={false}
-        className="max-[860px]:!sr-only min-[1180px]:-order-2 min-[1180px]:min-h-[3.25rem]"
+        className="min-[1180px]:-order-2 min-[1180px]:min-h-[3.25rem]"
       />
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>
         {(alcance) => {

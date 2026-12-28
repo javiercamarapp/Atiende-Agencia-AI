@@ -197,8 +197,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
     <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.clientes.titulo")}
-        // En el teléfono la barra de arriba ya dice «Clientes»: el buscador sube y las cifras van después.
-        className="max-[860px]:-order-2 max-[860px]:[&_h1]:sr-only"
+        // En el teléfono el buscador sube bajo el título y las cifras van después.
+        className="max-[860px]:-order-2"
         acciones={
           <>
             {puedeImportar && (

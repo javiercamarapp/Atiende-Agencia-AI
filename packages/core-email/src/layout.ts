@@ -129,9 +129,9 @@ function botonHtml(b: BotonPlantilla): string {
   const href = escapeHtml(urlSegura(b.url));
   const texto = escapeHtml(b.texto);
   const ancho = Math.max(220, Math.min(420, b.texto.length * 10 + 72));
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="boton" style="margin:8px 0 24px 0;"><tr><td>
-          <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:52px;v-text-anchor:middle;width:${ancho}px;" arcsize="50%" stroke="f" fillcolor="${AZUL}"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">${texto}</center></v:roundrect><![endif]-->
-          <!--[if !mso]><!--><a href="${href}" target="_blank" class="boton-a" style="display:inline-block;padding:15px 34px;background-color:${AZUL};border-radius:999px;font-family:${FUENTE};font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none;text-align:center;">${texto}</a><!--<![endif]-->
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="boton" style="margin:14px 0 20px 0;"><tr><td>
+          <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:50px;v-text-anchor:middle;width:${ancho}px;" arcsize="50%" stroke="f" fillcolor="${AZUL}"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;">${texto}</center></v:roundrect><![endif]-->
+          <!--[if !mso]><!--><a href="${href}" target="_blank" class="boton-a" style="display:inline-block;padding:15px 32px;background-color:${AZUL};border-radius:999px;font-family:${FUENTE};font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;text-align:center;">${texto}</a><!--<![endif]-->
         </td></tr></table>`;
 }
 
@@ -148,13 +148,13 @@ function kpisHtml(kpis: readonly FilaPlantilla[]): string {
 
 function tablaHtml(t: NonNullable<SeccionPlantilla["tabla"]>): string {
   const filas = t.filas
-    .map(
-      (f) =>
-        `<tr><td valign="top" class="t2 linea" style="min-width:120px;padding:12px 12px 12px 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:14px;line-height:20px;color:${TEXTO};">${escapeHtml(f.etiqueta)}</td><td valign="top" align="right" class="t1 linea" style="padding:12px 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:14px;line-height:20px;font-weight:600;color:${MARINO};word-break:break-word;">${escapeHtml(f.valor)}</td></tr>`,
-    )
+    .map((f, i) => {
+      const raya = i > 0 ? `border-top:1px solid ${LINEA};` : "";
+      return `<tr><td width="42%" valign="top" class="t2 linea" style="width:42%;padding:13px 0 13px 18px;${raya}font-family:${FUENTE};font-size:13px;line-height:20px;color:${TEXTO};">${escapeHtml(f.etiqueta)}</td><td valign="top" align="right" class="t1 linea" style="padding:13px 18px 13px 12px;${raya}font-family:${FUENTE};font-size:14px;line-height:20px;font-weight:600;color:${MARINO};word-break:break-word;">${escapeHtml(f.valor)}</td></tr>`;
+    })
     .join("\n          ");
-  const titulo = t.titulo ? `<p class="t1" style="margin:0 0 10px 0;font-family:${FUENTE};font-size:15px;line-height:20px;font-weight:700;color:${MARINO};">${escapeHtml(t.titulo)}</p>` : "";
-  return `${titulo}<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;">
+  const titulo = t.titulo ? `<p class="t1" style="margin:0 0 10px 0;font-family:${FUENTE};font-size:15px;line-height:20px;font-weight:600;color:${MARINO};">${escapeHtml(t.titulo)}</p>` : "";
+  return `${titulo}<table cellpadding="0" cellspacing="0" border="0" width="100%" class="linea" style="margin:4px 0 20px 0;border:1px solid ${LINEA};border-radius:14px;border-collapse:separate;">
           ${filas}
         </table>`;
 }
@@ -198,15 +198,19 @@ function ticketHtml(t: TicketCorreo): string {
         </table>`;
 }
 
+/** Las barras que siguen a la primera: el mismo azul, tenue. */
+const BARRA_RESTO = "#9FB6EE";
+
 /** El valor queda escrito fuera de la barra: con estilos o imagenes bloqueados se lee igual. */
 function barrasHtml(b: BarrasCorreo): string {
   const filas = b.filas
-    .map((f) => {
+    .map((f, i) => {
+      const color = i === 0 ? AZUL : BARRA_RESTO;
       const ancho = Math.round(Math.max(0, Math.min(1, f.peso)) * 100);
       const barra =
         ancho === 0
           ? ""
-          : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:6px 0 0 0;"><tr><td width="${ancho}%" height="12" bgcolor="${AZUL}" style="width:${ancho}%;height:12px;font-size:1px;line-height:12px;background-color:${AZUL};border-radius:3px;">&nbsp;</td>${ancho < 100 ? `<td height="12" style="height:12px;font-size:1px;line-height:12px;">&nbsp;</td>` : ""}</tr></table>`;
+          : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${FONDO}" class="caja" style="margin:6px 0 0 0;background-color:${FONDO};border-radius:5px;"><tr><td width="${ancho}%" height="10" bgcolor="${color}" style="width:${ancho}%;height:10px;font-size:1px;line-height:10px;background-color:${color};border-radius:5px;">&nbsp;</td>${ancho < 100 ? `<td height="10" style="height:10px;font-size:1px;line-height:10px;">&nbsp;</td>` : ""}</tr></table>`;
       return `<tr><td style="padding:0 0 16px 0;"><table cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td valign="top" class="t1" style="${PARTIBLE}padding:0 12px 0 0;font-family:${FUENTE};font-size:15px;line-height:21px;font-weight:600;color:${MARINO};">${escapeHtml(f.etiqueta)}</td><td valign="top" align="right" class="t2" style="font-family:${FUENTE};font-size:14px;line-height:21px;color:${TEXTO};">${escapeHtml(f.valor)}</td></tr></table>${barra}</td></tr>`;
     })
     .join("\n          ");
@@ -217,7 +221,7 @@ function barrasHtml(b: BarrasCorreo): string {
 
 function enlaceVisibleHtml(url: string): string {
   const u = escapeHtml(urlSegura(url));
-  return `<p class="t2" style="margin:0 0 20px 0;font-family:${FUENTE};font-size:13px;line-height:20px;color:${TEXTO};">Si el botón no funciona, esta es la dirección para abrir en el navegador:<br><a href="${u}" target="_blank" class="enlace" style="color:${AZUL};text-decoration:underline;word-break:break-all;">${u}</a></p>`;
+  return `<p class="t2" style="margin:0 0 20px 0;font-family:${FUENTE};font-size:11.5px;line-height:18px;color:${TEXTO};">Si el botón no funciona, esta es la dirección para abrir en el navegador:<br><a href="${u}" target="_blank" class="t2" style="color:${TEXTO};text-decoration:underline;word-break:break-all;">${u}</a></p>`;
 }
 
 const ESTILO = `
@@ -225,9 +229,8 @@ const ESTILO = `
   body{margin:0;padding:0;-webkit-text-size-adjust:100%;}
   img{-ms-interpolation-mode:bicubic;}
   @media only screen and (max-width:620px){
-    .marco{padding:20px 12px 28px 12px !important;}
-    .cuerpo{padding:26px 22px 10px 22px !important;}
-    .titulo{font-size:24px !important;line-height:30px !important;}
+    .marco{padding:24px 12px 28px 12px !important;}
+    .cuerpo{padding:28px 22px 14px 22px !important;}
     .boton,.boton td{width:100% !important;}
     .boton-a{display:block !important;padding:15px 16px !important;}
     .kpi{padding:14px 10px !important;}
@@ -262,7 +265,6 @@ export function renderCorreo(s: SeccionPlantilla): string {
   const boton = s.boton ? botonHtml(s.boton) : "";
   const enlace = s.boton && s.enlaceVisible ? enlaceVisibleHtml(s.boton.url) : "";
   const tabla = s.tabla && s.tabla.filas.length > 0 ? tablaHtml(s.tabla) : "";
-  // En un correo de acceso el boton es la accion: va antes que los datos.
   return `<!doctype html>
 <html lang="es" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -279,37 +281,37 @@ export function renderCorreo(s: SeccionPlantilla): string {
 <body class="fondo" style="margin:0;padding:0;background-color:${FONDO};">
 <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${FONDO};">${escapeHtml(s.preheader)}${"&nbsp;&zwnj;".repeat(60)}</div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="fondo" bgcolor="${FONDO}" style="background-color:${FONDO};">
-  <tr><td align="center" class="marco" style="padding:32px 16px 40px 16px;">
+  <tr><td align="center" class="marco" style="padding:44px 16px 36px 16px;">
     <!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600"><tr><td><![endif]-->
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;">
-      <tr><td align="left" style="padding:0 0 16px 0;">
+      <tr><td align="left" style="padding:0 0 22px 0;">
         ${encabezadoHtml(s.marca)}
       </td></tr>
       <tr><td class="tarjeta" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid ${LINEA};border-radius:20px;overflow:hidden;">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td bgcolor="${MARINO}" style="background-color:${MARINO};border-radius:19px 19px 0 0;font-size:0;line-height:0;"><img src="${URL_IMAGENES}/portada-${s.portada}.jpg" width="600" height="257" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;border-radius:19px 19px 0 0;"></td></tr></table>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="cuerpo" style="padding:32px 40px 16px 40px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="cuerpo" style="padding:36px 32px 14px 32px;">
         ${
-          s.etiqueta
-            ? `<p style="margin:0 0 14px 0;font-family:${FUENTE};font-size:13px;line-height:18px;"><span style="display:inline-block;padding:5px 12px;background-color:${FONDO_ETIQUETA[colorEtiqueta]};border-radius:999px;font-weight:700;color:${colorEtiqueta};">${escapeHtml(s.etiqueta.texto)}</span></p>`
+          s.etiqueta && colorEtiqueta !== AZUL
+            ? `<p style="margin:0 0 12px 0;font-family:${FUENTE};font-size:10px;line-height:14px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:${colorEtiqueta};">●&nbsp;&nbsp;${escapeHtml(s.etiqueta.texto)}</p>`
             : ""
         }
-        <h1 class="titulo t1" style="margin:0 0 14px 0;font-family:${FUENTE};font-size:28px;line-height:35px;font-weight:700;color:${MARINO};">${titulo}</h1>
-        ${s.parrafosHtml.map((p) => `<p class="t2" style="${PARTIBLE}margin:0 0 18px 0;font-family:${FUENTE};font-size:16px;line-height:25px;color:${TEXTO};">${p}</p>`).join("\n        ")}
+        <h1 class="titulo t1" style="margin:0 0 14px 0;font-family:${FUENTE};font-size:28px;line-height:35px;font-weight:600;letter-spacing:-.02em;color:${MARINO};">${titulo}</h1>
+        ${s.parrafosHtml.map((p) => `<p class="t2" style="${PARTIBLE}margin:0 0 16px 0;font-family:${FUENTE};font-size:15px;line-height:24px;color:${TEXTO};">${p}</p>`).join("\n        ")}
         ${s.cifra ? cifraHtml(s.cifra, s.kpis ?? []) : s.kpis && s.kpis.length > 0 ? kpisHtml(s.kpis) : ""}
         ${s.ticket ? ticketHtml(s.ticket) : ""}
         ${s.barras && s.barras.filas.length > 0 ? barrasHtml(s.barras) : ""}
-        ${(s.enlaceVisible ? [boton, tabla, enlace] : [tabla, boton]).join("\n        ")}
+        ${[tabla, boton, enlace].filter(Boolean).join("\n        ")}
         ${
           s.nota
-            ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;"><tr><td bgcolor="${FONDO}" class="caja t2" style="padding:14px 18px;background-color:${FONDO};border-radius:14px;font-family:${FUENTE};font-size:14px;line-height:21px;color:${TEXTO};word-break:break-word;">${s.nota}</td></tr></table>`
+            ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px 0;"><tr><td bgcolor="${FONDO}" class="caja t2 linea" style="padding:15px 18px;background-color:${FONDO};border:1px solid ${LINEA};border-radius:10px;font-family:${FUENTE};font-size:12px;line-height:19px;color:${TEXTO};word-break:break-word;">${s.nota}</td></tr></table>`
             : ""
         }
         </td></tr></table>
       </td></tr>
-      <tr><td align="left" style="padding:22px 8px 0 8px;">
-        <p class="t2" style="${PARTIBLE}margin:0 0 6px 0;font-family:${FUENTE};font-size:13px;line-height:19px;color:${TEXTO};"><strong>atiende</strong> · ${escapeHtml(s.marcaTagline ?? TAGLINE)}</p>
-        <p class="t2" style="${PARTIBLE}margin:0 0 8px 0;font-family:${FUENTE};font-size:12px;line-height:18px;color:${TEXTO};">${escapeHtml(s.piePorQueLlego)}</p>
-        <p class="t2" style="${PARTIBLE}margin:0;font-family:${FUENTE};font-size:12px;line-height:18px;color:${TEXTO};">${ENLACES_PIE.map(([texto, url]) => `<a href="${url}" target="_blank" class="enlace" style="color:${AZUL};text-decoration:underline;">${texto}</a>`).join("&nbsp;&nbsp;·&nbsp;&nbsp;")}</p>
+      <tr><td align="left" style="padding:26px 6px 0 6px;">
+        <p class="t2" style="${PARTIBLE}margin:0 0 6px 0;font-family:${FUENTE};font-size:11px;line-height:17px;color:${TEXTO};"><strong style="font-weight:600;letter-spacing:.08em;">ATIENDE</strong> · ${escapeHtml(s.marcaTagline ?? TAGLINE)}</p>
+        <p class="t2" style="${PARTIBLE}margin:0 0 8px 0;font-family:${FUENTE};font-size:11px;line-height:18px;color:${TEXTO};">${escapeHtml(s.piePorQueLlego)}</p>
+        <p class="t2" style="${PARTIBLE}margin:0;font-family:${FUENTE};font-size:11px;line-height:18px;color:${TEXTO};">${ENLACES_PIE.map(([texto, url]) => `<a href="${url}" target="_blank" class="t2" style="color:${TEXTO};text-decoration:underline;">${texto}</a>`).join("&nbsp;&nbsp;·&nbsp;&nbsp;")}</p>
       </td></tr>
     </table>
     <!--[if mso]></td></tr></table><![endif]-->
