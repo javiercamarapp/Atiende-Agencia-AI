@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 //
 // Entrada con contraseña: usa POST /auth/login, guarda la sesión, no deja la contraseña escrita tras un fallo y respeta el segundo factor.
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { AccesoContrasenaPage } from "../src/verticals/restaurantes/pages/AccesoContrasena.tsx";
@@ -52,6 +53,7 @@ describe("AccesoContrasenaPage", () => {
 
   it("si la cuenta pide segundo factor, no entra hasta darlo", async () => {
     const r = await entrar(() => json({ code: "second_factor_required", reto: "reto-1" }, 403));
+    for (let i = 0; i < 20 && r.campo("password"); i++) await act(async () => new Promise((ok) => setTimeout(ok, 10)));
     expect(r.campo("password")).toBeNull(); // ya se ve el paso del código
     expect(r.onLoggedIn).not.toHaveBeenCalled();
     expect(r.datos.size).toBe(0);
