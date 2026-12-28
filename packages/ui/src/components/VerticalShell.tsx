@@ -233,6 +233,8 @@ export interface VerticalShellProps {
   /** Lo que espera dentro del cajón «Más»: su número sale en ese botón. */
   readonly avisoMas?: AvisoMenu | null;
   readonly user: SidebarUser | null;
+  /** Pildora junto al menu que dice que cuenta se esta viendo (el back office de plataforma). */
+  readonly etiquetaCuenta?: string;
   /** Filas del menu de cuenta con destino real. */
   readonly sidebarPie?: SidebarPiePildora[];
   readonly onLogout: () => void;
@@ -475,6 +477,7 @@ export function VerticalShell({
   preguntarHref,
   marca,
   accionesRapidas = [],
+  etiquetaCuenta,
   medidor,
   destinosBusqueda = [],
   buscarRemoto,
@@ -571,6 +574,7 @@ export function VerticalShell({
             {sections.length > 1 && activo?.grupo && activo.grupo !== nombrePantalla ? <span>{activo.grupo}</span> : null}
           </div>
           <BarraGrupos sections={sections} activo={item} />
+          {etiquetaCuenta ? <span className="sk-ctag">{etiquetaCuenta}</span> : null}
           {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
           {branchSelector ? <div className="sk-suc !min-w-20 !flex-[0_1_auto] max-[860px]:hidden">{branchSelector}</div> : null}
           {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
@@ -660,18 +664,15 @@ export function VerticalShell({
 
       <aside className="sk-rail" aria-label={t("shell.riel")} data-testid="riel-acciones">
         <Link to={inicio} data-tip="Atiende" aria-label={header.title}>
-          <AtiendeMark variante="tinta" tono="negativo" className="h-[18px] w-auto [&_[data-atiende-punto]]:fill-white" />
+          <AtiendeMark variante="tinta" tono="negativo" className="h-[22px] w-auto [&_[data-atiende-punto]]:fill-white" />
         </Link>
         <i />
-        <button type="button" data-tip={t("shell.buscar")} aria-label={t("shell.buscar")} onClick={abrirBuscador}>
-          <Search aria-hidden="true" />
-        </button>
         {preguntarHref ? (
           <Link to={preguntarHref} data-tip={t("shell.preguntale")} aria-label={t("shell.preguntale")} className={pathname === preguntarHref ? "on" : undefined}>
             <MessageCircle aria-hidden="true" />
           </Link>
         ) : null}
-        {accionesRapidas.length > 0 ? <i /> : null}
+        {accionesRapidas.length > 0 && preguntarHref ? <i /> : null}
         {accionesRapidas.map((a) => {
           const Icono = a.icono;
           const on = pathname === a.to;

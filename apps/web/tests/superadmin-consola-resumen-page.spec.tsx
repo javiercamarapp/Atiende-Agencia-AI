@@ -204,7 +204,7 @@ describe("cifras reales, nulos honestos", () => {
     rendered = await montar();
     expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(3);
     expect(rendered.container.querySelectorAll(".kpi")).toHaveLength(4);
-    expect(rendered.container.querySelectorAll(".kpi.dark")).toHaveLength(1);
+    expect(rendered.container.querySelectorAll(".kpi.acc")).toHaveLength(1);
     expect(rendered.container.querySelector('[data-testid="kpi-mrr"]')!.textContent).toContain("según el plan de cada cuenta");
     expect([...rendered.container.querySelectorAll("[data-dato]")].map((d) => d.getAttribute("data-dato"))).toEqual(["organizaciones", "sucursales", "usuarios", "whatsapp", "voz", "tokens"]);
     expect(texto()).toContain("US$41.82");

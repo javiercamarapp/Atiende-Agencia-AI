@@ -318,7 +318,7 @@ function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: {
           <Tarjeta titulo={t("restaurantes.cfoResultados.cascadaTitulo")}>
             {margen !== null && (
               <div className="mb-3">
-                <p className="text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="pyl-titular">
+                <p className="text-[15px] font-semibold leading-snug tracking-[-.3px] text-foreground" data-testid="pyl-titular">
                   {t(margen < 0 ? "restaurantes.cfoResultados.titular.perdida" : "restaurantes.cfoResultados.titular.ganancia", { monto: pesos(Math.abs(margen)) })}
                 </p>
                 <p className="text-xs text-muted-foreground">{t("restaurantes.cfoResultados.titular.nota")}</p>

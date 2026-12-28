@@ -423,7 +423,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
         titulo={t("superadmin.comercial.fact.titulo")}
         descripcion={t("superadmin.costos.fact.descripcion")}
         acciones={
-          <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
+          <Button type="button" variant="outline" onClick={() => void cargar()} disabled={cargando}>
             <RefreshCw className={cargando ? "animate-spin" : undefined} />
             {cargando ? t("superadmin.comercial.actualizando") : t("superadmin.comercial.actualizar")}
           </Button>

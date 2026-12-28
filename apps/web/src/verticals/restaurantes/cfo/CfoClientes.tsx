@@ -2,7 +2,7 @@
 // plegados el ticket y el horario por tipo de cliente. Lleva la nota «el total no es la suma». Sin nombres, teléfonos ni direcciones:
 // el drill-down lleva a pedidos con alias. Cifras `null` = «—».
 import { useMemo, useState } from "react";
-import { Settings2 } from "lucide-react";
+import { Settings2, UserCheck, UserMinus, UserX } from "lucide-react";
 import type { ClientesColumna, ClientesVista, CohorteApi } from "@atiende/domain-restaurantes/cfo";
 import { Button, CeldaConBarra, ChartCard, CifraKpi, cn, DataTable, EstadoVacio, etiquetasTraducidas, horaReloj, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, useEntradaUnica, useT } from "@atiende/ui";
 import { CienPuntos } from "@atiende/ui/plan/CienPuntos";
@@ -107,7 +107,7 @@ function Base({ total }: { readonly total: ClientesColumna }) {
     <section aria-label={t("restaurantes.cfoClientes.base")}>
       <div className="kpis k3" data-testid="clientes-base">
         {filas.map((f) => (
-          <CifraKpi key={f.id} etiqueta={f.etiqueta} valor={entero(f.n)} sub={suma > 0 ? t("restaurantes.cfoClientes.deLaBase", { pct: porcentaje(pct(f.n, suma)), n: entero(suma) }) : t("restaurantes.cfoClientes.sinBase")} />
+          <CifraKpi key={f.id} icono={f.id === "perdidos" ? UserX : f.id === "activos" ? UserCheck : UserMinus} etiqueta={f.etiqueta} valor={entero(f.n)} sub={suma > 0 ? t("restaurantes.cfoClientes.deLaBase", { pct: porcentaje(pct(f.n, suma)), n: entero(suma) }) : t("restaurantes.cfoClientes.sinBase")} />
         ))}
       </div>
     </section>
@@ -156,7 +156,7 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
       {p30.pct !== null && (
         <div className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-4">
           <CienPuntos n={Math.round(p30.pct)} texto={titular} animar={animar} />
-          <p className="min-w-0 flex-1 basis-64 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="recompra-titular">
+          <p className="min-w-0 flex-1 basis-64 text-[15px] font-semibold leading-snug tracking-[-.3px] text-foreground" data-testid="recompra-titular">
             {titular}
           </p>
         </div>

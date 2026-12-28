@@ -140,7 +140,7 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
         titulo="Integraciones"
         descripcion={t("superadmin.operacion.inte.descripcion")}
         acciones={
-          <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
+          <Button type="button" variant="outline" onClick={() => void cargar()} disabled={cargando}>
             <RefreshCw className={cargando ? "animate-spin" : undefined} />
             {t(cargando ? "superadmin.operacion.inte.actualizando" : "superadmin.operacion.inte.actualizar")}
           </Button>

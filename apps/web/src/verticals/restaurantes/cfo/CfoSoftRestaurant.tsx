@@ -3,7 +3,7 @@
 // uno que falla no tumba a los otros. Cifras `null` = «—».
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { FileUp, Settings2 } from "lucide-react";
+import { CircleCheck, FileUp, Gauge, Inbox, Keyboard, Settings2 } from "lucide-react";
 import type { CuadreSrVista, FilaCuadreApi, LotesSrVista, OperacionVista, SemaforoCuadre } from "@atiende/domain-restaurantes/cfo";
 import type { LoteSr } from "@atiende/domain-restaurantes/cfo";
 import { BarrasAgrupadas, Button, Card, ChartCard, CifraKpi, DataTable, FilaKpi, PageContainer, Plegado, Semaforo, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";
@@ -64,7 +64,7 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
     <div className="stack" data-testid="sr-comandas">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="m-0 text-xl font-semibold leading-snug tracking-[-.4px] text-foreground" data-testid="sr-por-capturar">
+          <p className="m-0 text-[15px] font-semibold leading-snug tracking-[-.3px] text-foreground" data-testid="sr-por-capturar">
             {porCapturar === 0 && s.vencidasUmbral === 0 ? t("restaurantes.cfoSr.nadaPorCapturar") : t("restaurantes.cfoSr.porCapturarAtrasadas", { n: entero(porCapturar), atrasadas: entero(s.vencidasUmbral) })}
           </p>
           {extras.length > 0 && <p className="m-0 mt-0.5 text-ui font-medium text-warning">{extras.join(" · ")}</p>}
@@ -78,10 +78,10 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
         </Button>
       </div>
       <FilaKpi>
-        <CifraKpi etiqueta={t("restaurantes.cfoSr.encoladas")} valor={entero(s.encoladas)} sub={t("restaurantes.cfoSr.encoladasNota")} />
-        <CifraKpi etiqueta={t("restaurantes.cfoSr.confirmadas")} valor={entero(s.confirmadas)} sub={t("restaurantes.cfoSr.confirmadasNota")} />
-        <CifraKpi etiqueta={t("restaurantes.cfoSr.aMano")} valor={entero(s.capturadasManual)} sub={t("restaurantes.cfoSr.aManoNota")} />
-        <CifraKpi etiqueta={t("restaurantes.cfoSr.tasaCaptura")} valor={textoCifra(c.tasaCaptura, "pct")} sub={c.tasaCaptura.valor === null ? t("restaurantes.cfoSr.sinEncoladas") : t("restaurantes.cfoSr.tasaCapturaNota")} />
+        <CifraKpi icono={Inbox} etiqueta={t("restaurantes.cfoSr.encoladas")} valor={entero(s.encoladas)} sub={t("restaurantes.cfoSr.encoladasNota")} />
+        <CifraKpi icono={CircleCheck} etiqueta={t("restaurantes.cfoSr.confirmadas")} valor={entero(s.confirmadas)} sub={t("restaurantes.cfoSr.confirmadasNota")} />
+        <CifraKpi icono={Keyboard} etiqueta={t("restaurantes.cfoSr.aMano")} valor={entero(s.capturadasManual)} sub={t("restaurantes.cfoSr.aManoNota")} />
+        <CifraKpi icono={Gauge} etiqueta={t("restaurantes.cfoSr.tasaCaptura")} valor={textoCifra(c.tasaCaptura, "pct")} sub={c.tasaCaptura.valor === null ? t("restaurantes.cfoSr.sinEncoladas") : t("restaurantes.cfoSr.tasaCapturaNota")} />
       </FilaKpi>
       <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="comandas-folios">
         <span>{c.minutosACaptura.valor === null ? t("restaurantes.cfoSr.sinCapturadas") : t("restaurantes.cfoSr.tardaEnCapturar", { min: minutos(c.minutosACaptura.valor) })}</span>

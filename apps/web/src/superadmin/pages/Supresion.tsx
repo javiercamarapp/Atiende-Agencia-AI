@@ -129,7 +129,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
         descripcion={t("superadmin.seguridad.sup.descripcion")}
         acciones={
           datos.disponible ? (
-            <Button size="sm" onClick={abrirDialogo}>
+            <Button onClick={abrirDialogo}>
               {t("superadmin.seguridad.sup.agregar")}
             </Button>
           ) : undefined

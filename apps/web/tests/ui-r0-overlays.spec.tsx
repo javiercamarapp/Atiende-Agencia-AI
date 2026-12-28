@@ -4,9 +4,6 @@
 // destructivo con icono, Toaster (region asertiva, limite apilado, barra de autocierre), centro de notificaciones,
 // Panel y EstadoVacio. Teclado, foco, aria y reduced-motion (el CSS global apaga animaciones: se verifica el contrato).
 import { act } from "react";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { MemoryRouter } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";

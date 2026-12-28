@@ -238,14 +238,14 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
             {filtro === "calor" ? <EstadoCalor t={tt} estado={calor.estado} /> : null}
           </div>
           <aside className="flex min-w-0 flex-col gap-3" aria-label={t("restaurantes.enVivo.lista.pedidos")}>
-            <section className="flex flex-col gap-2 card p-3">
-              <h2 className="sec-t px-2 pt-1">
+            <section className="flex flex-col gap-2 card px-[18px] py-3.5">
+              <h2 className="sec-t">
                 {t("restaurantes.enVivo.lista.pedidos")} <span className="font-normal text-muted-foreground">{pedidos.length}</span>
               </h2>
               {pedidos.length === 0 ? (
                 <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.lista.vacia")} />
               ) : (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0 at-escalon" data-testid="en-vivo-pedidos">
+                <ul className="-mx-2 my-0 flex list-none flex-col gap-1 p-0 at-escalon" data-testid="en-vivo-pedidos">
                   {pedidos.map((p) => (
                     <li key={p.id}>
                       <button
@@ -271,8 +271,8 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
                 </ul>
               )}
             </section>
-            <section className="flex flex-col gap-2 card p-3">
-              <h2 className="sec-t px-2 pt-1">
+            <section className="flex flex-col gap-2 card px-[18px] py-3.5">
+              <h2 className="sec-t">
                 {t("restaurantes.enVivo.lista.repartidores")} <span className="font-normal text-muted-foreground">{repartos.length}</span>
               </h2>
               {repartos.length === 0 ? (

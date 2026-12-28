@@ -175,16 +175,8 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
   return (
     <main className="acc" data-vertical={vertical} lang={locale}>
       <section className="acc-form">
-        <header className="acc-marca">
-          <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
-          <nav className="acc-idiomas" aria-label={tr("Idioma", "Language")}>
-            <button type="button" lang="es" onClick={() => cambiarIdioma("es")} aria-current={!en ? "true" : undefined} aria-label="ES, español">ES</button>
-            <span aria-hidden="true">/</span>
-            <button type="button" lang="en" onClick={() => cambiarIdioma("en")} aria-current={en ? "true" : undefined} aria-label="EN, English">EN</button>
-          </nav>
-        </header>
-
         <div className="acc-in">
+          <AtiendeWordmark markClassName="h-[26px] w-auto" className="acc-logo [&>span]:text-xl [&>span]:leading-6" />
           <h1>
             {tr("Bienvenido a atiende", "Welcome to atiende")} {en ? copia.nombreEn : nombre}
           </h1>
@@ -207,15 +199,6 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
               <p className="acc-o">{tr("o entra con otro correo", "or sign in with another email")}</p>
             </section>
           )}
-
-          {googleHabilitado && (
-            <button type="button" onClick={irAGoogle} className="btn btn-s btn-l">
-              <GoogleIcon />
-              {tr("Continuar con Google", "Continue with Google")}
-            </button>
-          )}
-
-          {googleHabilitado && conMagicLink && <p className="acc-o">{tr("o", "or")}</p>}
 
           {conMagicLink && (
             <form onSubmit={conClave ? entrarConClave : enviarMagicLink} className="acc-correo" aria-label={tr("Acceder por correo", "Sign in by email")} noValidate>
@@ -266,22 +249,33 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
                   </span>
                 </button>
               )}
-              <div className="acc-estado" data-estado={enviadoA && !errorFormulario ? "enviado" : errorFormulario ? "error" : "reposo"}>
-                {enviadoA && !errorFormulario && (
-                  <div role="status">
-                    <p>
-                      {tr("Te mandamos un enlace a", "We sent a link to")} <strong>{enviadoA}</strong>.
-                    </p>
-                    <p>{tr("Ábrelo en este dispositivo · expira en 15 minutos.", "Open it on this device · expires in 15 minutes.")}</p>
-                  </div>
-                )}
-                {errorFormulario && (
-                  <p id={idAlerta} role="alert">
-                    {errorFormulario}
-                  </p>
-                )}
-              </div>
             </form>
+          )}
+
+          {googleHabilitado && conMagicLink && <p className="acc-o">{tr("o", "or")}</p>}
+          {googleHabilitado && (
+            <button type="button" onClick={irAGoogle} className="btn btn-s btn-l">
+              <GoogleIcon />
+              {tr("Continuar con Google", "Continue with Google")}
+            </button>
+          )}
+
+          {conMagicLink && (
+            <div className="acc-estado" data-estado={enviadoA && !errorFormulario ? "enviado" : errorFormulario ? "error" : "reposo"}>
+              {enviadoA && !errorFormulario && (
+                <div role="status">
+                  <p>
+                    {tr("Te mandamos un enlace a", "We sent a link to")} <strong>{enviadoA}</strong>.
+                  </p>
+                  <p>{tr("Ábrelo en este dispositivo · expira en 15 minutos.", "Open it on this device · expires in 15 minutes.")}</p>
+                </div>
+              )}
+              {errorFormulario && (
+                <p id={idAlerta} role="alert">
+                  {errorFormulario}
+                </p>
+              )}
+            </div>
           )}
 
             {!conClave && (
@@ -317,12 +311,16 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
               <a href="/terminos">{tr("Términos de Servicio", "Terms of Service")}</a> {tr("y el", "and the")}{" "}
               <a href="/privacidad">{tr("Aviso de Privacidad", "Privacy Notice")}</a> {tr("de atiende.ai.", "of atiende.ai.")}
             </p>
+            <nav className="acc-idiomas" aria-label={tr("Idioma", "Language")}>
+              <button type="button" lang="es" onClick={() => cambiarIdioma("es")} aria-current={!en ? "true" : undefined} aria-label="ES, español">ES</button>
+              <button type="button" lang="en" onClick={() => cambiarIdioma("en")} aria-current={en ? "true" : undefined} aria-label="EN, English">EN</button>
+            </nav>
         </div>
       </section>
 
       <aside className="acc-panel" aria-label={en ? copia.kicker.en : copia.kicker.es}>
         <div className="acc-panel-in">
-          <AtiendeMark className="h-14 w-auto brightness-0 invert" />
+          <AtiendeMark className="h-[54px] w-auto brightness-0 invert" />
           <h2>{en ? copia.titulo.en : copia.titulo.es}</h2>
           <ul>
             {copia.puntos.map((p, i) => {

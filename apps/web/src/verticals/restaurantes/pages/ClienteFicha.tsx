@@ -713,7 +713,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
       }
     >
       {domicilios.length === 0 && editando === null && <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinDomicilios")}</p>}
-      <ul className="m-0 grid list-none gap-3 p-0">
+      <ul className="m-0 list-none p-0">
         {domicilios.map((d) => (
           <li key={d.id} className="sub text-ui">
             <div className="flex flex-wrap items-center gap-2">
@@ -886,7 +886,7 @@ function Pedidos({ pedidos, ejecutar, api }: { readonly pedidos: FichaCliente["o
       {pedidos.length === 0 ? (
         <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinPedidosRegistrados")}</p>
       ) : (
-        <ul className="m-0 grid list-none gap-3 p-0">
+        <ul className="m-0 list-none p-0">
           {pedidos.map((p) => (
             <li key={p.id} className="sub text-ui">
               <div className="flex flex-wrap items-center gap-2">

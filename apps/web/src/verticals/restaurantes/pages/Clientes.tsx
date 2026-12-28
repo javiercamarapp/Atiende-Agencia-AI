@@ -30,7 +30,7 @@ import {
   useT,
 } from "@atiende/ui";
 import { restaurantesClientes } from "@atiende/ui/i18n/restaurantes/clientes";
-import { Search, SlidersHorizontal, Upload, Users } from "lucide-react";
+import { Crown, Receipt, Repeat, Search, SlidersHorizontal, Upload, Users } from "lucide-react";
 import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
@@ -202,7 +202,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         acciones={
           <>
             {puedeImportar && (
-              <Button type="button" size="sm" variant="outline" onClick={() => setImportando(true)}>
+              <Button type="button" variant="outline" onClick={() => setImportando(true)}>
                 <Upload className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 {t("restaurantes.clientes.importar")}
               </Button>
@@ -223,14 +223,16 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       )}
       {k && (
         <section aria-label={t("restaurantes.clientes.kpis.aria")} className="kpis" data-testid="cartera-kpis">
-          <CifraKpi etiqueta={t("restaurantes.clientes.kpis.clientes")} valor={String(k.total ?? 0)} sub={t("restaurantes.clientes.kpis.carteraTotal")} />
-          <CifraKpi etiqueta={t("restaurantes.clientes.kpis.recurrentes")} valor={String(k.recurrentes ?? 0)} sub={t("restaurantes.clientes.kpis.recurrentesNota")} />
+          <CifraKpi icono={Users} etiqueta={t("restaurantes.clientes.kpis.clientes")} valor={String(k.total ?? 0)} sub={t("restaurantes.clientes.kpis.carteraTotal")} />
+          <CifraKpi icono={Repeat} etiqueta={t("restaurantes.clientes.kpis.recurrentes")} valor={String(k.recurrentes ?? 0)} sub={t("restaurantes.clientes.kpis.recurrentesNota")} />
           <CifraKpi
+            icono={Receipt}
             etiqueta={t("restaurantes.clientes.kpis.ticket")}
             valor={k.ticketPromedio === null || k.ticketPromedio === undefined ? "—" : `$${formatMoney(k.ticketPromedio)}`}
             sub={t(k.ticketPromedio === null || k.ticketPromedio === undefined ? "restaurantes.clientes.kpis.sinPedidos" : "restaurantes.clientes.kpis.pedidosVigentes")}
           />
           <CifraKpi
+            icono={Crown}
             etiqueta={t("restaurantes.clientes.kpis.masFrecuente")}
             valor={k.masFrecuente ? t("restaurantes.clientes.kpis.nPedidos", { n: k.masFrecuente.pedidos }) : "—"}
             sub={

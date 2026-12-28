@@ -73,7 +73,7 @@ function SeccionVigilancia({ carga, reintentar }: { readonly carga: Carga<Vigila
     <section
       aria-label={t("restaurantes.reparto.vigilancia.titulo")}
       role={alerta ? "alert" : undefined}
-      className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-ui", alerta ? "rounded-[18px] bg-destructive-tint px-4 py-3 text-destructive" : "px-1 text-muted-foreground")}
+      className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-ui", alerta ? "rounded-full bg-destructive-tint px-4 py-2.5 text-destructive max-sm:rounded-2xl" : "px-1 text-muted-foreground")}
       data-testid="reparto-vigilancia"
     >
       <Icono className="size-4 shrink-0" aria-hidden="true" />
@@ -318,7 +318,7 @@ function SeccionExternos({ ctx, gestion, carga, reintentar }: { readonly ctx: Re
         carga.lectura.datos.length === 0 ? (
           <EstadoVacio imagen="moto" titulo={t("restaurantes.reparto.externos.titulo")} mensaje={t("restaurantes.reparto.externos.vacio")} />
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="reparto-externos-lista">
+          <ul className="m-0 flex list-none flex-col p-0" data-testid="reparto-externos-lista">
             {carga.lectura.datos.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 sub text-sm">
                 <span className="min-w-0 text-foreground">

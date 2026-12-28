@@ -295,8 +295,8 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
                     />
                   </div>
                   </div>
-                  <fieldset className="m-0 flex flex-col gap-3 rounded-card border border-border p-3">
-                    <legend className="px-1 text-xs font-semibold text-foreground">{t("restaurantes.sucursales.ubicacion")}</legend>
+                  <fieldset className="m-0 flex flex-col gap-3 border-t border-border pt-3">
+                    <legend className="float-left mb-1 w-full pt-3 text-xs font-semibold text-foreground">{t("restaurantes.sucursales.ubicacion")}</legend>
                     <p className="m-0 text-xs text-muted-foreground">
                       {t("restaurantes.sucursales.ubicacionAyuda")}
                     </p>

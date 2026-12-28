@@ -6,7 +6,7 @@
 // bloque lo dice y el resto no se afecta. El repartidor no tiene Inicio: el marco ya lo manda a /repartidor.
 import { type KeyboardEvent as TeclaReact, type PointerEvent as PunteroReact, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, Settings2, Users } from "lucide-react";
+import { Bike, ClipboardList, Clock, HandHelping, Landmark, MapPin, MessageCircle, Mic, Package, PackageCheck, Settings2, Timer, Users } from "lucide-react";
 import {
   Barras,
   Button,
@@ -312,15 +312,17 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
       <Rejilla cols="g21">
         <Pila className="max-[1180px]:contents">
           <FilaKpi className={CIFRAS_JUNTAS}>
-            <CifraKpi etiqueta={t("restaurantes.enVivo.cifra.pendientes")} valor={cifra(r?.pedidosPendientes)} sub={notaVivo ?? t("restaurantes.resumen.ahora.porSalir")} to={`${base}/pedidos`} />
+            <CifraKpi icono={ClipboardList} etiqueta={t("restaurantes.enVivo.cifra.pendientes")} valor={cifra(r?.pedidosPendientes)} sub={notaVivo ?? t("restaurantes.resumen.ahora.porSalir")} to={`${base}/pedidos`} />
             <CifraKpi
+              icono={Bike}
               etiqueta={t("restaurantes.enVivo.cifra.enCamino")}
               valor={cifra(r?.pedidosEnCamino)}
               sub={notaVivo ?? (r ? t("restaurantes.resumen.ahora.repartidores", { count: r.repartidoresEnRuta.length, n: formatInt(r.repartidoresEnRuta.length) }) : undefined)}
               to={`${base}/en-vivo?filtro=en_camino`}
             />
-            <CifraKpi etiqueta={t("restaurantes.enVivo.cifra.entregadas")} valor={cifra(r?.entregadosHoy)} sub={notaVivo ?? (r?.ventaEntregadaHoyCentavos !== undefined ? t("restaurantes.resumen.ahora.venta", { monto: textoCentavos(r.ventaEntregadaHoyCentavos) }) : undefined)} to={`${base}/historial`} />
+            <CifraKpi icono={PackageCheck} etiqueta={t("restaurantes.enVivo.cifra.entregadas")} valor={cifra(r?.entregadosHoy)} sub={notaVivo ?? (r?.ventaEntregadaHoyCentavos !== undefined ? t("restaurantes.resumen.ahora.venta", { monto: textoCentavos(r.ventaEntregadaHoyCentavos) }) : undefined)} to={`${base}/historial`} />
             <CifraKpi
+              icono={Timer}
               etiqueta={t("restaurantes.enVivo.cifra.tiempoEntrega")}
               valor={r ? textoMinutos(r.tiempoPromedioEntregaMin) : null}
               sub={notaVivo ?? (r && r.tiempoPromedioEntregaMuestra > 0 ? t("restaurantes.resumen.ahora.muestra", { count: r.tiempoPromedioEntregaMuestra, n: formatInt(r.tiempoPromedioEntregaMuestra) }) : t("restaurantes.resumen.ahora.sinEntregas"))}

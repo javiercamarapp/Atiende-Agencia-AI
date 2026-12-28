@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { SearchX } from "lucide-react";
 import type { FiltroPedidosDetalle } from "@atiende/domain-restaurantes/cfo";
-import { Callout, EstadoCargando, EstadoVacio, PageContainer, PageHeader, cn, notify, useT } from "@atiende/ui";
+import { Callout, EstadoCargando, EstadoVacio, PageContainer, PageHeader, cn, notify, useT, RanuraAvisosPagina } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -123,6 +123,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         titulo={t("restaurantes.cfo.titulo")}
         descripcion={angosto ? undefined : contexto}
         // En el teléfono la barra de arriba ya dice «Estadísticas»: el título queda para el lector y la primera cifra sube.
+        avisos={false}
         className="max-[860px]:!sr-only min-[1180px]:-order-2 min-[1180px]:min-h-[3.25rem]"
       />
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>
@@ -142,6 +143,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                   );
                 })}
               </nav>
+              <RanuraAvisosPagina />
               {/* Desde 1180 px va en el renglón del título (`order` la sube sobre los avisos globales); en todos, al desplazar se queda pegada bajo la barra del marco. */}
               <div
                 ref={barra}

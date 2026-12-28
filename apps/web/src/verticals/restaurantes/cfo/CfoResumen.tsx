@@ -1,5 +1,6 @@
 // CFO-07 · pestaña Resumen: cuatro cifras (ventas al frente), «Lo más importante» en lista (lo urgente arriba, luego por dinero en juego), resumen narrado con las
 // cifras resaltadas y el resto de indicadores plegado. Vista «Por sucursal»: las mismas cifras en una tabla KPI × sucursal. Una cifra `null` es «—», nunca 0.
+import { Banknote, ChartColumn, CircleX, Receipt, ShoppingBag } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import type { CriterioOrden, KpiTarjeta, ResumenVista } from "@atiende/domain-restaurantes/cfo";
 import { Button, CifraTexto, DataTable, EstadoVacio, PageContainer, Plegado, RadioSegmentado, Semaforo, Tarjeta, cn, traductorActivo, useT } from "@atiende/ui";
@@ -82,12 +83,21 @@ function ValorKpi({ k, className }: { readonly k: KpiTarjeta; readonly className
   );
 }
 
-/** `titular`: la tarjeta oscura; su pie dice de dónde salen las ventas y, si esa cifra es otra (SoftRestaurant), también la escribe. */
+/** Placa de cada cifra; la que no esté aquí lleva la gráfica. */
+const ICONO_KPI: Readonly<Record<string, typeof Banknote>> = { ventas_netas: Banknote, pedidos: ShoppingBag, ticket: Receipt, cancelacion_pct: CircleX };
+
+/** `titular`: la cifra principal, con el filo; su pie dice de dónde salen las ventas y, si esa cifra es otra (SoftRestaurant), también la escribe. */
 function KpiCard({ k, titular }: { readonly k: KpiTarjeta; readonly titular?: ResumenVista["titular"] }) {
+  const Icono = ICONO_KPI[k.id] ?? ChartColumn;
   const distinta = titular !== undefined && titular.cifra.valor !== k.valor.valor;
   return (
-    <div data-testid="kpi-cfo" data-kpi={k.id} className={cn("kpi", titular && "dark")}>
-      <span className="kpi-l min-w-0">{etiquetaKpi(k)}</span>
+    <div data-testid="kpi-cfo" data-kpi={k.id} className={cn("kpi", titular && "acc")}>
+      <span className="kpi-c">
+        <span className="kpi-l min-w-0">{etiquetaKpi(k)}</span>
+        <span className="placa placa-s" aria-hidden="true">
+          <Icono />
+        </span>
+      </span>
       <ValorKpi k={k} className="kpi-v" />
       <PieKpi k={k} />
       {titular && (

@@ -49,7 +49,7 @@ export function BotonExportar({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant={variante} size="sm" loading={exportando} disabled={exportando}>
+        <Button type="button" variant={variante} loading={exportando} disabled={exportando}>
           <Download />
           {etiqueta ?? t("restaurantes.exportar.boton")}
         </Button>

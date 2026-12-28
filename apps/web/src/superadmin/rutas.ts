@@ -32,6 +32,7 @@ export const PAGINAS_SUPERADMIN: readonly RutaSuperadmin[] = [
 export const MOVIL_SUPERADMIN: readonly RutaSuperadmin[] = [
   { to: "/superadmin", label: "Resumen", icon: Newspaper, end: true },
   { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
+  { to: "/superadmin/agentes", label: "Agentes", icon: Bot },
   { to: "/superadmin/operacion", label: "Operación", icon: Activity },
 ];
 

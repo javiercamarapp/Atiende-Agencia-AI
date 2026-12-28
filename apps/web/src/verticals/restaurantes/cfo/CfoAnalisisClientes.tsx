@@ -271,7 +271,7 @@ function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonl
         <div className="space-y-2" aria-busy={ocupado} data-testid="reactivacion-contenido">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div data-testid="reactivacion-resumen" className="min-w-0 flex-1">
-              <p className="text-xl font-semibold leading-snug tracking-[-.4px] text-foreground">
+              <p className="text-[15px] font-semibold leading-snug tracking-[-.3px] text-foreground">
                 {t(r.totalElegibles === 1 ? "restaurantes.cfoAnalisis.titularUno" : "restaurantes.cfoAnalisis.titularReactivacion", { n: entero(r.totalElegibles), venta: pesos(r.ventaEnJuegoCentavos), otorgado: entero(r.consentimiento.otorgado) })}
               </p>
               <p className="mt-0.5 text-ui text-muted-foreground">{t("restaurantes.cfoAnalisis.resumenReactivacion", {

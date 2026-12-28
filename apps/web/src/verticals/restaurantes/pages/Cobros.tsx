@@ -3,7 +3,7 @@
 // Una comparacion sin dato del otro lado se pinta «—» (nunca 0). La importacion pasa por una vista previa que muestra la organizacion y la
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
 import { useCallback, useEffect, useId, useState } from "react";
-import { ChevronDown, Receipt, Upload } from "lucide-react";
+import { Banknote, CalendarCheck, ChevronDown, Receipt, Upload } from "lucide-react";
 import {
   Button,
   CifraKpi,
@@ -242,8 +242,13 @@ function Cobrado({ totales }: { readonly totales: CobrosVista["totales"] }) {
   const lista = partes.filter((p) => p.valor !== 0).map((p) => `${p.etiqueta} ${formatoMxn(p.valor)}`);
   const cuadran = partesCuadran(totales.cobradoCentavos, partes);
   return (
-    <section className="kpi" aria-label={t("restaurantes.cobros.kpi.cobrado")} data-testid="cobros-cobrado">
-      <span className="kpi-l">{t("restaurantes.cobros.kpi.cobrado")}</span>
+    <section className="kpi acc" aria-label={t("restaurantes.cobros.kpi.cobrado")} data-testid="cobros-cobrado">
+      <span className="kpi-c">
+        <span className="kpi-l">{t("restaurantes.cobros.kpi.cobrado")}</span>
+        <span className="placa placa-s" aria-hidden="true">
+          <Banknote />
+        </span>
+      </span>
       <span className="flex flex-wrap items-baseline gap-x-3">
         <b className="kpi-v">
           <CifraTexto texto={formatoMxn(totales.cobradoCentavos)} />
@@ -274,6 +279,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         <Cobrado totales={totales} />
         <div data-testid="cobros-cuadre" className="grid">
           <CifraKpi
+            icono={CalendarCheck}
             etiqueta={t("restaurantes.cobros.cuadre.dias")}
             valor={conCierre === 0 ? null : t("restaurantes.cobros.cuadre.valor", { n: cuadre.cuadran, total: conCierre })}
             sub={

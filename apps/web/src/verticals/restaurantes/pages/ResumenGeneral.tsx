@@ -6,6 +6,7 @@
 // membresia verificada (toda la organizacion o las sucursales del admin acotado), incluye las sucursales de «solo venta local» con su
 // venta importada de SoftRestaurant y declara sus fuentes. Sin modelo de IA: todo es determinista. «Pregúntale a tus datos» abre el
 // Copiloto de restaurantes, cuyo alcance de datos ya es el de la membresia (todas las sucursales para el dueño), nunca la sucursal activa.
+import { Banknote, CircleX, MessageCircle, Receipt, ShoppingBag } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Card, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, LogoNegocio, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT, conPct } from "@atiende/ui";
@@ -49,7 +50,8 @@ export function ResumenGeneralPage(props: ResumenGeneralPageProps) {
   if (!puedeEn(props.role, "cfo.ver")) {
     return (
       <PageContainer>
-        <SinPermiso titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} nivel={1} />
+        <PageHeader titulo={t("general.titulo")} />
+        <SinPermiso titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} />
       </PageContainer>
     );
   }
@@ -129,9 +131,9 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   const fraseTop = lider && liderPct && n > 1 ? ` ${t("general.frase.top", { sucursal: lider.nombre, pct: liderPct })}` : "";
   const kpi = (id: string) => d.kpis.total.kpis.find((k) => k.id === id);
   const k = (id: string) => kpi(id)?.valor.valor ?? null;
-  const cifra = (etiqueta: string, valor: string | null, id: string, tono?: "dark") => {
+  const cifra = (etiqueta: string, valor: string | null, id: string, icono: typeof Banknote) => {
     const v = valor === null ? undefined : variacionDe(kpi(id));
-    return <CifraKpi etiqueta={etiqueta} valor={valor ?? "—"} {...(tono ? { tono } : {})} delta={v ?? null} sub={valor === null ? t("general.kpi.sinDato") : v ? t("general.kpi.vsAnterior") : v === null ? t("general.kpi.sinComparable") : undefined} />;
+    return <CifraKpi icono={icono} etiqueta={etiqueta} valor={valor ?? "—"} delta={v ?? null} sub={valor === null ? t("general.kpi.sinDato") : v ? t("general.kpi.vsAnterior") : v === null ? t("general.kpi.sinComparable") : undefined} />;
   };
   const ordenadas = porVenta(comparativo.filas);
   const nombreDe = (fila: FilaComparativo) => (fila.activa ? fila.nombre : `${fila.nombre} (${t("general.fila.inactiva")})`);
@@ -177,12 +179,12 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
 
         <section aria-label={t("general.kpis.etiqueta")}>
           <FilaKpi>
-            {cifra(nombreTitular(d.titular), totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", "dark")}
+            {cifra(nombreTitular(d.titular), totalTexto, d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas", Banknote)}
             {d.titular.origen === "softrestaurant"
-              ? cifra(t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente"), dinero(k("ventas_netas")), "ventas_netas")
-              : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : conPct(k("cancelacion_pct")!), "cancelacion_pct")}
-            {cifra(t("general.kpi.pedidos"), k("pedidos") === null ? null : f.numero(k("pedidos") as number), "pedidos")}
-            {cifra(t("general.kpi.ticket"), dinero(k("ticket")), "ticket")}
+              ? cifra(t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente"), dinero(k("ventas_netas")), "ventas_netas", MessageCircle)
+              : cifra(t("general.kpi.cancelacion"), k("cancelacion_pct") === null ? null : conPct(k("cancelacion_pct")!), "cancelacion_pct", CircleX)}
+            {cifra(t("general.kpi.pedidos"), k("pedidos") === null ? null : f.numero(k("pedidos") as number), "pedidos", ShoppingBag)}
+            {cifra(t("general.kpi.ticket"), dinero(k("ticket")), "ticket", Receipt)}
           </FilaKpi>
         </section>
 

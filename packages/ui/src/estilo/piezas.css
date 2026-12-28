@@ -39,7 +39,7 @@
 .pop .cta{display:flex;gap:10px;height:auto;min-height:var(--h-row);padding:7px 10px;align-items:center}
 .pop .cta span{display:flex;flex-direction:column;line-height:1.25;flex:1;min-width:0} .pop .cta.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent-c)} .pop .cta .ic:last-child{margin-left:auto}
 .pop form{display:contents} .pop form button{width:100%}
-.sk-ctag{flex-shrink:0;font:700 12px var(--font-sans);letter-spacing:.01em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--line-2);background:var(--btn-soft);border-radius:99px;padding:5px 11px;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.sk-ctag{flex-shrink:0;font:700 11px var(--font-sans);letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--line-2);background:var(--btn-soft);border-radius:99px;padding:5px 11px;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .sk-view{padding:var(--pad);flex:1;outline:none;min-width:0;max-width:1640px;width:100%;margin:0 auto}
 /* riel flotante oscuro */
 .sk-rail{display:flex;position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:45;flex-direction:column;gap:4px;padding:8px;background:linear-gradient(180deg,var(--oscuro-1),var(--oscuro));border-radius:22px;box-shadow:0 18px 40px -16px rgba(18,38,110,.55)}
@@ -233,7 +233,7 @@
 .sk-rail .lucide,.sk-iconb .lucide,.sk-dock .lucide,.sk-search .lucide,.li>.lucide,.li .ico .lucide,.agente .ico .lucide{width:18px;height:18px;stroke-width:1.8} .sk-g>.t .lucide{width:15px;height:15px} .sk-link .lucide,.pop .lucide{width:17px;height:17px;stroke-width:1.8} .btn .lucide{width:16px;height:16px} .btn-sm .lucide{width:14px;height:14px} .vacio-box .lucide{width:26px;height:26px;color:var(--serie-5);stroke-width:1.6}
 .btn-c{width:var(--h-btn);padding:0} .btn-sm.btn-c{width:28px} .btn-bad{background:var(--bad-bg);border-color:rgba(172,36,64,.28);color:var(--bad)} .btn-bad:hover{border-color:var(--bad)} .btn-solido-bad{background:var(--bad);color:#fff} .btn-solido-bad:hover{filter:brightness(.92)} .btn-link{height:auto;padding:0;color:var(--accent-c);border-radius:4px} .btn-link:hover{text-decoration:underline;text-underline-offset:3px}
 .kpi .delta{font-weight:700} .delta.up{color:var(--ok)} .delta.down{color:var(--bad)} .kpi.dark .delta,.card.dark .delta{color:#fff}
-.kpi-l{display:flex;align-items:center;gap:6px} .kpi .cifra-simbolo,.kpi .cifra-decimales,.kpi .cifra-sufijo{font-size:.62em;font-weight:600;color:inherit;opacity:.75} @media (max-width:640px){.kpi-v:not(.cifra-g){font-size:24px;white-space:normal;overflow-wrap:anywhere}}
+.kpi-l{display:flex;align-items:center;gap:6px} .kpi .cifra-simbolo,.kpi .cifra-decimales,.kpi .cifra-sufijo{font-size:1em;font-weight:inherit;color:inherit;opacity:1} @media (max-width:640px){.kpi-v:not(.cifra-g){font-size:24px;white-space:normal;overflow-wrap:anywhere}}
 /* Tabla en tarjetas dentro de una tarjeta: renglones con raya, sin borde doble. */
 .card .dt-tarjetas{gap:0} .card .dt-tarjetas>li{border:0;border-radius:0;box-shadow:none;border-top:1px solid var(--line)} .card .dt-tarjetas>li:last-child{border-radius:0 0 var(--radius-c) var(--radius-c)}
 .kpi-info{position:absolute;top:10px;right:10px}
@@ -263,7 +263,7 @@
 .badge.sin-punto.b-gris::before,.badge.sin-punto.b-acc::before{display:none}
 .filas>*+*{border-top:1px solid var(--line)} .fila{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 18px}
 .nota{border-radius:14px;background:var(--bg);padding:9px 14px;font-size:12.5px;color:var(--muted-c)}
-.sub{border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.sub{border:1px solid var(--line);border-radius:16px;padding:12px 14px} .card :is(ul,ol)>.sub{border-width:0 0 1px;border-radius:0;padding:12px 0} .card :is(ul,ol)>.sub:last-child{border-bottom:0;padding-bottom:0}
 .sec-t{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:-.3px}
 .masonry{columns:2;column-gap:var(--gap)} .masonry>*{break-inside:avoid;margin-bottom:var(--gap)} @media (max-width:1000px){.masonry{columns:1}}
 /* pedido (bandeja) */
