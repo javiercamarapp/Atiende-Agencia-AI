@@ -1,5 +1,6 @@
 // Subir fotos de platillos: una (la del platillo que se tocó) o muchas a la vez. Cada archivo llega emparejado por su nombre, se ve recortado como quedará y nada
 // se guarda hasta confirmar. Lo que falla se queda en la lista con su motivo; lo que ya subió, no se repite.
+import { comun } from "@atiende/ui/i18n/comun";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { Button, Callout, EncuadreFoto, FormDialog, FotoPlatillo, Selector, notify, useConfirm, useT } from "@atiende/ui";
@@ -31,7 +32,7 @@ interface Fila {
 let siguiente = 0;
 
 export function FotosPlatillosDialogo({ abierto, productos, apiBaseUrl, token, propertyId, onCerrar, onGuardado }: FotosPlatillosDialogoProps) {
-  const t = useT(restaurantesFotos);
+  const t = useT(comun, restaurantesFotos);
   const [filas, setFilas] = useState<readonly Fila[]>([]);
   const [guardando, setGuardando] = useState<number | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -135,7 +136,7 @@ export function FotosPlatillosDialogo({ abierto, productos, apiBaseUrl, token, p
         onGuardar={() => void guardar()}
         guardando={ocupado}
         guardarDeshabilitado={listas.length === 0 || hayRepetidas}
-        textoBotonGuardar={ocupado ? t("restaurantes.fotos.guardando", { n: guardando, total: listas.length }) : t("restaurantes.fotos.guardar", { count: Math.max(1, listas.length) })}
+        textoBotonGuardar={ocupado ? t("restaurantes.fotos.guardando", { n: guardando, total: listas.length }) : listas.length === 0 ? t("comun.guardar") : t("restaurantes.fotos.guardar", { count: listas.length })}
         bloquearCierre={ocupado}
       >
         <div className="grid gap-4">

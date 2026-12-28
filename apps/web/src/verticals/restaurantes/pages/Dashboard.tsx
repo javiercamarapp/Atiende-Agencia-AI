@@ -127,8 +127,9 @@ export function RestaurantesDashboardPage(ctx: RestaurantesShellContext) {
   return ctx.sucursalInactiva ? <PrimerosPasos {...ctx} /> : <Inicio {...ctx} />;
 }
 
-function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades, espera: esperaDelMarco }: RestaurantesShellContext) {
+function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades, sucursales, espera: esperaDelMarco }: RestaurantesShellContext) {
   const { t } = useI18n(restaurantesResumen, restaurantesEnVivo);
+  const variasSucursales = (sucursales?.length ?? 0) > 1;
   /** Solo si la cuenta tiene el agente de voz encendido; sin esa señal (servidor anterior), lo que diga `voz`. */
   const vozEncendida = capacidades?.vozActiva ?? capacidades?.voz === true;
   const conTransferencias = capacidades?.transferencias !== false;
@@ -393,6 +394,8 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                       </span>
                     ) : null}
                     {sales.periodLabel}
+                    {/* Las ventas suman todo lo que esta persona puede ver, no solo la sucursal de arriba. */}
+                    {variasSucursales ? ` · ${t("restaurantes.resumen.deTodas")}` : null}
                   </>
                 )}
               </p>
@@ -459,6 +462,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                 <span className="muted sm">
                   {channels.aiAdoptionPct === null ? "" : `${conPct(channels.aiAdoptionPct.toFixed(0))} · `}
                   {t("restaurantes.resumen.agentes.detalle", { monto: formatMoney(channels.voice.revenue + channels.whatsapp.revenue), periodo: channels.periodo.etiqueta })}
+                  {variasSucursales ? ` · ${t("restaurantes.resumen.deTodas")}` : null}
                   {metaPedidos === null ? "" : t("restaurantes.resumen.kpi.tuMeta", { meta: metaPedidos })}
                 </span>
               </p>

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { PageHeader } from "./PageHeader";
+import { RanuraAvisosPagina } from "./AvisoPagina";
 import { EstadoVacio } from "./EstadoVacio";
 import { Button } from "./ui/button";
 import { shell } from "../i18n/mensajes/shell.ts";
@@ -16,7 +16,13 @@ export function VerticalNoEncontrado({ volverA, volverEtiqueta }: VerticalNoEnco
   const t = useT(shell);
   return (
     <>
-    <PageHeader titulo={t("shell.noEncontrada.titulo")} pestanas={false} />
+    {/* Encabezado suelto y no `PageHeader`: esta pantalla va en la primera carga y aquel arrastra el globo emergente (24 KB). */}
+    <header className="ph">
+      <div>
+        <h1>{t("shell.noEncontrada.titulo")}</h1>
+      </div>
+    </header>
+    <RanuraAvisosPagina />
     <EstadoVacio
       imagen="ruta"
       titulo={t("shell.noEncontrada.titulo")}
