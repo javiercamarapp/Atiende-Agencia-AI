@@ -7,14 +7,18 @@ import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { fetchCargaCocina, type CargaCocina } from "../../mapas-client.ts";
 import { useLecturaViva } from "./useLecturaViva.ts";
 
+export const CAPACIDAD_MINIMA = 3;
+
 export const SONDEO_CARGA_MS = 60_000;
 const t = traductorActivo(restaurantesEnVivo);
 const AVISO: Readonly<Record<NivelCocina, () => string | null>> = { normal: () => null, casi: () => t("restaurantes.enVivo.cocina.casi"), llena: () => t("restaurantes.enVivo.cocina.llena") };
 
 /** null = no se dibuja (capacidad desconocida o cero). */
 export function medidorDeCarga(carga: CargaCocina, to: string): MedidorRiel | null {
-  if (carga.capacidadP90 === null || carga.capacidadP90 <= 0) return null;
-  const capacidad = Math.max(1, Math.round(carga.capacidadP90));
+  if (carga.capacidadP90 === null) return null;
+  // Con uno o dos pedidos de historial a esta hora la medida no dice nada («3 de 1 · Llena»): no se dibuja.
+  const capacidad = Math.round(carga.capacidadP90);
+  if (capacidad < CAPACIDAD_MINIMA) return null;
   return {
     abiertos: carga.abiertos,
     capacidad,
