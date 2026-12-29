@@ -385,7 +385,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                   id: "producto",
                   encabezado: t("restaurantes.productos.col.producto"),
                   principal: true,
-                  className: "min-w-52",
+                  className: "min-w-52 max-[860px]:min-w-36",
                   valorOrden: (p) => p.name,
                   celda: (p) => (
                     <span className="flex items-center gap-3">
