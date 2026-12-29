@@ -71,3 +71,22 @@ begin;
 set local role anon;
 select restaurantes.enqueue_messaging_outbox('00000000-0000-0000-0000-00000000000d', 'email', 'test.event', 'dedupe-anon-1', '{}'::jsonb) as should_fail;
 rollback;
+
+\echo '=== 8. 229: la sesion de sistema SI puede sacar y cerrar mensajes de WhatsApp; staff y anon NO ==='
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '', true);
+select restaurantes.enqueue_messaging_outbox('00000000-0000-0000-0000-00000000000d', 'whatsapp', 'test.event', 'dedupe-wa-1', '{}'::jsonb) as enqueued_id;
+create temp table t_wa on commit drop as select id from restaurantes.claim_messaging_outbox_batch(5, 120);
+select count(*) as reclamados_deberia_ser_1 from t_wa;
+select restaurantes.complete_messaging_outbox_sent(id) from t_wa;
+rollback;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+select restaurantes.complete_messaging_outbox_sent('00000000-0000-0000-0000-0000000000ff') as should_fail;
+rollback;
+begin;
+set local role anon;
+select count(*) as should_fail from restaurantes.claim_messaging_outbox_batch(5, 120);
+rollback;
