@@ -260,9 +260,11 @@ describe("salud/health.ts -- resumirCronsPublico", () => {
     expect(Object.values(cadenciaMinutosPorRuta()).every((c) => c > 0)).toBe(true);
   });
 
-  it("un cron en error pero puntual NO es 'atrasados' (la senal mide si corren, no si terminan bien)", () => {
-    const filas = todos(1).map((f, i) => (i === 0 ? { ...f, lastStatus: "error" as const, lastError: "x" } : f));
-    expect(resumirCronsPublico(filas, ahora)).toBe("ok");
+  it("un error suelto de un cron puntual no alarma; a la tercera falla seguida la senal es 'con_fallas', y un atraso pesa mas", () => {
+    const con = (n: number, edad = 1) => todos(edad).map((f, i) => (i === 0 ? { ...f, lastStatus: "error" as const, lastError: "x", consecutiveFailures: n } : f));
+    expect(resumirCronsPublico(con(1), ahora)).toBe("ok");
+    expect(resumirCronsPublico(con(3), ahora)).toBe("con_fallas");
+    expect(resumirCronsPublico(con(3, 100_000), ahora)).toBe("atrasados");
   });
 
   it("senalPublicaDeCrons: sin lector => sin_medir; lector que lanza => sin_medir; lectorConTimeout rechaza al agotarse", async () => {

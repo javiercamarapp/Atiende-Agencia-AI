@@ -325,11 +325,12 @@ export function validateCreateOrderPayload(raw: CreateOrderInput): ValidatedCrea
   if (agentOrder && canal === "domicilio" && typeof raw.customerAddress !== "string") {
     throw new OrderValidationError("La dirección completa de entrega es requerida");
   }
-  // Transferencia: solo el agente de WhatsApp y solo si la cuenta la recibe (lo decide `crear_pedido` con el perfil; aqui solo se cierra el canal).
-  if (raw.paymentMethod === "transferencia" && raw.source !== "whatsapp") throw new OrderValidationError("La forma de pago debe ser efectivo o tarjeta");
+  // Transferencia: el agente de WhatsApp o el personal al capturar, y solo si la cuenta la recibe (lo deciden `crear_pedido` y `crearCaptura`; aqui solo
+  // se cierra el canal).
+  if (raw.paymentMethod === "transferencia" && raw.source !== "whatsapp" && raw.source !== "admin") throw new OrderValidationError("La forma de pago debe ser efectivo o tarjeta");
   if (
     (agentOrder && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta" && raw.paymentMethod !== "transferencia") ||
-    (!agentOrder && raw.paymentMethod !== undefined && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta")
+    (!agentOrder && raw.paymentMethod !== undefined && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta" && raw.paymentMethod !== "transferencia")
   ) {
     throw new OrderValidationError(FORMA_DE_PAGO_INVALIDA_MENSAJE);
   }

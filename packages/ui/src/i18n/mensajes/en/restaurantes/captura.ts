@@ -60,6 +60,8 @@ export const restaurantesCapturaEn: Traduccion<typeof restaurantesCaptura> = {
   "restaurantes.captura.formaPago": "Payment method",
   "restaurantes.captura.efectivo": "Cash",
   "restaurantes.captura.tarjeta": "Card",
+  "restaurantes.captura.transferencia": "Transfer",
+  "restaurantes.captura.transferenciaAyuda": "The order is saved with its transfer to verify. Give the customer the account details.",
   "restaurantes.captura.pagaCon": "Pays with",
   "restaurantes.captura.pagaConAyuda": "Optional: bill they'll pay with",
   "restaurantes.captura.calculando": "Calculating the total…",

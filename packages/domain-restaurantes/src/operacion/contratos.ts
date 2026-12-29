@@ -21,9 +21,9 @@ export type CanalCaptura = (typeof CANALES_CAPTURA)[number];
 export const CANALES_PEDIDO_OPERACION = ["domicilio", "recoger"] as const;
 export type CanalPedidoOperacion = (typeof CANALES_PEDIDO_OPERACION)[number];
 
-export const FORMAS_PAGO_OPERACION = ["efectivo", "tarjeta"] as const;
-/** Formas de pago de una entrega: el agente de WhatsApp tambien registra transferencias (el personal no las captura). */
-export const FORMAS_PAGO_ENTREGA = [...FORMAS_PAGO_OPERACION, "transferencia"] as const;
+/** «transferencia» solo se puede capturar en la cuenta que la recibe (lo revisa `crearCaptura`). */
+export const FORMAS_PAGO_OPERACION = ["efectivo", "tarjeta", "transferencia"] as const;
+export const FORMAS_PAGO_ENTREGA = FORMAS_PAGO_OPERACION;
 export type FormaPagoOperacion = (typeof FORMAS_PAGO_OPERACION)[number];
 
 /** Como se obtuvo el consentimiento de avisos por WhatsApp (se registra con quien y cuando; nunca se asume). */

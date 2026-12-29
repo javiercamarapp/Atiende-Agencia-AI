@@ -137,6 +137,20 @@ describe("PedidosPage: marco y estados", () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("transferencia"))).toEqual([]);
   });
 
+  it("a un cajero no se le ofrece despachar ni cancelar; sí aceptar y preparar", async () => {
+    stubFetch({ byStatus: { pending: [PEDIDO_PENDING] }, repartidores: [REPARTIDOR] });
+    rendered = renderPage({ ...CTX, role: "staff", operador: { despachar: true, cancelar: true } });
+    await esperarCarga();
+    expect(boton("Asignar repartidor")).toBeDefined();
+    expect(opcionDeFila("Cancelar pedido")).toBeDefined();
+    rendered.unmount();
+    rendered = renderPage({ ...CTX, role: "staff", operador: { despachar: false, cancelar: false } });
+    await esperarCarga();
+    expect(boton("Asignar repartidor")).toBeUndefined();
+    expect(opcionDeFila("Cancelar pedido")).toBeUndefined();
+    expect(boton("Marcar Preparando")).toBeDefined();
+  });
+
   it("muestra el estado de carga primero", async () => {
     stubFetch({ byStatus: {} });
     rendered = renderPage();

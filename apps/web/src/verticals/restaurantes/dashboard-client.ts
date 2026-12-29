@@ -36,6 +36,12 @@ export interface CapacidadesCuenta {
   readonly transferencias?: boolean;
 }
 
+/** Lo que el perfil operativo de la persona le permite (el cajero no despacha ni cancela). Solo llega al personal; ausente = puede. */
+export interface PermisosOperador {
+  readonly despachar: boolean;
+  readonly cancelar: boolean;
+}
+
 export interface BranchOption {
   readonly propertyId: string;
   readonly name: string;
@@ -46,6 +52,7 @@ export interface BranchOption {
   readonly ultimaVenta?: string | null;
   /** Que usa la cuenta (señales del servidor). Campo ausente = no se sabe: se muestra todo, como antes. */
   readonly capacidades?: CapacidadesCuenta;
+  readonly operador?: PermisosOperador;
   /** "inactive" solo llega a dueño/administración de una cuenta que todavía no tiene ninguna sucursal activa. */
   readonly status?: "active" | "inactive";
 }

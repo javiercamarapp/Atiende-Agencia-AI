@@ -57,7 +57,7 @@ export const shell = {
   "shell.buscar.sinResultados": "Sin resultados para «{q}».",
   "shell.buscar.buscando": "Buscando en clientes, pedidos y productos…",
   "shell.buscar.error": "No se pudo buscar en clientes, pedidos y productos. Las pantallas siguen disponibles.",
-  "shell.buscar.noDisponible": "La búsqueda de clientes, pedidos y productos no está disponible aún: requiere la migración 112.",
+  "shell.buscar.noDisponible": "La búsqueda de clientes, pedidos y productos no está disponible por ahora.",
   "shell.buscar.minimo": "Escribe al menos 2 letras para buscar también clientes, pedidos y productos.",
   "shell.buscar.ayuda": "Flechas para moverte, Enter para abrir, Esc para cerrar.",
   "shell.preguntale": "Pregúntale",

@@ -97,7 +97,7 @@ function filtroDeEnlace(): FiltroRecibidas {
   return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("filtro") === "transferencia" ? "transferencia" : "todos";
 }
 
-export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, nombreSucursal }: RestaurantesShellContext) {
+export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, operador, nombreSucursal }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesPedidos, nav);
   const [vista, setVista] = useState<Vista>("recibidas");
   const [filtro, setFiltro] = useState<FiltroRecibidas>(() => (capacidades?.transferencias === false ? "todos" : filtroDeEnlace()));
@@ -811,6 +811,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               apiBaseUrl={apiBaseUrl}
               token={token}
               propertyId={propertyId}
+              puedeCancelar={operador?.cancelar !== false}
               topeDescuentoPct={autoConfig?.config.compensacionTopePct ?? 20}
               onResuelta={async () => {
                 await loadAprobaciones();
@@ -830,7 +831,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               changingId={changingId}
               onAbrir={abrirDetalle}
               onAdelantar={(o) => void handleChangeStatus(o, "pending")}
-              onCancelar={(o) => void handleChangeStatus(o, "cancelado")}
+              onCancelar={operador?.cancelar === false ? undefined : (o) => void handleChangeStatus(o, "cancelado")}
             />
           ) : (
             <div className={listaVisible.length === 0 ? "grid" : "grid g21 items-start"}>
@@ -858,6 +859,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                           <FilaPedido
                             key={o.id}
                             order={o}
+                            operador={operador}
                             vista={vista === "enviadas" || o.status === "en_camino" ? "enviadas" : "recibidas"}
                             revisandoTransferencias={status === "transferencia"}
                             onTransferencia={(order, estado) => void transferencia.revisar(order, estado)}

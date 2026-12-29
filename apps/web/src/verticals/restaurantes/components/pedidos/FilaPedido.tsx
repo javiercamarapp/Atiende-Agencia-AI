@@ -38,6 +38,8 @@ export interface FilaPedidoProps {
   readonly sugerido?: RepartidorSugerido | undefined;
   readonly comandaEstado?: EstadoComandaWire | undefined;
   readonly impreso: boolean;
+  /** Permisos del perfil operativo; ausente = puede. */
+  readonly operador?: { readonly despachar: boolean; readonly cancelar: boolean } | undefined;
   /** Hay una llamada en curso sobre este pedido (cambio de estado o asignacion). */
   readonly ocupado: boolean;
   readonly sinAviso: boolean;
@@ -63,8 +65,14 @@ export function FilaPedido(props: FilaPedidoProps) {
   const { order, vista, seleccionado, ahoraMs, repartidores, sugerido, comandaEstado, ocupado } = props;
   const [asignando, setAsignando] = useState(false);
   const [elegido, setElegido] = useState("");
-  const proximos = nextStatusesForCanal(order.status, order.canal);
-  const puedeDespachar = order.canal !== "recoger" && (order.status === "pending" || order.status === "preparando");
+  // Lo que el servidor le rechazaría a un cajero no se ofrece (misma regla que `accionDeCambio` en la API).
+  const conDespacho = props.operador?.despachar !== false;
+  const conCancelacion = props.operador?.cancelar !== false;
+  const proximos = nextStatusesForCanal(order.status, order.canal).filter((s) => {
+    if (s === "cancelado" || s === "no_recogido") return conCancelacion;
+    return conDespacho || !(s === "en_camino" || s === "entregado" || s === "completado" || order.status === "entregado");
+  });
+  const puedeDespachar = conDespacho && order.canal !== "recoger" && (order.status === "pending" || order.status === "preparando");
   // Transiciones que NO son despacho, incidencia ni cancelacion (esas tienen su propio boton): «Marcar Preparando», «Marcar Listo para recoger»…
   const marcas = proximos.filter((s) => s !== "en_camino" && s !== "cancelado" && s !== "problema");
   const repartidor = order.assignedRepartidorId ? repartidores?.find((r) => r.id === order.assignedRepartidorId) : undefined;

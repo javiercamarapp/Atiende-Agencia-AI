@@ -120,13 +120,11 @@ describe("GET /billing/uso", () => {
     expect(body.portal).toMatchObject({ disponible: false, motivo: "sin_cliente_stripe" });
   });
 
-  it("un miembro (no owner/admin) ve el consumo pero el portal queda 'solo_administradores'", async () => {
+  it("un miembro que no administra la cuenta recibe 403 y nada de su consumo", async () => {
     const t = await setup({ conCustomer: true });
     const res = await get(t.app, `/billing/uso?organizationId=${t.org}`, t.member);
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { mensajes: { usado: number }; portal: { disponible: boolean; motivo: string } };
-    expect(body.mensajes.usado).toBe(801);
-    expect(body.portal).toMatchObject({ disponible: false, motivo: "solo_administradores" });
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(await res.json())).not.toContain("801");
   });
 
   it("cross-tenant: un usuario que no es de la organizacion recibe 403 y nada de su consumo", async () => {

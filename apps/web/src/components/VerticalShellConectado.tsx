@@ -124,8 +124,8 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
         notificaciones={{ to: notificacionesHref, contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas, centro }}
         preguntarHref={chat && chatDisponible && copilotoHref ? copilotoHref : undefined}
       >
-        {/* PL-16: aviso de fin de prueba / tope de mensajes del plan. */}
-        <BannerPlan apiBaseUrl={apiBaseUrl} token={token} planHref={planHrefDe(notificacionesHref)} conEnlace={administra} />
+        {/* PL-16: aviso de fin de prueba / tope de mensajes del plan. Solo a quien administra: el servidor no le da el plan a los demás. */}
+        {administra ? <BannerPlan apiBaseUrl={apiBaseUrl} token={token} planHref={planHrefDe(notificacionesHref)} /> : null}
         {children}
       </VerticalShell>
       {chatAbierto && chat && (

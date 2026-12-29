@@ -37,11 +37,9 @@ export interface BannerPlanProps {
   readonly token: string;
   /** Ruta de la pantalla "Plan y uso" de la vertical (`/<vertical>/<orgSlug>/plan`). */
   readonly planHref: string;
-  /** Quien no administra la cuenta ve el aviso sin el botón: la pantalla del plan no es para su rol. */
-  readonly conEnlace?: boolean;
 }
 
-export function BannerPlan({ apiBaseUrl, token, planHref, conEnlace = true }: BannerPlanProps) {
+export function BannerPlan({ apiBaseUrl, token, planHref }: BannerPlanProps) {
   const t = useT(cuenta);
   const [uso, setUso] = useState<PlanUso | null>(() => (ultimo?.token === token ? ultimo.uso : null));
   const [cerrados, setCerrados] = useState<readonly string[]>(() => leerCerrados());
@@ -78,11 +76,9 @@ export function BannerPlan({ apiBaseUrl, token, planHref, conEnlace = true }: Ba
             tone={a.tono}
             titulo={a.titulo}
             accion={
-              conEnlace ? (
-                <Button asChild variant="outline" size="xs">
-                  <Link to={planHref}>{t("cuenta.plan.ver")}</Link>
-                </Button>
-              ) : undefined
+              <Button asChild variant="outline" size="xs">
+                <Link to={planHref}>{t("cuenta.plan.ver")}</Link>
+              </Button>
             }
             onDismiss={() => {
               const siguiente = [...cerrados, a.clave];

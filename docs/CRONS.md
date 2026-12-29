@@ -63,7 +63,8 @@ Cuatro señales, de la más barata a la más detallada. Ninguna corre un cron ni
    - `atrasados`: algún latido lleva más de 3 veces la cadencia de su cron sin renovarse;
    - `sin_medir`: no se pudo leer la tabla de latidos (migración sin aplicar, error o más de 2 s de espera). Nunca se reporta `ok` por no poder medir.
    El código HTTP no cambia (200 si la base responde): un cron sin latido no tumba el smoke del deploy.
-   Un cron que corre pero termina en error **no** vuelve `crons` a `atrasados`: eso lo cubren el panel de salud y la alerta `superadmin.cron.fallo`.
+   - `con_fallas`: algún cron corre a tiempo pero lleva 3 o más corridas fallidas seguidas.
+   Un error suelto **no** cambia la señal: eso lo cubren el panel de salud y la alerta `superadmin.cron.fallo`.
 2. **Sondeo externo (`.github/workflows/prod-health.yml`, cada 15 min).** `scripts/health-check/check.ts` falla si `crons` no es `ok` en **dos sondeos seguidos** y el job queda en rojo. Con `PROD_HEALTH_OPEN_ISSUE=true` abre o comenta un issue "Salud de produccion". Sin la variable de repo `PROD_BASE_URL` no sondea y deja un `::warning::` visible.
 3. **Alerta en la campana de superadmin.** El cron diario de resumen emite `superadmin.salud.cron_sin_latido` (una por día) si algún cron de cadencia de 15 min o menos no tiene ningún latido.
 4. **Panel superadmin → Operación → Salud:** estado, último latido y error de cada cron; el kill switch está en la pestaña Interruptores.

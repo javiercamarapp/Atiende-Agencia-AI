@@ -143,8 +143,23 @@ export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {
   function intento(cb: CallbackWire, resultado: CallbackResultado): Promise<void> {
     return conCandado(cb.id, async () => {
       setAviso(null);
+      let proximoIntentoEn: string | undefined;
+      if (resultado === "reprogramar") {
+        const cuando = await pedirTexto({
+          titulo: t("restaurantes.conversaciones.cb.reprogramar.titulo", { nombre: cb.nombre }),
+          descripcion: t("restaurantes.conversaciones.cb.reprogramar.descripcion"),
+          confirmar: t("restaurantes.conversaciones.cb.reprogramar.confirmar"),
+          campo: {
+            etiqueta: t("restaurantes.conversaciones.cb.reprogramar.cuando"),
+            tipo: "datetime-local",
+            validar: (v) => (new Date(v).getTime() > Date.now() ? null : t("restaurantes.conversaciones.cb.reprogramar.pasado")),
+          },
+        });
+        if (cuando === null) return;
+        proximoIntentoEn = new Date(cuando).toISOString();
+      }
       try {
-        await registrarIntento(fetch, apiBaseUrl, token, propertyId, cb.id, { resultado });
+        await registrarIntento(fetch, apiBaseUrl, token, propertyId, cb.id, { resultado, ...(proximoIntentoEn ? { proximoIntentoEn } : {}) });
         setVersion((n) => n + 1);
       } catch (err) {
         setAviso(mensaje(err, t("restaurantes.conversaciones.cb.error.intento")));
@@ -236,6 +251,7 @@ export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {
               {cb.intentos.map((i) => (
                 <p key={i.id} className="m-0 text-muted-foreground">
                   {hora(i.creadoEn)} · {CALLBACK_RESULTADO_LABEL[i.resultado]}
+                  {i.proximoIntentoEn ? ` · ${t("restaurantes.conversaciones.cb.reprogramar.para", { cuando: hora(i.proximoIntentoEn) })}` : ""}
                   {i.autor ? ` · ${i.autor}` : ""}
                   {i.nota ? ` — ${i.nota}` : ""}
                 </p>

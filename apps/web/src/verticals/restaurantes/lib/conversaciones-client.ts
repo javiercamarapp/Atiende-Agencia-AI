@@ -256,7 +256,7 @@ export function registrarIntento(
   token: string,
   propertyId: string,
   callbackId: string,
-  intento: { readonly resultado: CallbackResultado; readonly nota?: string },
+  intento: { readonly resultado: CallbackResultado; readonly nota?: string; readonly proximoIntentoEn?: string },
 ): Promise<{ id: string }> {
   return sendJson(fetchImpl, `${base(apiBaseUrl, propertyId)}/callbacks/${encodeURIComponent(callbackId)}/intentos`, token, "POST", intento);
 }

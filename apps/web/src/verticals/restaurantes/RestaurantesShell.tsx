@@ -45,7 +45,7 @@ import { useVerticalSession } from "../../lib/useVerticalSession.ts";
 import type { VerticalSessionAdapter } from "../../lib/useVerticalSession.ts";
 import { useDocumentTitle } from "../../shell/use-document-title.ts";
 import { fetchBranches, resolveActivePropertyId } from "./dashboard-client.ts";
-import type { BranchOption, CapacidadesCuenta } from "./dashboard-client.ts";
+import type { BranchOption, CapacidadesCuenta, PermisosOperador } from "./dashboard-client.ts";
 import { SUGERENCIAS_RESTAURANTES, ejecutarConsultaDirecta, fetchDataChatDisponible, preguntarDatos } from "./data-chat-client.ts";
 import { persistPropertyId, readPersistedPropertyId } from "./lib/property-selection.ts";
 import { BannerAgregados } from "./components/operacion/BannerAgregados.tsx";
@@ -102,6 +102,8 @@ export interface RestaurantesShellContext {
   readonly recargarSucursales?: () => void;
   /** Que usa la cuenta (voz, transferencias). Ausente o sin el campo = no se sabe: se muestra todo. */
   readonly capacidades?: CapacidadesCuenta;
+  /** Permisos del perfil operativo. Ausente = puede todo lo de su rol; el servidor decide siempre. */
+  readonly operador?: PermisosOperador | undefined;
   /** Cola y conversaciones en espera que ya lee el marco: el Inicio no las vuelve a pedir. Ausente (pruebas) = la pantalla lee por su cuenta. */
   readonly espera?: EsperaPanel;
   /** Carga de la cocina que ya lee el marco; `null` = sin dato. */
@@ -363,7 +365,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       <VarianteEstadoVacioProvider value="centrado">
         {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
         <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
-        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", sucursales: branches, recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz }, espera, medidor })}
+        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", sucursales: branches, recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz }, operador: activeBranch.operador, espera, medidor })}
       </VarianteEstadoVacioProvider>
     </VerticalShellConectado>
   );

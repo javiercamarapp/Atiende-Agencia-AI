@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { estimarTiempoSucursal } from "../autopiloto/index.ts";
 import type { AutopilotoRepository } from "../autopiloto/index.ts";
-import { assertProductosDelDia, assertSinAlcoholPm } from "../agent-tools/registry.ts";
+import { aceptaTransferencia, assertProductosDelDia, assertSinAlcoholPm } from "../agent-tools/registry.ts";
 import { montoEnvio } from "../envio-pedido.ts";
 import { FueraDeCoberturaError, OrderValidationError } from "../errors.ts";
 import { isTortillaChoice, PM_BASIC_COMPLEMENTS } from "../order-quote.ts";
@@ -208,12 +208,23 @@ export async function pedidosRecientesDelCliente(panel: OperacionPanelRepository
 }
 export type RenglonesRecientes = Awaited<ReturnType<OperacionPanelRepository["renglonesRecientes"]>>;
 
+/** Misma regla que el agente (perfil de la cuenta); una cuenta sin agente configurado la recibe si ya capturo sus datos bancarios. */
+async function recibeTransferencia(repo: RestaurantesRepository, a: AlcanceCaptura): Promise<boolean> {
+  if (await aceptaTransferencia(repo, { organizationId: a.organizationId, channel: "whatsapp", entryPropertyId: a.propertyId })) return true;
+  if ((await repo.findWhatsAppAgentConfig(a.organizationId, a.propertyId)) !== null) return false;
+  const datos = await repo.leerDatosTransferencia?.(a.organizationId, a.propertyId);
+  return datos?.disponible === true && datos.texto !== null;
+}
+
 /** Crea el pedido y registra la captura en la MISMA transaccion: o quedan las dos cosas o ninguna. */
 export async function crearCaptura(d: DepsCaptura, a: AlcanceCaptura, actorUserId: string, e: CrearPedidoOperadorEntrada, llave: string, recientes: RenglonesRecientes,
   /** El cliente pidio BAJA: el pedido se guarda igual, sin permiso de avisos (la huella sigue siendo la de lo que se capturo). */
   sinAvisos = false,
 ): Promise<CapturaCreada> {
   if (!(await d.panel.capturaDisponible())) throw new OperacionNoDisponibleError("198");
+  if (e.pago.forma === "transferencia" && !(await recibeTransferencia(d.repo, a))) {
+    throw new CapturaRechazadaError("validation_error", "Esta cuenta no recibe transferencias. Elige efectivo o tarjeta.");
+  }
   const p = await preparar(d, a, e);
   const q = await cotizar(d, a, e, p);
   const exigirTotal = (total: number): void => {

@@ -37,6 +37,7 @@ import { restaurantesHistorial } from "@atiende/ui/i18n/restaurantes/historial";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
 import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "lucide-react";
 import { etiquetaFolio, fetchOrders, ORDER_STATUS_LABELS, updateOrderStatus } from "../lib/orders-client.ts";
+import { fetchRepartidores, type RepartidorMember } from "../lib/staff-client.ts";
 import type { OrderStatus, OrderSummary } from "../lib/orders-client.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { usePedidoAbierto } from "../lib/use-pedido-abierto.ts";
@@ -68,7 +69,7 @@ const tonoDe = (s: OrderStatus) => (s === "completado" ? "neutral" : statusTone(
 
 const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "en_camino", "entregado", "no_recogido", "cancelado", "completado", "problema"];
 
-export function HistorialPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
+export function HistorialPage({ apiBaseUrl, token, propertyId, role, operador }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesHistorial);
   const enTelefono = useTelefono();
   const angosto = useAngosto();
@@ -94,6 +95,17 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
   // Clic en una fila = detalle del pedido a pagina completa (como el original); «Volver» regresa a la lista con los mismos filtros.
   const { detalleId, abrir: abrirPedido, cambiar: cambiarPedido, cerrar: cerrarDetalle } = usePedidoAbierto();
   const [historialDe, setHistorialDe] = useState<OrderSummary | null>(null);
+  // El nombre de quien entregó solo se pide al abrir un detalle; si falla, el detalle se queda sin nombre, como siempre.
+  const [repartidores, setRepartidores] = useState<readonly RepartidorMember[] | null>(null);
+  const hayDetalle = Boolean(detalleId);
+  useEffect(() => {
+    if (!hayDetalle) return;
+    let vivo = true;
+    fetchRepartidores(fetch, apiBaseUrl, token, propertyId).then((r) => vivo && setRepartidores(r)).catch(() => vivo && setRepartidores(null));
+    return () => {
+      vivo = false;
+    };
+  }, [hayDetalle, apiBaseUrl, token, propertyId]);
   const { pedirTexto, dialogo } = useConfirm();
   // Generacion de la carga vigente (QA-restaurantes-R1-botones-06/07): cambiar un filtro la incrementa y una respuesta de una
   // generacion anterior (mas lenta) se descarta en vez de pisar el filtro actual, igual que Auditoria.tsx.
@@ -215,7 +227,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
           token={token}
           propertyId={propertyId}
           orderId={detalleId}
-          repartidores={null}
+          repartidores={repartidores}
           onVolver={cerrarDetalle}
           onSelect={cambiarPedido}
           onHistorial={setHistorialDe}
@@ -237,6 +249,8 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     const dia = diaDePedido(o.createdAt);
     return m.set(dia, [...(m.get(dia) ?? []), o]);
   }, new Map<string, OrderSummary[]>())];
+  // Cerrar o reabrir un entregado mueve el efectivo por rendir: el cajero no lo hace (misma regla del servidor).
+  const conAcciones = (o: OrderSummary): boolean => o.status === "entregado" && operador?.despachar !== false;
   const acciones = (o: OrderSummary) => (
     <span className="inline-flex flex-wrap gap-1.5 min-[701px]:justify-end">
       <Button type="button" size="sm" variant="outline" loading={accionId === o.id} onClick={() => void cerrarPedido(o)}>
@@ -271,7 +285,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "w-[110px] font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
     { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
     // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
-    ...(!orders.some((o) => o.status === "entregado") ? [] : [{ id: "acciones", encabezado: t("restaurantes.historial.col.acciones"), alinear: "right" as const, className: "w-[330px]", celda: (o: OrderSummary) => (o.status === "entregado" ? acciones(o) : null) }]),
+    ...(!orders.some(conAcciones) ? [] : [{ id: "acciones", encabezado: t("restaurantes.historial.col.acciones"), alinear: "right" as const, className: "w-[330px]", celda: (o: OrderSummary) => (conAcciones(o) ? acciones(o) : null) }]),
   ];
 
   return (
@@ -413,7 +427,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       </span>
                       </span>
                     </button>
-                    {o.status === "entregado" ? <div className="mt-2">{acciones(o)}</div> : null}
+                    {conAcciones(o) ? <div className="mt-2">{acciones(o)}</div> : null}
                   </div>
                 )}
               />

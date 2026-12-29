@@ -215,6 +215,18 @@ select public.t_esperar_error($q$select * from restaurantes.ops_alcance('0000000
 select 1 as helper_cerrado_deberia_ser_1;
 rollback;
 
+\echo '=== B6. una entrega que ya se cerro sola («completado») sigue contando en queja y demora (227) ==='
+begin;
+update restaurantes.orders set status = 'completado' where organization_id = '00000000-0000-0000-0000-0000000ea101' and status = 'entregado';
+set local role authenticated;
+select public.t_como('00000000-0000-0000-0000-0000000ea111');
+select public.t_exigir(
+  (r->>'entregados')::int = 3 and (r->>'entregados_con_queja')::int = 1 and (r->>'entregados_con_promesa')::int = 2 and (r->>'entregados_tarde')::int = 1
+  and (r->>'cancelados')::int = 3, 'conteos con completados: ' || r::text)
+from (select restaurantes.ops_indicadores('00000000-0000-0000-0000-0000000ea101', null, current_date - 1, current_date + 1) as r) x;
+select 1 as completados_cuentan_deberia_ser_1;
+rollback;
+
 -- ===================================================================================================================================
 -- C. Solicitudes
 -- ===================================================================================================================================

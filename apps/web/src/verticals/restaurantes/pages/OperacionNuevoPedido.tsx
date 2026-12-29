@@ -63,7 +63,7 @@ function useSinTaparElFoco(activa: boolean) {
   return barra;
 }
 
-export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlug }: RestaurantesShellContext) {
+export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlug, capacidades }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesCaptura);
   const conComandaAlLado = useEscritorio();
   const [form, setForm] = useState<FormularioCaptura>(() => formularioVacio(propertyId));
@@ -306,7 +306,8 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
 
         <section aria-label={t("restaurantes.captura.pago")} className="space-y-2">
           <h2 className="sec-t">{t("restaurantes.captura.pago")}</h2>
-          <Opciones etiqueta={t("restaurantes.captura.formaPago")} valor={form.forma} opciones={[{ valor: "efectivo", texto: t("restaurantes.captura.efectivo") }, { valor: "tarjeta", texto: t("restaurantes.captura.tarjeta") }]} alCambiar={(forma) => cambiar({ forma })} />
+          <Opciones etiqueta={t("restaurantes.captura.formaPago")} valor={form.forma} opciones={[{ valor: "efectivo", texto: t("restaurantes.captura.efectivo") }, { valor: "tarjeta", texto: t("restaurantes.captura.tarjeta") }, ...(capacidades?.transferencias === true ? [{ valor: "transferencia" as const, texto: t("restaurantes.captura.transferencia") }] : [])]} alCambiar={(forma) => cambiar({ forma })} />
+          {form.forma === "transferencia" && <p className="text-sm text-muted-foreground">{t("restaurantes.captura.transferenciaAyuda")}</p>}
           {form.forma === "efectivo" && (
             <div data-campo="pagaCon">
               <FormField label={t("restaurantes.captura.pagaCon")} hint={t("restaurantes.captura.pagaConAyuda")}>
