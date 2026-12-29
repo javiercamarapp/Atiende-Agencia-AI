@@ -1,4 +1,5 @@
-import { ChevronLeft, Mic, MicOff, PlayCircle, XCircle } from "lucide-react";
+import { Mic, MicOff, PlayCircle, XCircle } from "lucide-react";
+import { ChevronLeft } from "../../iconos.ts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { KeyboardEvent as TecladoReact, ReactNode } from "react";

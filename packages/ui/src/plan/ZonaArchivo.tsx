@@ -1,6 +1,7 @@
 // Elegir o soltar un archivo. El campo del navegador decía «Choose File» en el idioma del equipo, no en el del panel.
 import { useState, type DragEvent } from "react";
-import { FileCheck2, Upload } from "lucide-react";
+import { FileCheck2 } from "lucide-react";
+import { Upload } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 export interface ZonaArchivoProps {

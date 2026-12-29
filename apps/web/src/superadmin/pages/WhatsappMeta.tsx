@@ -4,7 +4,8 @@
 // controles. Ver docs/WHATSAPP-CREDENCIALES-POR-ORGANIZACION.md.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import { KeyRound, MessageCircle } from "lucide-react";
+import { KeyRound } from "lucide-react";
+import { MessageCircle } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";

@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ComponentType } from "react";
-import { Info } from "lucide-react";
+import { Info } from "../iconos.ts";
 
 import { cn } from "../lib/utils";
 import { useT } from "../i18n/proveedor";

@@ -3,7 +3,8 @@
 // boton de facturacion llama a POST /billing/portal y, si el servidor dice que no esta disponible (sin llave de Stripe, sin
 // suscripcion o sin permiso), se muestra DESHABILITADO con la explicacion real: nunca un boton que no hace nada.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, CreditCard, ExternalLink } from "lucide-react";
+import { CalendarClock, ExternalLink } from "lucide-react";
+import { CreditCard } from "@atiende/ui/iconos";
 import { AvisoFila, Button, Card, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tarjeta, localeActivo, useT, useTituloBarra } from "@atiende/ui";
 import { BarraPartes } from "@atiende/ui/plan/BarraPartes";
 import { cuenta } from "@atiende/ui/i18n/cuenta";

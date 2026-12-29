@@ -5,7 +5,7 @@
 import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
 import { comun } from "@atiende/ui/i18n/comun";
 import { useState } from "react";
-import { Upload } from "lucide-react";
+import { Upload } from "@atiende/ui/iconos";
 import { Button, Callout, Checkbox, DataTable, FormDialog, Input, Label, StatusBadge, useT } from "@atiende/ui";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import type { DataTableColumna } from "@atiende/ui";

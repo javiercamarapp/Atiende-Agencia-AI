@@ -2,7 +2,7 @@
 // `rounded-full`, texto ink2 y flecha de 12 px gris. Vive bajo un grupo de metricas y lleva a la
 // pantalla donde se profundiza. Es un `Link` de react-router (ruta real, nunca un handler vacio).
 import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "../iconos.ts";
 import { Link } from "react-router-dom";
 import { cn } from "../lib/utils";
 

@@ -3,7 +3,7 @@
 // y la pagina solo pasa lo que su endpoint ya devuelve o lo que el codigo del calculo hace de verdad; una seccion sin dato no se pinta
 // (nunca un valor de relleno).
 import { useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Info } from "../iconos.ts";
 import { cn } from "../lib/utils";
 import { Drawer } from "./ui/drawer";
 import { useT } from "../i18n/proveedor";

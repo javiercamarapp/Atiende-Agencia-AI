@@ -1,6 +1,6 @@
 // CFO-08 · piezas compartidas de las pestañas Clientes, Platillos, Patrones, Operación y SoftRestaurant.
 import type { ReactNode } from "react";
-import { ChevronRight, ClipboardList, TriangleAlert } from "lucide-react";
+import { ChevronRight, ClipboardList, TriangleAlert } from "@atiende/ui/iconos";
 import { Barras, Button, CeldaConBarra, cn, idiomaActivo, traductorActivo } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";

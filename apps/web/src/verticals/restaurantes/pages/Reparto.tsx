@@ -3,7 +3,7 @@
 // persona) y la lista de repartidores externos. Datos: .../admin/reparto/* (migracion 119). Lee el equipo; cambia solo el dueño o un administrador de
 // toda la cuenta (el servidor y la base lo exigen; aqui solo se ocultan los controles).
 import { useEffect, useRef, useState } from "react";
-import { Activity, AlertTriangle } from "lucide-react";
+import { Activity, AlertTriangle } from "@atiende/ui/iconos";
 import { Button, CargandoLogo, EstadoError, EstadoVacio, FilasEje, Input, Label, PageContainer, PageHeader, Plegado, StatusBadge, Switch, cn, notify, useT } from "@atiende/ui";
 import { restaurantesReparto } from "@atiende/ui/i18n/restaurantes/reparto";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";

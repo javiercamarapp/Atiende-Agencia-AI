@@ -1,7 +1,7 @@
 // Lo que comparten las dos pantallas del repartidor (la del panel y la anterior), para que orden y palabras sean los mismos: navegar y llamar en una fila
 // arriba, y cuánto efectivo trae.
 import { LogoServicio } from "../../../../components/LogoServicio.tsx";
-import { Banknote, Phone } from "lucide-react";
+import { Banknote, Phone } from "@atiende/ui/iconos";
 import { Button, cn, formatMoney, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 

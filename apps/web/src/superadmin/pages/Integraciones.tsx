@@ -17,7 +17,7 @@
 // prosa cuándo algo bloquea el arranque) solo se usa si la integración no tiene su
 // frase corta en el catálogo (`superadmin.operacion.inte.uso.<id>`).
 import { useEffect, useState } from "react";
-import { CheckCircle2, Plug, RefreshCw } from "lucide-react";
+import { CheckCircle2, Plug, RefreshCw } from "@atiende/ui/iconos";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, Plegado, StatusBadge, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";

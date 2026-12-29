@@ -1,6 +1,6 @@
 // El hilo con tres voces: el cliente en blanco, el agente en azul claro con el símbolo de Atiende y la persona del equipo en azul lleno con sus iniciales.
 import { useMemo, useRef } from "react";
-import { UserRound } from "lucide-react";
+import { UserRound } from "@atiende/ui/iconos";
 import { AtiendeMark, cn, useT } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
 import type { DetalleWire } from "../../lib/conversaciones-client.ts";

@@ -2,7 +2,7 @@
 // Todo el personal con acceso lo VE; solo owner/admin lo edita (el servidor re-valida: STAFF_INVITE_ROLES).
 // Quien cubre cada turno sale del staff de la organizacion (`fetchOrgMembers`, owner/admin) con acceso a esta sucursal.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil } from "lucide-react";
+import { Pencil } from "@atiende/ui/iconos";
 import { BarraGuardar, Button, Checkbox, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, StatusBadge, Tarjeta, cn, traductorActivo, useT, horaReloj } from "@atiende/ui";
 import { restaurantesTurnos } from "@atiende/ui/i18n/restaurantes/turnos";
 import { SemanaGuardias, type TramoGuardia } from "@atiende/ui/plan/SemanaGuardias";

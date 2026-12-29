@@ -3,7 +3,7 @@
 // Todo es un control real: el estado vive en la URL (la dueña de ese estado es `CfoLayout`), nada es maqueta.
 import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useState } from "react";
-import { Download, SlidersHorizontal, Store } from "lucide-react";
+import { Download, SlidersHorizontal, Store } from "@atiende/ui/iconos";
 import { COMPARAR_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { AlcanceVista, CompararCfo } from "@atiende/domain-restaurantes/cfo";
 import { Button, Checkbox, Selector, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, traductorActivo, useT } from "@atiende/ui";

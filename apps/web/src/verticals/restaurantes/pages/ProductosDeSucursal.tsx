@@ -2,7 +2,7 @@
 // el alcance de la persona sobre esa sucursal en cada petición; si el enlace no es de esta cuenta, se queda en la sucursal del panel.
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Store } from "lucide-react";
+import { Store } from "@atiende/ui/iconos";
 import { AvisoFila, Button, EstadoCargando, useT } from "@atiende/ui";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { fetchBranchDetail } from "../lib/branches-client.ts";

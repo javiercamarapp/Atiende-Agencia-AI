@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Clock, Info, PlugZap, Users } from "lucide-react";
+import { Clock, Info, PlugZap, Users } from "@atiende/ui/iconos";
 import type { AfinidadAnalisis, AnalisisClientesVista, ConsentimientoMarketing, FilaIntervaloRecompra, FilaReactivacion, ParAfinidadApi, ParetoRfm, ReactivacionAnalisis, SeccionAnalisis, SegmentoRfm } from "@atiende/domain-restaurantes/cfo";
 import { Button, ChartCard, Callout, DataTable, EstadoCargando, EstadoVacio, FilasEje, Linea, PageContainer, Plegado, Rejilla, Selector, StatusBadge, TablaDatosGrafica, Tarjeta, Popover, PopoverContent, PopoverTrigger, idiomaActivo, traductorActivo, useT } from "@atiende/ui";
 import type { Clave, StatusTone } from "@atiende/ui";

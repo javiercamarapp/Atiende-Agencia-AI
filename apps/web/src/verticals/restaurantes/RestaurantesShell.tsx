@@ -11,25 +11,8 @@
 // con datos y el contexto que reciben las páginas.
 import { useEffect, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import {
-  Activity,
-  Bot,
-  ClipboardList,
-  LayoutDashboard,
-  LineChart,
-  Megaphone,
-  MessageCircle,
-  MessageSquare,
-  Radio,
-  Receipt,
-  Settings,
-  Sparkles,
-  Store,
-  Tag,
-  UserCog,
-  Users,
-  UtensilsCrossed,
-} from "lucide-react";
+import { Bot } from "lucide-react";
+import { Activity, ClipboardList, LayoutDashboard, LineChart, Megaphone, MessageCircle, MessageSquare, Radio, Receipt, Settings, Sparkles, Store, Tag, UserCog, Users, UtensilsCrossed } from "@atiende/ui/iconos";
 import { MarcaNegocio, SelectorSucursal, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, MedidorRiel, PestanaNav, SidebarItem, SidebarSection, Traductor } from "@atiende/ui";
 import { VerticalShellConectado } from "../../components/VerticalShellConectado.tsx";

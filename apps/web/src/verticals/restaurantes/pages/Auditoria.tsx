@@ -245,11 +245,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
                 tituloDia={(dia) => (dia === diaLocal(new Date().toISOString()) ? t("restaurantes.auditoria.hoy", { fecha: tituloDeDia(dia) }) : tituloDeDia(dia))}
                 fila={(item) => <Cambio item={item} sucursales={sucursales} productos={productos} />}
               />
-            </Tarjeta>
-          )}
-
-          {!error && items !== null && disponible && items.length > 0 && (
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
               <span>{t("restaurantes.auditoria.conteo", { n: String(items.length), total: String(total) })}</span>
               {nextOffset !== null && (
                 <Button type="button" variant="outline" size="sm" onClick={cargarMas} loading={cargandoMas}>
@@ -257,6 +253,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
                 </Button>
               )}
             </div>
+            </Tarjeta>
           )}
         </>
       )}

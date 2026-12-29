@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check } from "../../iconos.ts";
 import { Button } from "../ui/button";
 import { useConfirm } from "../useConfirm";
 import { useIdiomaCopiloto } from "./idioma";

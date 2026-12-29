@@ -1,7 +1,8 @@
 // R-15 -- pestanas "Historial del dia" y "Mi perfil" del panel del repartidor (Repartidor.tsx). Cada pestana carga SOLO cuando se abre
 // (la primera pestana, "Mis pedidos", no cambia) y llama a endpoints reales: GET .../repartidor/historial-dia, GET|PUT .../repartidor/perfil.
 // Estados honestos: cargando, error con reintento, vacio ("Sin entregas hoy") y "no disponible aun" cuando la base no tiene la migracion 044.
-import { Banknote, CreditCard, Landmark, PackageCheck } from "lucide-react";
+import { Landmark, PackageCheck } from "lucide-react";
+import { Banknote, CreditCard } from "@atiende/ui/iconos";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, StatCard, StatusBadge, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";

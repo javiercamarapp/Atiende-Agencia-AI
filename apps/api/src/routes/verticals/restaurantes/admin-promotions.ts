@@ -161,6 +161,13 @@ function optionalCourtesyQuantity(value: unknown): number | null | undefined {
 
 /** Reglas cruzadas de la forma FINAL de una promocion (ya mezclado el parche con lo existente). Mismas
  * condiciones que los CHECK de la migracion 031, con un mensaje accionable en vez de un 500/23514. */
+/** El limite por cliente es para codigos que el cliente elige usar: una promocion que se aplica sola volveria a aplicarse al cotizar y nunca dejaria cerrar el pedido. */
+function assertLimitePorCliente(limite: number | null, autoApply: boolean): void {
+  if (limite === null) return;
+  if (autoApply) throw Errors.validation("El límite por cliente es solo para promociones con código, no para las que se aplican solas.");
+  if (limite > 1000) throw Errors.validation("maxUsesPerCustomer: máximo 1000.");
+}
+
 function assertPromotionShape(p: {
   readonly type: PromotionType;
   readonly autoApply: boolean;
@@ -224,6 +231,7 @@ function serializePromotion(p: Promotion) {
     startTime: p.startTime,
     endTime: p.endTime,
     maxUses: p.maxUses,
+    maxUsesPerCustomer: p.maxUsesPerCustomer ?? null,
     timesUsed: p.timesUsed,
     isActive: p.isActive,
     channels: p.channels,
@@ -249,6 +257,7 @@ interface PromotionBody {
   readonly startTime?: unknown;
   readonly endTime?: unknown;
   readonly maxUses?: unknown;
+  readonly maxUsesPerCustomer?: unknown;
   readonly isActive?: unknown;
   readonly channels?: unknown;
   readonly productIds?: unknown;
@@ -295,12 +304,14 @@ export function restaurantesAdminPromotionsRoutes(deps: AppDeps): Hono<CoreAuthH
     const startTime = optionalNullableTime(raw.startTime, "startTime");
     const endTime = optionalNullableTime(raw.endTime, "endTime");
     const maxUses = optionalNullablePositiveInt(raw.maxUses, "maxUses");
+    const maxUsesPerCustomer = optionalNullablePositiveInt(raw.maxUsesPerCustomer, "maxUsesPerCustomer");
     const isActive = raw.isActive === undefined ? undefined : Boolean(raw.isActive);
     const channels = optionalNullableChannels(raw.channels);
     const productIds = await optionalNullableProductIds(raw.productIds, repo, c.get("organizationId"));
     const autoApply = optionalBoolean(raw.autoApply, "autoApply");
     const courtesyProductIds = await optionalNullableProductIds(raw.courtesyProductIds, repo, c.get("organizationId"), "courtesyProductIds");
     const courtesyQuantity = optionalCourtesyQuantity(raw.courtesyQuantity);
+    assertLimitePorCliente(maxUsesPerCustomer ?? null, autoApply ?? false);
     assertPromotionShape({
       type,
       autoApply: autoApply ?? false,
@@ -328,6 +339,7 @@ export function restaurantesAdminPromotionsRoutes(deps: AppDeps): Hono<CoreAuthH
       ...(startTime !== undefined ? { startTime } : {}),
       ...(endTime !== undefined ? { endTime } : {}),
       ...(maxUses !== undefined ? { maxUses } : {}),
+      ...(maxUsesPerCustomer !== undefined ? { maxUsesPerCustomer } : {}),
       ...(isActive !== undefined ? { isActive } : {}),
       ...(channels !== undefined ? { channels } : {}),
       ...(productIds !== undefined ? { productIds } : {}),
@@ -392,6 +404,8 @@ export function restaurantesAdminPromotionsRoutes(deps: AppDeps): Hono<CoreAuthH
     const courtesyProductIds = await optionalNullableProductIds(raw.courtesyProductIds, repo, organizationId, "courtesyProductIds");
     const courtesyQuantity = optionalCourtesyQuantity(raw.courtesyQuantity);
     // Forma FINAL (parche sobre lo existente): la combinacion es la que debe ser valida, no cada campo suelto.
+    const maxUsesPerCustomer = optionalNullablePositiveInt(raw.maxUsesPerCustomer, "maxUsesPerCustomer");
+    assertLimitePorCliente(maxUsesPerCustomer !== undefined ? maxUsesPerCustomer : (existing.maxUsesPerCustomer ?? null), autoApply ?? existing.autoApply);
     assertPromotionShape({
       type: type ?? existing.type,
       autoApply: autoApply ?? existing.autoApply,
@@ -414,6 +428,7 @@ export function restaurantesAdminPromotionsRoutes(deps: AppDeps): Hono<CoreAuthH
       startTime: optionalNullableTime(raw.startTime, "startTime"),
       endTime: optionalNullableTime(raw.endTime, "endTime"),
       maxUses: optionalNullablePositiveInt(raw.maxUses, "maxUses"),
+      maxUsesPerCustomer,
       isActive: raw.isActive === undefined ? undefined : Boolean(raw.isActive),
       channels,
       productIds,
@@ -437,7 +452,7 @@ export function restaurantesAdminPromotionsRoutes(deps: AppDeps): Hono<CoreAuthH
       action,
       entityType: "promocion",
       entityId: updated.id,
-      campo: huboCambioDeActivacion ? "isActive" : "value,startsAt,endsAt,daysOfWeek,startTime,endTime,maxUses",
+      campo: huboCambioDeActivacion ? "isActive" : "value,startsAt,endsAt,daysOfWeek,startTime,endTime,maxUses,maxUsesPerCustomer",
       antes: `${existing.code} (${existing.type} ${existing.value}, activa=${existing.isActive})`,
       despues: `${updated.code} (${updated.type} ${updated.value}, activa=${updated.isActive})`,
     });

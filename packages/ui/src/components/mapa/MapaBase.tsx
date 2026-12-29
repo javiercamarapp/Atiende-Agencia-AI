@@ -11,7 +11,8 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as React from "react";
 import type { GeoJSONSource, LayerSpecification, LngLatBoundsLike, Map as MapaML, StyleSpecification } from "maplibre-gl";
-import { Box, Compass, Layers, Locate, LocateFixed, Maximize2, Minimize2, Minus, Plus, Scan, X } from "lucide-react";
+import { Maximize2, Minimize2, Minus, Scan } from "lucide-react";
+import { Box, Compass, Layers, Locate, LocateFixed, Plus, X } from "../../iconos.ts";
 import { CargandoLogo } from "../CargandoLogo";
 import { EstadoError } from "../EstadoError";
 import { useT } from "../../i18n/proveedor";

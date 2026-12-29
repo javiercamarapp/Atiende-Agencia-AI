@@ -1,5 +1,6 @@
 // Segunda parte del catálogo de `@atiende/ui/plan/*` (solo `vite dev`): las piezas que dibujan el turno, los agentes y la plataforma. Datos de ejemplo.
-import { Bike, CookingPot, MessageCircle } from "lucide-react";
+import { Bike, CookingPot } from "lucide-react";
+import { MessageCircle } from "@atiende/ui/iconos";
 import { Rejilla, Tarjeta } from "@atiende/ui";
 import { ArbolInterruptores } from "@atiende/ui/plan/ArbolInterruptores";
 import { ArcoEspera } from "@atiende/ui/plan/ArcoEspera";

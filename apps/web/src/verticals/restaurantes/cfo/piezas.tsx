@@ -1,7 +1,7 @@
 // CFO-07 · piezas compartidas de las pestañas del CFO: chip de confianza, avisos del servicio, estados de carga y aviso de no sustitución.
 import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { PlugZap } from "lucide-react";
+import { PlugZap } from "@atiende/ui/iconos";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { Cifra, Confianza, VistaCfoBase } from "@atiende/domain-restaurantes/cfo";
 import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, PageHeader, Popover, PopoverContent, PopoverTrigger, StatusBadge, useI18n, useT } from "@atiende/ui";

@@ -1,6 +1,6 @@
 // CFO-08 · mapeo asistido de columnas del reporte de SoftRestaurant: cada dato que necesita el CFO se liga a una columna del archivo (sugerida con los alias
 // inferidos del dominio). Las columnas de CLIENTE (nombre, teléfono, correo, dirección, RFC…) no se ofrecen: se excluyen y se avisa.
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@atiende/ui/iconos";
 import type { TipoLayoutSr } from "@atiende/domain-restaurantes/cfo";
 import { Callout, Checkbox, FormField, Selector, useT } from "@atiende/ui";
 import { restaurantesCfoSr } from "@atiende/ui/i18n/restaurantes/cfoSr";

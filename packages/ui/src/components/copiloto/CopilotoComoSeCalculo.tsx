@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Info } from "lucide-react";
+import { Info } from "../../iconos.ts";
 import { Drawer } from "../ui/drawer";
 import { useIdiomaCopiloto } from "./idioma";
 import type { CopilotoBloque, CopilotoFuente } from "./tipos";

@@ -217,3 +217,42 @@ rollback to savepoint sp_verify_promociones_2x1_alta;
 release savepoint sp_verify_promociones_2x1_alta;
 select count(*)::int as transaccion_recuperada_deberia_ser_1 from (select 1) t;
 rollback;
+
+\echo '=== L. Limite por cliente (230): 1 uso por telefono; otro formato del mismo telefono no cuenta como otro; cancelar lo devuelve; repetir el pedido no cuenta doble ==='
+begin;
+do $$
+declare
+  o uuid := '00000000-0000-0000-0000-0000000d0001';
+  pr uuid := (select id from core.property where organization_id = '00000000-0000-0000-0000-0000000d0001' limit 1);
+  p uuid; a uuid; b uuid; c uuid; f text := 'restaurantes.promocion_registrar_uso_cliente(uuid,uuid,uuid)';
+begin
+  if pr is null then
+    insert into core.property (organization_id, vertical, name) values (o, 'restaurantes', 'Limite') returning id into pr;
+  end if;
+  insert into restaurantes.promotions (organization_id, code, name, type, value, max_uses_per_customer) values (o, 'UNOPC', 'Uno', 'percentage', 10, 1) returning id into p;
+  insert into restaurantes.orders (organization_id, property_id, customer_name, customer_phone, branch, total, source, items) values (o, pr, 'A', '9995550123', 'Limite', 100, 'web', '[]'::jsonb) returning id into a;
+  insert into restaurantes.orders (organization_id, property_id, customer_name, customer_phone, branch, total, source, items) values (o, pr, 'A', '+5219995550123', 'Limite', 100, 'web', '[]'::jsonb) returning id into b;
+  insert into restaurantes.orders (organization_id, property_id, customer_name, customer_phone, branch, total, source, items) values (o, pr, 'B', '9995550199', 'Limite', 100, 'web', '[]'::jsonb) returning id into c;
+  assert restaurantes.promocion_registrar_uso_cliente(o, p, a), 'L1 primer uso';
+  assert restaurantes.promocion_registrar_uso_cliente(o, p, a), 'L2 repetir el mismo pedido';
+  assert not restaurantes.promocion_registrar_uso_cliente(o, p, b), 'L3 segundo uso con otro formato de telefono';
+  assert restaurantes.promocion_registrar_uso_cliente(o, p, c), 'L4 otro cliente';
+  update restaurantes.orders set status = 'cancelado' where id = a;
+  assert restaurantes.promocion_registrar_uso_cliente(o, p, b), 'L5 cancelar devuelve el uso';
+  assert not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), 'L6 permisos';
+  assert not has_table_privilege('authenticated', 'restaurantes.promotion_customer_use', 'select'), 'L7 tabla cerrada';
+  begin
+    perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+    perform restaurantes.promocion_registrar_uso_cliente(o, p, c);
+    raise exception 'L8 una sesion de persona pudo llamarla';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    insert into restaurantes.promotions (organization_id, code, name, type, value, channels, auto_apply, max_uses_per_customer) values (o, 'AUTO1', 'x', 'percentage', 10, '{recoger}', true, 1);
+    raise exception 'L9 automatica con limite por cliente aceptada';
+  exception when check_violation then null;
+  end;
+end $$;
+select 'limite por cliente ok' as resultado;
+rollback;

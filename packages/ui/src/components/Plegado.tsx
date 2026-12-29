@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 type IconType = React.ComponentType<{ className?: string; strokeWidth?: number | string }>;

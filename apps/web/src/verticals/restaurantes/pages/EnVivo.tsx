@@ -3,7 +3,7 @@
 // la unica forma de llegar a un dato) y el recorrido de cada pedido en una hoja lateral (?pedido=). Datos: docs/MAPAS-Y-RASTREO.md.
 // Destino `zona_centroide` = aproximado: anillo en el mapa y nota en la ficha. Sin la migracion 112: avisos honestos, nunca ceros.
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@atiende/ui/iconos";
 import { useSearchParams } from "react-router-dom";
 import { Button, CargandoLogo, EstadoError, EstadoVacio, PageContainer, PageHeader, RadioSegmentado, StatusBadge, statusTone, useT } from "@atiende/ui";
 import { MapaBase, type FiltroMapa, type LineaMapa, type PuntoMapa } from "@atiende/ui/mapa";

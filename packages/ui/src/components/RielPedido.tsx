@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ShoppingBag, X } from "lucide-react";
+import { ShoppingBag, X } from "../iconos.ts";
 import { cn } from "../lib/utils";
 import { useT } from "../i18n/proveedor";
 import { datos } from "../i18n/mensajes/datos.ts";

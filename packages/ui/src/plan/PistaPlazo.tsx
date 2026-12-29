@@ -1,5 +1,5 @@
 // Un plazo dibujado: cuánto se ha ido y, si ya venció, lo que se pasó sale a la derecha en rojo. El texto lo escribe la página; aquí no se cuentan días.
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 type Momento = Date | string | number;

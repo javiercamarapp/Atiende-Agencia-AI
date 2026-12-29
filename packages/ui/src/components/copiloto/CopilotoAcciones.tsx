@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, FileDown, FileSpreadsheet, Pin, RotateCcw, Sheet, ThumbsDown, ThumbsUp } from "lucide-react";
+import { FileDown, FileSpreadsheet, Pin, Sheet, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, RotateCcw } from "../../iconos.ts";
 import { bloqueACsv, bloqueATsv, nombreArchivoCsv } from "./formato";
 import { useIdiomaCopiloto } from "./idioma";
 import { MOTIVOS_VALORACION_COPILOTO, type CopilotoBloque, type CopilotoMensaje, type CopilotoTransporte, type MotivoValoracionCopiloto } from "./tipos";

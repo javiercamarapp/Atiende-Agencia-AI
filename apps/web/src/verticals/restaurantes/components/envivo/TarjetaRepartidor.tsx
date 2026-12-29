@@ -1,7 +1,7 @@
 // Lo que se necesita saber de un repartidor de un vistazo: qué lleva y en qué orden, cuánto le falta y a qué hora llega. La misma información en la
 // tarjeta del mapa, en la lista y en la pantalla de cocina (nunca solo en el mapa). La hora estimada lo dice; la prometida, también.
 import { useEffect, useState } from "react";
-import { AlertTriangle, LocateFixed, Route } from "lucide-react";
+import { AlertTriangle, LocateFixed, Route } from "@atiende/ui/iconos";
 import { Button, cn, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";

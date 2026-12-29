@@ -2,7 +2,8 @@
 // —incidencia, ticket, historial, cancelar— vive en «Más». Las transiciones ofrecidas son las de la máquina de estados real.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Bike, ChefHat, CheckCircle2, Clock, Ellipsis, Eye, History, Printer, Truck, X } from "lucide-react";
+import { Bike, ChefHat, History } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Ellipsis, Eye, Printer, Truck, X } from "@atiende/ui/iconos";
 import { Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Selector, StatusBadge, cn, statusTone, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";

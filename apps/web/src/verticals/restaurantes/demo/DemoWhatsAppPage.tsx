@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { RotateCcw, Send } from "lucide-react";
+import { RotateCcw, Send } from "@atiende/ui/iconos";
 import { AtiendeWordmark, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, ImagenPase, Input, NativeSelect, useT } from "@atiende/ui";
 import { Ticket } from "@atiende/ui/plan/Ticket";
 import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";

@@ -25,6 +25,8 @@ export interface Promotion {
   readonly startTime: string | null;
   readonly endTime: string | null;
   readonly maxUses: number | null;
+  /** Migracion 230; ausente si el API es anterior. */
+  readonly maxUsesPerCustomer?: number | null;
   readonly timesUsed: number;
   readonly isActive: boolean;
   /** Migraciones 027/031; ausentes si el API es anterior. */
@@ -50,6 +52,7 @@ export interface NewPromotionInput {
   readonly startTime?: string | null;
   readonly endTime?: string | null;
   readonly maxUses?: number | null;
+  readonly maxUsesPerCustomer?: number | null;
   readonly isActive?: boolean;
   readonly channels?: readonly PromotionCanal[] | null;
   readonly productIds?: readonly string[] | null;
@@ -71,6 +74,7 @@ export interface PromotionPatch {
   readonly startTime?: string | null;
   readonly endTime?: string | null;
   readonly maxUses?: number | null;
+  readonly maxUsesPerCustomer?: number | null;
   readonly isActive?: boolean;
 }
 

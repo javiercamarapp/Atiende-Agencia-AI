@@ -7,7 +7,8 @@
 // siguen funcionando.
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, History, Package, Receipt, User } from "lucide-react";
+import { History } from "lucide-react";
+import { ArrowRight, Package, Receipt, User } from "../../iconos.ts";
 import { Modal } from "../ui/drawer";
 import { Input } from "../ui/input";
 import type { SidebarSection } from "./tipos";

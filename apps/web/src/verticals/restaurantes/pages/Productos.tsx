@@ -37,7 +37,8 @@ import {
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { restaurantesFotos } from "@atiende/ui/i18n/restaurantes/fotos";
-import { CircleAlert, FileUp, FolderPlus, ImagePlus, Pencil, Plus } from "lucide-react";
+import { FileUp, FolderPlus, ImagePlus } from "lucide-react";
+import { CircleAlert, Pencil, Plus } from "@atiende/ui/iconos";
 import {
   createCategory,
   createProduct,

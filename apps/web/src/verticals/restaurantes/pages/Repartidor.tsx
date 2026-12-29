@@ -52,7 +52,8 @@ import {
 } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
-import { AlertTriangle, Check, MapPin, Navigation, WifiOff } from "lucide-react";
+import { Navigation, WifiOff } from "lucide-react";
+import { AlertTriangle, Check, MapPin } from "@atiende/ui/iconos";
 import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { clearSession, logout, readPersistedSession } from "../../../lib/auth-client.ts";
 import type { LoginSession } from "../../../lib/auth-client.ts";

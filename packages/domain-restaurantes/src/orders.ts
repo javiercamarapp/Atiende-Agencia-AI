@@ -801,19 +801,13 @@ export async function createOrder(
       : null;
   const idempotencyKey = payload.idempotencyKey ? sha256Hex(`${payload.organizationId}:${payload.idempotencyKey}`) : huellaDeMensaje ? sha256Hex(`${payload.organizationId}:wa-mensaje:${huellaDeMensaje}`) : null;
 
-  // Una promocion con tope de usos se APARTA antes de guardar el pedido: el UPDATE atomico decide quien se queda con el ultimo uso cuando dos pedidos llegan a
-  // la vez. Si despues algo falla, la transaccion (o el SAVEPOINT de la herramienta) revierte tambien el uso.
-  if (appliedPromotion && appliedPromotion.maxUses !== null && !(await apartarUsoDePromocion(repo, payload.organizationId, appliedPromotion.id))) {
-    throw new OrderValidationError(`La promoción "${appliedPromotion.name}" ya no tiene usos disponibles. Vuelva a cotizar sin ella.`);
-  }
-
   // create_order_idempotent (ver migrations/003) nunca lanza en el camino feliz de un
   // reintento: si ya existe un pedido con la misma idempotencyKey o el mismo
   // dedupeFingerprint reciente en pending, lo DEVUELVE en vez de insertar uno nuevo
   // — nunca dos filas reales por una sola intención real de pedido. Un error real
   // aquí (violación de formato, fallo de conexión) se propaga tal cual, nunca se
   // reclasifica en silencio como conflicto.
-  const order = await repo.createOrderIdempotent(
+  const crear = () => repo.createOrderIdempotent(
     {
       organizationId: payload.organizationId,
       propertyId: branch.propertyId,
@@ -840,6 +834,23 @@ export async function createOrder(
     huellaDeMensaje ?? dedupeFingerprint,
     idempotencyKey,
   );
+
+  // Una promocion con tope se usa y se guarda junto con el pedido, o no se guarda nada: el SAVEPOINT deshace las tres cosas aunque la ruta conteste el rechazo sin
+  // revertir su transaccion. El tope total se aparta antes (UPDATE atomico); el de cada cliente (migracion 230) despues, porque la base cuenta por el telefono del pedido.
+  const promo = appliedPromotion;
+  const conTope = promo !== null && promo !== undefined && (promo.maxUses !== null || promo.maxUsesPerCustomer != null);
+  const order = !conTope
+    ? await crear()
+    : await repo.runWithRowSavepoint(async () => {
+        if (promo.maxUses !== null && !(await apartarUsoDePromocion(repo, payload.organizationId, promo.id))) {
+          throw new OrderValidationError(`La promoción "${promo.name}" ya no tiene usos disponibles. Vuelva a cotizar sin ella.`);
+        }
+        const creado = await crear();
+        if (promo.maxUsesPerCustomer != null && !(await repo.registrarUsoDePromocionPorCliente(payload.organizationId, promo.id, creado.id))) {
+          throw new OrderValidationError(`Este cliente ya usó la promoción "${promo.name}" las veces permitidas. Vuelva a cotizar sin ella.`);
+        }
+        return creado;
+      });
 
   // Fase 9 — "nuevo pedido entrante" al staff (ver order-notifications.ts, gap real
   // verificado: `createOrder` nunca disparaba ningún aviso). Best-effort e

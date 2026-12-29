@@ -5,7 +5,8 @@
 // migracion) y vacio con la accion de invitar al primer dueno.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { MailPlus, RefreshCw, ShieldOff, Trash2 } from "lucide-react";
+import { MailPlus, ShieldOff } from "lucide-react";
+import { RefreshCw, Trash2 } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, StatusBadge, Textarea, notify, traductorActivo, useT } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";

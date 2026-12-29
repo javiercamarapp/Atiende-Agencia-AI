@@ -3,7 +3,8 @@
 // pop-up al cargar (modal-sm, modal-md, modal-lg, modal-xl, modal-icono, confirmar, peligro, lateral, elegante, hoja, select, menu, centro).
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bell, ChevronDown, FileX, Inbox, Pencil, Trash2, Truck } from "lucide-react";
+import { FileX } from "lucide-react";
+import { Bell, ChevronDown, Inbox, Pencil, Trash2, Truck } from "@atiende/ui/iconos";
 import {
   Button,
   Card,

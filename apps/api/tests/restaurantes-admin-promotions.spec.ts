@@ -176,6 +176,21 @@ describe("POST/PATCH /v1/restaurantes/:propertyId/admin/promotions", () => {
     expect((await post({ code: "MALO6", name: "x", type: "otro", value: 1 })).status).toBe(400);
   });
 
+  it("límite por cliente: se guarda, se cambia, se quita, y no se acepta en una que se aplica sola", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const app = buildApp(ctx.deps);
+    const ruta = `/v1/restaurantes/${ctx.propertyIdA}/admin/promotions`;
+    const creada = await app.request(ruta, authedJson(ctx.staff.owner.token, { code: "UNAVEZ", name: "Una vez", type: "percentage", value: 10, maxUsesPerCustomer: 1 }));
+    expect(creada.status).toBe(201);
+    const { promotion } = (await creada.json()) as { promotion: { id: string; maxUsesPerCustomer: number | null } };
+    expect(promotion.maxUsesPerCustomer).toBe(1);
+    const cambiar = async (b: object) => app.request(`${ruta}/${promotion.id}`, authedJson(ctx.staff.owner.token, b, "PATCH"));
+    expect((await cambiar({ autoApply: true, channels: ["recoger"] })).status).toBe(400);
+    const sinTope = await cambiar({ maxUsesPerCustomer: null });
+    expect(((await sinTope.json()) as { promotion: { maxUsesPerCustomer: number | null } }).promotion.maxUsesPerCustomer).toBeNull();
+    for (const malo of [0, -1, 1.5, 1001, "2"]) expect((await cambiar({ maxUsesPerCustomer: malo })).status, String(malo)).toBe(400);
+  });
+
   it("R-02: cambiar el tipo de una promoción sin mandar el valor es 400; null en channels vuelve a 'todos los canales'", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);

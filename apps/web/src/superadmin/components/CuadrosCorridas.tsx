@@ -1,6 +1,6 @@
 // Las ejecuciones recientes de un agente, un cuadro por cada una, de la más vieja a la más nueva. La que falló cambia de forma además de color:
 // se distingue sin ver el color. El detalle de cada una está en la tabla de abajo.
-import { X } from "lucide-react";
+import { X } from "@atiende/ui/iconos";
 import { cn, useT } from "@atiende/ui";
 import { superadminAgentes } from "@atiende/ui/i18n/superadmin/agentes";
 

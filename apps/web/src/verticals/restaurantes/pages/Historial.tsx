@@ -35,7 +35,7 @@ import type { Clave, DataTableColumna } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesHistorial } from "@atiende/ui/i18n/restaurantes/historial";
 import { CampoFecha } from "@atiende/ui/plan/CampoFecha";
-import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "@atiende/ui/iconos";
 import { etiquetaFolio, fetchOrders, ORDER_STATUS_LABELS, updateOrderStatus } from "../lib/orders-client.ts";
 import { fetchRepartidores, type RepartidorMember } from "../lib/staff-client.ts";
 import type { OrderStatus, OrderSummary } from "../lib/orders-client.ts";

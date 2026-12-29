@@ -10,7 +10,7 @@ import type { Clave } from "@atiende/ui";
 import { restaurantesAutopiloto } from "@atiende/ui/i18n/restaurantes/autopiloto";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { ORDER_STATUS_LABELS } from "../lib/orders-client.ts";
-import { Clock } from "lucide-react";
+import { Clock } from "@atiende/ui/iconos";
 import { SOLICITUD_TIPO_ETIQUETAS, mensajeResultadoSolicitud, minutosEsperando, resolverSolicitud } from "../lib/autopiloto-client.ts";
 import type { MotivoCancelacion, ResolverEntrada, Solicitud, SolicitudesRespuesta } from "../lib/autopiloto-client.ts";
 import { MotivoDialogo } from "../components/MotivoDialogo.tsx";

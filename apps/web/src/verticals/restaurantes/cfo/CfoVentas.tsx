@@ -1,6 +1,7 @@
 // CFO-07 · pestaña Ventas: tendencia con comparativa, canales, heatmap hora × día, cascada bruta → neta sin IVA, forma de pago, propinas y
 // cancelaciones. Cada pieza lleva su drill-down a la lista de pedidos (sin PII) y su tabla «Ver datos». Cifras `null` = «—», nunca 0.
-import { Globe, Phone } from "lucide-react";
+import { Globe } from "lucide-react";
+import { Phone } from "@atiende/ui/iconos";
 import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import type { CascadaVentas, CompararCfo, FiltroPedidosDetalle, VentasColumna, VentasVista } from "@atiende/domain-restaurantes/cfo";
 import {

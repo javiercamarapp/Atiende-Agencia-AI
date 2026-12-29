@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { Edit, Pencil, Search, Trash2, X } from "lucide-react";
+import { Edit } from "lucide-react";
+import { Pencil, Search, Trash2, X } from "../../iconos.ts";
 import { AtiendeWordmark } from "../AtiendeLogo";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Skeleton } from "../ui/skeleton";

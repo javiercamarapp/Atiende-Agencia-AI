@@ -4,7 +4,7 @@
 // simulada); con `chat` consulta al servidor si el asistente esta activo; con `href` es un enlace a la pagina del Copiloto.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle } from "@atiende/ui/iconos";
 import { Button } from "@atiende/ui";
 import { useChatDatosDisponible } from "./chat-datos-disponible.ts";
 import { PanelChateaConTusDatos } from "./PanelChateaConTusDatos.tsx";

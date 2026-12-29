@@ -2,7 +2,8 @@
 // promedio por pedido, por sucursal y por día local. Solo lectura (owner/admin). Todo es agregado: sin teléfonos ni mensajes.
 // Rótulos veraces: el costo LLM es de la ORGANIZACIÓN (la base lo guarda por día y rol, no por conversación ni sucursal), así que
 // "Costo LLM promedio por pedido" es un promedio del periodo, no el costo real de cada pedido. Sin dato = "—" con su razón.
-import { Activity, Check, CircleX, Coins, Eye, HandHelping, Send } from "lucide-react";
+import { CircleX, HandHelping } from "lucide-react";
+import { Activity, Check, Coins, Eye, Send } from "@atiende/ui/iconos";
 import { useCallback, useEffect, useState } from "react";
 import { Callout, DataTable, EstadoCargando, EstadoError, EstadoVacio, Leyenda, Linea, PageContainer, PageHeader, Plegado, Selector, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, Tarjeta, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";

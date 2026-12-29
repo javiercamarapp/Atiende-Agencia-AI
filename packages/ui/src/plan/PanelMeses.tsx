@@ -1,6 +1,6 @@
 // Doce meses de un año con flechas para cambiarlo. Lo comparten `CampoMes` y el salto de mes de `CampoFecha`.
 import { useRef, useState, type KeyboardEvent } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "../iconos.ts";
 import { flushSync } from "react-dom";
 
 import { acotar, aDia, fuera, sumarMeses } from "../lib/calendario";

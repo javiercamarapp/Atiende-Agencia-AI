@@ -6,7 +6,8 @@
 // seguridad que esta pantalla copia).
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { useEffect, useState, type FormEvent } from "react";
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn } from "lucide-react";
+import { LogOut } from "@atiende/ui/iconos";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, Textarea, localeActivo, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";

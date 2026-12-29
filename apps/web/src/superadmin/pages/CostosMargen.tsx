@@ -5,7 +5,7 @@
 // REGLA DE LA CASA: nunca una cifra inventada. Sin tipo de cambio el costo en MXN y el
 // margen se muestran como "—" con su razon; sin plan o con plan sin precio, el ingreso
 // se muestra como "—" con su razon. El costo en USD siempre se muestra.
-import { Banknote, Coins, Percent, TriangleAlert } from "lucide-react";
+import { Banknote, Coins, Percent, TriangleAlert } from "@atiende/ui/iconos";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, formatMoney, statusTone, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";

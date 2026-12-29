@@ -12,7 +12,8 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, CheckCheck, RotateCcw, Send, SlidersHorizontal } from "lucide-react";
+import { CheckCheck } from "lucide-react";
+import { Check, RotateCcw, Send, SlidersHorizontal } from "@atiende/ui/iconos";
 import { Checkbox, FormField, Selector, useT } from "@atiende/ui";
 import { restaurantesPreview } from "@atiende/ui/i18n/restaurantes/preview";
 import { hora24EsMx } from "../../../lib/formato-fecha.ts";

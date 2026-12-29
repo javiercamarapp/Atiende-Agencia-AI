@@ -1,5 +1,6 @@
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, Info, OctagonAlert, X } from "lucide-react";
+import { OctagonAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X } from "../iconos.ts";
 import { cva } from "class-variance-authority";
 
 import { cn } from "../lib/utils";

@@ -2,7 +2,7 @@
 // drill-down). El primero llega abierto. La urgencia lleva color solo en alta y media, siempre con palabra.
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown } from "@atiende/ui/iconos";
 import type { Hallazgo, PruebaHallazgo, Urgencia } from "@atiende/domain-restaurantes/cfo";
 import { CifraTexto, Semaforo } from "@atiende/ui";
 import type { EstadoSemaforo } from "@atiende/ui";

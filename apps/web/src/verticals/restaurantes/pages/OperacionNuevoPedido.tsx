@@ -7,7 +7,7 @@ import { Button, ConfirmDialog, EstadoCargando, EstadoError, FormField, Input, P
 import { restaurantesCaptura } from "@atiende/ui/i18n/restaurantes/captura";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import type { RespuestaCotizar, RespuestaCrearPedido } from "@atiende/domain-restaurantes/operacion";
-import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock } from "@atiende/ui/iconos";
 import { Link } from "react-router-dom";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { ConsentimientoWhatsapp } from "../components/operacion/ConsentimientoWhatsapp.tsx";

@@ -1,6 +1,6 @@
 // Un mes («diciembre de 2026») en el idioma del panel: el campo del navegador lo escribe en el del equipo.
 import { useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays } from "../iconos.ts";
 
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { campoBase } from "../components/ui/field-styles";

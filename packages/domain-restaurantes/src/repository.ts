@@ -694,6 +694,8 @@ export interface RestaurantesRepository {
    * carrera o fue desactivada entretanto) — el pedido YA se creó de todos modos,
    * igual que el resto de efectos secundarios best-effort de `createOrder`. */
   incrementPromotionUses(organizationId: string, promotionId: string): Promise<boolean>;
+  /** Migracion 230: anota que este pedido usó la promoción; `false` = el cliente ya agotó sus usos (quien llama revierte el pedido). Idempotente por pedido. */
+  registrarUsoDePromocionPorCliente(organizationId: string, promotionId: string, orderId: string): Promise<boolean>;
 
   // ---- FASE 3 (producto) — bitácora de auditoría del staff, ver
   // migrations/019_restaurantes_audit_log.sql. Ver el

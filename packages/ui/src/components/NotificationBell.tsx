@@ -7,7 +7,7 @@
 // Deliberadamente "tonta"/controlada (mismo criterio que el resto de @atiende/ui, ej. Sidebar.tsx): no
 // hace fetch ni conoce apiBaseUrl/token. Quien la monta (cada Shell de apps/web) pasa `hayNoLeidas`
 // (sondeo del contador real, ver `useNotifications`) y `href` (la pagina de notificaciones de su consola).
-import { Bell } from "lucide-react";
+import { Bell } from "../iconos.ts";
 import { Link } from "react-router-dom";
 import { cn } from "../lib/utils";
 import { useT } from "../i18n/proveedor";

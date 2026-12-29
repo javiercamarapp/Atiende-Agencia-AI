@@ -180,6 +180,20 @@ describe("createOrder/prepareCreateOrder — aplicación real de una promoción 
     expect(after?.timesUsed).toBe(1);
   });
 
+  it("límite por cliente: el mismo teléfono no lo usa dos veces, otro sí, y cancelar devuelve el uso", async () => {
+    const fixture = buildRestaurantFixture();
+    await fixture.repo.createPromotion(fixture.organizationId, { code: "UNAVEZ", name: "Una vez", type: "fixed", value: 5, maxUsesPerCustomer: 1 });
+    const pedir = (telefono: string, llave: string, quantity: number) =>
+      createOrder(fixture.repo, baseInput(fixture, { promoCode: "UNAVEZ", customerPhone: telefono, idempotencyKey: llave, items: [{ productId: baseInput(fixture).items[0]!.productId, requestedQuantity: quantity }] }));
+    const primero = await pedir("9991234567", "a", 1);
+    expect((await pedir("9991234567", "a", 1)).id).toBe(primero.id); // reintento del mismo pedido: no cuenta doble
+    await expect(pedir("+5219991234567", "b", 2)).rejects.toThrow(/ya usó la promoción/);
+    await pedir("9997654321", "c", 3);
+    // En memoria no hay transacción: el rechazado queda guardado sin contar. Que la base lo revierta se prueba en scripts/verify-restaurantes-promociones-2x1.
+    await fixture.repo.updateOrderStatus(fixture.organizationId, primero.id, primero.status, "cancelado");
+    expect((await pedir("9991234567", "d", 4)).total).toBeGreaterThan(0);
+  });
+
   it("sin promoCode: total y notas quedan exactamente igual que antes de esta fase (sin regresión)", async () => {
     const fixture = buildRestaurantFixture();
     const order = await createOrder(fixture.repo, baseInput(fixture));

@@ -3,7 +3,8 @@
 // no hay teléfonos ni transcripciones aquí. "Día" = día local de la sucursal. Solo avisos en el panel (y bitácora en el
 // servidor): ninguna acción de esta pantalla envía WhatsApp ni correo. Sin dato = "—" (nunca 0 inventado).
 import { useCallback, useEffect, useState } from "react";
-import { Activity, TriangleAlert, HandHelping, Coins, CircleCheck, ShoppingBag, CalendarDays, PhoneMissed, Gauge, Banknote, Phone, Timer } from "lucide-react";
+import { HandHelping, PhoneMissed, Timer } from "lucide-react";
+import { Activity, TriangleAlert, Coins, CircleCheck, ShoppingBag, CalendarDays, Gauge, Banknote, Phone } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, StatCard, DataTable, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
 import { evaluarVozAlertas, fetchVozAlertas, fetchVozKpi, fetchVozKpiDesborde, updateVozUmbrales } from "../lib/voz-kpi-client.ts";

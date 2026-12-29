@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Button, Callout, FormDialog, FormField, Input, StatusBadge, useT } from "@atiende/ui";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
-import { ArrowDown, ArrowUp, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { Pencil } from "@atiende/ui/iconos";
 import { updateCategory } from "../lib/catalog-client.ts";
 import type { Category } from "../lib/catalog-client.ts";
 

@@ -1,6 +1,6 @@
 // Catálogo de desarrollo de las piezas de «El pase» (solo `vite dev`, ver CatalogoOverlays.tsx). Los datos son de ejemplo.
 import { useState } from "react";
-import { Clock, MapPin, MessageCircle, Phone, Settings, Store, Truck, Users } from "lucide-react";
+import { Clock, MapPin, MessageCircle, Phone, Settings, Store, Truck, Users } from "@atiende/ui/iconos";
 import {
   AvisoFila,
   Badge,

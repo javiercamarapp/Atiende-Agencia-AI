@@ -163,6 +163,7 @@ describe("medidor de carga de cocina (114)", () => {
   it("sin historial suficiente o capacidad 0 no se dibuja (nunca una capacidad inventada)", () => {
     expect(medidorDeCarga({ ...base, capacidadP90: null }, "/x")).toBeNull();
     expect(medidorDeCarga({ ...base, capacidadP90: 0 }, "/x")).toBeNull();
+    expect(medidorDeCarga({ ...base, abiertos: 3, capacidadP90: 1 }, "/x")).toBeNull();
   });
   it("abiertos contra el p90 redondeado, con texto corto y nombre accesible", () => {
     expect(medidorDeCarga({ ...base, capacidadP90: 8.6 }, "/restaurantes/demo/pedidos")).toEqual({

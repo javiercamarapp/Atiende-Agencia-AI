@@ -1,4 +1,5 @@
-import { BedDouble, Globe, House, Map as IconoMapa, Monitor, Star, type LucideIcon } from "lucide-react";
+import { BedDouble, Globe, Monitor, type LucideIcon } from "lucide-react";
+import { House, Map as IconoMapa, Star } from "../iconos.ts";
 import { cn } from "../lib/utils";
 import {
   LOGOS_MARCA_GENERADOS,

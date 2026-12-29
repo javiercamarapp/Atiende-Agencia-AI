@@ -3,7 +3,7 @@
 // su step-up y su bitacora. La pestana activa vive en la URL (`?tab=`) para poder enlazarla y para que las rutas viejas redirijan a su
 // pestana. En Consumo, dos cifras que salen del MISMO endpoint del Resumen (GET /superadmin/consola/resumen): gasto historico de IA y
 // costo de IA por operacion atendida (gasto / operaciones; `null` con su motivo si falta cualquiera de las dos, nunca un cero).
-import { Coins, Receipt } from "lucide-react";
+import { Coins, Receipt } from "@atiende/ui/iconos";
 import { useT } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";

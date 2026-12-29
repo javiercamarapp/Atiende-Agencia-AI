@@ -3,7 +3,8 @@
 // Cada una junta en pestanas (`?tab=`) las pantallas que antes eran entradas sueltas; las rutas viejas redirigen a su pestana.
 //
 // Solo entra una ruta con pagina real detras (App.tsx). Sin JSX ni hooks a proposito: lo importan el shell y las pruebas.
-import { Activity, Bot, Building2, Coins, KeyRound, LayoutGrid, Lock, Newspaper } from "lucide-react";
+import { Bot, KeyRound, LayoutGrid, Newspaper } from "lucide-react";
+import { Activity, Building2, Coins, Lock } from "@atiende/ui/iconos";
 import type { LucideIcon } from "lucide-react";
 
 export interface RutaSuperadmin {

@@ -4,7 +4,8 @@
 // publica). El avatar y su animación vienen del panel original; el giro ahora es
 // CSS (.voz-avatar-gira) en vez de framer-motion.
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, PlayCircle, Search, XCircle } from "lucide-react";
+import { PlayCircle, XCircle } from "lucide-react";
+import { CheckCircle2, Search } from "@atiende/ui/iconos";
 import { useT } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
 import { CATALOGO_VOCES, filtrarVoces, urlMuestraVoz } from "../lib/voz-catalogo.ts";

@@ -2,7 +2,8 @@
 // repartidor externo por pedido (de la lista de la cuenta o capturado). Datos: GET/POST/DELETE .../admin/reparto/pedidos/:orderId (migracion 119).
 // La base decide permisos, candado y ventana de desempate (409 pasada la ventana) y si el mensaje lleva nombre y direccion. Sin la 119: aviso honesto.
 import { useEffect, useState } from "react";
-import { Bike, ClipboardCopy } from "lucide-react";
+import { Bike } from "lucide-react";
+import { ClipboardCopy } from "@atiende/ui/iconos";
 import { Button, EstadoError, EstadoVacio, Input, Label, RegionCargando, Selector, cn, notify, useT } from "@atiende/ui";
 import { restaurantesReparto } from "@atiende/ui/i18n/restaurantes/reparto";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";

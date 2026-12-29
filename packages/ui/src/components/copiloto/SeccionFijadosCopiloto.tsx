@@ -5,7 +5,8 @@
 // Estilo de la seccion de Resumen de Likida: `Card p-3` + `SectionLabel`.
 import { useCallback, useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pin, PinOff, Share2, Users } from "lucide-react";
+import { Pin, PinOff, Share2 } from "lucide-react";
+import { Users } from "../../iconos.ts";
 import { cn } from "../../lib/utils";
 import { EstadoCargando } from "../EstadoCargando";
 import { EstadoError } from "../EstadoError";

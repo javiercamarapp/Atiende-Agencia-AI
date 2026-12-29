@@ -6,7 +6,7 @@
 // NÚMEROS y ALERTAS son siempre deterministas -- un LLM, si se usó, solo
 // redactó la narrativa a partir de esos números ya calculados).
 import { useEffect, useState } from "react";
-import { Mail, RefreshCw, Sparkles } from "lucide-react";
+import { Mail, RefreshCw, Sparkles } from "@atiende/ui/iconos";
 import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Rejilla, StatusBadge, formatMoney, localeActivo, statusTone, traductorActivo, useT, conPct } from "@atiende/ui";
 import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import type { Clave, DataTableColumna } from "@atiende/ui";

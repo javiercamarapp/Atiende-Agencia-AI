@@ -3,7 +3,7 @@
 // PATCH products/:id/branch-availability (precio y disponible, con bitacora) y POST autopiloto/agotado (agotado hasta manana, con bitacora) — con la
 // sucursal de la celda en la ruta. El staff la ve en solo lectura.
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Search } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Search } from "@atiende/ui/iconos";
 import { Callout, Button, CargandoLogo, DataTable, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EstadoError, EstadoVacio, FormField, FotoPlatillo, Input, PageContainer, PageHeader, StatusBadge, cn, notify, sinAcentos, useT, type DataTableColumna } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";

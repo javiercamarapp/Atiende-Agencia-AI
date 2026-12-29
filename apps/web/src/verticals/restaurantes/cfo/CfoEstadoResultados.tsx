@@ -2,7 +2,8 @@
 // Cada línea lleva su chip de confianza (medido / estimado / capturado / SoftRestaurant). Una línea sin dato dice «Captura pendiente» y ofrece
 // «Capturar costos» (solo owner/admin); el EBITDA solo aparece con TODAS las líneas con dato, si no dice «Incompleto: faltan …». Nunca 0 inventado.
 import { useMemo, useState, type ReactNode } from "react";
-import { Settings2, SquarePen, TriangleAlert } from "lucide-react";
+import { SquarePen } from "lucide-react";
+import { Settings2, TriangleAlert } from "@atiende/ui/iconos";
 import type { Cifra, ColumnaPyl, Confianza, ConceptoCosto, LineaId, LineaPyl, EstadoResultadosVista, Granularidad } from "@atiende/domain-restaurantes/cfo";
 import { Button, Cascada, ChartCard, CifraTexto, DataTable, PageContainer, Plegado, Rejilla, Selector, Tarjeta, etiquetasTraducidas, idiomaActivo, traductorActivo, useEntradaUnica, useI18n, useT } from "@atiende/ui";
 import type { Clave, PasoCascada } from "@atiende/ui";

@@ -1,5 +1,7 @@
 /* Marco y piezas del sistema visual de Atiende (port del panel de Likida en azul y blanco). Ver index.css. */
 @layer components {
+/* Un solo trazo para todos los íconos, el de Likida (1.8). Las palomitas de 12 px de las casillas conservan el suyo (3) para que se vean. */
+:where(svg.lucide:not([stroke-width="3"])){stroke-width:1.8}
 .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sk-saltar{position:absolute;left:12px;top:-60px;z-index:300;background:var(--accent-c);color:#fff;padding:8px 14px;border-radius:99px;font-weight:650}
@@ -258,6 +260,10 @@
 @media (max-width:1000px){.conv{grid-template-columns:minmax(0,1fr)} .conv-l{max-height:44vh;min-height:0}}
 /* una tabla suelta en la pagina es su propia tarjeta */
 .sk-pagina :where(.tbl-w):not(.card .tbl-w,.capa .tbl-w){background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-c);box-shadow:var(--shadow-s)} .card>.tbl-w,.card>div>.tbl-w{border-radius:0}
+/* Tabla suelta con pie: el pie va dentro de la misma tarjeta, no flotando abajo. */
+.sk-pagina .dt-caja:has(>.dt-pie):has(>.tbl-w):not(.card .dt-caja,.capa .dt-caja){gap:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-c);box-shadow:var(--shadow-s);overflow:hidden}
+.sk-pagina .dt-caja:has(>.dt-pie):not(.card .dt-caja,.capa .dt-caja)>.tbl-w{border:0;border-radius:0;box-shadow:none;background:none}
+.sk-pagina .dt-caja:not(.card .dt-caja,.capa .dt-caja)>.tbl-w+.dt-pie{border-top:1px solid var(--line)}
 /* Si la tabla cierra la tarjeta, sus esquinas siguen las de la tarjeta: la columna fija tiene fondo propio y taparía el borde. */
 .card>.tbl-w:last-child,.card>:last-child>.tbl-w:last-child,.card>:last-child>:last-child>.tbl-w:last-child{border-bottom-left-radius:calc(var(--radius-c) - 1px);border-bottom-right-radius:calc(var(--radius-c) - 1px)}
 .tbl td:first-child,.tbl th:first-child{padding-left:18px} .tbl td:last-child,.tbl th:last-child{padding-right:18px}

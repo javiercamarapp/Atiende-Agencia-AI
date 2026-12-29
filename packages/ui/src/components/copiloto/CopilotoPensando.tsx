@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "../../iconos.ts";
 import { AtiendeMark } from "../AtiendeLogo";
 import { useIdiomaCopiloto } from "./idioma";
 import type { PasoHerramienta } from "./useCopiloto";

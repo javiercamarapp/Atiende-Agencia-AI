@@ -3,7 +3,7 @@
 import { StatusBadge } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import type { Semaforo } from "@atiende/domain-restaurantes/operacion";
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle, Clock } from "@atiende/ui/iconos";
 import { ETIQUETA_SEMAFORO, textoMinutos } from "../../lib/semaforo.ts";
 
 const TONO: Readonly<Record<Semaforo, StatusTone>> = { verde: "neutral", amarillo: "warning", rojo: "danger" };

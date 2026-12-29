@@ -1,7 +1,7 @@
 // Configuración → aviso por WhatsApp «su pedido va en camino»: encendido o apagado para toda la organización.
 // Backend: GET/PUT .../admin/whatsapp/aviso-en-camino (lo cambia owner/admin de todas las sucursales; el servidor re-valida y deja bitácora).
 import { useEffect, useState } from "react";
-import { Truck } from "lucide-react";
+import { Truck } from "@atiende/ui/iconos";
 import { Callout, EstadoCargando, EstadoError, Plegado, Switch, useT } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { fetchAvisoEnCamino, guardarAvisoEnCamino } from "../lib/config-client.ts";

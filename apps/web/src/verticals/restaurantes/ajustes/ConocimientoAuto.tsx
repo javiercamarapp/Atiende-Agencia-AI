@@ -2,7 +2,7 @@
 // Contrato: GET .../admin/agente/conocimiento. Muestra que documentos entran a la instruccion de voz y cuales el agente consulta en vivo, las colonias ambiguas y lo que
 // la plataforma decidio NO generar (ventas y personal) con su razon.
 import { useCallback, useEffect, useState } from "react";
-import { CircleAlert, RefreshCw } from "lucide-react";
+import { CircleAlert, RefreshCw } from "@atiende/ui/iconos";
 import { Link } from "react-router-dom";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Plegado, formatMoney, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";

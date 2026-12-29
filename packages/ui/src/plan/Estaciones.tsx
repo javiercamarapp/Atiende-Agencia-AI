@@ -1,7 +1,7 @@
 // Dónde se juntó el trabajo: las estaciones por las que pasa un pedido, unidas por una línea, con una ficha por pedido real. Qué ficha va roja lo dice la página.
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "../iconos.ts";
 import { ImagenPase, type NombreImagenPase } from "../components/ImagenPase";
 import { cn } from "../lib/utils";
 

@@ -2,7 +2,7 @@
 // (recarga, dirección directa) se lee la sesión guardada en el navegador. Sin sesión ofrece volver a entrar.
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@atiende/ui/iconos";
 import { Button, LogoNegocio, useT } from "@atiende/ui";
 import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";

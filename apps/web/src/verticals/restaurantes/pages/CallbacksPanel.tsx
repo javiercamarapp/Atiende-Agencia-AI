@@ -2,7 +2,7 @@
 // Vive como pestana de Conversaciones (R-21): NO es otra bandeja. Contrato: lib/conversaciones-client.ts.
 // Base sin la migracion 033: `gestionable: false` -> se ve el listado de siempre (abierto/resuelto) sin botones de estado.
 import { useEffect, useRef, useState } from "react";
-import { Phone } from "lucide-react";
+import { Phone } from "@atiende/ui/iconos";
 import { Button, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, Selector, StatusBadge, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { Clave, StatusTone } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";

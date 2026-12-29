@@ -1,6 +1,6 @@
 // Herramientas del tablero de Pedidos que el repo suelto no tiene (sondeo, sonido, auto-impresion, reglas del autopiloto y tiempo prometido),
 // compactadas en un solo boton con menu para que la barra superior quede como la del original («N en total» + las 3 pildoras).
-import { RefreshCw, SlidersHorizontal } from "lucide-react";
+import { RefreshCw, SlidersHorizontal } from "@atiende/ui/iconos";
 import { Button, Checkbox, Popover, PopoverContent, PopoverTrigger, StatusBadge, cn, useT } from "@atiende/ui";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 

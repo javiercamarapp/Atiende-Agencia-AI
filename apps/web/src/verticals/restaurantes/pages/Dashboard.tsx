@@ -7,7 +7,8 @@
 import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { type KeyboardEvent as TeclaReact, type PointerEvent as PunteroReact, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Bike, ClipboardList, Clock, HandHelping, Landmark, MapPin, Mic, Package, PackageCheck, Settings2, Timer, Users } from "lucide-react";
+import { Bike, HandHelping, Landmark, Mic, PackageCheck, Timer } from "lucide-react";
+import { ClipboardList, Clock, MapPin, Package, Settings2, Users } from "@atiende/ui/iconos";
 import {
   Barras,
   Button,
@@ -363,6 +364,18 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             )}
           </Tarjeta>
 
+          <Tarjeta className="max-[1180px]:order-1" titulo={t("restaurantes.resumen.atencion.titulo")} accion={pendientes.length > 0 ? <StatusBadge tone="warning">{t("restaurantes.resumen.atencion.n", { count: pendientes.length, n: formatInt(pendientes.length) })}</StatusBadge> : null}>
+            {pendientes.length > 0 ? (
+              <Lista etiqueta={t("restaurantes.resumen.atencion.titulo")}>
+                {pendientes.map((p) => (
+                  <FilaLista key={p.id} to={p.to} icono={p.icono} titulo={p.titulo} sub={p.sub} />
+                ))}
+              </Lista>
+            ) : (
+              <p className="muted">{t(leyendoPendientes ? "restaurantes.resumen.cargandoCorto" : sabePendientes ? "restaurantes.resumen.atencion.nada" : "restaurantes.resumen.atencion.sinDato")}</p>
+            )}
+          </Tarjeta>
+
           <Tarjeta className="max-[1180px]:order-6" titulo={t("restaurantes.resumen.operacion")}>
             <Lista etiqueta={t("restaurantes.resumen.operacion")}>
               <FilaLista to={`${base}/productos`} icono={Package} titulo={t("restaurantes.resumen.productos")} fin={<b className="num">{productos === undefined ? "…" : productos === null ? "—" : formatInt(productos)}</b>} />
@@ -430,18 +443,6 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                 </span>
               </div>
             </div>
-          </Tarjeta>
-
-          <Tarjeta className="max-[1180px]:order-1" titulo={t("restaurantes.resumen.atencion.titulo")} accion={pendientes.length > 0 ? <StatusBadge tone="warning">{t("restaurantes.resumen.atencion.n", { count: pendientes.length, n: formatInt(pendientes.length) })}</StatusBadge> : null}>
-            {pendientes.length > 0 ? (
-              <Lista etiqueta={t("restaurantes.resumen.atencion.titulo")}>
-                {pendientes.map((p) => (
-                  <FilaLista key={p.id} to={p.to} icono={p.icono} titulo={p.titulo} sub={p.sub} />
-                ))}
-              </Lista>
-            ) : (
-              <p className="muted">{t(leyendoPendientes ? "restaurantes.resumen.cargandoCorto" : sabePendientes ? "restaurantes.resumen.atencion.nada" : "restaurantes.resumen.atencion.sinDato")}</p>
-            )}
           </Tarjeta>
 
           <Tarjeta

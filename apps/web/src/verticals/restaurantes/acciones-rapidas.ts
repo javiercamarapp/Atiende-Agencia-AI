@@ -1,7 +1,7 @@
 // Acciones rapidas del riel (rediseño estilo Skipper, 14-dic-2026). Solo destinos que ya existen y que el rol puede abrir: con el panel
 // movil de operacion encendido (OPERACION_PANEL_ACTIVO + `pedidos.capturar`) son Nuevo pedido, Cola y Turno; sin el, Pedidos y En vivo.
 // El cierre del dia solo para owner/admin (el servidor exige el mismo umbral). Nunca una accion sin pantalla real detras.
-import { CalendarCheck, ClipboardList, Gauge, Inbox, Layers, LineChart, MessageSquare, PlusCircle, Radio, Truck } from "lucide-react";
+import { CalendarCheck, ClipboardList, Gauge, Inbox, Layers, LineChart, MessageSquare, PlusCircle, Radio, Truck } from "@atiende/ui/iconos";
 import { traductorActivo, type AccionRiel } from "@atiende/ui";
 import { nav } from "@atiende/ui/i18n/nav";
 

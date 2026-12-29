@@ -1,7 +1,7 @@
 // Avisos → «Entrega tardía»: una regla para todas las sucursales y, aparte, solo las que llevan otros minutos. El servidor guarda por sucursal;
 // aquí se manda únicamente la que cambia. Una sucursal sin minutos propios usa los de fábrica, y así se cuenta.
 import { useEffect, useMemo, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "@atiende/ui/iconos";
 import { Button, EstadoVacio, Input, Selector, useT } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
 import { guardarUmbralEntrega } from "../lib/avisos-client.ts";
