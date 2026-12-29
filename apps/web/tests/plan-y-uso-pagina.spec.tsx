@@ -229,16 +229,6 @@ describe("Plan y uso por rol", () => {
     expect(await abrir(role)).toContain("No tienes acceso a Plan y uso");
     expect(llamadas).toEqual([]);
   });
-  it("el aviso del plan sale sin botón para quien no administra", async () => {
-    rendered = renderComponent(
-      <MemoryRouter>
-        <BannerPlan apiBaseUrl="https://api.test" token="tok-staff" planHref="/restaurantes/resto-a/plan" conEnlace={false} />
-      </MemoryRouter>,
-    );
-    await esperar();
-    expect(rendered.container.querySelector('[data-testid="banner-plan"]')).not.toBeNull();
-    expect(rendered.container.querySelector("a")).toBeNull();
-  });
 });
 
 describe("planHrefDe", () => {

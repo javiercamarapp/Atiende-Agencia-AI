@@ -413,6 +413,9 @@ export function billingRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       return c.json({ disponible: false, motivo: "El medidor de mensajes todavia no esta disponible en este despliegue (falta aplicar la migracion 0046_planes_topes_prueba_portal)." });
     }
     if (lectura.uso === null) throw Errors.forbidden("No perteneces a esta organización.");
+    // El consumo y el plan son de quien administra la cuenta (decision del dueño, 28-dic-2026): el personal de la organizacion no los lee.
+    const membresia = (await deps.coreRepo.findMembershipsByUserId(callerId)).find((m) => m.organizationId === organizationId);
+    if (membresia && membresia.platformRole !== "owner" && membresia.platformRole !== "admin") throw Errors.forbidden("Solo el dueño o un administrador puede ver el plan y el consumo de la cuenta.");
 
     const portal = await estadoPortal(deps, callerId, organizationId);
     return c.json({
