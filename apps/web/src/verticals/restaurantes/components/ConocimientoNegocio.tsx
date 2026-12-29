@@ -4,7 +4,7 @@
 // enforcement real). Nunca precios ni productos: el servidor rechaza el texto y aqui se muestra su mensaje. Las entradas importadas de un
 // documento llegan como BORRADOR y no entran al agente hasta que una persona las aprueba una por una. Contrato: lib/conocimiento-client.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Pencil, Plus, Trash2 } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Plegado, Selector, StatusBadge, Textarea, resolverFormato, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { restaurantesConocimiento } from "@atiende/ui/i18n/restaurantes/conocimiento";
 import { fetchAdminBranches } from "../lib/branches-client.ts";

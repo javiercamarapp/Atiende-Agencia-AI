@@ -1,7 +1,8 @@
 // «Copiar enlace de seguimiento» en el detalle del pedido: crea el enlace para el cliente y lo deja en el portapapeles. Nada se manda solo. El
 // código solo existe al crearlo (el servidor guarda su huella), por eso el enlace queda a la vista mientras el detalle siga abierto.
 import { useEffect, useId, useState } from "react";
-import { Copy, Link2 } from "lucide-react";
+import { Link2 } from "lucide-react";
+import { Copy } from "@atiende/ui/iconos";
 import { Button, Input, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesSeguimiento } from "@atiende/ui/i18n/restaurantes/seguimiento";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";

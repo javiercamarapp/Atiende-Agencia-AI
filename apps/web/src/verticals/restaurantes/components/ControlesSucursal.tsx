@@ -3,7 +3,7 @@
 // WhatsApp = PUT .../admin/config/sucursales/:id/agente-whatsapp (interruptor duro 053). Ambos exigen owner/admin en el servidor y dejan
 // bitacora de auditoria; aqui el interruptor se deshabilita para quien no puede (cosmetico) y se explica por que.
 import { useCallback, useEffect, useState } from "react";
-import { Copy, MoreHorizontal } from "lucide-react";
+import { Copy, MoreHorizontal } from "@atiende/ui/iconos";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Switch, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import { fetchInterruptorAgenteWhatsapp, updateInterruptorAgenteWhatsapp } from "../lib/conocimiento-client.ts";

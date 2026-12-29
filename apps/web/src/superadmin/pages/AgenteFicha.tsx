@@ -3,7 +3,8 @@
 // escribe; el interruptor de cada agente sigue en el Panel de agentes e Interruptores.
 // Cada bloque maneja cargando, error y "no disponible aun" (base sin la 0049); un campo `null` se pinta "—" con su razon, nunca 0.
 import { ConLogo } from "../../components/LogoServicio.tsx";
-import { Coins, Cpu, MessageSquare, Phone, type LucideIcon } from "lucide-react";
+import { Cpu, type LucideIcon } from "lucide-react";
+import { Coins, MessageSquare, Phone } from "@atiende/ui/iconos";
 import type { ReactNode } from "react";
 import { BarChartSimple, Callout, CeldaConBarra, ChartCard, EstadoCargando, EstadoError, EstadoVacio, PageContainer, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";

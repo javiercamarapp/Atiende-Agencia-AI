@@ -2,7 +2,7 @@
 // como `StepUpPrompter` (ver ../lib/stepup.ts). Pide el codigo de 6 digitos de la app
 // autenticadora; un acierto emite el token de step-up (5 min) y reintenta la accion.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LockKeyhole } from "lucide-react";
+import { LockKeyhole } from "@atiende/ui/iconos";
 import { Link, useLocation } from "react-router-dom";
 import { AvisoFila, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, useT } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";

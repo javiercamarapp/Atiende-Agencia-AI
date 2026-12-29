@@ -1,5 +1,6 @@
 import * as React from "react";
-import { AlertTriangle, Bell, BellOff, CheckCheck, Info, OctagonAlert } from "lucide-react";
+import { BellOff, CheckCheck, OctagonAlert } from "lucide-react";
+import { AlertTriangle, Bell, Info } from "../iconos.ts";
 import { Link } from "react-router-dom";
 
 import { cn } from "../lib/utils";

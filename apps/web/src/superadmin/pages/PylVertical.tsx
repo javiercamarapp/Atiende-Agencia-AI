@@ -8,7 +8,7 @@
 // MRR sin foto previa) se muestra como «—» con su razon, jamas como cero.
 import { Fragment, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Download, Percent, ChartColumn, Coins, Banknote } from "lucide-react";
+import { Download, Percent, ChartColumn, Coins, Banknote } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Cascada, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, PageContainer, Plegado, Rejilla, formatMoney, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";

@@ -4,7 +4,7 @@
 import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";
 import { comun } from "@atiende/ui/i18n/comun";
 import { useState } from "react";
-import { Upload } from "lucide-react";
+import { Upload } from "@atiende/ui/iconos";
 import { Button, Callout, Checkbox, FormDialog, FormField, Label, Selector, notify, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesClientes } from "@atiende/ui/i18n/restaurantes/clientes";

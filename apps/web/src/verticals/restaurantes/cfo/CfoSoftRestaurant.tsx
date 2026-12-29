@@ -4,7 +4,8 @@
 import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { CircleCheck, FileUp, Gauge, Inbox, Keyboard, Settings2 } from "lucide-react";
+import { FileUp, Keyboard } from "lucide-react";
+import { CircleCheck, Gauge, Inbox, Settings2 } from "@atiende/ui/iconos";
 import type { CuadreSrVista, FilaCuadreApi, LotesSrVista, OperacionVista, SemaforoCuadre } from "@atiende/domain-restaurantes/cfo";
 import type { LoteSr } from "@atiende/domain-restaurantes/cfo";
 import { BarrasAgrupadas, Button, Card, ChartCard, CifraKpi, DataTable, FilaKpi, PageContainer, Plegado, Semaforo, TablaDatosGrafica, Tarjeta, useT } from "@atiende/ui";

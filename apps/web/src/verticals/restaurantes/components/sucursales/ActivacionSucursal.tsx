@@ -2,7 +2,7 @@
 // última palabra la tiene la base al activar (409 con lo que falte). Se usa en Sucursales y en el Inicio de un restaurante recién registrado.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Clock, MapPin, MessageCircle, Truck, UtensilsCrossed } from "lucide-react";
+import { Check, Clock, MapPin, MessageCircle, Truck, UtensilsCrossed } from "@atiende/ui/iconos";
 import { Button, FilaLista, Lista, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { activarSucursal, fetchPorActivar } from "../../lib/alta-sucursal-client.ts";

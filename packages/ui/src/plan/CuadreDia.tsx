@@ -1,6 +1,6 @@
 // Lo cobrado contra lo que dicen el cierre y el punto de venta, un día: barras de 10 px a la misma escala. Si coinciden, los bordes quedan alineados;
 // si no, el tramo que falta o sobra va rayado y el veredicto lo escribe la página. Sin registro del otro lado no hay barra: hay un texto.
-import { TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 export interface FilaCuadre {

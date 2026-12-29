@@ -4,7 +4,8 @@
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
 import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CircleAlert, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
+import { ArrowDown, UserRoundCheck, WifiOff } from "lucide-react";
+import { ArrowLeft, CircleAlert, MessageSquare, Phone } from "@atiende/ui/iconos";
 import { Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, Plegado, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, notify, useConfirm, useT, RanuraAvisosPagina } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";

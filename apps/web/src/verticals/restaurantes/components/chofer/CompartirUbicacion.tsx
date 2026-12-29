@@ -3,7 +3,8 @@
 // quieto cada minuto, y sin entrega en curso se usa la ubicacion de baja precision para no gastar bateria. Lo guardado sin red vive en memoria, nunca en
 // el almacenamiento del celular. Sin la migracion 112 (503) o sin turno ni pedido (403) se dice tal cual y se deja de enviar.
 import { useEffect, useRef, useState } from "react";
-import { MapPin, MapPinOff, SignalLow, WifiOff } from "lucide-react";
+import { MapPinOff, SignalLow, WifiOff } from "lucide-react";
+import { MapPin } from "@atiende/ui/iconos";
 import { Button, cn, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";

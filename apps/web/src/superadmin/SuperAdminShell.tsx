@@ -7,7 +7,7 @@
 // El shell es un LAYOUT: App.tsx lo monta una sola vez para todas las rutas /superadmin/*.
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Bell } from "lucide-react";
+import { Bell } from "@atiende/ui/iconos";
 import { useT, VerticalShell, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, Clave, DestinoBusqueda, SidebarPiePildora, SidebarSection, Traductor } from "@atiende/ui";
 import { logout } from "../lib/auth-client.ts";

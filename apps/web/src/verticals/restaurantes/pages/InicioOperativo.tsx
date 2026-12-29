@@ -4,7 +4,8 @@
 // del operador; sin ellas (base o despliegue anterior) lo dice y manda a Pedidos.
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardList, HandHelping, Inbox, Landmark, Package, PlusCircle } from "lucide-react";
+import { HandHelping, Landmark } from "lucide-react";
+import { ClipboardList, Inbox, Package, PlusCircle } from "@atiende/ui/iconos";
 import { Button, EstadoCargando, EstadoVacio, FilaLista, Lista, PageContainer, PageHeader, Pila, Plegado, Rejilla, StatusBadge, Tarjeta, useEntradaUnica, useI18n } from "@atiende/ui";
 import { nav } from "@atiende/ui/i18n/nav";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";

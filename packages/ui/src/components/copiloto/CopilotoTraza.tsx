@@ -1,4 +1,4 @@
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "../../iconos.ts";
 import { useIdiomaCopiloto } from "./idioma";
 
 /** «1.2 s» / «850 ms»: duracion legible. */

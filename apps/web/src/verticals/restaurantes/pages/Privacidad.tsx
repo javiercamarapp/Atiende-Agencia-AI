@@ -5,7 +5,7 @@
 // UX). Documentacion operativa, no asesoria legal.
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@atiende/ui/iconos";
 import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
@@ -277,7 +277,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
             <EstadoVacio imagen="seguridad" titulo={t("restaurantes.privacidad.vacio.titulo")} mensaje={t("restaurantes.privacidad.vacio.mensaje")} />
           ) : null}
           {!error && items !== null && !(disponible && items.length === 0 && estado === "" && derecho === "") && (
-            <div className="min-w-0 overflow-x-auto p-0.5 [&_.overflow-x-auto]:overflow-x-visible" tabIndex={0} role="region" aria-label={t("restaurantes.privacidad.region.aria")}>
+            <div className="-m-0.5 min-w-0 overflow-x-auto p-0.5 [&_.overflow-x-auto]:overflow-x-visible" tabIndex={0} role="region" aria-label={t("restaurantes.privacidad.region.aria")}>
               <SolicitudesArcoPanel solicitudes={items.map((s) => ({ ...s, telefono: telefonoLegible(s.telefono) }))} disponible={disponible} puedeGestionar respuestaDias={plazos.respuestaDias} ejecucionDias={plazos.ejecucionDias} onCambiarEstado={cambiarEstado} />
             </div>
           )}

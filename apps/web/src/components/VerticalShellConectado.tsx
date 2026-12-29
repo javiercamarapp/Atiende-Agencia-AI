@@ -4,7 +4,7 @@
 // encabezado: son pildoras del pie del Sidebar (y seccion "Cuenta" de la hoja "Mas" movil). Cada vertical migrada monta este componente en
 // lugar de armar a mano el Sidebar, el MobileHeader y el BottomNav.
 import { Suspense, useCallback, useRef, useState } from "react";
-import { Bell, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
+import { Bell, CreditCard, MessageCircle, ShieldCheck } from "@atiende/ui/iconos";
 import { useT, VerticalShell } from "@atiende/ui";
 import type { CampanaMovilProps, CentroNotificacionItem, SidebarPiePildora, VerticalShellProps } from "@atiende/ui";
 import { listarNotificaciones, marcarLeida, marcarTodasLeidas } from "../lib/notificaciones-client.ts";

@@ -4,7 +4,7 @@ import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useState } from "react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, notify, useT } from "@atiende/ui";
 import { restaurantesExportar } from "@atiende/ui/i18n/restaurantes/exportar";
-import { Download, FileText } from "lucide-react";
+import { Download, FileText } from "@atiende/ui/iconos";
 import { descargarExportacion, guardarArchivo } from "../lib/exportar-client.ts";
 import type { FormatoExportacion } from "../lib/exportar-client.ts";
 

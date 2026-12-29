@@ -1,7 +1,7 @@
 // Lo que falta para recibir pedidos por WhatsApp, en tres paradas: número conectado, mensajes aprobados por Meta y lista. Los números salen del servidor
 // (lo que el envío puede usar hoy); sin ese dato solo se dice lo que se sabe. La última parada se marca solo con las dos anteriores confirmadas.
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check } from "@atiende/ui/iconos";
 import { cn, useT } from "@atiende/ui";
 import { BarraPartes, partesCuadran, type ParteBarra } from "@atiende/ui/plan/BarraPartes";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";

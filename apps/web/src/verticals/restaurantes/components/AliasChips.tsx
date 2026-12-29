@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { FormField, Input, StatusBadge, useT } from "@atiende/ui";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
-import { X } from "lucide-react";
+import { X } from "@atiende/ui/iconos";
 
 export const MAX_ALIAS = 30;
 export const MAX_ALIAS_LARGO = 60;

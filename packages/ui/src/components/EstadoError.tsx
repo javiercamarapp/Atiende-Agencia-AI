@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "../iconos.ts";
 
 import { cn } from "../lib/utils";
 import { pareceErrorTecnico } from "./error-textos";

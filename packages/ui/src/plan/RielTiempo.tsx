@@ -2,7 +2,7 @@
 // riel llega al borde y el texto dice cuánto. La página decide el tono y escribe los textos; aquí no hay reglas de tiempo.
 import type { ComponentType } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, CircleAlert } from "lucide-react";
+import { AlertTriangle, CircleAlert } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 export type TonoRiel = "normal" | "aviso" | "peligro";

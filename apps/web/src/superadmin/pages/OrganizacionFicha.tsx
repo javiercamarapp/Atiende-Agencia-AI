@@ -4,7 +4,8 @@
 // inexistente da un 404 honesto (estado vacio con enlace de regreso), no una pantalla en blanco. Un solo <h1> (PageHeader).
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { DoorOpen, KeyRound, ShoppingBag, MessageSquare, Coins, Percent, type LucideIcon } from "lucide-react";
+import { DoorOpen, KeyRound, type LucideIcon } from "lucide-react";
+import { ShoppingBag, MessageSquare, Coins, Percent } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Rejilla, StatusBadge, etiquetasTraducidas, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
 import { comun } from "@atiende/ui/i18n/comun";

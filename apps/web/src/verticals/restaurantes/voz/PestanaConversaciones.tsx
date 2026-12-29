@@ -2,7 +2,7 @@
 // fecha, duración, costo y resultado, y la transcripción de la seleccionada. Estado
 // vacío honesto hasta que exista backend: nunca se muestran llamadas inventadas.
 import { useEffect, useState } from "react";
-import { MessageSquareText } from "lucide-react";
+import { MessageSquareText } from "@atiende/ui/iconos";
 import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, TranscripcionEnVivo, useT } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
 import type { LineaTranscripcion } from "@atiende/ui";

@@ -4,7 +4,8 @@
 // asignado, la propina, la hora de recogida / programacion y el boton «Historial» (bitacora de transiciones). Reparto fase 1: mensaje para el grupo y
 // repartidor externo (RepartoExterno) en pedidos que no son para recoger. Entrega a domicilio: mapa real de origen, destino y repartidor (MapaEntrega).
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Navigation, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
+import { Bike, Globe, History, Mic, Navigation, StickyNote, UserCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Banknote, Clock, CreditCard, MapPin, MessageCircle, Phone, ShoppingCart, Store, Truck, User, Wallet } from "@atiende/ui/iconos";
 import { Button, Callout, DataTable, Plegado, RegionCargando, RielPedido, StatusBadge, cn, formatMoney, notify, statusTone, useT } from "@atiende/ui";
 import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";

@@ -7,7 +7,8 @@
 // apps/api/src/salud/motor.ts (nunca un LLM opinando). Mismo patrón que
 // GastoApi.tsx/Facturacion.tsx: sin librerías de gráficas/fecha nuevas.
 import { useEffect, useState } from "react";
-import { CircleCheck, ListChecks, Clock, MailX } from "lucide-react";
+import { MailX } from "lucide-react";
+import { CircleCheck, ListChecks, Clock } from "@atiende/ui/iconos";
 import { AvisoFila, Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, PageContainer, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { TareaEsperada } from "@atiende/ui/plan/TareaEsperada";

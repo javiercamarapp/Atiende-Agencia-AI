@@ -40,7 +40,7 @@ import type { Clave } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesClienteFicha } from "@atiende/ui/i18n/restaurantes/clienteFicha";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
-import { ArrowLeft, User } from "lucide-react";
+import { ArrowLeft, User } from "@atiende/ui/iconos";
 import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import {

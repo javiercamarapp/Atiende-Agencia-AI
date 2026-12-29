@@ -1,7 +1,8 @@
 // Ubicar algo tocando el mapa, en vez de escribir latitud y longitud. El mapa se descarga solo cuando se abre. Un punto lejos de la zona de servicio se avisa,
 // no se bloquea. Los campos de texto siguen en la página para quien usa teclado.
 import { Suspense, lazy, useState } from "react";
-import { ExternalLink, MapPin } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { MapPin } from "@atiende/ui/iconos";
 import { Button, EstadoCargando, useT } from "@atiende/ui";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";

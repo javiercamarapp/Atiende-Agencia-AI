@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "../../iconos.ts";
 
 import { cn } from "../../lib/utils";
 import { campoBase } from "./field-styles";

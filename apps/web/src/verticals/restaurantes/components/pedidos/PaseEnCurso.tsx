@@ -1,6 +1,7 @@
 // «Pedidos en curso» del Inicio como el pase de la cocina: cada pedido es una línea de tiempo, lo que lleva contra lo prometido. El color lo decide
 // `semaforoPedido`, la misma regla de Pedidos y de la Cola.
-import { Bike, CircleAlert, ClipboardList, CookingPot, Hourglass, ShoppingBag } from "lucide-react";
+import { Bike, CookingPot, Hourglass } from "lucide-react";
+import { CircleAlert, ClipboardList, ShoppingBag } from "@atiende/ui/iconos";
 import { traductorActivo, useEntradaUnica, useT } from "@atiende/ui";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
 import { RielTiempo, type RielTiempoProps, type TonoRiel } from "@atiende/ui/plan/RielTiempo";

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ListChecks, ShieldCheck } from "lucide-react";
+import { ListChecks, ShieldCheck } from "../../iconos.ts";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { StatusBadge, type StatusTone } from "../ui/status-badge";

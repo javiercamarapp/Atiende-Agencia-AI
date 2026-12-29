@@ -10,7 +10,8 @@
 // sin credencial en el servidor dice "no disponible: falta GEMINI_API_KEY" en vez de simular.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { BookOpen, CheckCircle2, Circle, PlayCircle } from "lucide-react";
+import { Circle, PlayCircle } from "lucide-react";
+import { BookOpen, CheckCircle2 } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, cn, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";

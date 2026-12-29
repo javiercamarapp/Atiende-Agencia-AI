@@ -1,5 +1,6 @@
 // La comida de un pedido de un vistazo: la foto del primer platillo, cuántos más trae y cómo se entrega. Decorativa: todo va escrito al lado.
-import { Bike, ShoppingBag } from "lucide-react";
+import { Bike } from "lucide-react";
+import { ShoppingBag } from "@atiende/ui/iconos";
 import { FotoPlatillo } from "@atiende/ui";
 import type { OrderSummary } from "../../lib/orders-client.ts";
 

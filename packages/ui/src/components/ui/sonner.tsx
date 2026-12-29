@@ -1,5 +1,6 @@
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, Info, OctagonAlert, X } from "lucide-react";
+import { OctagonAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X } from "../../iconos.ts";
 import { Toaster as Sonner, toast } from "sonner";
 import { IconoDeCarga } from "../CargandoDelegado";
 import { leerIdioma } from "../../lib/idioma";

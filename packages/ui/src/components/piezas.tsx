@@ -1,7 +1,7 @@
 // Piezas de página del diseño: tarjeta con título, fila de cifras, lista, avisos y rejillas. Mismas clases que el panel de Likida
 // (estilo/piezas.css). Sin datos propios: la página los trae de su endpoint.
 import * as React from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "../iconos.ts";
 import { Link } from "react-router-dom";
 import { cn } from "../lib/utils";
 import { CifraTexto } from "./Cifra";

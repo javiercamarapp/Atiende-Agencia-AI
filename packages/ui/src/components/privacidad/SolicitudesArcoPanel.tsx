@@ -3,7 +3,7 @@
 // pasa los datos y las acciones. Primero los días que quedan, luego el estado de cada
 // solicitud y las acciones que el staff puede tomar. No es asesoría legal.
 import { useState } from "react";
-import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck } from "../../iconos.ts";
 import { Badge } from "../ui/badge.js";
 import { Button } from "../ui/button.js";
 import { Card, CardContent } from "../ui/card.js";

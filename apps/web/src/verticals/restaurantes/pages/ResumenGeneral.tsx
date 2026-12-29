@@ -6,7 +6,8 @@
 // membresia verificada (toda la organizacion o las sucursales del admin acotado), incluye las sucursales de «solo venta local» con su
 // venta importada de SoftRestaurant y declara sus fuentes. Sin modelo de IA: todo es determinista. «Pregúntale a tus datos» abre el
 // Copiloto de restaurantes, cuyo alcance de datos ya es el de la membresia (todas las sucursales para el dueño), nunca la sucursal activa.
-import { Banknote, CircleX, MessageCircle, Receipt, ShoppingBag } from "lucide-react";
+import { CircleX } from "lucide-react";
+import { Banknote, MessageCircle, Receipt, ShoppingBag } from "@atiende/ui/iconos";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Card, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, LogoNegocio, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT, conPct } from "@atiende/ui";

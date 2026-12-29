@@ -2,7 +2,8 @@
 // plegados el ticket y el horario por tipo de cliente. Lleva la nota «el total no es la suma». Sin nombres, teléfonos ni direcciones:
 // el drill-down lleva a pedidos con alias. Cifras `null` = «—».
 import { useMemo, useState } from "react";
-import { Settings2, UserCheck, UserMinus, UserX } from "lucide-react";
+import { UserCheck, UserMinus, UserX } from "lucide-react";
+import { Settings2 } from "@atiende/ui/iconos";
 import type { ClientesColumna, ClientesVista, CohorteApi } from "@atiende/domain-restaurantes/cfo";
 import { Button, CeldaConBarra, ChartCard, CifraKpi, cn, DataTable, EstadoVacio, etiquetasTraducidas, horaReloj, PageContainer, Pila, Plegado, Rejilla, Selector, TablaDatosGrafica, Tarjeta, useEntradaUnica, useT } from "@atiende/ui";
 import { CienPuntos } from "@atiende/ui/plan/CienPuntos";

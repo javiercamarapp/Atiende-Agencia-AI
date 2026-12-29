@@ -1,7 +1,7 @@
 // Mapa por día y hora en el orden del día de negocio: empieza cuando abre y termina con el cierre, aunque sea de madrugada.
 // Las horas seguidas sin nada se juntan en una franja que se abre al tocarla: no se esconde ninguna. En el teléfono se voltea (horas hacia abajo).
 import { useRef, useState, type KeyboardEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "../iconos.ts";
 
 import { cn } from "../lib/utils";
 import { useAnchoMedido } from "../lib/ancho-medido";

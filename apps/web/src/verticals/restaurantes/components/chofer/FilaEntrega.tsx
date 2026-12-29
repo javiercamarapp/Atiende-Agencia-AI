@@ -1,7 +1,7 @@
 // Una entrega que aún no toca, en un renglón: número, colonia y cobro. Solo una está abierta a la vez para que el repartidor lea la dirección a la que va,
 // no cuatro tarjetas completas. Al tocarla se abre y la otra se cierra; ninguna acción se pierde.
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@atiende/ui/iconos";
 import { Card, StatusBadge, formatMoney, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import type { CobroEntregaProps } from "./CobroEntrega.tsx";

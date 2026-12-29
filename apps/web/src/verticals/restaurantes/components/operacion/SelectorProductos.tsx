@@ -1,7 +1,8 @@
 // Buscador de productos y lineas del pedido (cantidad, tortilla, nota) para la captura rapida. Presentacional: el catalogo lo trae la pagina.
 import { Button, FotoPlatillo, Input, formatMoney, useT } from "@atiende/ui";
 import { restaurantesCaptura } from "@atiende/ui/i18n/restaurantes/captura";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Minus } from "lucide-react";
+import { Plus, Trash2 } from "@atiende/ui/iconos";
 import { useMemo, useState } from "react";
 import type { LineaCaptura } from "../../lib/captura-pedido.ts";
 import type { Product } from "../../lib/catalog-client.ts";

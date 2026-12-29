@@ -5,7 +5,8 @@
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { BarChart3, LogIn, Mail, MessageCircle, Truck } from "lucide-react";
+import { LogIn } from "lucide-react";
+import { BarChart3, Mail, MessageCircle, Truck } from "@atiende/ui/iconos";
 import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, Input, cn, leerIdioma, useI18n } from "@atiende/ui";
 import { iniciarMagicLink, mensajeGoogleError, mensajeMagicLinkError, urlIniciarGoogleLogin, verificarGoogleConfigurado } from "../lib/google-auth.ts";
 import { decideLandingPath, login, LoginError, marcarEntradaPedida, persistSession, readPersistedSession } from "../lib/auth-client.ts";

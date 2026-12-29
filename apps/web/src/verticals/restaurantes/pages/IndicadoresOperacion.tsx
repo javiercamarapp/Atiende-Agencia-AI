@@ -2,7 +2,7 @@
 // tarde, tiempo de preparacion y catalogo agotado, contra el periodo anterior de igual duracion y las metas de la cuenta. Sin denominador: «sin dato».
 // Las metas las edita solo el dueno (PUT kpis/operacion/metas, con bitacora). API: lib/reportes-ops-client.ts.
 import { useEffect, useState } from "react";
-import { Target, TriangleAlert } from "lucide-react";
+import { Target, TriangleAlert } from "@atiende/ui/iconos";
 import { Button, CargandoLogo, Chips, EstadoError, EstadoVacio, FormDialog, FormField, Input, PageContainer, PageHeader, Rejilla, Tarjeta, notify, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { AvanceMeta } from "@atiende/ui/plan/AvanceMeta";

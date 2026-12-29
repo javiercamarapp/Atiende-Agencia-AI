@@ -1,7 +1,8 @@
 // KPI del Resumen del agente de voz (como el original: pedidos completados, participacion, cancelacion, llamadas, escalacion y concurrencia),
 // con datos reales: pedidos por canal (kpis/channels, ultimos 30 dias) y telemetria de llamadas (voz/kpi, mes en curso). Lo que no existe
 // se dice como «no disponible aun: requiere X»; nunca una cifra inventada. Las metas son referencias fijas de producto, no datos.
-import { CircleCheck, HandHelping, Phone, PhoneIncoming } from "lucide-react";
+import { HandHelping, PhoneIncoming } from "lucide-react";
+import { CircleCheck, Phone } from "@atiende/ui/iconos";
 import { useCallback, useEffect, useState } from "react";
 import { Button, EstadoCargando, EstadoError, StatCard, localeActivo, useT, conPct } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";

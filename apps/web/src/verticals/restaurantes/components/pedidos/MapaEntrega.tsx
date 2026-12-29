@@ -4,7 +4,8 @@
 // OpenFreeMap, carga perezosa). Sin destino: estado «sin ubicacion», nunca un punto inventado. Centro de colonia = anillo «aproximado».
 // Sin la 112: aviso honesto. Las lecturas son de MANAGER_ROLES con alcance por sucursal en la base (403 se muestra como error).
 import { lazy, Suspense, useMemo } from "react";
-import { Bike, MapPinOff, Package, Radar, User } from "lucide-react";
+import { Bike, MapPinOff, Radar } from "lucide-react";
+import { Package, User } from "@atiende/ui/iconos";
 import { EstadoError, EstadoVacio, RegionCargando, cn, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import type { EntradaLeyenda, LineaMapa, PuntoMapa } from "@atiende/ui/mapa";

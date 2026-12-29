@@ -31,7 +31,8 @@ import {
   useT,
 } from "@atiende/ui";
 import { restaurantesClientes } from "@atiende/ui/i18n/restaurantes/clientes";
-import { Crown, Receipt, Repeat, Search, SlidersHorizontal, Upload, Users } from "lucide-react";
+import { Crown, Repeat } from "lucide-react";
+import { Receipt, Search, SlidersHorizontal, Upload, Users } from "@atiende/ui/iconos";
 import { telefonoLegible } from "../components/pedidos/formato.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";

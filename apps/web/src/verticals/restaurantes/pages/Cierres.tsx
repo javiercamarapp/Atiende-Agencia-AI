@@ -5,7 +5,8 @@
 import { LogoServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Banknote, Check, Globe, Phone, UserRound } from "lucide-react";
+import { Globe } from "lucide-react";
+import { Banknote, Check, Phone, UserRound } from "@atiende/ui/iconos";
 import { AvisoFila, BarChartSimple, Button, ChartCard, CifraTexto, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, Rejilla, Tarjeta, cn, formatMoney, notify, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesCierres } from "@atiende/ui/i18n/restaurantes/cierres";

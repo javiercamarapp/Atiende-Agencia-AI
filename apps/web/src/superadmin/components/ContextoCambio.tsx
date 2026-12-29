@@ -1,5 +1,5 @@
 // Al lado del formulario de la consola: de quién es, lo que vale hoy y, al teclear, cómo queda. Solo se escribe «Quedará» cuando de verdad cambia.
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@atiende/ui/iconos";
 import { useT } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 

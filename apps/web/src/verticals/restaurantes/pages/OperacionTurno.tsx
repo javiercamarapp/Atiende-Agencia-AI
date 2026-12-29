@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, CeldaConBarra, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, RadioSegmentado, Rejilla, Tarjeta, formatMoney, useI18n, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { OperacionHoy, TurnoHoy } from "@atiende/domain-restaurantes/operacion";
-import { Banknote, RefreshCw } from "lucide-react";
+import { Banknote, RefreshCw } from "@atiende/ui/iconos";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { AlertasTurno } from "../components/hoy/AlertasTurno.tsx";
 import { BarraCanales } from "../components/hoy/BarraCanales.tsx";

@@ -10,7 +10,7 @@ import { Button, Callout, Chips, ComandaPapel, EstadoCargando, EstadoError, Esta
 import type { Clave } from "@atiende/ui";
 import { restaurantesComandas } from "@atiende/ui/i18n/restaurantes/comandas";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
-import { ClipboardCopy, Clock, RefreshCw } from "lucide-react";
+import { ClipboardCopy, Clock, RefreshCw } from "@atiende/ui/iconos";
 import { fechaHoraEsMx, horaEsMx } from "../../../lib/formato-fecha.ts";
 import { minutosDesde, textoMinutos } from "../lib/semaforo.ts";
 import { fetchBranches } from "../dashboard-client.ts";

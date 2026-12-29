@@ -4,7 +4,7 @@ import { ElegirPunto } from "./ElegirPunto.tsx";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "@atiende/ui/iconos";
 import { Button, Callout, Checkbox, EstadoCargando, EstadoError, FormDialog, FormField, Input, RadioSegmentado, Selector, notify, useT } from "@atiende/ui";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";

@@ -2,7 +2,8 @@
 // Backend: POST .../admin/orders/:orderId/pago-transferencia/{verificar,no-llego} (roles de gestión, alcance por sucursal y bitácora).
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { Check, Landmark, X } from "lucide-react";
+import { Landmark } from "lucide-react";
+import { Check, X } from "@atiende/ui/iconos";
 import { Button, StatusBadge, formatMoney, notify, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";

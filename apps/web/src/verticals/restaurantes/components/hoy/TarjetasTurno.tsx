@@ -1,5 +1,6 @@
 // Rejilla de StatCard del tablero «Turno de hoy». Cada tarjeta con motivo de falta de dato usa el `sinDato` de StatCard («—» + explicacion).
-import { Banknote, CircleX, ClipboardList, Receipt, Timer, Truck } from "lucide-react";
+import { CircleX, Timer } from "lucide-react";
+import { Banknote, ClipboardList, Receipt, Truck } from "@atiende/ui/iconos";
 import { StatCard, cn } from "@atiende/ui";
 import type { TarjetaTurno } from "../../lib/turno-hoy.ts";
 

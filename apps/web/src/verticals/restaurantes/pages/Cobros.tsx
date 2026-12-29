@@ -4,7 +4,7 @@
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
 import { ConLogo, LogosServicio } from "../../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useId, useState } from "react";
-import { Banknote, CalendarCheck, ChevronDown, Receipt, Upload } from "lucide-react";
+import { Banknote, CalendarCheck, ChevronDown, Receipt, Upload } from "@atiende/ui/iconos";
 import {
   Button,
   CifraKpi,

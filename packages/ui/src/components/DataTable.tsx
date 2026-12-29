@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "../iconos.ts";
 
 import { cn } from "../lib/utils";
 import { EstadoCargando } from "./EstadoCargando";
@@ -242,7 +243,7 @@ export function DataTable<T>({
   const principal = columnas.find((c) => c.principal) ?? columnas[0];
 
   return (
-    <div className={cn("grid min-w-0 gap-2.5", className)}>
+    <div className={cn("dt-caja grid min-w-0 gap-2.5", className)}>
       {comoTarjetas ? (
         <ul aria-label={etiqueta} className="dt-tarjetas grid gap-2">
           {seleccionable && (
@@ -371,7 +372,7 @@ export function DataTable<T>({
       )}
 
       {(pag || seleccionable) && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-[18px] py-2.5 text-xs text-muted-foreground">
+        <div className="dt-pie flex flex-wrap items-center justify-between gap-2.5 px-[18px] py-2.5 text-xs text-muted-foreground">
           <p role="status" aria-live="polite">
             {seleccionable && seleccion.size > 0 ? t("datos.tabla.seleccionadas", { count: seleccion.size }) : ""}
             {ordenadas.length === 0 ? t("datos.tabla.sinResultados") : t("datos.tabla.mostrando", { desde, hasta, total: ordenadas.length })}

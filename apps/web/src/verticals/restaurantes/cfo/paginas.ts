@@ -3,7 +3,8 @@
 // al final, cada una con su propio componente perezoso y su `vistaExportacion`; no hay que tocar `CfoLayout`.
 import { lazy } from "react";
 import type { ComponentType, LazyExoticComponent } from "react";
-import { CalendarRange, ChartNoAxesCombined, LayoutDashboard, Monitor, Receipt, ShoppingBag, Store, Truck, UtensilsCrossed, Users } from "lucide-react";
+import { CalendarRange, ChartNoAxesCombined, Monitor } from "lucide-react";
+import { LayoutDashboard, Receipt, ShoppingBag, Store, Truck, UtensilsCrossed, Users } from "@atiende/ui/iconos";
 import type { VistaExportacionCfo } from "@atiende/domain-restaurantes/cfo";
 import { traductorActivo } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";

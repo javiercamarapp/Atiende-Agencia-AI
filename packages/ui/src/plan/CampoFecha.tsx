@@ -2,7 +2,7 @@
 // No pinta la etiqueta: va dentro de `FormField` o junto a su <Label>. `etiqueta` es su nombre para el lector, que oye también el valor.
 import { useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
 import { flushSync } from "react-dom";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "../iconos.ts";
 
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { campoBase } from "../components/ui/field-styles";

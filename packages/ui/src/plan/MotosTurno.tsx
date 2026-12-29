@@ -1,7 +1,8 @@
 // Quién puede salir: una moto por repartidor, con las bolsas que lleva a la vista. El estado siempre va escrito.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bike, ChevronRight, ShoppingBag } from "lucide-react";
+import { Bike } from "lucide-react";
+import { ChevronRight, ShoppingBag } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 export interface MotoTurno {

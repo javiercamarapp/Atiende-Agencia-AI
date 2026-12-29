@@ -1,7 +1,7 @@
 // «Atención» del turno: en camino de mas de 90 min (rojo) y pedidos sin aceptar. Color + icono + texto. Sin alertas no se pinta.
 import { Card, CardContent, StatusBadge, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@atiende/ui/iconos";
 import type { AlertaTurno } from "../../lib/turno-hoy.ts";
 
 export function AlertasTurno({ alertas }: { readonly alertas: readonly AlertaTurno[] }) {

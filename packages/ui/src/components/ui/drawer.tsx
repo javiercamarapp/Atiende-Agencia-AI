@@ -2,7 +2,7 @@
 // derecha. Radix Dialog: Esc, clic fuera y la X cierran; el foco queda atrapado, arranca en `[data-autofocus]` y vuelve al disparador.
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { X } from "../../iconos.ts";
 import { cn } from "../../lib/utils";
 import { useRetornoFoco } from "../../lib/retorno-foco";
 import { useT } from "../../i18n/proveedor";

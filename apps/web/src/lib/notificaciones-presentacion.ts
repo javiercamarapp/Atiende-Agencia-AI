@@ -3,7 +3,8 @@
 // el catalogo agrega una categoria sin su rotulo aqui.
 import { etiquetasTraducidas, localeActivo, traductorActivo } from "@atiende/ui";
 import { notif } from "@atiende/ui/i18n/notif";
-import { AlertTriangle, BadgeCheck, Bot, CalendarCheck, ClipboardList, CreditCard, FileText, LineChart, Rocket, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Bot, Rocket, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarCheck, ClipboardList, CreditCard, FileText, LineChart, ShieldCheck, Sparkles } from "@atiende/ui/iconos";
 import type { NotificacionFila, NotificacionSeveridad } from "./notificaciones-client.ts";
 
 const CATEGORIAS = ["onboarding", "operacion", "agentes", "aprobaciones", "automatizaciones", "cobranza", "fiscal", "seguridad", "salud", "cierres", "cfo"] as const;

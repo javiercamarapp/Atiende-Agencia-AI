@@ -9,7 +9,7 @@
 // visible en TODAS las pantallas del back office mientras la sesión siga
 // activa, no solo en /superadmin/impersonacion.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Eye } from "lucide-react";
+import { Eye } from "@atiende/ui/iconos";
 import { Button, cn, notify, useT } from "@atiende/ui";
 import { superadminEntradas } from "@atiende/ui/i18n/superadmin/entradas";
 import { EVENTO_ENTRADA_CUENTA, useNombresCuentas } from "../lib/entrada-cuenta.ts";

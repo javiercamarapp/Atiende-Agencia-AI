@@ -1,7 +1,8 @@
 // CFO-07 · pestaña Sucursales: tabla por lugar en ventas (barra bajo el monto) con las mismas métricas por sucursal (+ «No asignado» solo con organización completa y
 // fila «Total»), atípicos marcados con texto, mini tendencias y selección múltiple que filtra la tabla. «—» = sin dato, nunca 0.
 import { useMemo, useState } from "react";
-import { Columns3, Store, TriangleAlert } from "lucide-react";
+import { Columns3 } from "lucide-react";
+import { Store, TriangleAlert } from "@atiende/ui/iconos";
 import type { Cifra, FilaSucursalApi, OutlierApi, SucursalesVista } from "@atiende/domain-restaurantes/cfo";
 import { AvisoFila, Button, CeldaConBarra, Checkbox, DataTable, EstadoVacio, LogoNegocio, PageContainer, Popover, PopoverContent, PopoverTrigger, SparklineConsola, Tarjeta, cn, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
 import { restaurantesCfoSucursales } from "@atiende/ui/i18n/restaurantes/cfoSucursales";

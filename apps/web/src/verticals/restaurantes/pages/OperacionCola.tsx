@@ -7,7 +7,8 @@ import { Button, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHe
 import type { Clave } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { ColaSalida, TarjetaPedido as TarjetaPedidoDato } from "@atiende/domain-restaurantes/operacion";
-import { Hourglass, Inbox, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Hourglass, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Inbox } from "@atiende/ui/iconos";
 import { Link } from "react-router-dom";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { TarjetaPedido } from "../components/operacion/TarjetaPedido.tsx";

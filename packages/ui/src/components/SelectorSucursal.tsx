@@ -4,7 +4,7 @@
 // Contrato de siempre: `id` en el disparador (`role=combobox` con su `<label for>`), `onCambia(valor)`, `data-valor` en cada opción y, con una sola, un bloque
 // de solo lectura.
 import * as React from "react";
-import { Check, ChevronDown, Layers, Store } from "lucide-react";
+import { Check, ChevronDown, Layers, Store } from "../iconos.ts";
 import { cn } from "../lib/utils";
 import { sinAcentos } from "../lib/sin-acentos";
 import { useT } from "../i18n/proveedor";

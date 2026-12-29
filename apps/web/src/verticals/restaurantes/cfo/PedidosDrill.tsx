@@ -3,7 +3,8 @@
 // Se abre con `?pedidos=1&…` (el estado vive en la URL, así que el enlace de una tarjeta de «Lo más importante» llega directo aquí).
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, History } from "lucide-react";
+import { History } from "lucide-react";
+import { ChevronDown } from "@atiende/ui/iconos";
 import type { FiltroPedidosDetalle, FilaPedidoDetalle } from "@atiende/domain-restaurantes/cfo";
 import { Button, EstadoCargando, EstadoError, EstadoVacio, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, StatusBadge, cn, statusTone, useT, horaReloj } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";

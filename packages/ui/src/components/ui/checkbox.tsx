@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Check, Minus } from "lucide-react";
+import { Minus } from "lucide-react";
+import { Check } from "../../iconos.ts";
 
 import { cn } from "../../lib/utils";
 

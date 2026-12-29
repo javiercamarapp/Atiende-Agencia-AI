@@ -1,4 +1,4 @@
-import { Printer } from "lucide-react";
+import { Printer } from "../iconos.ts";
 import { renderTicketCocinaHtml, TICKET_COCINA_CSS, type TicketCocina } from "../lib/ticketCocina.js";
 import { Button } from "./ui/button.js";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog.js";

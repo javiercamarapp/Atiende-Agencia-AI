@@ -202,6 +202,7 @@
 
 /* Evidencia bajo la respuesta: «Cómo llegué a esto · n pasos · t» (desplegable) y «Ver cómo lo calculé» (abre el Drawer). */
 .cop-evidencia { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+@media (pointer: coarse) { .cop-evidencia button { min-height: 44px; } }
 .cop-traza.cop-traza { max-width: 100%; }
 .cop-traza-resumen.cop-traza-resumen { list-style: none; width: max-content; max-width: 100%; }
 .cop-traza-resumen::-webkit-details-marker { display: none; }

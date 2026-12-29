@@ -2,7 +2,7 @@
 // viene preseleccionada y el pedido no se puede guardar sin respuesta. «No» es una opcion visible y valida (el aviso se omite y se avisa por llamada).
 import { Button, cn, useT } from "@atiende/ui";
 import { restaurantesCaptura } from "@atiende/ui/i18n/restaurantes/captura";
-import { Check, X } from "lucide-react";
+import { Check, X } from "@atiende/ui/iconos";
 import { GUION_CONSENTIMIENTO } from "../../lib/captura-pedido.ts";
 
 export function ConsentimientoWhatsapp({ valor, alCambiar }: { readonly valor: boolean | null; readonly alCambiar: (v: boolean) => void }) {

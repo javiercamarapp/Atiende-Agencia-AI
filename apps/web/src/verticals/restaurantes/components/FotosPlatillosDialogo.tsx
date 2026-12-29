@@ -2,7 +2,8 @@
 // se guarda hasta confirmar. Lo que falla se queda en la lista con su motivo; lo que ya subió, no se repite.
 import { comun } from "@atiende/ui/i18n/comun";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus } from "lucide-react";
+import { X } from "@atiende/ui/iconos";
 import { Button, Callout, EncuadreFoto, FormDialog, FotoPlatillo, Selector, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesFotos } from "@atiende/ui/i18n/restaurantes/fotos";
 import type { Product } from "../lib/catalog-client.ts";

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, ExternalLink, Info } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { AlertTriangle, Info } from "../../iconos.ts";
 import { Link } from "react-router-dom";
 import { AtiendeMark } from "../AtiendeLogo";
 import { Card, CardContent } from "../ui/card";

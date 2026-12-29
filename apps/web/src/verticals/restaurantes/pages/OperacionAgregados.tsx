@@ -7,7 +7,8 @@ import { AvisoFila, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, P
 import { restaurantesAgregados } from "@atiende/ui/i18n/restaurantes/agregados";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { ListaAgregados, RechazarAgregadoEntrada, ResolverAgregadoSalida, TarjetaAgregado as TarjetaAgregadoDato } from "@atiende/domain-restaurantes/operacion";
-import { Hourglass, ListChecks, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Hourglass, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { ListChecks } from "@atiende/ui/iconos";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { MotivoDialogo } from "../components/MotivoDialogo.tsx";
 import { TarjetaAgregado } from "../components/operacion/TarjetaAgregado.tsx";

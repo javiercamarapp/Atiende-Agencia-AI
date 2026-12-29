@@ -12,7 +12,7 @@
 // disponible sin precio configurado") -- este archivo NUNCA calcula ni
 // inventa un número, solo formatea lo que la API ya resolvió.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, RefreshCw, ArrowLeftRight, Building2, Banknote } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, RefreshCw, ArrowLeftRight, Building2, Banknote } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, Plegado, StatusBadge, etiquetasTraducidas, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";

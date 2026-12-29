@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "../../iconos.ts";
 
 import { cn } from "../../lib/utils";
 import { campoBase } from "./field-styles";

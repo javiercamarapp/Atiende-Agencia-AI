@@ -5,7 +5,8 @@ import { restaurantesAgregados } from "@atiende/ui/i18n/restaurantes/agregados";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import type { StatusTone } from "@atiende/ui";
 import type { TarjetaAgregado as TarjetaAgregadoDato } from "@atiende/domain-restaurantes/operacion";
-import { AlertTriangle, ArrowRight, Clock, MessageCircle, PhoneCall, Store } from "lucide-react";
+import { PhoneCall } from "lucide-react";
+import { AlertTriangle, ArrowRight, Clock, MessageCircle, Store } from "@atiende/ui/iconos";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";
 import { ETIQUETA_ESTADO, ETIQUETA_ESTADO_PEDIDO, ETIQUETA_MOTIVO, SLA_VENCIMIENTO_SEG, TEXTO_NIVEL, colorCronometro, enlaceLlamar, enlaceWhatsapp, nivelDeSegundos, textoCronometro } from "../../lib/agregados-presentacion.ts";
 

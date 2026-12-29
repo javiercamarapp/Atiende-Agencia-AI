@@ -2,7 +2,8 @@
 // suelto. Siguen fuera de cocina hasta que se promueven solos a «Recibido» ANTICIPACION_PROMOCION_MIN antes de su hora (la promocion la hace el
 // servidor al consultar; aqui, ademas, la fila sale de la vista en cuanto llega su hora de promocion, igual que el original). Desde aqui el
 // staff puede ADELANTAR el pedido a cocina o CANCELARLO (la cancelacion pide motivo en Pedidos.tsx).
-import { CalendarClock, ChefHat, Ellipsis, X } from "lucide-react";
+import { CalendarClock, ChefHat } from "lucide-react";
+import { Ellipsis, X } from "@atiende/ui/iconos";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoVacio, ListaPorDia, useT } from "@atiende/ui";
 import { restaurantesAutopiloto } from "@atiende/ui/i18n/restaurantes/autopiloto";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";

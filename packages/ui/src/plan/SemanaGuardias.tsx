@@ -2,7 +2,7 @@
 // cubre; si pasa de la medianoche sigue en el carril siguiente. Un día sin nadie va rayado y en rojo; un rato sin nadie, rayado en gris.
 // No sabe de reglas: la página manda los tramos (también los huecos) y todos los textos ya escritos.
 import { useState } from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 const DIA_MIN = 1440;

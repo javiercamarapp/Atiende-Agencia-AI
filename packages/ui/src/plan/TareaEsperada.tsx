@@ -1,6 +1,6 @@
 // Una tarea automática en su pista: cuándo corrió, cuándo debía correr y ahora. Solo se guarda la última corrida, así que no se dibujan otras.
 // Falla y atraso se distinguen por forma y palabra; el color solo acompaña. Los textos llegan traducidos y con su hora ya escrita.
-import { X } from "lucide-react";
+import { X } from "../iconos.ts";
 import { cn } from "../lib/utils";
 
 export interface TareaEsperadaProps {

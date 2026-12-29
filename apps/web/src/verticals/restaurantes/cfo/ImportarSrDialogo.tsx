@@ -2,7 +2,7 @@
 // (aceptados, rechazados y errores por renglón, sin escribir nada) -> confirmar. La importación es idempotente: el mismo archivo con el mismo mapeo responde
 // «Este archivo ya estaba cargado». Las columnas de cliente NO se suben (se excluyen en el navegador y el servidor las vuelve a rechazar).
 import { useMemo, useState } from "react";
-import { Upload } from "lucide-react";
+import { Upload } from "@atiende/ui/iconos";
 import { MAX_RENGLONES_SR } from "@atiende/domain-restaurantes/cfo";
 import type { AlcanceVista, ImportacionSrVista, TipoLayoutSr, VistaPreviaSr } from "@atiende/domain-restaurantes/cfo";
 import { ZonaArchivo } from "@atiende/ui/plan/ZonaArchivo";

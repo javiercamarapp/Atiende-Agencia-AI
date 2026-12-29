@@ -4,7 +4,8 @@
 // en el servidor (`core.notification_read`): sobrevive a otro navegador y no apaga el aviso de otro usuario.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Bell, CheckCheck } from "lucide-react";
+import { CheckCheck } from "lucide-react";
+import { ArrowRight, Bell } from "@atiende/ui/iconos";
 import { Button, EstadoCargando, EstadoError, EstadoVacio, NativeSelect, PageContainer, PageHeader, StatusBadge, Tarjeta, cn, useT, useTituloBarra } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { notif } from "@atiende/ui/i18n/notif";

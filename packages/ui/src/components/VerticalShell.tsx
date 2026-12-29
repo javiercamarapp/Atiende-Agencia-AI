@@ -7,7 +7,7 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Bell, ChevronDown, Ellipsis, LogOut, MessageCircle, Search, ShieldCheck } from "lucide-react";
+import { Bell, ChevronDown, Ellipsis, LogOut, MessageCircle, Search, ShieldCheck } from "../iconos.ts";
 import { AtiendeMark, AtiendeWordmark } from "./AtiendeLogo";
 import { CentroNotificaciones } from "./CentroNotificaciones";
 import { EstadoCargando } from "./EstadoCargando";

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ChangeEvent, FormEvent, KeyboardEvent } from "react";
-import { ArrowUp, Paperclip, Search, Square } from "lucide-react";
+import { ArrowUp, Paperclip, Square } from "lucide-react";
+import { Search } from "../../iconos.ts";
 import { useIdiomaCopiloto } from "./idioma";
 import type { CopilotoAdjuntosConfig } from "./tipos";
 

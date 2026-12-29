@@ -6,6 +6,7 @@
   "sideEffects": ["**/*.css"],
   "exports": {
     ".": "./src/index.ts",
+    "./iconos": "./src/iconos.ts",
     "./arranque": "./src/arranque.ts",
     "./logo-marca": "./src/components/LogoMarca.tsx",
     "./mapa": "./src/components/mapa/MapaBase.tsx",

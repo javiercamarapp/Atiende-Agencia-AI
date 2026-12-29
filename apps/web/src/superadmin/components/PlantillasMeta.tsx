@@ -2,7 +2,7 @@
 // falten y releer el estado (POST .../plantillas/enviar y /actualizar, con confirmacion y codigo de verificacion). Los textos salen del catalogo unico
 // (apps/api/src/mensajeria/plantillas-meta.ts); aqui no se redactan ni se envia nada a clientes.
 import { useCallback, useEffect, useState } from "react";
-import { Copy, FileText, RefreshCw, Send } from "lucide-react";
+import { Copy, FileText, RefreshCw, Send } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";

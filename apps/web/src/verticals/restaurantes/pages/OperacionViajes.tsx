@@ -6,7 +6,8 @@ import { Button, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormFi
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import { restaurantesViajes } from "@atiende/ui/i18n/restaurantes/viajes";
 import type { TarjetaPedido, ViajesSalida } from "@atiende/domain-restaurantes/operacion";
-import { AlertTriangle, Hourglass, MessageSquareOff, Square, SquareCheckBig, WifiOff } from "lucide-react";
+import { Hourglass, MessageSquareOff, Square, SquareCheckBig, WifiOff } from "lucide-react";
+import { AlertTriangle } from "@atiende/ui/iconos";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { SemaforoMinutos } from "../components/operacion/SemaforoMinutos.tsx";
 import { useEscritorio } from "../components/operacion/useEscritorio.ts";

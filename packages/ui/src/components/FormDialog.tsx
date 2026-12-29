@@ -1,5 +1,5 @@
 import * as React from "react";
-import { X } from "lucide-react";
+import { X } from "../iconos.ts";
 
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";

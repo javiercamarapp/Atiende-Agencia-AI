@@ -5,7 +5,7 @@
 // las tarjetas lo dicen honestamente.
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@atiende/ui/iconos";
 import { PageContainer, PageHeader, notify, useT, useTituloBarra, idiomaActivo } from "@atiende/ui";
 import { cuenta as textos } from "@atiende/ui/i18n/cuenta";
 import { mensajeGoogleError } from "../../lib/google-auth.ts";

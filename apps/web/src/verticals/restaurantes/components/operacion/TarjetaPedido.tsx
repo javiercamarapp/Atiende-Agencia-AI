@@ -4,7 +4,8 @@ import { Button, ComandaPapel, StatusBadge, formatMoney, useT } from "@atiende/u
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { TarjetaPedido as TarjetaPedidoDato } from "@atiende/domain-restaurantes/operacion";
-import { AlertTriangle, Clock, Home, MessageSquareOff, Store } from "lucide-react";
+import { MessageSquareOff } from "lucide-react";
+import { AlertTriangle, Clock, Home, Store } from "@atiende/ui/iconos";
 import { Link } from "react-router-dom";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";
 import { ETIQUETA_ACCION, accionPrincipal, etiquetaOrigen, renglonesDe } from "../../lib/operacion-presentacion.ts";

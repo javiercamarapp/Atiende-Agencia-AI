@@ -5,7 +5,7 @@
 // alcance. Todo es texto de React (escapado): ningun dato se interpreta como HTML.
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { MessageCircle, SendHorizonal } from "lucide-react";
+import { MessageCircle, SendHorizonal } from "../iconos.ts";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";

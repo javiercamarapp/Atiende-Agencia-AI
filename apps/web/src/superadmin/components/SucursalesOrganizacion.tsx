@@ -1,7 +1,7 @@
 // Sucursales de una cuenta y alta asistida desde la plataforma: POST /superadmin/organizaciones/:id/propiedades (motivo de 20+ caracteres y código
 // de verificación; el servidor lo exige). La sucursal nace inactiva y la activa el dueño. La lista sale de la misma lectura que «Equipo».
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Store } from "lucide-react";
+import { Plus, Store } from "@atiende/ui/iconos";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialogElegante, FormField, Input, NativeSelect, StatusBadge, Textarea, notify, useT } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { comun } from "@atiende/ui/i18n/comun";

@@ -3,7 +3,7 @@
 // cliente o mueva dinero se ejecuta solo. Aprobar un aviso de retraso NO lo envia (WhatsApp aun no esta conectado): se dice antes y despues.
 // Datos: GET/POST .../admin/propuestas (owner/admin/staff; la base filtra: el staff ve solo agotados y avisos de su sucursal).
 import { useCallback, useEffect, useState } from "react";
-import { Clock, Sparkles } from "lucide-react";
+import { Clock, Sparkles } from "@atiende/ui/iconos";
 import { DataTable, EstadoCargando, EstadoError, EstadoVacio, FilasEje, FotoPlatillo, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, TarjetaDecision, cn, notify, useConfirm, useT, RanuraAvisosPagina } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { VistaMensaje } from "@atiende/ui/plan/VistaMensaje";

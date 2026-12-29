@@ -1,7 +1,7 @@
 // Una barra que es el total, partida en lo que pasó. La cifra y el nombre van debajo de cada tramo; si no caben ahí, en renglón con su muestra.
 // Si las partes no suman el total no se dibuja nada (`null`): la página deja su lista.
 import { useLayoutEffect, useRef, useState } from "react";
-import { AlertTriangle, CircleAlert } from "lucide-react";
+import { AlertTriangle, CircleAlert } from "../iconos.ts";
 
 import { cn } from "../lib/utils";
 import { useFormatos } from "../i18n/useFormatos";

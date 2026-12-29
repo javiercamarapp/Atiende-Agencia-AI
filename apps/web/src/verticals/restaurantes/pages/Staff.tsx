@@ -19,7 +19,8 @@ import { useEffect, useState } from "react";
 import { notify, Avatar, AvatarFallback, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, StatusBadge, sinAcentos, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
-import { ChevronRight, PhoneCall, Search, Smartphone, UserMinus, UserPlus, UserRoundCog } from "lucide-react";
+import { PhoneCall, Smartphone, UserMinus, UserRoundCog } from "lucide-react";
+import { ChevronRight, Search, UserPlus } from "@atiende/ui/iconos";
 import {
   createStaffInvite,
   fetchOrgMembers,

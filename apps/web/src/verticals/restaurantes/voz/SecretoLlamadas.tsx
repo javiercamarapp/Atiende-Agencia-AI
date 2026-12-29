@@ -2,7 +2,8 @@
 // trae aquí. El servidor lo guarda como hash y lo devuelve una sola vez: por eso el diálogo no se cierra hasta confirmar que ya se guardó y el valor
 // vive solo en el estado de este componente (ni almacenamiento del navegador ni registro).
 import { useState } from "react";
-import { Copy, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
+import { Copy } from "@atiende/ui/iconos";
 import { Button, Checkbox, ConfirmDialog, FormDialogElegante, notify, useT } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
 import { generarSecretoVoz, VozNoDisponibleError } from "../lib/voz-client.ts";

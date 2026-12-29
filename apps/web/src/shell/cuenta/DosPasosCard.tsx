@@ -5,7 +5,8 @@
 import { LogosServicio } from "../../components/LogoServicio.tsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Copy, Download, KeyRound, ShieldCheck } from "lucide-react";
+import { KeyRound } from "lucide-react";
+import { Copy, Download, ShieldCheck } from "@atiende/ui/iconos";
 import { Button, Card, Checkbox, EstadoCargando, EstadoError, FormDialogElegante, FormField, ImagenPase, Input, Plegado, StatusBadge, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesDosPasos } from "@atiende/ui/i18n/restaurantes/dosPasos";
 import { useMediaQuery } from "../../lib/use-media-query.ts";

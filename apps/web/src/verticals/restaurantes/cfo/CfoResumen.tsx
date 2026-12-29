@@ -1,6 +1,7 @@
 // CFO-07 · pestaña Resumen: cuatro cifras (ventas al frente), «Lo más importante» en lista (lo urgente arriba, luego por dinero en juego), resumen narrado con las
 // cifras resaltadas y el resto de indicadores plegado. Vista «Por sucursal»: las mismas cifras en una tabla KPI × sucursal. Una cifra `null` es «—», nunca 0.
-import { Banknote, ChartColumn, CircleX, Receipt, ShoppingBag } from "lucide-react";
+import { CircleX } from "lucide-react";
+import { Banknote, ChartColumn, Receipt, ShoppingBag } from "@atiende/ui/iconos";
 import { Fragment, useState, type ReactNode } from "react";
 import type { CriterioOrden, KpiTarjeta, ResumenVista } from "@atiende/domain-restaurantes/cfo";
 import { Button, CifraTexto, DataTable, EstadoVacio, PageContainer, Plegado, RadioSegmentado, Semaforo, Tarjeta, cn, traductorActivo, useT } from "@atiende/ui";

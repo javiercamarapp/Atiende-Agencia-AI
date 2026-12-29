@@ -10,7 +10,7 @@
 // compactan en el boton «Herramientas».
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Inbox, MapPin, Package, Truck } from "lucide-react";
+import { ChevronDown, Inbox, MapPin, Package, Truck } from "@atiende/ui/iconos";
 import { Button, Chips, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
 import type { Clave, TicketCocina } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";

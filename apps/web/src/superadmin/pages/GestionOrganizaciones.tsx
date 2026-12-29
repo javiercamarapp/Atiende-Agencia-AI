@@ -6,7 +6,7 @@
 // "Plan de cuenta" NO es el plan de cobro: no toca Stripe ni la facturacion.
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { useEffect, useState, type FormEvent } from "react";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "@atiende/ui/iconos";
 import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, Textarea, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
