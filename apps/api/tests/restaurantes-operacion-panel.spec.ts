@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryOperacionPanelRepository } from "@atiende/domain-restaurantes";
-import type { Order } from "@atiende/domain-restaurantes";
+import type { Order, WhatsAppAgentConfigInput } from "@atiende/domain-restaurantes";
 import { RUTAS_OPERACION } from "@atiende/domain-restaurantes/operacion";
 import type { NombreRutaOperacion } from "@atiende/domain-restaurantes/operacion";
 import { buildApp } from "../src/app.ts";
@@ -114,6 +114,20 @@ describe("captura", () => {
     expect(await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ confirmarYa: false }), llave: "llave-0001" })).toMatchObject({ status: 201, body: { pedido: { estado: "pending", total: 60 }, aviso: { estado: "al_confirmar" } } });
     panel.bajas.add("+529995550124");
     expect(await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ cliente: { telefono: "+529995550124", nombre: "Eva" } }), llave: "llave-0002" })).toMatchObject({ status: 201, body: { pedido: { estado: "preparando" }, aviso: { estado: "omitido", motivo: "baja_whatsapp" } } });
+  });
+  it("transferencia: solo en la cuenta que la recibe, y el pedido queda con el pago pendiente de revisar", async () => {
+    const pago = { forma: "transferencia" };
+    const agente = { perfil: "taqueria_pm" as const, agentName: "Agente", businessName: "Negocio", toneStyle: null, deliveryTimeText: null } as unknown as WhatsAppAgentConfigInput;
+    await ctx.restaurantesRepo.upsertWhatsAppAgentConfig(ctx.organizationId, null, agente);
+    const rechazo = await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ pago }), llave: "llave-0001" });
+    expect(rechazo).toMatchObject({ status: 400, body: { message: expect.stringContaining("no recibe transferencias") } });
+    expect(ctx.restaurantesRepo.pedidosEnMemoria()).toHaveLength(0);
+    await ctx.restaurantesRepo.upsertWhatsAppAgentConfig(ctx.organizationId, null, { ...agente, perfil: "generico" });
+    expect((await pedir("capturarPedido", ctx.staff.owner.token, { cuerpo: captura({ pago }), llave: "llave-0002" })).status).toBe(201);
+    const [pedido] = ctx.restaurantesRepo.pedidosEnMemoria();
+    expect(pedido!.paymentMethod).toBe("transferencia");
+    const lista = (await (await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/orders?transferencia=por_verificar`, authedGet(ctx.staff.owner.token))).json()) as { orders: Array<{ id: string }> };
+    expect(lista.orders.map((o) => o.id)).toEqual([pedido!.id]);
   });
   it("un telefono de fuera de Mexico se rechaza en vez de escribirle a otra persona", async () => {
     expect((await pedir("cotizarPedido", ctx.staff.owner.token, { cuerpo: captura({ cliente: { telefono: "+13055550123", nombre: "Ana" } }) })).body.message).toContain("México");

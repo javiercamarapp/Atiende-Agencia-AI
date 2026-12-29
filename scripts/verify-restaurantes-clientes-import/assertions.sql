@@ -108,6 +108,18 @@ set local role anon;
 select count(*) as should_fail from restaurantes.customer_tiers('00000000-0000-0000-0000-0000000f5a00');
 rollback;
 
+\echo '--- A5. 228: un pedido cancelado y uno no recogido de $5,000 no suben de nivel al cliente 01 (sigue BLUE en las dos funciones) ---'
+begin;
+insert into restaurantes.orders (id, organization_id, property_id, customer_id, customer_name, customer_phone, total, status, items, source, created_at) values
+  ('00000000-0000-0000-0000-0000000f5d81', '00000000-0000-0000-0000-0000000f5a00', '00000000-0000-0000-0000-0000000f5a01', '00000000-0000-0000-0000-0000000f5c01', 'Cliente 01', '9990054001', 5000, 'cancelado', '[]'::jsonb, 'voice', now()),
+  ('00000000-0000-0000-0000-0000000f5d82', '00000000-0000-0000-0000-0000000f5a00', '00000000-0000-0000-0000-0000000f5a01', '00000000-0000-0000-0000-0000000f5c01', 'Cliente 01', '9990054001', 5000, 'no_recogido', '[]'::jsonb, 'voice', now());
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5e03', true);
+select (t.tier = 'BLUE' and restaurantes.calc_customer_tier('00000000-0000-0000-0000-0000000f5a00', t.customer_id)->>'tier' = 'BLUE')::int as deberia_ser_1
+from restaurantes.customer_tiers('00000000-0000-0000-0000-0000000f5a00') t where t.customer_id = '00000000-0000-0000-0000-0000000f5c01';
+select (d.black = 1 and d.platinum = 1 and d.gold = 2 and d.blue = 7)::int as deberia_ser_1 from restaurantes.calc_customer_tier_distribution('00000000-0000-0000-0000-0000000f5a00') d;
+rollback;
+
 \echo ''
 \echo '=== B) clientes_cartera ==='
 

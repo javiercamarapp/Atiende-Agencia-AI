@@ -69,7 +69,7 @@ const tonoDe = (s: OrderStatus) => (s === "completado" ? "neutral" : statusTone(
 
 const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "en_camino", "entregado", "no_recogido", "cancelado", "completado", "problema"];
 
-export function HistorialPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
+export function HistorialPage({ apiBaseUrl, token, propertyId, role, operador }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesHistorial);
   const enTelefono = useTelefono();
   const angosto = useAngosto();
@@ -249,6 +249,8 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     const dia = diaDePedido(o.createdAt);
     return m.set(dia, [...(m.get(dia) ?? []), o]);
   }, new Map<string, OrderSummary[]>())];
+  // Cerrar o reabrir un entregado mueve el efectivo por rendir: el cajero no lo hace (misma regla del servidor).
+  const conAcciones = (o: OrderSummary): boolean => o.status === "entregado" && operador?.despachar !== false;
   const acciones = (o: OrderSummary) => (
     <span className="inline-flex flex-wrap gap-1.5 min-[701px]:justify-end">
       <Button type="button" size="sm" variant="outline" loading={accionId === o.id} onClick={() => void cerrarPedido(o)}>
@@ -283,7 +285,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
     { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "w-[110px] font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
     { id: "estado", encabezado: t("restaurantes.historial.col.estado"), className: "w-[170px]", celda: (o) => <StatusBadge tone={tonoDe(o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
     // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
-    ...(!orders.some((o) => o.status === "entregado") ? [] : [{ id: "acciones", encabezado: t("restaurantes.historial.col.acciones"), alinear: "right" as const, className: "w-[330px]", celda: (o: OrderSummary) => (o.status === "entregado" ? acciones(o) : null) }]),
+    ...(!orders.some(conAcciones) ? [] : [{ id: "acciones", encabezado: t("restaurantes.historial.col.acciones"), alinear: "right" as const, className: "w-[330px]", celda: (o: OrderSummary) => (conAcciones(o) ? acciones(o) : null) }]),
   ];
 
   return (
@@ -425,7 +427,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       </span>
                       </span>
                     </button>
-                    {o.status === "entregado" ? <div className="mt-2">{acciones(o)}</div> : null}
+                    {conAcciones(o) ? <div className="mt-2">{acciones(o)}</div> : null}
                   </div>
                 )}
               />

@@ -173,11 +173,14 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     const branches = await repo.listBranchesForOrganization(org.id);
     if (branches.length > 0) {
       const capacidades = await leerCapacidadesDeCuenta(deps, repo, org.id, branches.map((b) => b.propertyId));
+      // El cajero no despacha ni cancela (perfil operativo): el panel no le ofrece esos botones. El servidor los sigue rechazando por su cuenta.
+      const base = { organizationId: org.id, propertyId: membresia.propertyIds?.[0] ?? branches[0]!.propertyId, userId: c.get("userId"), verticalRole: membresia.verticalRole ?? "" };
+      const operador = membresia.verticalRole === "staff" ? { despachar: await repo.operadorPuede({ ...base, accion: "despachar" }), cancelar: await repo.operadorPuede({ ...base, accion: "cancelar" }) } : null;
       // La hora de la ultima venta sirve para abrir en la sucursal con movimiento; el repartidor no consulta ventas.
       const ventas = membresia.verticalRole === "repartidor" ? new Map<string, Date>() : await repo.lastSaleByBranch(org.id, branches.map((b) => b.propertyId));
       return c.json({
         branches: branches.map((b) => ({
-          propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null, ultimaVenta: ventas.get(b.propertyId)?.toISOString() ?? null, capacidades,
+          propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null, ultimaVenta: ventas.get(b.propertyId)?.toISOString() ?? null, capacidades, ...(operador ? { operador } : {}),
         })),
       });
     }

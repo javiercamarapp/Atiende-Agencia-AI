@@ -42,7 +42,8 @@ export function ProgramadosPanel({
   readonly changingId: string | null;
   readonly onAbrir: (order: OrderSummary) => void;
   readonly onAdelantar: (order: OrderSummary) => void;
-  readonly onCancelar: (order: OrderSummary) => void;
+  /** Ausente = el perfil de la persona no cancela: el menú no se ofrece. */
+  readonly onCancelar: ((order: OrderSummary) => void) | undefined;
 }) {
   const t = useT(restaurantesComun, restaurantesPedidos, restaurantesAutopiloto);
   const visibles = orders
@@ -113,6 +114,7 @@ export function ProgramadosPanel({
                     <Button type="button" size="sm" variant="outline" loading={changingId === o.id} disabled={changingId === o.id} onClick={() => onAdelantar(o)} iconLeft={<ChefHat aria-hidden="true" />}>
                       {t("restaurantes.autopiloto.prog.enviarCocina")}
                     </Button>
+                    {onCancelar ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button type="button" size="icon-sm" variant="outline" aria-label={t("restaurantes.pedidos.fila.mas", { cliente: o.customerName })}>
@@ -126,6 +128,7 @@ export function ProgramadosPanel({
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
+                    ) : null}
                   </span>
                 </div>
               );

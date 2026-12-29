@@ -1030,12 +1030,12 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return tierFromPercentile(percentil);
   }
 
-  /** Suma de `orders.total` por `customer_id` dentro de la organización — compartido
+  /** Suma de `orders.total` de pedidos vigentes (228: sin cancelados ni no recogidos) por `customer_id` dentro de la organización — compartido
    * entre calcCustomerTier (un cliente) y getCustomerTierDistribution (todos). */
   private gastoPorClienteDeOrganizacion(organizationId: string): Map<string, number> {
     const gastoPorCliente = new Map<string, number>();
     for (const o of this.orders) {
-      if (o.organizationId !== organizationId || !o.customerId) continue;
+      if (o.organizationId !== organizationId || !o.customerId || !ESTADOS_PEDIDO_VIGENTE.includes(o.status)) continue;
       gastoPorCliente.set(o.customerId, (gastoPorCliente.get(o.customerId) ?? 0) + o.total);
     }
     return gastoPorCliente;

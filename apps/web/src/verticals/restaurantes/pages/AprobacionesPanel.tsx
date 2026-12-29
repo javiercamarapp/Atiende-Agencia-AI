@@ -36,6 +36,7 @@ export function AprobacionesPanel({
   token,
   propertyId,
   topeDescuentoPct,
+  puedeCancelar = true,
   onResuelta,
 }: {
   /** `null` = cargando. */
@@ -45,6 +46,8 @@ export function AprobacionesPanel({
   readonly token: string;
   readonly propertyId: string;
   readonly topeDescuentoPct: number;
+  /** `false` = perfil de cajero: rechazar o cancelar anula la venta y el servidor no se lo permite. */
+  readonly puedeCancelar?: boolean;
   /** Recarga lista y pedidos tras resolver. */
   readonly onResuelta: () => Promise<void>;
 }) {
@@ -132,16 +135,20 @@ export function AprobacionesPanel({
                     <Button type="button" size="sm" loading={ocupada} disabled={ocupada} onClick={() => void enviar(s, { decision: "aprobar" })}>
                       {t("restaurantes.autopiloto.aprob.aprobar")}
                     </Button>
+                    {puedeCancelar ? (
                     <Button type="button" size="sm" variant="outline" disabled={ocupada} onClick={() => abrir({ tipo: "motivo", solicitud: s, decision: "rechazar" })}>
                       {t("restaurantes.autopiloto.aprob.rechazar")}
                     </Button>
+                    ) : null}
                   </>
                 )}
                 {s.tipo === "cancelacion" && (
                   <>
+                    {puedeCancelar ? (
                     <Button type="button" size="sm" variant="outline" disabled={ocupada} onClick={() => abrir({ tipo: "motivo", solicitud: s, decision: "cancelar" })}>
                       {t("restaurantes.autopiloto.aprob.cancelarPedido")}
                     </Button>
+                    ) : null}
                     <Button type="button" size="sm" variant="outline" loading={ocupada} disabled={ocupada} onClick={() => void enviar(s, { decision: "mantener" })}>
                       {t("restaurantes.autopiloto.aprob.mantener")}
                     </Button>

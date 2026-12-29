@@ -226,6 +226,16 @@ describe("GET /v1/restaurantes/:orgSlug/admin/branches — helper de descubrimie
     expect(await leer()).toEqual({ transferencias: true, whatsapp: true });
   });
 
+  it("el personal recibe lo que su perfil permite; el cajero no despacha ni cancela, y al dueño no le viaja", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const app = buildApp(ctx.deps);
+    const leer = async (token: string) => ((await (await app.request("/v1/restaurantes/los-taquitos-de-pm/admin/branches", authedGet(token))).json()) as { branches: Array<{ operador?: unknown }> }).branches[0]!.operador;
+    expect(await leer(ctx.staff.staffSucursalA.token)).toEqual({ despachar: true, cancelar: true });
+    await ctx.restaurantesRepo.guardarPerfilOperativo(ctx.organizationId, ctx.staff.staffSucursalA.id, "cajero");
+    expect(await leer(ctx.staff.staffSucursalA.token)).toEqual({ despachar: false, cancelar: false });
+    expect(await leer(ctx.staff.owner.token)).toBeUndefined();
+  });
+
   it("cada sucursal dice cuándo fue su última venta y las ventas del periodo dicen la última aunque quede fuera", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);

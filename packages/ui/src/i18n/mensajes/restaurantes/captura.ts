@@ -60,6 +60,8 @@ export const restaurantesCaptura = {
   "restaurantes.captura.formaPago": "Forma de pago",
   "restaurantes.captura.efectivo": "Efectivo",
   "restaurantes.captura.tarjeta": "Tarjeta",
+  "restaurantes.captura.transferencia": "Transferencia",
+  "restaurantes.captura.transferenciaAyuda": "El pedido queda con la transferencia por verificar. Dale al cliente los datos de la cuenta.",
   "restaurantes.captura.pagaCon": "Paga con",
   "restaurantes.captura.pagaConAyuda": "Opcional: billete con el que paga",
   "restaurantes.captura.calculando": "Calculando el total…",

@@ -30,12 +30,12 @@ function servidor(o: Opc = {}) {
 
 let rendered: RenderedComponent | undefined;
 const esperar = (ms = 0) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
-async function montar(f: ReturnType<typeof vi.fn>) {
+async function montar(f: ReturnType<typeof vi.fn>, ctx: RestaurantesShellContext = CTX) {
   vi.stubGlobal("fetch", f);
   await act(async () => {
     rendered = renderComponent(
       <MemoryRouter>
-        <OperacionNuevoPedidoPage {...CTX} />
+        <OperacionNuevoPedidoPage {...ctx} />
       </MemoryRouter>,
     );
   });
@@ -74,6 +74,25 @@ describe("Nuevo pedido", () => {
     click(boton("No"));
     await esperar(0);
     expect(boton(/Guardar sin aviso/).disabled).toBe(false);
+  });
+
+  it("transferencia solo se ofrece a la cuenta que la recibe, y viaja en el pedido", async () => {
+    await montar(servidor());
+    expect(boton("Tarjeta")).toBeDefined();
+    expect(boton("Transferencia")).toBeUndefined();
+    rendered?.unmount();
+    const f = servidor();
+    await montar(f, { ...CTX, capacidades: { transferencias: true } });
+    await llenar();
+    click(boton("Transferencia"));
+    await esperar(0);
+    expect(textos()).toContain("transferencia por verificar");
+    click(boton("No"));
+    await esperar(700);
+    click(boton(/Guardar sin aviso/));
+    await esperar(10);
+    const alta = f.mock.calls.find((c) => String(c[0]).endsWith("/admin/orders"))!;
+    expect(JSON.parse(String((alta[1] as RequestInit).body)).pago).toEqual({ forma: "transferencia" });
   });
 
   it("el total sale del servidor (cotizar) y no se calcula en el telefono", async () => {
