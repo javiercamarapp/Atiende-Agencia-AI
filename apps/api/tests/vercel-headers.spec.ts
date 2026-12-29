@@ -61,13 +61,14 @@ describe("vercel.json headers", () => {
     expect(todas.get("cross-origin-opener-policy")).toBe("same-origin-allow-popups");
   });
 
-  it("la CSP de la SPA es Report-Only: NO existe Content-Security-Policy enforcing (no rompe login ni panel)", () => {
-    expect(todas.has("content-security-policy")).toBe(false);
-    expect(todas.has("content-security-policy-report-only")).toBe(true);
+  it("la CSP de la SPA se aplica de verdad (no solo avisa)", () => {
+    // 28-dic-2026: 49 pantallas de dueño, repartidor y superadmin, mapas incluidos, cargan con esta politica y sin nada bloqueado.
+    expect(todas.has("content-security-policy")).toBe(true);
+    expect(todas.has("content-security-policy-report-only")).toBe(false);
   });
 
-  it("la CSP Report-Only cubre las fuentes reales de la SPA y no abre eval ni scripts inline", () => {
-    const csp = todas.get("content-security-policy-report-only") ?? "";
+  it("la CSP cubre las fuentes reales de la SPA y no abre eval ni scripts inline", () => {
+    const csp = todas.get("content-security-policy") ?? "";
     const directiva = (n: string) => csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${n} `)) ?? "";
     // connect.facebook.net: SDK de Meta del alta de WhatsApp (whatsapp-embedded-signup.ts), el unico script de terceros.
     expect(directiva("script-src")).toBe("script-src 'self' https://connect.facebook.net");

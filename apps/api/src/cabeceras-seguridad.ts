@@ -1,12 +1,12 @@
 // Cabeceras de seguridad de la API (`apps/api`, servida por la función
 // serverless de Vercel). Complementa `vercel.json::headers`, que cubre la SPA
-// estática. La CSP de la SPA va en Report-Only; activarla es renombrar esa cabecera
-// en `vercel.json` (decisión del dueño; su contrato es `tests/vercel-headers.spec.ts`).
+// estática. La CSP de la SPA se aplica de verdad desde el 28-dic-2026 (antes solo avisaba);
+// su contrato es `tests/vercel-headers.spec.ts`.
 //
 // Esta API responde JSON/redirecciones/texto plano, así que aquí la CSP SÍ es
 // enforcing y restrictiva: `default-src 'none'` no puede romper nada que una
 // respuesta JSON necesite. Una respuesta text/html queda fuera de esa CSP (la CSP de
-// la SPA vive en `vercel.json` y es Report-Only).
+// la SPA vive en `vercel.json`).
 //
 // Política "no pisar": si una ruta ya fijó una de estas cabeceras a propósito,
 // se respeta (se asigna solo si falta). Se aplica también a respuestas de
