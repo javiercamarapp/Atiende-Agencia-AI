@@ -774,6 +774,8 @@ export interface Promotion {
   readonly endTime: string | null;
   /** Límite total de usos reales (organization-wide) — null = ilimitado. */
   readonly maxUses: number | null;
+  /** Usos por cliente, por teléfono (migracion 230) — null/ausente = sin límite. Solo promociones con código. */
+  readonly maxUsesPerCustomer?: number | null;
   readonly timesUsed: number;
   readonly isActive: boolean;
   /** Canales de pedido donde aplica (migracion 027) — null = todos. PM: las promociones solo valen
@@ -812,6 +814,7 @@ export interface NewPromotionInput {
   readonly startTime?: string | null;
   readonly endTime?: string | null;
   readonly maxUses?: number | null;
+  readonly maxUsesPerCustomer?: number | null;
   readonly isActive?: boolean;
   readonly channels?: readonly CanalPedido[] | null;
   readonly productIds?: readonly string[] | null;
@@ -835,6 +838,7 @@ export interface PromotionPatch {
   readonly startTime?: string | null;
   readonly endTime?: string | null;
   readonly maxUses?: number | null;
+  readonly maxUsesPerCustomer?: number | null;
   readonly isActive?: boolean;
   readonly channels?: readonly CanalPedido[] | null;
   readonly productIds?: readonly string[] | null;

@@ -28,7 +28,8 @@ import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
 import { SinPermiso } from "../components/SinPermiso.tsx";
 import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { NOMBRES_DIAS } from "../lib/modelo-pm-client.ts";
-import { CalendarRange, Plus } from "lucide-react";
+import { CalendarRange } from "lucide-react";
+import { Plus } from "@atiende/ui/iconos";
 import {
   createPromotion,
   fetchPromotions,
@@ -199,6 +200,7 @@ function Cupon({ p, products, cambiando, onFechas, onActivar }: { readonly p: Pr
             ) : (
               <p className="text-xs text-muted-foreground" data-testid="promocion-usos">{t("restaurantes.promociones.usos", { count: p.timesUsed })}</p>
             )}
+            {p.maxUsesPerCustomer != null ? <p className="text-xs text-muted-foreground" data-testid="promocion-por-cliente">{t("restaurantes.promociones.porCliente", { count: p.maxUsesPerCustomer })}</p> : null}
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={onFechas}>
                 <CalendarRange />
@@ -243,6 +245,7 @@ interface FormState {
   readonly startsAt: string;
   readonly endsAt: string;
   readonly maxUses: string;
+  readonly maxPorCliente: string;
   /** "" = todos los canales. */
   readonly canal: "" | PromotionCanal;
   readonly autoApply: boolean;
@@ -261,6 +264,7 @@ const EMPTY_FORM: FormState = {
   startsAt: "",
   endsAt: "",
   maxUses: "",
+  maxPorCliente: "",
   canal: "",
   autoApply: false,
   days: [],
@@ -389,6 +393,7 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
         value,
         ...(minOrderTotal !== undefined ? { minOrderTotal } : {}),
         ...(maxUses !== undefined ? { maxUses } : {}),
+        ...(!form.autoApply && form.maxPorCliente.trim() !== "" ? { maxUsesPerCustomer: Number(form.maxPorCliente) } : {}),
         startsAt: dateInputToIso(form.startsAt, false),
         endsAt: dateInputToIso(form.endsAt, true),
         ...(form.canal !== "" ? { channels: [form.canal] } : {}),
@@ -667,6 +672,20 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
               onChange={(e) => setForm((f) => ({ ...f, maxUses: e.target.value }))}
             />
           </FormField>
+          {form.autoApply ? null : (
+            <FormField label={t("restaurantes.promociones.topePorCliente")}>
+              <Input
+                id="promocion-tope-cliente"
+                type="number"
+                min="1"
+                max="1000"
+                step="1"
+                placeholder={t("restaurantes.promociones.sinLimite")}
+                value={form.maxPorCliente}
+                onChange={(e) => setForm((f) => ({ ...f, maxPorCliente: e.target.value }))}
+              />
+            </FormField>
+          )}
           <FormField label={t("restaurantes.promociones.vigenteDesde")}>
             {(p) => <CampoFecha {...p} id="promocion-desde" etiqueta={t("restaurantes.promociones.vigenteDesde")} valor={form.startsAt || null} borrable alCambiar={(dia) => setForm((f) => ({ ...f, startsAt: dia ?? "" }))} />}
           </FormField>

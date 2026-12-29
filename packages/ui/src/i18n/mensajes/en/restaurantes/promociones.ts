@@ -60,6 +60,8 @@ export const restaurantesPromocionesEn: Traduccion<typeof restaurantesPromocione
   "restaurantes.promociones.piezasCortesia": "Free pieces per product",
   "restaurantes.promociones.pedidoMinimo": "Minimum order ($)",
   "restaurantes.promociones.topeUsos": "Times it can be used",
+  "restaurantes.promociones.topePorCliente": "Times each customer can use it",
+  "restaurantes.promociones.porCliente": { one: "Once per customer", other: "Up to {count} times per customer" },
   "restaurantes.promociones.vigenteDesde": "Valid from",
   "restaurantes.promociones.vigenteHasta": "Valid until",
   "restaurantes.promociones.guardar": "Save",

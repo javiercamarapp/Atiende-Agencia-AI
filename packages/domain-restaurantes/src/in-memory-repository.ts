@@ -2175,6 +2175,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
       startTime: input.startTime ?? null,
       endTime: input.endTime ?? null,
       maxUses: input.maxUses ?? null,
+      maxUsesPerCustomer: input.maxUsesPerCustomer ?? null,
       timesUsed: 0,
       isActive: input.isActive ?? true,
       channels: input.channels ?? null,
@@ -2207,6 +2208,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
       startTime: patch.startTime !== undefined ? patch.startTime : existing.startTime,
       endTime: patch.endTime !== undefined ? patch.endTime : existing.endTime,
       maxUses: patch.maxUses !== undefined ? patch.maxUses : existing.maxUses,
+      maxUsesPerCustomer: patch.maxUsesPerCustomer !== undefined ? patch.maxUsesPerCustomer : (existing.maxUsesPerCustomer ?? null),
       isActive: patch.isActive ?? existing.isActive,
       channels: patch.channels !== undefined ? patch.channels : existing.channels,
       productIds: patch.productIds !== undefined ? patch.productIds : existing.productIds,
@@ -2223,6 +2225,21 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   /** Mismo re-check atómico que exige el puerto (ver repository.ts) — en memoria el
    * "atómico" real es simplemente síncrono (JS de un solo hilo, sin await entre la
    * lectura y la escritura), equivalente al UPDATE...WHERE... de Postgres. */
+  /** Espejo de `restaurantes.promotion_customer_use` (230): pedido -> promocion. */
+  private readonly usosPorCliente = new Map<string, string>();
+
+  async registrarUsoDePromocionPorCliente(organizationId: string, promotionId: string, orderId: string): Promise<boolean> {
+    const tope = this.promotions.get(promotionId)?.maxUsesPerCustomer ?? null;
+    if (tope === null) return true;
+    const pedido = this.orders.find((o) => o.id === orderId && o.organizationId === organizationId);
+    if (!pedido) return false;
+    if (this.usosPorCliente.has(orderId)) return true;
+    const usos = this.orders.filter((o) => this.usosPorCliente.get(o.id) === promotionId && o.status !== "cancelado" && o.status !== "no_recogido" && mismoTelefono(o.customerPhone, pedido.customerPhone)).length;
+    if (usos >= tope) return false;
+    this.usosPorCliente.set(orderId, promotionId);
+    return true;
+  }
+
   async incrementPromotionUses(organizationId: string, promotionId: string): Promise<boolean> {
     const existing = this.promotions.get(promotionId);
     if (!existing || existing.organizationId !== organizationId) return false;

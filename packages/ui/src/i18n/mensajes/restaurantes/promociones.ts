@@ -60,6 +60,8 @@ export const restaurantesPromociones = {
   "restaurantes.promociones.piezasCortesia": "Piezas gratis por producto",
   "restaurantes.promociones.pedidoMinimo": "Pedido mínimo ($)",
   "restaurantes.promociones.topeUsos": "Veces que se puede usar",
+  "restaurantes.promociones.topePorCliente": "Veces que se puede usar por cliente",
+  "restaurantes.promociones.porCliente": { one: "Una vez por cliente", other: "Hasta {count} veces por cliente" },
   "restaurantes.promociones.vigenteDesde": "Vigente desde",
   "restaurantes.promociones.vigenteHasta": "Vigente hasta",
   "restaurantes.promociones.guardar": "Guardar",

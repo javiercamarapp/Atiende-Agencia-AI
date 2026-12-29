@@ -424,6 +424,8 @@ interface PromotionRow {
   readonly start_time: string | null;
   readonly end_time: string | null;
   readonly max_uses: number | null;
+  /** Migracion 230, leida con `to_jsonb`: null si la columna todavia no existe. */
+  readonly max_uses_per_customer?: string | number | null;
   readonly times_used: number;
   readonly is_active: boolean;
   /** Migracion 027 -- ausentes (undefined) cuando la base todavia no la tiene. */
@@ -462,6 +464,7 @@ function mapPromotion(row: PromotionRow): Promotion {
     startTime: toHhMm(row.start_time),
     endTime: toHhMm(row.end_time),
     maxUses: row.max_uses,
+    maxUsesPerCustomer: row.max_uses_per_customer == null ? null : Number(row.max_uses_per_customer),
     timesUsed: row.times_used,
     isActive: row.is_active,
     channels: row.channels ?? null,
@@ -476,7 +479,7 @@ function mapPromotion(row: PromotionRow): Promotion {
 }
 
 const PROMOTION_COLUMNS =
-  "id, organization_id, code, name, description, type, value, min_order_total, starts_at, ends_at, days_of_week, start_time, end_time, max_uses, times_used, is_active, created_at, updated_at";
+  "id, organization_id, code, name, description, type, value, min_order_total, starts_at, ends_at, days_of_week, start_time, end_time, max_uses, times_used, is_active, created_at, updated_at, to_jsonb(promotions)->>'max_uses_per_customer' as max_uses_per_customer";
 /** Con las columnas de la migracion 027 (canales y productos elegibles). */
 const PROMOTION_COLUMNS_V2 = `${PROMOTION_COLUMNS}, channels, product_ids`;
 /** Con las columnas de la migracion 031 (auto_apply y combo de cortesia). */
@@ -2497,6 +2500,33 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async createPromotion(organizationId: string, input: NewPromotionInput): Promise<Promotion> {
+    const creada = await this.insertarPromocion(organizationId, input);
+    return input.maxUsesPerCustomer == null ? creada : this.fijarLimitePorCliente(organizationId, creada, input.maxUsesPerCustomer);
+  }
+
+  async updatePromotion(organizationId: string, promotionId: string, patch: PromotionPatch): Promise<Promotion | null> {
+    const cambiada = await this.cambiarPromocion(organizationId, promotionId, patch);
+    return cambiada === null || patch.maxUsesPerCustomer === undefined ? cambiada : this.fijarLimitePorCliente(organizationId, cambiada, patch.maxUsesPerCustomer);
+  }
+
+  /** Migracion 230. Contra una base sin ella falla con 42703 y se traduce a «no disponible»: nunca queda una promocion sin el limite que se pidio. */
+  private async fijarLimitePorCliente(organizationId: string, promo: Promotion, limite: number | null): Promise<Promotion> {
+    return runWithSavepointFallback<Promotion>({
+      session: this.db,
+      savepointName: "sp_restaurantes_promociones_230_limite",
+      primary: async () => {
+        await this.db.query(`update restaurantes.promotions set max_uses_per_customer = $3 where id = $1 and organization_id = $2;`, [promo.id, organizationId, limite]);
+        return { ...promo, maxUsesPerCustomer: limite };
+      },
+      isRecoverable: esErrorCompatibilidadConfigBaseSinMigrar,
+      fallback: (err) => {
+        advertirModeloPmNoDisponible("promotions", err, "230_promociones_limite_por_cliente.sql");
+        throw new RestaurantesConfigUnavailableError();
+      },
+    });
+  }
+
+  private async insertarPromocion(organizationId: string, input: NewPromotionInput): Promise<Promotion> {
     const base = [
       organizationId,
       input.code,
@@ -2613,7 +2643,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return mapPromotion(rows[0]!);
   }
 
-  async updatePromotion(organizationId: string, promotionId: string, patch: PromotionPatch): Promise<Promotion | null> {
+  private async cambiarPromocion(organizationId: string, promotionId: string, patch: PromotionPatch): Promise<Promotion | null> {
     const setBase = `set code = coalesce($3, code),
            name = coalesce($4, name),
            description = case when $5::boolean then $6 else description end,
@@ -2810,6 +2840,11 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       [organizationId, promotionId],
     );
     return rows[0]?.increment_promotion_uses != null;
+  }
+
+  async registrarUsoDePromocionPorCliente(organizationId: string, promotionId: string, orderId: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ ok: boolean }>(`select restaurantes.promocion_registrar_uso_cliente($1, $2, $3) as ok;`, [organizationId, promotionId, orderId]);
+    return rows[0]?.ok === true;
   }
 
   async getBranchProductState(propertyId: string, productId: string): Promise<BranchProductState | null> {
