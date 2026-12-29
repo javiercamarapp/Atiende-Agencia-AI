@@ -1,6 +1,6 @@
 // GET /health -- sondeo real (ver ../salud/health.ts para el detalle de diseño).
 //   Público:  { ok, status, crons }  -> 200 si la BD respondió a `select 1`, 503 si no. `crons` es una señal agregada
-//             ("ok" | "atrasados" | "sin_latido" | "sin_medir", ver `SenalCronsPublica`): sin nombres de cron ni errores, y NO cambia el
+//             ("ok" | "atrasados" | "con_fallas" | "sin_latido" | "sin_medir", ver `SenalCronsPublica`): sin nombres de cron ni errores, y NO cambia el
 //             código HTTP (un cron sin latido no tumba el smoke del deploy; lo vigila el sondeo externo, scripts/health-check).
 //   Detalle:  mismo endpoint con el secreto interno que ya usan las rutas
 //             `/internal/*` (`x-atiende-internal-secret` o `Authorization:

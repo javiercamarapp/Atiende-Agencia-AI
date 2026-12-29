@@ -2,7 +2,7 @@
 // scripts/smoke-post-deploy). Solo lectura, sin secretos, sin escribir nada. NO envia alertas: su unico efecto
 // es el codigo de salida y el texto que imprime; quien lo corre (el workflow prod-health.yml) decide el aviso.
 //
-// Ademas de que la API responda, vigila la senal agregada `crons` del /health publico ("ok" | "atrasados" | "sin_latido" |
+// Ademas de que la API responda, vigila la senal agregada `crons` del /health publico ("ok" | "atrasados" | "con_fallas" | "sin_latido" |
 // "sin_medir", ver apps/api/src/salud/health.ts): si NO es "ok" en DOS sondeos seguidos (separados `esperaCronsMs`, mas que el cache de
 // 5 s del endpoint) el resultado es no sano. Un /health sin el campo `crons` (version anterior desplegada) no falla: se anota.
 //
@@ -57,6 +57,7 @@ async function unIntento(base: string, o: Required<Pick<OpcionesSalud, "timeoutM
 export function explicarCrons(estado: string): string {
   if (estado === "sin_latido") return "crons SIN LATIDO: al menos un cron de alta frecuencia nunca dejo latido (el scheduler no esta corriendo; revisa CRON_SECRET = INTERNAL_SECRET y el plan Pro en Vercel)";
   if (estado === "atrasados") return "crons ATRASADOS: algun cron lleva mas de 3 veces su cadencia sin dejar latido";
+  if (estado === "con_fallas") return "crons CON FALLAS: algun cron corre a tiempo pero lleva 3 o mas corridas fallidas seguidas (ver Salud en el superadmin)";
   if (estado === "sin_medir") return "crons SIN MEDIR: no se pudo leer la tabla de latidos (migracion pendiente o error de la base)";
   return `crons en estado desconocido '${estado}'`;
 }
